@@ -956,7 +956,7 @@ $runner = Join-Path $studio 'tools\hvigor\bin\hvigorw.js'
 if (-not (Test-Path -LiteralPath $node) -or -not (Test-Path -LiteralPath $runner)) {
   throw "DevEco toolchain not found under $studio (set DEVECO_HOME)"
 }
-# 只作用于本次子进程，不改全局环境。
+# These variables apply only to this child process tree, never the global environment.
 $env:DEVECO_SDK_HOME = Join-Path $studio 'sdk'
 $env:JAVA_HOME = Join-Path $studio 'jbr'
 $env:NODE_HOME = Join-Path $studio 'tools\node'
@@ -964,7 +964,7 @@ $env:PATH = "$studio\tools\node;$studio\tools\ohpm\bin;$env:PATH"
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
-  # DevEco 把签名凭据写进被忽略的 build-profile.json5；缺失时才从模板复制，不覆盖本地签名。
+  # DevEco writes signing credentials into the ignored build-profile.json5; copy the template only when absent.
   if (-not (Test-Path -LiteralPath 'build-profile.json5')) {
     Copy-Item -LiteralPath 'build-profile.template.json5' -Destination 'build-profile.json5'
   }
@@ -1009,7 +1009,7 @@ Replace the whole of `scripts/check.ps1` with:
 
 ```powershell
 param(
-  # 只跑测试，不编译；提交钩子使用。
+  # Run tests only, without compiling; used by the pre-commit hook.
   [switch]$Quick
 )
 $ErrorActionPreference = 'Stop'
@@ -1197,7 +1197,7 @@ HarmonyOS 工程已建立（`entry/` 单模块），尚无业务页面。业务�
 | `entry/src/main/ets/domain/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径、记数圈换算、建表语句 |
 | `tests/` | 在电脑上直接运行 `domain/` 的测试；`tests/fixtures/engine-vectors.json` 是黄金样例 |
 
-`domain/` 与 `application/` 写成不依赖平台模块的 `.ts`，由 `tests/register-ets.mjs` 补全无扩展名导入后在 Node 上测试；页面与平台适配写 `.ets`，由 hvigor 编译。分层方向由 `tests/layering.test.mjs` 守护。
+`domain/` 与 `application/` 写成不依赖平台模块的 `.ts`，由 `tests/register-ets.mjs` 补全无扩展名导入后在 Node 上测试；页面与平台适配写 `.ets`，由 hvigor 编译。ArkTS 编译只覆盖页面可达的文件，因此 `domain/` 与 `application/` 另由检查脚本用 SDK 自带 TypeScript 做严格类型检查。分层方向由 `tests/layering.test.mjs` 守护。
 ```
 
 2. “## 数据模型”中 `表结构以 \`reference/schema.sql\` 为准` 改为 `表结构以 \`entry/src/main/ets/domain/Schema.ts\` 为准`；同节最后一条中 `\`reference/src/dailyRecord.ts\`` 改为 `\`domain/DailyRecord.ts\``。
@@ -1205,7 +1205,7 @@ HarmonyOS 工程已建立（`entry/` 单模块），尚无业务页面。业务�
 4. ADR-018 一行替换为：
 
 ```markdown
-| ADR-018 | Accepted 2026-11-05，计划 A 落实 | 业务规则唯一可执行版本在 `entry/src/main/ets/domain/`，原 `reference/` 已删除；domain 与 application 用不依赖平台的 `.ts`，在 Node 上直接测试，ArkTS 工程编译承担类型检查；黄金样例保留在 `tests/fixtures/` |
+| ADR-018 | Accepted 2026-11-05，计划 A 落实 | 业务规则唯一可执行版本在 `entry/src/main/ets/domain/`，原 `reference/` 已删除；domain 与 application 用不依赖平台的 `.ts`，在 Node 上直接测试；ArkTS 编译只覆盖页面可达的文件，所以这两层由检查脚本用 SDK 自带 TypeScript 做严格类型检查；黄金样例保留在 `tests/fixtures/` |
 ```
 
 5. “## 模块地图”表中的前七行（修习日…数据库模式）与“记数圈换算”一行替换为：
@@ -1254,7 +1254,7 @@ HarmonyOS 工程已建立（`entry/` 单模块），尚无业务页面。业务�
 3. **平台核验补充**：[平台待核验](technical-design.md#平台待核验)第6、7项。
 ```
 
-3. 删除“## 工程缺口”整节（类型检查已由工程编译承担）。
+3. 删除“## 工程缺口”整节（类型检查已改由检查脚本用 SDK 自带 TypeScript 完成）。
 
 - [ ] **Step 4: README**
 
@@ -1271,10 +1271,10 @@ HarmonyOS 工程已建立（`entry/` 单模块），尚无业务页面。业务�
 2. “## 常用命令”代码块替换为：
 
 ```powershell
-# 完整检查：编译 HAP（无签名）+ 全部测试
+# 完整检查：编译 HAP（无签名）+ 全部测试 + domain/application 类型检查
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
 
-# 只跑测试（提交钩子使用）
+# 只跑测试与类型检查，不编译（提交钩子使用）
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Quick
 
 # 只编译
