@@ -121,3 +121,74 @@ test('unknown tasks are reported', async () => {
   await assert.rejects(
     tasks.updateDetails('missing', { name: '念佛', unit: '声', longGoal: null, baselineQuantity: 0 }), violation('TASK_NOT_FOUND'));
 });
+
+test('a goal change starts tomorrow by default and leaves earlier days alone', async () => {
+  const { tasks } = await openServices();
+  const id = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-01', goal: goal(500) }));
+  await tasks.changeGoal(id, goal(800), 'TOMORROW');
+  assert.deepEqual(targets(await tasks.getTask(id)), [['2026-11-01', 500], ['2026-11-06', 800]]);
+});
+
+test('the latest goal change wins', async () => {
+  const { tasks } = await openServices();
+  const id = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-01', goal: goal(500) }));
+  await tasks.changeGoal(id, goal(800), 'TOMORROW');
+  await tasks.changeGoal(id, goal(900), 'TOMORROW');
+  assert.deepEqual(targets(await tasks.getTask(id)), [['2026-11-01', 500], ['2026-11-06', 900]]);
+  await tasks.changeGoal(id, goal(700), 'TODAY');
+  assert.deepEqual(targets(await tasks.getTask(id)), [['2026-11-01', 500], ['2026-11-05', 700]]);
+});
+
+test('a goal starting on the start date replaces the first version', async () => {
+  const { tasks } = await openServices();
+  const id = await tasks.createTask(newTask(countDef(), { goal: goal(500) }));
+  await tasks.changeGoal(id, goal(600), 'TODAY');
+  assert.deepEqual(targets(await tasks.getTask(id)), [['2026-11-05', 600]]);
+});
+
+test('subtask keys stay stable across goal versions', async () => {
+  const { tasks } = await openServices();
+  const id = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-01', goal: morningEvening }));
+  const [morning, evening] = (await tasks.getTask(id)).goals[0].subtasks;
+  await tasks.changeGoal(id, goal(600, [
+    { ...morning, target: 250 }, { ...evening, target: 250 }, { key: null, name: '午课', target: 100 },
+  ]), 'TOMORROW');
+  const next = (await tasks.getTask(id)).goals[1].subtasks;
+  assert.deepEqual(next.slice(0, 2).map(subtask => [subtask.key, subtask.target]), [[morning.key, 250], [evening.key, 250]]);
+  assert.ok(![morning.key, evening.key].includes(next[2].key));
+});
+
+test("a goal starting today must fit today's subtask record", async () => {
+  const { db, tasks } = await openServices();
+  const id = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-01', goal: morningEvening }));
+  const [morning, evening] = (await tasks.getTask(id)).goals[0].subtasks;
+  await insertRecordRow(db, id, '2026-11-05', { subtasks: [{ key: morning.key, name: '早课', quantity: 200 }] });
+  await assert.rejects(tasks.changeGoal(id, goal(500), 'TODAY'), violation('RECORDS_INCOMPATIBLE'));
+  assert.deepEqual(targets(await tasks.getTask(id)), [['2026-11-01', 500]]);
+  await tasks.changeGoal(id, goal(600, [{ ...morning, target: 300 }, { ...evening, target: 300 }]), 'TODAY');
+  await tasks.changeGoal(id, goal(500), 'TOMORROW');
+  assert.deepEqual(targets(await tasks.getTask(id)), [['2026-11-01', 500], ['2026-11-05', 600], ['2026-11-06', 500]]);
+});
+
+test('after the day start moves later, a record on the new "tomorrow" still blocks an incompatible goal', async () => {
+  const { db, clock, settings, tasks } = await openServices();
+  clock.local = { year: 2026, month: 11, day: 6, hour: 4 };
+  const id = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-01', goal: morningEvening }));
+  const [morning] = (await tasks.getTask(id)).goals[0].subtasks;
+  await insertRecordRow(db, id, '2026-11-06', { subtasks: [{ key: morning.key, name: '早课', quantity: 200 }] });
+  await settings.setDayStartHour(5);
+  assert.equal(await settings.today(), '2026-11-05');
+  await assert.rejects(tasks.changeGoal(id, goal(500), 'TOMORROW'), violation('RECORDS_INCOMPATIBLE'));
+  await assert.rejects(tasks.changeGoal(id, goal(500), 'TODAY'), violation('RECORDS_INCOMPATIBLE'));
+  assert.deepEqual(targets(await tasks.getTask(id)), [['2026-11-01', 500]]);
+  assert.deepEqual(await db.query('SELECT subtask_key, actual_quantity FROM daily_subtask_detail'),
+    [{ subtask_key: morning.key, actual_quantity: 200 }]);
+});
+
+test('sequential tasks cannot get subtasks', async () => {
+  const { scriptures, tasks } = await openServices();
+  const lotus = await scriptures.createScripture(scriptureSpec(8));
+  const id = await tasks.createTask(newTask(sequentialDef({ scriptureId: lotus }), { goal: goal(2) }));
+  await assert.rejects(
+    tasks.changeGoal(id, goal(2, [{ key: null, name: '上午', target: 2 }]), 'TOMORROW'), violation('INVALID_GOAL'));
+});

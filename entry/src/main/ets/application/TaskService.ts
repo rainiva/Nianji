@@ -3,20 +3,20 @@
  * 规则来自 domain（TaskRules、Goals、Scripture、DailyRecord），每个写操作一个事务。
  * 顺序任务的基线修改会改变历史推定，归 SequenceService（计划 B3），这里不提供。
  */
-import { RuleViolation, type TaskKind } from '../domain/DailyRecord';
-import { validateGoalVersion, type GoalVersion, type SubtaskPlan } from '../domain/Goals';
-import type { LocalDate } from '../domain/LocalDate';
+import { normalizeEntry, RuleViolation, type TaskKind, type TaskWindow } from '../domain/DailyRecord';
+import { goalChangeEffects, validateGoalVersion, type GoalVersion, type SubtaskPlan } from '../domain/Goals';
+import { addDays, type LocalDate } from '../domain/LocalDate';
 import type { ScriptureSpec } from '../domain/Scripture';
 import { checkStartDate, validateTaskDefinition, type TaskDefinition } from '../domain/TaskRules';
 import type { Clock } from './Clock';
-import { recordSpan } from './DailyRecordRepository';
+import { entriesFrom, recordSpan } from './DailyRecordRepository';
 import type { IdGenerator } from './Ids';
 import { createScriptureIn, requireScripture } from './ScriptureService';
 import type { SettingsService } from './SettingsService';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
 import {
-  allTasks, findTask, goalVersions, insertGoalVersion, insertTask, nextSortOrder, setSortOrder, updateTaskDetails,
-  type TaskRecord
+  allTasks, deleteGoalVersion, findTask, goalVersions, insertGoalVersion, insertTask, nextSortOrder, replaceGoalVersion,
+  setSortOrder, updateTaskDetails, type TaskRecord
 } from './TaskRepository';
 
 /** key 为 null 表示新加的子项，由服务分配稳定键；已有子项沿用原键。 */
@@ -53,10 +53,36 @@ export interface TaskView {
   recordCount: number;  // 为 0 时编辑页才显示“删除”
 }
 
+/** 改目标默认从明天起生效，用户确认后可从今天起。 */
+export type GoalStart = 'TODAY' | 'TOMORROW';
+
 async function requireTask(sql: SqlExecutor, id: string): Promise<TaskRecord> {
   const task = await findTask(sql, id);
   if (task === null) throw new RuleViolation('TASK_NOT_FOUND', `Task ${id} does not exist`);
   return task;
+}
+
+function windowOf(task: TaskRecord): TaskWindow {
+  const window: TaskWindow = { kind: task.definition.kind, activeFrom: task.activeFrom, archivedFrom: task.archivedFrom };
+  return window;
+}
+
+/**
+ * 新目标从生效日起取代所有更晚的版本，所以生效日及以后的已有记录都须能按新配置保存（例如分项的键仍在新配置里）。
+ * 通常只有今天可能已有记录；日界改晚后“今天”会回退一天，原先那天的记录就落在“明天”。
+ */
+async function checkRecordsFit(sql: SqlExecutor, task: TaskRecord, version: GoalVersion): Promise<void> {
+  for (const dated of await entriesFrom(sql, task.id, version.effectiveFrom)) {
+    try {
+      normalizeEntry(windowOf(task), version, dated.entry);
+    } catch (error) {
+      if (error instanceof RuleViolation) {
+        const reason = (error as RuleViolation).code;
+        throw new RuleViolation('RECORDS_INCOMPATIBLE', `The record on ${dated.date} does not fit the new goal (${reason})`);
+      }
+      throw error as Error;
+    }
+  }
 }
 
 /** 所选经典的段数；固定品的品须属于该经。没有经典时为 null。 */
@@ -165,6 +191,28 @@ export class TaskService {
         current.every((id): boolean => orderedIds.includes(id));
       if (!same) throw new RuleViolation('TASK_LIST_CHANGED', 'The task list has changed; reload and arrange again');
       for (let index = 0; index < orderedIds.length; index++) await setSortOrder(tx, orderedIds[index], index);
+    });
+  }
+
+  /**
+   * 设定新的每日目标。同一生效日再改即覆盖；更晚、尚未生效的版本以这次修改为准删除。
+   * 生效日及以后的已有记录须符合新配置，否则整笔拒绝（RECORDS_INCOMPATIBLE），不改写已有记录。
+   */
+  async changeGoal(id: string, goal: GoalInput, start: GoalStart): Promise<void> {
+    const today = await this.settings.today();
+    const effectiveFrom = start === 'TODAY' ? today : addDays(today, 1);
+    const nowMs = this.clock.epochMs();
+    await this.db.transaction(async (tx): Promise<void> => {
+      const task = await requireTask(tx, id);
+      const version = this.goalVersion(task.definition.kind, effectiveFrom, goal);
+      await checkRecordsFit(tx, task, version);
+      const change = goalChangeEffects(await goalVersions(tx, id), effectiveFrom);
+      for (const date of change.dropped) await deleteGoalVersion(tx, id, date);
+      if (change.overwrite) {
+        await replaceGoalVersion(tx, id, version);
+      } else {
+        await insertGoalVersion(tx, this.ids.next(), id, version, nowMs);
+      }
     });
   }
 
