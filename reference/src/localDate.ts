@@ -4,7 +4,7 @@
  */
 export type LocalDate = string; // YYYY-MM-DD
 
-/** 日界时间默认值（点钟）。早于该时刻的记录归前一天；取值见 DAY_START_HOUR_MAX。 */
+/** 用户未设置日界时间时的默认值（点钟）。早于日界的时刻归前一天；可设范围 0..DAY_START_HOUR_MAX。 */
 export const DEFAULT_DAY_START_HOUR = 3;
 export const DAY_START_HOUR_MAX = 6;
 
