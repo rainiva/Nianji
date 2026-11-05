@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isValidLocalDate, addDays, practiceDate, DEFAULT_DAY_START_HOUR } from '../entry/src/main/ets/domain/LocalDate.ts';
+import {
+  isValidLocalDate, addDays, practiceDate, isValidDayStartHour, DEFAULT_DAY_START_HOUR, DAY_START_HOUR_MAX
+} from '../entry/src/main/ets/domain/LocalDate.ts';
 
 test('only real calendar dates in YYYY-MM-DD are valid', () => {
   for (const ok of ['2026-11-05', '2024-02-29', '2026-12-31']) assert.ok(isValidLocalDate(ok), ok);
@@ -27,4 +29,9 @@ test('day start hour is bounded and has one default', () => {
   assert.throws(() => practiceDate({ year: 2026, month: 11, day: 6, hour: 1 }, 7));
   assert.throws(() => practiceDate({ year: 2026, month: 11, day: 6, hour: 1 }, -1));
   assert.equal(practiceDate({ year: 2026, month: 11, day: 6, hour: 1 }, DEFAULT_DAY_START_HOUR), '2026-11-05');
+});
+
+test('a day start hour is a whole hour from 0 to the maximum', () => {
+  for (const hour of [0, DEFAULT_DAY_START_HOUR, DAY_START_HOUR_MAX]) assert.equal(isValidDayStartHour(hour), true, String(hour));
+  for (const hour of [-1, DAY_START_HOUR_MAX + 1, 2.5, Number.NaN]) assert.equal(isValidDayStartHour(hour), false, String(hour));
 });

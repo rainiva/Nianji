@@ -8,6 +8,11 @@ export type LocalDate = string; // YYYY-MM-DD
 export const DEFAULT_DAY_START_HOUR = 3;
 export const DAY_START_HOUR_MAX = 6;
 
+/** 日界时间须是 0..DAY_START_HOUR_MAX 的整点。 */
+export function isValidDayStartHour(hour: number): boolean {
+  return Number.isInteger(hour) && hour >= 0 && hour <= DAY_START_HOUR_MAX;
+}
+
 const PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export function isValidLocalDate(value: string): boolean {
@@ -37,9 +42,7 @@ export interface LocalClock {
 
 /** 当前时刻属于哪个修习日：早于日界时间的时刻归前一天。 */
 export function practiceDate(clock: LocalClock, dayStartHour: number): LocalDate {
-  if (!Number.isInteger(dayStartHour) || dayStartHour < 0 || dayStartHour > DAY_START_HOUR_MAX) {
-    throw new Error('Invalid day start hour');
-  }
+  if (!isValidDayStartHour(dayStartHour)) throw new Error('Invalid day start hour');
   if (!Number.isInteger(clock.hour) || clock.hour < 0 || clock.hour > 23) throw new Error('Invalid clock hour');
   const calendar = `${String(clock.year).padStart(4, '0')}-${String(clock.month).padStart(2, '0')}-${String(clock.day).padStart(2, '0')}`;
   if (!isValidLocalDate(calendar)) throw new Error(`Invalid clock date: ${calendar}`);
