@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const studio = process.env.DEVECO_HOME ?? 'D:/Apps/DevEco Studio';
+const ts = require(join(studio, 'sdk/default/openharmony/ets/build-tools/ets-loader/node_modules/typescript'));
+const ETS = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'entry', 'src', 'main', 'ets');
+
+const ALLOWED = { domain: ['domain'], application: ['domain', 'application'] };
+const PURE = new Set(['domain', 'application']);
+const MAY_IMPORT_PAGES = new Set(['pages', 'entryability']);
+
+function sourceFiles(dir) {
+  const out = [];
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) out.push(...sourceFiles(full));
+    else if (name.endsWith('.ts') || name.endsWith('.ets')) out.push(full);
+  }
+  return out;
+}
+
+function specifiers(file) {
+  const parsed = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+  const found = [];
+  const visit = node => {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) found.push(node.moduleSpecifier.text);
+    else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0]) {
+      found.push(node.arguments[0].text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parsed);
+  return found;
+}
+
+export function layerViolations(root) {
+  const problems = [];
+  for (const file of sourceFiles(root)) {
+    const name = relative(root, file).split(sep).join('/');
+    const layer = name.split('/')[0];
+    for (const spec of specifiers(file)) {
+      if (!spec.startsWith('.')) {
+        if (PURE.has(layer)) problems.push(`${name}: ${layer} imports platform module ${spec}`);
+        continue;
+      }
+      const target = relative(root, resolve(dirname(file), spec)).split(sep)[0];
+      if (ALLOWED[layer] && !ALLOWED[layer].includes(target)) problems.push(`${name}: ${layer} imports ${target}`);
+      if (target === 'pages' && !MAY_IMPORT_PAGES.has(layer)) problems.push(`${name}: ${layer} imports pages`);
+    }
+  }
+  return problems;
+}
+
+test('layers import only inward and pure layers stay platform-free', () => {
+  assert.deepEqual(layerViolations(ETS), []);
+});
+
+test('the checker reports each kind of violation', () => {
+  const root = mkdtempSync(join(tmpdir(), 'layering-'));
+  try {
+    for (const dir of ['domain', 'application', 'infrastructure', 'pages']) mkdirSync(join(root, dir));
+    writeFileSync(join(root, 'domain', 'A.ts'), "import { b } from '../application/B';\nimport { x } from '@kit.ArkUI';\n");
+    writeFileSync(join(root, 'application', 'B.ts'), "import { c } from '../infrastructure/C';\nexport const b = 1;\n");
+    writeFileSync(join(root, 'infrastructure', 'C.ets'), "import { P } from '../pages/P';\nexport const c = 1;\n");
+    writeFileSync(join(root, 'pages', 'P.ets'), "import { a } from '../domain/A';\n");
+    assert.deepEqual(layerViolations(root).sort(), [
+      'application/B.ts: application imports infrastructure',
+      'domain/A.ts: domain imports application',
+      'domain/A.ts: domain imports platform module @kit.ArkUI',
+      'infrastructure/C.ets: infrastructure imports pages',
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
