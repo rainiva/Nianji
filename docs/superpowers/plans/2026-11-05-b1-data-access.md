@@ -17,7 +17,7 @@
 
 **执行环境约定：** Windows PowerShell 5.1 按系统编码读取无 BOM 的 UTF-8，`.ps1` 只写 ASCII。受限沙箱里 Node 测试若报 `spawn EPERM`，验证时可追加 `--test-isolation=none`，不改脚本。
 
-**审查记录：** 2026-11-05 经 Codex 只读审查一轮，已按意见修订：设备测试判定须精确匹配用例数；端口不再承诺 INSERT 计数；回滚测试核对原异常；建表原子性与非法版本号有测试；回滚失败保留原异常；文档同步含工作清单。同日首次设备运行发现 ArkData 事务不执行外键，经用户同意补充 Task 4A。
+**审查记录：** 2026-11-05 经 Codex 只读审查一轮，已按意见修订：设备测试判定须精确匹配用例数；端口不再承诺 INSERT 计数；回滚测试核对原异常；建表原子性与非法版本号有测试；回滚失败保留原异常；文档同步含工作清单。同日首次设备运行发现 ArkData 事务不执行外键，经用户同意补充 Task 4A。Task 4A 后第二次设备运行发现设备 SQLite 3.44.4 的 `date(x)` 放过不存在的日期，日期约束改为 `date(x, '+0 days') IS x`，`tests/schema.test.mjs` 检查修饰符不被省略。
 
 ---
 
@@ -1442,7 +1442,7 @@ Expected: 输出 `OHOS_REPORT_RESULT: stream=Tests run: 9, Failure: 0, Error: 0,
 
 ```markdown
 1. ArkData 事务与连接：`createTransaction`（IMMEDIATE）的提交与回滚、提交前外键检查（ADR-022）、UPDATE/DELETE 返回受影响行数，已于 2026-11-06 在 nova 14 Pro（HarmonyOS 6.0.0.130）上由 `entry/src/ohosTest/ets/test/Database.test.ets` 验证通过。
-2. 约束行为：直接写入路径的外键（`PRAGMA foreign_keys=ON` 只作用于写连接）、复合外键、`RESTRICT`、`CHECK (date(x) IS x)`、`UNIQUE(task_id, local_date)` 在 ArkData 上与 SQLite 参考一致，同上验证。提交或回滚本身失败的路径难以在设备上人为制造，暂无自动化覆盖。
+2. 约束行为：直接写入路径的外键（`PRAGMA foreign_keys=ON` 只作用于写连接）、复合外键、`RESTRICT`、`CHECK (date(x, '+0 days') IS x)`（设备 SQLite 3.44.4 上不带修饰符的 `date(x)` 放过不存在的日期）、`UNIQUE(task_id, local_date)` 在 ArkData 上与 SQLite 参考一致，同上验证。提交或回滚本身失败的路径难以在设备上人为制造，暂无自动化覆盖。
 ```
 
 并把“## 模块地图”中“数据库结构”一行的状态 `已实现（ArkData 未核验）` 改为 `已实现（ArkData 已核验）`。

@@ -99,3 +99,10 @@ test('deleting a parent with children is restricted rather than cascaded', () =>
   run("INSERT INTO free_chapter_item VALUES ('F1','S1','C3',2)");
   rejects(() => run("DELETE FROM free_chapter_day WHERE id = 'F1'"));
 });
+
+test('date checks force calendar normalization so older SQLite cannot pass impossible dates', () => {
+  // 设备上的 SQLite 3.44 对不带修饰符的 date(x) 原样返回 2026-02-30；'+0 days' 强制按日历换算。
+  const checks = SCHEMA_STATEMENTS.join('\n').match(/date\([^)]*\)/g);
+  assert.ok(checks.length > 0);
+  for (const check of checks) assert.match(check, /^date\(\w+, '\+0 days'\)$/, check);
+});

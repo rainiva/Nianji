@@ -1,6 +1,6 @@
 /**
  * 数据库结构（SQLite 方言）。仓储按顺序逐条执行；外键开关由仓储打开连接时设置。
- * 日期列为修习日 YYYY-MM-DD，CHECK 用 date(x) IS x 拒绝格式错误与不存在的日期。
+ * 日期列为修习日 YYYY-MM-DD，CHECK 用 date(x, '+0 days') IS x 拒绝格式错误与不存在的日期；修饰符强制按日历换算，SQLite 3.44（设备）上不带修饰符的 date(x) 会原样放过 2026-02-30。
  * 跨表规则（记录模式与任务类型、日期区间、子任务键等）由业务服务按 domain 规则函数校验。
  * 不使用 ON DELETE CASCADE：设备上事务连接不执行外键，级联不会触发；子记录由服务显式删除（ADR-022）。
  */
@@ -38,8 +38,8 @@ export const SCHEMA_STATEMENTS: string[] = [
     unit TEXT,
     scripture_id TEXT,
     fixed_chapter_id TEXT,
-    active_from TEXT NOT NULL CHECK (date(active_from) IS active_from),
-    archived_from TEXT CHECK (archived_from IS NULL OR date(archived_from) IS archived_from),
+    active_from TEXT NOT NULL CHECK (date(active_from, '+0 days') IS active_from),
+    archived_from TEXT CHECK (archived_from IS NULL OR date(archived_from, '+0 days') IS archived_from),
     baseline_quantity INTEGER NOT NULL DEFAULT 0 CHECK (baseline_quantity >= 0),
     baseline_books INTEGER NOT NULL DEFAULT 0 CHECK (baseline_books >= 0),
     baseline_progress INTEGER NOT NULL DEFAULT 0 CHECK (baseline_progress >= 0),
@@ -65,7 +65,7 @@ export const SCHEMA_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS task_goal_version (
     id TEXT PRIMARY KEY,
     task_id TEXT NOT NULL,
-    effective_from TEXT NOT NULL CHECK (date(effective_from) IS effective_from),
+    effective_from TEXT NOT NULL CHECK (date(effective_from, '+0 days') IS effective_from),
     daily_target INTEGER CHECK (daily_target IS NULL OR daily_target > 0),
     subtask_plan_json TEXT NOT NULL DEFAULT '[]',
     created_at_ms INTEGER NOT NULL,
@@ -76,7 +76,7 @@ export const SCHEMA_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS daily_record (
     id TEXT PRIMARY KEY,
     task_id TEXT NOT NULL,
-    local_date TEXT NOT NULL CHECK (date(local_date) IS local_date),
+    local_date TEXT NOT NULL CHECK (date(local_date, '+0 days') IS local_date),
     mode TEXT NOT NULL CHECK (mode IN ('DIRECT', 'SUBTASK', 'SEQUENTIAL')),
     actual_quantity INTEGER,
     seq_confirmed_start_ordinal INTEGER,
@@ -107,7 +107,7 @@ export const SCHEMA_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS free_chapter_day (
     id TEXT PRIMARY KEY,
     scripture_id TEXT NOT NULL,
-    local_date TEXT NOT NULL CHECK (date(local_date) IS local_date),
+    local_date TEXT NOT NULL CHECK (date(local_date, '+0 days') IS local_date),
     note TEXT,
     row_revision INTEGER NOT NULL DEFAULT 1 CHECK (row_revision >= 1),
     created_at_ms INTEGER NOT NULL,
