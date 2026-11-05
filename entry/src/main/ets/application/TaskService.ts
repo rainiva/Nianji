@@ -4,10 +4,12 @@
  * 顺序任务的基线修改会改变历史推定，归 SequenceService（计划 B3），这里不提供。
  */
 import { normalizeEntry, RuleViolation, type TaskKind, type TaskWindow } from '../domain/DailyRecord';
-import { goalChangeEffects, validateGoalVersion, type GoalVersion, type SubtaskPlan } from '../domain/Goals';
+import { goalChangeEffects, rebaseGoalVersions, validateGoalVersion, type GoalVersion, type SubtaskPlan } from '../domain/Goals';
 import { addDays, type LocalDate } from '../domain/LocalDate';
 import type { ScriptureSpec } from '../domain/Scripture';
-import { checkStartDate, validateTaskDefinition, type TaskDefinition } from '../domain/TaskRules';
+import {
+  checkActiveFromChange, checkArchiveDate, checkStartDate, checkTaskDeletable, validateTaskDefinition, type TaskDefinition
+} from '../domain/TaskRules';
 import type { Clock } from './Clock';
 import { entriesFrom, recordSpan } from './DailyRecordRepository';
 import type { IdGenerator } from './Ids';
@@ -15,8 +17,9 @@ import { createScriptureIn, requireScripture } from './ScriptureService';
 import type { SettingsService } from './SettingsService';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
 import {
-  allTasks, deleteGoalVersion, findTask, goalVersions, insertGoalVersion, insertTask, nextSortOrder, replaceGoalVersion,
-  setSortOrder, updateTaskDetails, type TaskRecord
+  allTasks, deleteGoalVersion, deleteGoalVersions, deleteTaskRow, findTask, goalVersions, insertGoalVersion, insertTask,
+  moveGoalVersion, nextSortOrder, replaceGoalVersion, setActiveFrom, setArchivedFrom, setSortOrder, updateTaskDetails,
+  type TaskRecord
 } from './TaskRepository';
 
 /** key 为 null 表示新加的子项，由服务分配稳定键；已有子项沿用原键。 */
@@ -213,6 +216,48 @@ export class TaskService {
       } else {
         await insertGoalVersion(tx, this.ids.next(), id, version, nowMs);
       }
+    });
+  }
+
+  /** 开始日期可提前，可推后到第一条记录当天，不晚于今天；目标版本按 rebaseGoalVersions 同一事务调整。 */
+  async changeActiveFrom(id: string, newActiveFrom: LocalDate): Promise<void> {
+    const today = await this.settings.today();
+    const nowMs = this.clock.epochMs();
+    await this.db.transaction(async (tx): Promise<void> => {
+      const task = await requireTask(tx, id);
+      checkActiveFromChange(windowOf(task), newActiveFrom, (await recordSpan(tx, id)).first, today);
+      const rebase = rebaseGoalVersions(await goalVersions(tx, id), newActiveFrom);
+      for (const date of rebase.dropped) await deleteGoalVersion(tx, id, date);
+      if (rebase.moved !== null) await moveGoalVersion(tx, id, rebase.moved.from, rebase.moved.to);
+      await setActiveFrom(tx, id, newActiveFrom, nowMs);
+    });
+  }
+
+  /** 归档日当天起不再出现；须晚于最后一条记录。 */
+  async archiveTask(id: string, archivedFrom: LocalDate): Promise<void> {
+    const nowMs = this.clock.epochMs();
+    await this.db.transaction(async (tx): Promise<void> => {
+      const task = await requireTask(tx, id);
+      checkArchiveDate(windowOf(task), archivedFrom, (await recordSpan(tx, id)).last);
+      await setArchivedFrom(tx, id, archivedFrom, nowMs);
+    });
+  }
+
+  async unarchiveTask(id: string): Promise<void> {
+    const nowMs = this.clock.epochMs();
+    await this.db.transaction(async (tx): Promise<void> => {
+      await requireTask(tx, id);
+      await setArchivedFrom(tx, id, null, nowMs);
+    });
+  }
+
+  /** 只有没有日记录的任务可以删除；先删目标版本再删任务（结构不用级联，ADR-022）。 */
+  async deleteTask(id: string): Promise<void> {
+    await this.db.transaction(async (tx): Promise<void> => {
+      await requireTask(tx, id);
+      checkTaskDeletable((await recordSpan(tx, id)).count);
+      await deleteGoalVersions(tx, id);
+      await deleteTaskRow(tx, id);
     });
   }
 

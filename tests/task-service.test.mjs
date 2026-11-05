@@ -192,3 +192,71 @@ test('sequential tasks cannot get subtasks', async () => {
   await assert.rejects(
     tasks.changeGoal(id, goal(2, [{ key: null, name: '上午', target: 2 }]), 'TOMORROW'), violation('INVALID_GOAL'));
 });
+
+test('the start date can move earlier for back-filling and the first goal moves with it', async () => {
+  const { tasks } = await openServices();
+  const id = await tasks.createTask(newTask(countDef(), { goal: goal(500) }));
+  await tasks.changeActiveFrom(id, '2026-10-20');
+  const view = await tasks.getTask(id);
+  assert.equal(view.task.activeFrom, '2026-10-20');
+  assert.deepEqual(targets(view), [['2026-10-20', 500]]);
+});
+
+test('moving the start date later keeps the goal that applies on the new start', async () => {
+  const { clock, tasks } = await openServices();
+  const id = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-10-01', goal: goal(300) }));
+  clock.local = { year: 2026, month: 11, day: 3, hour: 10 };
+  await tasks.changeGoal(id, goal(500), 'TODAY');
+  clock.local = { year: 2026, month: 11, day: 5, hour: 10 };
+  await tasks.changeActiveFrom(id, '2026-11-04');
+  assert.deepEqual(targets(await tasks.getTask(id)), [['2026-11-04', 500]]);
+  await tasks.changeActiveFrom(id, '2026-10-01');
+  assert.deepEqual(targets(await tasks.getTask(id)), [['2026-10-01', 500]]);
+});
+
+test('the start date cannot pass the first record or today', async () => {
+  const { db, tasks } = await openServices();
+  const id = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-01', goal: goal(500) }));
+  await insertRecordRow(db, id, '2026-11-02');
+  await assert.rejects(tasks.changeActiveFrom(id, '2026-11-03'), violation('RECORDS_BEFORE_ACTIVE'));
+  await assert.rejects(tasks.changeActiveFrom(id, '2026-11-06'), violation('FUTURE_DATE'));
+  await tasks.changeActiveFrom(id, '2026-11-02');
+  const view = await tasks.getTask(id);
+  assert.equal(view.task.activeFrom, '2026-11-02');
+  assert.deepEqual(targets(view), [['2026-11-02', 500]]);
+});
+
+test('archiving needs a date after the last record and can be undone', async () => {
+  const { db, tasks } = await openServices();
+  const id = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-01' }));
+  await insertRecordRow(db, id, '2026-11-04');
+  await assert.rejects(tasks.archiveTask(id, '2026-11-04'), violation('RECORDS_AFTER_ARCHIVE'));
+  await tasks.archiveTask(id, '2026-11-05');
+  assert.equal((await tasks.getTask(id)).task.archivedFrom, '2026-11-05');
+  await tasks.unarchiveTask(id);
+  assert.equal((await tasks.getTask(id)).task.archivedFrom, null);
+});
+
+test('only tasks without records can be deleted, together with their goal versions', async () => {
+  const { db, tasks } = await openServices();
+  const unused = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-01', goal: goal(500) }));
+  await tasks.changeGoal(unused, goal(800), 'TOMORROW');
+  const used = await tasks.createTask(newTask(countDef({ name: '大悲咒' })));
+  await insertRecordRow(db, used, '2026-11-05');
+  await tasks.deleteTask(unused);
+  await assert.rejects(tasks.getTask(unused), violation('TASK_NOT_FOUND'));
+  assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM task_goal_version WHERE task_id = ?', [unused]), [{ n: 0 }]);
+  await assert.rejects(tasks.deleteTask(used), violation('HAS_RECORDS'));
+  assert.equal((await tasks.getTask(used)).recordCount, 1);
+});
+
+test('changing the day start moves no existing records', async () => {
+  const { db, clock, settings, tasks } = await openServices();
+  clock.local = { year: 2026, month: 11, day: 6, hour: 4 };
+  const id = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-01' }));
+  assert.equal(await settings.today(), '2026-11-06');
+  await insertRecordRow(db, id, '2026-11-06');
+  await settings.setDayStartHour(5);
+  assert.equal(await settings.today(), '2026-11-05');
+  assert.deepEqual(await db.query('SELECT local_date FROM daily_record WHERE task_id = ?', [id]), [{ local_date: '2026-11-06' }]);
+});
