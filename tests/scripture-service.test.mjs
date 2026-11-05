@@ -7,10 +7,11 @@ const violation = code => error => error.code === code;
 const spec = (count, unit = '品', title = '法华经') => ({ title, segmentUnit: unit, chapterTitles: defaultChapterTitles(count, unit) });
 const titles = view => view.scripture.chapters.map(chapter => chapter.title);
 const tableCount = async (db, table) => (await db.query(`SELECT COUNT(*) AS n FROM ${table}`))[0].n;
-// 自由选品服务在计划 B3 实现；在那之前用 SQL 造一条引用。
-const referenceByFreeDay = (db, scriptureId) => db.run(
-  "INSERT INTO free_chapter_day(id, scripture_id, local_date, created_at_ms, updated_at_ms) VALUES ('F1', ?, '2026-11-05', 1, 1)",
-  [scriptureId]);
+// 经自由选品服务记一品，作为对经典的引用。
+async function referenceByFreeDay(freeDays, scriptures, scriptureId) {
+  const chapterId = (await scriptures.getScripture(scriptureId)).scripture.chapters[0].id;
+  await freeDays.replaceFreeChapterDay({ scriptureId, date: '2026-11-05', expected: null }, [{ chapterId, repeatCount: 1 }]);
+}
 
 test('a scripture is created with chapters 1..N named after its unit', async () => {
   const { scriptures } = await openServices();
@@ -30,7 +31,7 @@ test('pasted chapter titles are kept', async () => {
 });
 
 test('an invalid scripture writes nothing', async () => {
-  const { db, scriptures } = await openServices();
+  const { db, freeDays, scriptures } = await openServices();
   await assert.rejects(scriptures.createScripture({ ...spec(2), chapterTitles: ['第1品', ''] }), violation('EMPTY_CHAPTER_TITLE'));
   assert.equal(await tableCount(db, 'scripture'), 0);
   assert.equal(await tableCount(db, 'scripture_chapter'), 0);
@@ -50,9 +51,9 @@ test('an unreferenced scripture can change its structure and keeps chapter ids',
 });
 
 test('a scripture used by a free-chapter day can only be renamed', async () => {
-  const { db, scriptures } = await openServices();
+  const { db, freeDays, scriptures } = await openServices();
   const id = await scriptures.createScripture(spec(8));
-  await referenceByFreeDay(db, id);
+  await referenceByFreeDay(freeDays, scriptures, id);
   const before = await scriptures.getScripture(id);
   assert.equal(before.locked, true);
   await assert.rejects(scriptures.updateScripture(id, spec(7)), violation('SCRIPTURE_LOCKED'));
@@ -66,12 +67,12 @@ test('a scripture used by a free-chapter day can only be renamed', async () => {
 });
 
 test('scriptures are listed in creation order with their lock state', async () => {
-  const { clock, db, scriptures } = await openServices();
+  const { clock, db, freeDays, scriptures } = await openServices();
   clock.epochMs = () => 2000;
   const first = await scriptures.createScripture(spec(2, '品', '甲经'));
   clock.epochMs = () => 1000; // 时钟回拨：审计时间不决定顺序
   const second = await scriptures.createScripture(spec(2, '品', '乙经'));
-  await referenceByFreeDay(db, second);
+  await referenceByFreeDay(freeDays, scriptures, second);
   const listed = await scriptures.listScriptures();
   assert.deepEqual(listed.map(view => [view.scripture.id, view.locked]), [[first, false], [second, true]]);
   await assert.rejects(scriptures.getScripture('missing'), violation('SCRIPTURE_NOT_FOUND'));

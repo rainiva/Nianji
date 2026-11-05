@@ -61,21 +61,3 @@ export async function openServices(local) {
     freeDays: new FreeChapterService(db, ids, clock, settings),
   };
 }
-
-// 日记录服务在计划 B3 实现；在那之前测试用 SQL 直接写入日记录，B3 起改走服务。
-let recordCount = 0;
-export async function insertRecordRow(db, taskId, date, { quantity = 1, subtasks = null } = {}) {
-  const id = `record-${++recordCount}`;
-  if (subtasks === null) {
-    await db.run(
-      "INSERT INTO daily_record(id, task_id, local_date, mode, actual_quantity, created_at_ms, updated_at_ms) VALUES (?, ?, ?, 'DIRECT', ?, 1, 1)",
-      [id, taskId, date, quantity]);
-    return;
-  }
-  await db.run(
-    "INSERT INTO daily_record(id, task_id, local_date, mode, created_at_ms, updated_at_ms) VALUES (?, ?, ?, 'SUBTASK', 1, 1)",
-    [id, taskId, date]);
-  for (const subtask of subtasks) {
-    await db.run('INSERT INTO daily_subtask_detail VALUES (?, ?, ?, ?)', [id, subtask.key, subtask.name, subtask.quantity]);
-  }
-}
