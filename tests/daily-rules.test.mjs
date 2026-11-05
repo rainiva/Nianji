@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { checkRecordDate, normalizeEntry, dayActual, normalizeFreeDay } from '../entry/src/main/ets/domain/DailyRecord.ts';
+import {
+  checkRecordDate, normalizeEntry, dayActual, normalizeFreeDay, checkNotFutureDate, sameEntry, sameFreeItems
+} from '../entry/src/main/ets/domain/DailyRecord.ts';
 import { validateGoalVersion, goalOn, dayStatus, goalChangeEffects, rebaseGoalVersions } from '../entry/src/main/ets/domain/Goals.ts';
 import { countTotal, practiceDayStats, todaySummary } from '../entry/src/main/ets/domain/Stats.ts';
 import {
@@ -179,4 +181,24 @@ test('start dates must be real and not in the future', () => {
   checkStartDate('2026-11-05', '2026-11-05');
   assert.throws(() => checkStartDate('2026-02-30', '2026-11-05'), violation('INVALID_DATE'));
   assert.throws(() => checkStartDate('2026-11-06', '2026-11-05'), violation('FUTURE_DATE'));
+});
+
+test('dates must be real and not in the future', () => {
+  checkNotFutureDate('2026-11-05', '2026-11-05');
+  assert.throws(() => checkNotFutureDate('2026-02-30', '2026-11-05'), violation('INVALID_DATE'));
+  assert.throws(() => checkNotFutureDate('2026-11-06', '2026-11-05'), violation('FUTURE_DATE'));
+});
+
+test('saved contents compare by value, with subtasks matched by key', () => {
+  const split = pairs => ({ mode: 'SUBTASK', values: pairs.map(([key, quantity]) => ({ key, quantity })) });
+  assert.equal(sameEntry({ mode: 'DIRECT', quantity: 500 }, { mode: 'DIRECT', quantity: 500 }), true);
+  assert.equal(sameEntry({ mode: 'DIRECT', quantity: 500 }, { mode: 'DIRECT', quantity: 320 }), false);
+  assert.equal(sameEntry({ mode: 'DIRECT', quantity: 3 }, { mode: 'SEQUENTIAL', quantity: 3 }), false);
+  assert.equal(sameEntry({ mode: 'DIRECT', quantity: 500 }, split([['k0', 500]])), false);
+  assert.equal(sameEntry(split([['k0', 200], ['k1', 300]]), split([['k1', 300], ['k0', 200]])), true);
+  assert.equal(sameEntry(split([['k0', 200], ['k1', 300]]), split([['k0', 200], ['k1', 0]])), false);
+  assert.equal(sameEntry(split([['k0', 200], ['k1', 0]]), split([['k0', 200]])), false);
+  assert.equal(sameFreeItems([{ chapterOrdinal: 1, repeatCount: 2 }], [{ chapterOrdinal: 1, repeatCount: 2 }]), true);
+  assert.equal(sameFreeItems([{ chapterOrdinal: 1, repeatCount: 2 }], [{ chapterOrdinal: 1, repeatCount: 3 }]), false);
+  assert.equal(sameFreeItems([{ chapterOrdinal: 1, repeatCount: 2 }], []), false);
 });

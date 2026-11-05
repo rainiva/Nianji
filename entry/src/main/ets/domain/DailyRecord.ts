@@ -27,10 +27,15 @@ export class RuleViolation extends Error {
   }
 }
 
+/** 须是真实日期且不晚于今天（修习日）；记录、开始日期与自由选品共用。 */
+export function checkNotFutureDate(date: LocalDate, today: LocalDate): void {
+  if (!isValidLocalDate(date)) throw new RuleViolation('INVALID_DATE', `Invalid date: ${date}`);
+  if (date > today) throw new RuleViolation('FUTURE_DATE', 'Date cannot be in the future');
+}
+
 /** 记录日期须是真实日期，且在 [activeFrom, archivedFrom) 内、不晚于今天（修习日）。 */
 export function checkRecordDate(task: TaskWindow, date: LocalDate, today: LocalDate): void {
-  if (!isValidLocalDate(date)) throw new RuleViolation('INVALID_DATE', `Invalid date: ${date}`);
-  if (date > today) throw new RuleViolation('FUTURE_DATE', 'Records cannot be in the future');
+  checkNotFutureDate(date, today);
   if (date < task.activeFrom) throw new RuleViolation('BEFORE_ACTIVE', 'Date is before the task started; use the baseline');
   if (task.archivedFrom !== null && date >= task.archivedFrom) {
     throw new RuleViolation('AFTER_ARCHIVED', 'Date is on or after the archive date');
@@ -97,4 +102,24 @@ export function normalizeFreeDay(chapterCount: number, items: FreeItem[]): FreeI
   }
   if (items.length === 0) return null;
   return items.slice().sort((a, b) => a.chapterOrdinal - b.chapterOrdinal);
+}
+
+/** 两份记录内容是否相同；分项按键比较，与顺序无关。用于把重复提交视为成功。 */
+export function sameEntry(a: DailyEntry, b: DailyEntry): boolean {
+  if (a.mode === 'SUBTASK' || b.mode === 'SUBTASK') {
+    if (a.mode !== 'SUBTASK' || b.mode !== 'SUBTASK' || a.values.length !== b.values.length) return false;
+    const quantities = new Map<string, number>();
+    for (const value of a.values) quantities.set(value.key, value.quantity);
+    return b.values.every((value): boolean => quantities.get(value.key) === value.quantity);
+  }
+  return a.mode === b.mode && a.quantity === b.quantity;
+}
+
+/** 两份按段序排好的自由选品明细是否相同。 */
+export function sameFreeItems(a: FreeItem[], b: FreeItem[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let index = 0; index < a.length; index++) {
+    if (a[index].chapterOrdinal !== b[index].chapterOrdinal || a[index].repeatCount !== b[index].repeatCount) return false;
+  }
+  return true;
 }

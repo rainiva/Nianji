@@ -3,7 +3,7 @@
  * lastRecordDate / firstRecordDate 为该任务已有日记录的最晚 / 最早日期，没有记录时为 null。
  */
 import { isValidLocalDate, type LocalDate } from './LocalDate';
-import { RuleViolation, type TaskKind, type TaskWindow } from './DailyRecord';
+import { checkNotFutureDate, RuleViolation, type TaskKind, type TaskWindow } from './DailyRecord';
 
 /** 任务创建后的资料，字段与 task 表一一对应。 */
 export interface TaskDefinition {
@@ -73,8 +73,7 @@ export function validateTaskDefinition(definition: TaskDefinition, chapterCount:
 
 /** 开始日期须是真实日期且不晚于今天（修习日）。 */
 export function checkStartDate(date: LocalDate, today: LocalDate): void {
-  if (!isValidLocalDate(date)) throw new RuleViolation('INVALID_DATE', `Invalid date: ${date}`);
-  if (date > today) throw new RuleViolation('FUTURE_DATE', 'Start date cannot be in the future');
+  checkNotFutureDate(date, today);
 }
 
 /**
