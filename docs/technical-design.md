@@ -206,10 +206,10 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 
 ## 平台待核验
 
-以下是平台能力验证项，不是已验证结论：
+以下是平台能力验证项；除注明已验证通过的，均不是已验证结论：
 
-1. 目标设备 HarmonyOS/API 版本、DevEco SDK 中 `@kit.ArkData` `RdbStore` 的事务方法；用适配层封装，不照搬未确认的接口。
-2. `PRAGMA foreign_keys=ON`、复合外键、`CHECK`、`date()` 函数和事务组合在 ArkData 上的实际行为。
+1. ArkData 事务与连接：`createTransaction`（IMMEDIATE）的提交与回滚、提交前外键检查（ADR-022）、UPDATE/DELETE 返回受影响行数，已于 2026-11-05 在 MIA-AL00（HarmonyOS 7.0.0.109）上由 `entry/src/ohosTest/ets/test/Database.test.ets` 验证通过。
+2. 约束行为：直接写入路径的外键（`PRAGMA foreign_keys=ON` 只作用于写连接）、复合外键、`RESTRICT`、`CHECK (date(x, '+0 days') IS x)`（设备 SQLite 3.44.4 上不带修饰符的 `date(x)` 放过不存在的日期）、`UNIQUE(task_id, local_date)` 在 ArkData 上与 SQLite 参考一致，同上验证。提交或回滚本身失败的路径难以在设备上人为制造，暂无自动化覆盖。
 3. 系统文件选择器导出时的 URI 权限、写入与持久访问。
 4. 杀进程、闪退、导入中断下的恢复行为。
 5. 鸿蒙应用数据备份恢复与换机迁移框架能否、如何接入（见[待决定事项](product.md#待决定事项)）。
@@ -259,7 +259,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 任务生命周期规则 | `domain/TaskRules.ts` `checkArchiveDate`、`checkActiveFromChange`、`checkTaskDeletable` | 已实现 |
 | 累计、天数口径与今日概览 | `domain/Stats.ts` `countTotal`、`practiceDayStats`、`todaySummary` | 已实现 |
 | 记数圈换算 | `domain/CountCircles.ts` `circleUnit`、`dailyCircles`、`subtaskCircles`、`sequentialCircles`、`longGoalCircles` | 已实现 |
-| 数据库结构 | `domain/Schema.ts` `SCHEMA_STATEMENTS`、`SCHEMA_VERSION` | 已实现（ArkData 未核验） |
+| 数据库结构 | `domain/Schema.ts` `SCHEMA_STATEMENTS`、`SCHEMA_VERSION` | 已实现（ArkData 已核验） |
 | 握持侧适配 | `GripSideAdapter` | 未实现 |
 | 各应用服务、仓储、页面、备份 | — | 未实现 |
 
