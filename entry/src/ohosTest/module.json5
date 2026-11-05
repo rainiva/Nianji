@@ -1,0 +1,18 @@
+{
+  "module": {
+    "name": "entry_test",
+    "type": "feature",
+    "mainElement": "TestAbility",
+    "pages": "$profile:test_pages",
+    "deviceTypes": ["phone"],
+    "deliveryWithInstall": true,
+    "installationFree": false,
+    "abilities": [{
+      "name": "TestAbility",
+      "srcEntry": "./ets/testability/TestAbility.ets",
+      "startWindowIcon": "$media:app_icon_foreground",
+      "startWindowBackground": "$color:test_background",
+      "exported": false
+    }]
+  }
+}

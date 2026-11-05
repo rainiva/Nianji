@@ -14,6 +14,9 @@ try {
     Write-Host '==> PackageHap (unsigned)'
     & (Join-Path $PSScriptRoot 'hvigor.ps1') -Task 'default@PackageHap' -NoIncremental
     if ($LASTEXITCODE -ne 0) { throw 'PackageHap failed' }
+    Write-Host '==> PackageHap ohosTest (unsigned)'
+    & (Join-Path $PSScriptRoot 'hvigor.ps1') -Task 'ohosTest@PackageHap' -Target ohosTest -NoIncremental
+    if ($LASTEXITCODE -ne 0) { throw 'ohosTest PackageHap failed' }
   }
 
   Write-Host '==> node --test'

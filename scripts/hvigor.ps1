@@ -1,6 +1,7 @@
 param(
   [string]$Task = 'default@PackageHap',
   [ValidateSet('debug', 'release')][string]$BuildMode = 'debug',
+  [ValidateSet('default', 'ohosTest')][string]$Target = 'default',
   [switch]$NoIncremental
 )
 $ErrorActionPreference = 'Stop'
@@ -24,7 +25,7 @@ try {
   }
   $extra = @()
   if ($NoIncremental) { $extra += '--no-incremental' }
-  & $node $runner $Task --mode module -p product=default -p 'module=entry@default' -p "buildMode=$BuildMode" --no-daemon @extra
+  & $node $runner $Task --mode module -p product=default -p "module=entry@$Target" -p "buildMode=$BuildMode" --no-daemon @extra
   $code = $LASTEXITCODE
 } finally {
   Pop-Location

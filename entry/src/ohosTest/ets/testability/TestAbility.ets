@@ -1,0 +1,20 @@
+import { UIAbility } from '@kit.AbilityKit';
+import { window } from '@kit.ArkUI';
+import { abilityDelegatorRegistry } from '@kit.TestKit';
+import { Hypium } from '@ohos/hypium';
+import databaseTests from '../test/Database.test';
+
+export default class TestAbility extends UIAbility {
+  onWindowStageCreate(stage: window.WindowStage): void {
+    const delegator = abilityDelegatorRegistry.getAbilityDelegator();
+    stage.loadContent('pages/TestHost', (error): void => {
+      if (error.code) {
+        delegator.finishTest('TEST_PAGE_LOAD_FAILED', -1, (): void => {});
+        return;
+      }
+      Hypium.hypiumTest(delegator, abilityDelegatorRegistry.getArguments(), (): void => {
+        databaseTests(this.context);
+      });
+    });
+  }
+}
