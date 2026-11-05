@@ -1,9 +1,81 @@
 /**
- * 任务生命周期：开始日期调整、归档与删除的前置条件。
+ * 任务定义的校验，以及开始日期、归档与删除的前置条件。
  * lastRecordDate / firstRecordDate 为该任务已有日记录的最晚 / 最早日期，没有记录时为 null。
  */
 import { isValidLocalDate, type LocalDate } from './LocalDate';
-import { RuleViolation, type TaskWindow } from './DailyRecord';
+import { RuleViolation, type TaskKind, type TaskWindow } from './DailyRecord';
+
+/** 任务创建后的资料，字段与 task 表一一对应。 */
+export interface TaskDefinition {
+  kind: TaskKind;
+  name: string;
+  unit: string | null;           // 数量任务必填；顺序任务为 null，单位取自经典
+  scriptureId: string | null;    // 顺序任务必填；固定品与 fixedChapterId 同时填写
+  fixedChapterId: string | null;
+  baselineQuantity: number;      // 数量任务：开始日期之前的累计量
+  baselineBooks: number;         // 顺序任务：已完成部数
+  baselineProgress: number;      // 顺序任务：当前一轮已读段数，0 ≤ P < 段数
+  longGoal: number | null;       // 数量任务按自身单位，顺序任务按完整部数
+}
+
+function isCount(value: number): boolean {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
+function trimmed(definition: TaskDefinition, name: string, unit: string | null): TaskDefinition {
+  const copy: TaskDefinition = {
+    kind: definition.kind,
+    name: name,
+    unit: unit,
+    scriptureId: definition.scriptureId,
+    fixedChapterId: definition.fixedChapterId,
+    baselineQuantity: definition.baselineQuantity,
+    baselineBooks: definition.baselineBooks,
+    baselineProgress: definition.baselineProgress,
+    longGoal: definition.longGoal,
+  };
+  return copy;
+}
+
+/** 校验任务资料并返回去掉首尾空白后的副本。chapterCount 为所选经典的段数，没有经典时为 null。 */
+export function validateTaskDefinition(definition: TaskDefinition, chapterCount: number | null): TaskDefinition {
+  const name = definition.name.trim();
+  if (name === '') throw new RuleViolation('EMPTY_NAME', 'Task name is required');
+  const longGoal = definition.longGoal;
+  if (longGoal !== null && (!Number.isSafeInteger(longGoal) || longGoal < 1)) {
+    throw new RuleViolation('INVALID_LONG_GOAL', 'Long-term goal must be a positive integer or empty');
+  }
+  if (!isCount(definition.baselineQuantity) || !isCount(definition.baselineBooks) || !isCount(definition.baselineProgress)) {
+    throw new RuleViolation('INVALID_BASELINE', 'Baseline values must be non-negative integers');
+  }
+  if (definition.kind === 'SEQUENTIAL') {
+    if (definition.scriptureId === null || chapterCount === null) {
+      throw new RuleViolation('MISSING_SCRIPTURE', 'Sequential tasks need a scripture');
+    }
+    if (definition.unit !== null || definition.fixedChapterId !== null || definition.baselineQuantity !== 0) {
+      throw new RuleViolation('FIELD_NOT_ALLOWED', 'Sequential tasks take the unit from the scripture and have no fixed chapter or quantity baseline');
+    }
+    if (definition.baselineProgress >= chapterCount) {
+      throw new RuleViolation('BASELINE_PROGRESS_OUT_OF_RANGE', 'Progress in the current round must be less than the chapter count');
+    }
+    return trimmed(definition, name, null);
+  }
+  const unit = (definition.unit ?? '').trim();
+  if (unit === '') throw new RuleViolation('EMPTY_UNIT', 'Count tasks need a unit');
+  if ((definition.scriptureId === null) !== (definition.fixedChapterId === null)) {
+    throw new RuleViolation('INCOMPLETE_FIXED_CHAPTER', 'A fixed chapter needs both the scripture and the chapter');
+  }
+  if (definition.baselineBooks !== 0 || definition.baselineProgress !== 0) {
+    throw new RuleViolation('FIELD_NOT_ALLOWED', 'Count tasks have no sequential baseline');
+  }
+  return trimmed(definition, name, unit);
+}
+
+/** 开始日期须是真实日期且不晚于今天（修习日）。 */
+export function checkStartDate(date: LocalDate, today: LocalDate): void {
+  if (!isValidLocalDate(date)) throw new RuleViolation('INVALID_DATE', `Invalid date: ${date}`);
+  if (date > today) throw new RuleViolation('FUTURE_DATE', 'Start date cannot be in the future');
+}
 
 /**
  * 归档日当天起任务不再出现。归档日不得早于开始日，且必须晚于最后一条记录，
@@ -19,7 +91,8 @@ export function checkArchiveDate(task: TaskWindow, archivedFrom: LocalDate, last
 
 /**
  * 开始日期可以提前（用于补记建任务之前的日子），也可以推后到第一条记录当天为止，不得晚于今天。
- * 调整时服务层须同时把首个目标版本的生效日改为新的开始日期，并提示基线含义随之改变：
+ * 调整时服务层在同一事务内按 rebaseGoalVersions 调整目标版本（提前移首版，推后保留新开始日当天生效的版本），
+ * 并提示基线含义随之改变：
  * 基线表示“开始日期之前”的累计。
  */
 export function checkActiveFromChange(
@@ -28,8 +101,7 @@ export function checkActiveFromChange(
   firstRecordDate: LocalDate | null,
   today: LocalDate
 ): void {
-  if (!isValidLocalDate(newActiveFrom)) throw new RuleViolation('INVALID_DATE', `Invalid date: ${newActiveFrom}`);
-  if (newActiveFrom > today) throw new RuleViolation('FUTURE_DATE', 'Start date cannot be in the future');
+  checkStartDate(newActiveFrom, today);
   if (firstRecordDate !== null && newActiveFrom > firstRecordDate) {
     throw new RuleViolation('RECORDS_BEFORE_ACTIVE', 'Records exist before the new start date');
   }

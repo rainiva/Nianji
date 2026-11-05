@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkRecordDate, normalizeEntry, dayActual, normalizeFreeDay } from '../entry/src/main/ets/domain/DailyRecord.ts';
-import { validateGoalVersion, goalOn, dayStatus } from '../entry/src/main/ets/domain/Goals.ts';
+import { validateGoalVersion, goalOn, dayStatus, goalChangeEffects, rebaseGoalVersions } from '../entry/src/main/ets/domain/Goals.ts';
 import { countTotal, practiceDayStats, todaySummary } from '../entry/src/main/ets/domain/Stats.ts';
-import { checkArchiveDate, checkActiveFromChange, checkTaskDeletable } from '../entry/src/main/ets/domain/TaskRules.ts';
+import {
+  checkArchiveDate, checkActiveFromChange, checkTaskDeletable, checkStartDate, validateTaskDefinition
+} from '../entry/src/main/ets/domain/TaskRules.ts';
 
 const vectors = JSON.parse(readFileSync(new URL('./fixtures/engine-vectors.json', import.meta.url), 'utf8'));
 const count = { kind: 'COUNT', activeFrom: '2026-11-01', archivedFrom: null };
@@ -129,4 +131,52 @@ test('today summary counts recorded and reached tasks separately', () => {
     { recorded: 3, total: 4, reached: 1, targeted: 3 }
   );
   assert.deepEqual(todaySummary([]), { recorded: 0, total: 0, reached: 0, targeted: 0 });
+});
+
+const version = (effectiveFrom, dailyTarget) => ({ effectiveFrom, dailyTarget, subtasks: [] });
+
+test('a goal change overwrites its own day and drops later versions', () => {
+  const versions = [version('2026-11-01', 500), version('2026-11-06', 800)];
+  assert.deepEqual(goalChangeEffects(versions, '2026-11-05'), { overwrite: false, dropped: ['2026-11-06'] });
+  assert.deepEqual(goalChangeEffects(versions, '2026-11-06'), { overwrite: true, dropped: [] });
+  assert.deepEqual(goalChangeEffects(versions, '2026-11-01'), { overwrite: true, dropped: ['2026-11-06'] });
+  assert.throws(() => validateGoalVersion(version('2026-11-01', 0), 'COUNT'), violation('INVALID_GOAL'));
+});
+
+test('moving the start date keeps the goal that applies on the new start', () => {
+  const versions = [version('2026-10-01', 300), version('2026-11-03', 500), version('2026-11-06', 800)];
+  assert.deepEqual(rebaseGoalVersions(versions, '2026-09-20'), { dropped: [], moved: { from: '2026-10-01', to: '2026-09-20' } });
+  assert.deepEqual(rebaseGoalVersions(versions, '2026-11-05'), { dropped: ['2026-10-01'], moved: { from: '2026-11-03', to: '2026-11-05' } });
+  assert.deepEqual(rebaseGoalVersions(versions, '2026-11-03'), { dropped: ['2026-10-01'], moved: null });
+  assert.deepEqual(rebaseGoalVersions(versions, '2026-10-01'), { dropped: [], moved: null });
+});
+
+test('task definitions are validated by kind and trimmed', () => {
+  const countDef = {
+    kind: 'COUNT', name: ' 念佛 ', unit: ' 声 ', scriptureId: null, fixedChapterId: null,
+    baselineQuantity: 0, baselineBooks: 0, baselineProgress: 0, longGoal: null,
+  };
+  const seqDef = { ...countDef, kind: 'SEQUENTIAL', name: '法华经', unit: null, scriptureId: 'S', baselineBooks: 5, baselineProgress: 3 };
+  assert.deepEqual(validateTaskDefinition(countDef, null), { ...countDef, name: '念佛', unit: '声' });
+  assert.deepEqual(validateTaskDefinition(seqDef, 8), seqDef);
+  validateTaskDefinition({ ...countDef, scriptureId: 'S', fixedChapterId: 'C3' }, 8);
+  const rejects = (definition, chapterCount, code) =>
+    assert.throws(() => validateTaskDefinition(definition, chapterCount), violation(code), code);
+  rejects({ ...countDef, name: '  ' }, null, 'EMPTY_NAME');
+  rejects({ ...countDef, unit: ' ' }, null, 'EMPTY_UNIT');
+  rejects({ ...countDef, unit: null }, null, 'EMPTY_UNIT');
+  rejects({ ...countDef, longGoal: 0 }, null, 'INVALID_LONG_GOAL');
+  rejects({ ...countDef, baselineQuantity: -1 }, null, 'INVALID_BASELINE');
+  rejects({ ...countDef, baselineQuantity: 1.5 }, null, 'INVALID_BASELINE');
+  rejects({ ...countDef, scriptureId: 'S' }, null, 'INCOMPLETE_FIXED_CHAPTER');
+  rejects({ ...countDef, baselineBooks: 1 }, null, 'FIELD_NOT_ALLOWED');
+  rejects({ ...seqDef, scriptureId: null }, null, 'MISSING_SCRIPTURE');
+  rejects({ ...seqDef, unit: '品' }, 8, 'FIELD_NOT_ALLOWED');
+  rejects({ ...seqDef, baselineProgress: 8 }, 8, 'BASELINE_PROGRESS_OUT_OF_RANGE');
+});
+
+test('start dates must be real and not in the future', () => {
+  checkStartDate('2026-11-05', '2026-11-05');
+  assert.throws(() => checkStartDate('2026-02-30', '2026-11-05'), violation('INVALID_DATE'));
+  assert.throws(() => checkStartDate('2026-11-06', '2026-11-05'), violation('FUTURE_DATE'));
 });
