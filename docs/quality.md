@@ -29,7 +29,7 @@
 
 ## 测试复用生产代码
 
-测试直接运行生产代码，替身只用在平台边界。`domain/` 与 `application/` 的测试在 Node 上直接加载工程里的 `.ts` 源文件；`tests/fixtures/engine-vectors.json` 是唯一一份黄金样例。数据库相关测试通过 `tests/support/node-sql.mjs` 用真实 SQLite 实现数据库端口，这是电脑端唯一的平台替身，其事务按 ADR-022 在提交时检查外键以与设备一致。ArkData 实现由设备测试 `entry/src/ohosTest/ets/test/Database.test.ets` 核验与平台相关的部分：建表与外键生效、重复初始化、日期检查、复合外键、唯一约束、UPDATE/DELETE 计数、事务提交前外键检查与回滚、删除父记录受限；版本号分支等纯逻辑只在电脑端覆盖。设备上的 SQLite 版本可能旧于电脑端，行为差异只有设备测试能发现；已知差异在电脑端另加静态检查守护（如日期约束必须带 `'+0 days'`）。设备测试结果只按汇总行判定，要求用例数、通过数都等于预期。服务的设备冒烟测试 `entry/src/ohosTest/ets/test/Services.test.ets` 在 ArkData 上跑设置、经典与任务的主要写路径，被导入的 `domain/`、`application/` 文件随测试包编译（`.ts` 只经互操作检查，不是完整 ArkTS 语法检查）；B3 之前，服务测试用 `tests/support/fixture.mjs` 的 `insertRecordRow` 直接写日记录造数。
+测试直接运行生产代码，替身只用在平台边界。`domain/` 与 `application/` 的测试在 Node 上直接加载工程里的 `.ts` 源文件；`tests/fixtures/engine-vectors.json` 是唯一一份黄金样例。数据库相关测试通过 `tests/support/node-sql.mjs` 用真实 SQLite 实现数据库端口，这是电脑端唯一的平台替身，其事务按 ADR-022 在提交时检查外键以与设备一致。ArkData 实现由设备测试 `entry/src/ohosTest/ets/test/Database.test.ets` 核验与平台相关的部分：建表与外键生效、重复初始化、日期检查、复合外键、唯一约束、UPDATE/DELETE 计数、事务提交前外键检查与回滚、删除父记录受限；版本号分支等纯逻辑只在电脑端覆盖。设备上的 SQLite 版本可能旧于电脑端，行为差异只有设备测试能发现；已知差异在电脑端另加静态检查守护（如日期约束必须带 `'+0 days'`）。设备测试结果只按汇总行判定，要求用例数、通过数都等于预期。服务的设备冒烟测试 `entry/src/ohosTest/ets/test/Services.test.ets` 在 ArkData 上跑设置、经典、任务、数量日记录与自由选品的主要写路径，被导入的 `domain/`、`application/` 文件随测试包编译（`.ts` 只经互操作检查，不是完整 ArkTS 语法检查）。服务测试一律经服务写入记录，不直接写表造数；写入中途失败的回滚用 `tests/support/fixture.mjs` 的 `failingAt` 注入故障验证。
 
 ## 验收用例
 
@@ -38,17 +38,17 @@
 | ID | 操作 | 必须满足 | 层级 | 守护 |
 |---|---|---|---|---|
 | AC-01 | 目标500，今天记700 | 已达标，累计增加700 | L1 | `daily-rules` COUNT-001 |
-| AC-02 | 今天已记320，改为500 | 当天为500，不是820 | L2 | 待实现 |
+| AC-02 | 今天已记320，改为500 | 当天为500，不是820 | L1/L2 | `daily-record-service`、设备 `Services.test.ets` |
 | AC-03 | 子任务200＋120、200＋300 | 当天分别为320、500 | L1 | `daily-rules` COUNT-003/004 |
-| AC-04 | 子任务模式切为直接总量450 | 当天只计450，旧分项消失，切换前有提示 | L2 | 待实现 |
-| AC-05 | 子项全部填0 | 当天不产生记录 | L1 | `daily-rules` COUNT-005 |
+| AC-04 | 子任务模式切为直接总量450 | 当天只计450，旧分项消失，切换前有提示 | L1/L2 | 替换：`daily-record-service`、设备 `Services.test.ets`；切换前提示：待实现（界面） |
+| AC-05 | 子项全部填0 | 当天不产生记录 | L1 | `daily-rules` COUNT-005、`daily-record-service` |
 | AC-06 | 子项键不在当日配置中 | 拒绝写入 | L1 | `daily-rules` |
 | AC-07 | 8品经依次记2、3、3品 | 完整1部，进度0/8，下次第1品 | L1 | `sequential` SEQ-001 |
 | AC-08 | 进度7/8，再记3品 | 部数加1，进度2/8 | L1 | `sequential` SEQ-002 |
 | AC-09 | 基线5部＋3/8，记5品；或记10品 | 6部＋0/8；或6部＋5/8 | L1 | `sequential` SEQ-003/007 |
 | AC-10 | 8品经一天记20品；单品经一天记3品 | 2部＋4/8；3部 | L1 | `sequential` SEQ-004/005 |
 | AC-11 | 固定第3品累计30次 | 固定品30次，顺序部数不变 | L1/L2 | 计数：`daily-rules`；隔离：结构保证 |
-| AC-12 | 自由选1、3、5品各1、2、1次 | 自由4品次，顺序不变 | L1 | `daily-rules` FREE-001 |
+| AC-12 | 自由选1、3、5品各1、2、1次 | 自由4品次，顺序不变 | L1 | 计数：`daily-rules` FREE-001；服务：`free-chapter-service`、设备 `Services.test.ets` |
 | AC-13 | 自由选完全部8品各1次 | 仍不算通读1部 | L1/L2 | 计数：`daily-rules` FREE-002；隔离：结构保证 |
 | AC-14 | 同一经两个顺序任务各剩4/8 | 不合并成1部 | L2 | 待实现 |
 | AC-15 | 修改旧顺序记录，使之后日期起始品改变 | 先展示受影响日期与旧→新品目；须确认；取消后一切不变 | L1/L2 | 预览：`sequential`；取消不变：待实现 |
@@ -57,9 +57,9 @@
 | AC-18 | 预览后另一处已提交修改 | 本次确认返回 `STALE_PREVIEW`，不保存 | L2 | 待实现 |
 | AC-19 | 昨天目标500，改为明天起800 | 昨天达标判定不变 | L1 | `daily-rules` |
 | AC-20 | 归档任务；归档日早于最后记录 | 之后不出现、历史可查；后者被拒绝 | L1/L2 | 规则：`daily-rules`；服务：`task-service`；显示：待实现 |
-| AC-21 | 提前开始日期补记旧日；删除有记录的任务 | 补记成功；删除被拒绝，只能归档 | L1/L2 | 规则：`daily-rules`；服务：`task-service`（提前开始日期、拒绝删除有记录的任务）；设备：`Services.test.ets` 只覆盖提前开始日期与删除无记录任务；补记写入待 B3；界面：待实现 |
+| AC-21 | 提前开始日期补记旧日；删除有记录的任务 | 补记成功；删除被拒绝，只能归档 | L1/L2 | 规则：`daily-rules`；服务：`task-service`（提前开始日期、拒绝删除有记录的任务）、`daily-record-service`（提前开始日期后补记旧日）；设备：`Services.test.ets` 只覆盖提前开始日期与删除无记录任务；界面：待实现 |
 | AC-22 | 经典已被使用后改段数 | 被阻止，只能另建经典 | L1/L2 | `scripture-service`、`task-service`、设备 `Services.test.ets` |
-| AC-23 | 连续快速点击保存 | 不产生重复记录 | L1/L2 | 唯一约束：`schema`；界面：待实现 |
+| AC-23 | 连续快速点击保存 | 不产生重复记录 | L1/L2 | 唯一约束：`schema`；重复保存视为成功：`daily-record-service`、`free-chapter-service`、设备 `Services.test.ets`；界面：待实现 |
 | AC-24 | 记录未来日期、不存在的日期、早于开始日期 | 拒绝 | L1 | `daily-rules`、`schema` |
 | AC-25 | 记录模式与任务类型不匹配 | 拒绝 | L1 | `daily-rules` |
 | AC-26 | 日界设为3点，凌晨0:30记录 | 记到前一天 | L1 | `local-date` |

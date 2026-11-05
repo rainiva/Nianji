@@ -9,7 +9,7 @@ HarmonyOS 工程已建立（`entry/` 单模块），尚无业务页面。业务�
 | 位置 | 内容 |
 |---|---|
 | `entry/src/main/ets/domain/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径、记数圈换算、建表语句 |
-| `entry/src/main/ets/application/` | 端口 `SqlPort`、`IdGenerator`、`Clock` 与初始化 `prepareDatabase`；用例服务 `SettingsService`、`ScriptureService`、`TaskService` 及其仓储（只经数据库端口执行 SQL） |
+| `entry/src/main/ets/application/` | 端口 `SqlPort`、`IdGenerator`、`Clock` 与初始化 `prepareDatabase`；用例服务 `SettingsService`、`ScriptureService`、`TaskService`、`DailyRecordService`、`FreeChapterService` 及其仓储（只经数据库端口执行 SQL） |
 | `entry/src/main/ets/infrastructure/` | ArkData 实现 `RdbDatabase`、系统 UUID |
 | `tests/` | 在电脑上直接运行 `domain/` 与 `application/` 的测试；`tests/fixtures/engine-vectors.json` 是黄金样例 |
 
@@ -155,7 +155,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 
 - 界面在执行中禁用重复提交；`UNIQUE(task_id, local_date)` 与 `UNIQUE(scripture_id, local_date)` 是最后一道防线。
 - 写入是 SET：重复发送“今天500声”结果仍是500。
-- 修改旧记录比对 `row_revision`，冲突时提示“记录已被其他操作更新，请刷新核对”，不显示保存成功。
+- 修改或删除已有日记录、自由选品须带回读取时的行身份与版本（`RowVersion`：行 id 与 `row_revision`），两者都对上才写，否则返回 `STALE_RECORD`，提示“记录已被其他操作更新，请刷新核对”，不显示保存成功。只比版本不够：删除后同一天重建的新行版本也从 1 开始。内容与已存相同的重复保存、删除已不存在的记录直接视为成功（`sameEntry`、`sameFreeItems`），所以重复点击不会报冲突。
 - 不用 SQLite 的 `REPLACE` 冲突策略：它会隐式删除旧行再插入，有子项时违反外键（结构不用级联，见 ADR-022）。显式判断存在后 UPDATE 或 INSERT，或使用在目标 SDK 上验证过的 UPSERT。
 - 数据库端口只对 UPDATE/DELETE 返回受影响行数（`update`），乐观并发一律用它判断；其余写语句用 `run`。事务失败后回滚也失败时抛 `SqlRollbackError`，保留两个错误，调用方不得当作已回滚。
 
@@ -213,7 +213,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 以下是平台能力验证项；除注明已验证通过的，均不是已验证结论：
 
 1. ArkData 事务与连接：`createTransaction`（IMMEDIATE）的提交与回滚、提交前外键检查（ADR-022）、UPDATE/DELETE 返回受影响行数，已于 2026-11-05 在 MIA-AL00（HarmonyOS 7.0.0.109）上由 `entry/src/ohosTest/ets/test/Database.test.ets` 验证通过。
-2. 约束行为：直接写入路径的外键（`PRAGMA foreign_keys=ON` 只作用于写连接）、复合外键、`RESTRICT`、`CHECK (date(x, '+0 days') IS x)`（设备 SQLite 3.44.4 上不带修饰符的 `date(x)` 放过不存在的日期）、`UNIQUE(task_id, local_date)` 在 ArkData 上与 SQLite 参考一致，同上验证。提交或回滚本身失败的路径难以在设备上人为制造，暂无自动化覆盖。
+2. 约束行为：直接写入路径的外键（`PRAGMA foreign_keys=ON` 只作用于写连接）、复合外键、`RESTRICT`、`CHECK (date(x, '+0 days') IS x)`（设备 SQLite 3.44.4 上不带修饰符的 `date(x)` 放过不存在的日期）、`UNIQUE(task_id, local_date)` 在 ArkData 上与 SQLite 参考一致，同上验证。查询结果的列顺序不保证与 SQL 书写顺序一致（实测按列名字母序），代码与测试一律按列名取值。提交或回滚本身失败的路径难以在设备上人为制造，暂无自动化覆盖。
 3. 系统文件选择器导出时的 URI 权限、写入与持久访问。
 4. 杀进程、闪退、导入中断下的恢复行为。
 5. 鸿蒙应用数据备份恢复与换机迁移框架能否、如何接入（见[待决定事项](product.md#待决定事项)）。
@@ -260,7 +260,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 修习日与日界 | `domain/LocalDate.ts` `practiceDate`、`isValidLocalDate` | 已实现 |
 | 顺序投影与历史影响 | `domain/Sequential.ts` `projectSequential`、`compareHistory`、`findAnchorConflicts`、`chapterVisitCounts` | 已实现 |
 | 目标版本与当日状态 | `domain/Goals.ts` `validateGoalVersion`、`goalOn`、`dayStatus` | 已实现 |
-| 日记录与自由选品校验 | `domain/DailyRecord.ts` `checkRecordDate`、`normalizeEntry`、`dayActual`、`normalizeFreeDay` | 已实现 |
+| 日记录与自由选品校验 | `domain/DailyRecord.ts` `checkNotFutureDate`、`checkRecordDate`、`normalizeEntry`、`dayActual`、`normalizeFreeDay`、`sameEntry`、`sameFreeItems` | 已实现 |
 | 任务生命周期规则 | `domain/TaskRules.ts` `checkArchiveDate`、`checkActiveFromChange`、`checkTaskDeletable` | 已实现 |
 | 累计、天数口径与今日概览 | `domain/Stats.ts` `countTotal`、`practiceDayStats`、`todaySummary` | 已实现 |
 | 记数圈换算 | `domain/CountCircles.ts` `circleUnit`、`dailyCircles`、`subtaskCircles`、`sequentialCircles`、`longGoalCircles` | 已实现 |
@@ -271,7 +271,9 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 设置与修习日 | `application/SettingsService.ts` `getSettings`、`setDayStartHour`、`setOneHandMode`、`today` | 已实现 |
 | 经典与分段 | `domain/Scripture.ts`；`application/ScriptureService.ts` `createScripture`、`updateScripture`、`getScripture`、`listScriptures` | 已实现 |
 | 任务管理 | `domain/TaskRules.ts` `validateTaskDefinition`、`checkStartDate`；`domain/Goals.ts` `goalChangeEffects`、`rebaseGoalVersions`；`application/TaskService.ts` | 已实现 |
-| 日记录、顺序、自由选品与统计服务、页面、备份 | — | 未实现 |
+| 数量日记录 | `application/DailyRecordService.ts` `setDailyQuantity`、`replaceDailySubtasks`、`deleteDailyRecord`、`getDailyRecord` | 已实现 |
+| 自由选品 | `application/FreeChapterService.ts` `replaceFreeChapterDay`、`deleteFreeChapterDay`、`getFreeChapterDay` | 已实现 |
+| 顺序记录、今日与历史查询、统计服务、页面、备份 | — | 未实现 |
 
 ## 关键不变量
 
@@ -281,8 +283,8 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 |---|---|---|---|
 | I01 | 一个任务一个修习日最多一条日记录 | 数据库 UNIQUE | `tests/schema.test.mjs` |
 | I02 | 一部经一个修习日最多一份自由选品汇总，每品一个次数 | 数据库 UNIQUE | `tests/schema.test.mjs` |
-| I03 | 实际量为正整数；未记录不是0；子项全为0即无记录 | `normalizeEntry` + 数据库 CHECK | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs` |
-| I04 | 子任务模式下当天实际量只来自子项之和，不另存父总量；直接与分项互斥 | `dayActual`、`DailyRecordService` | `tests/daily-rules.test.mjs`（求和）；互斥替换：无 |
+| I03 | 实际量为正整数；未记录不是0；子项全为0即无记录 | `normalizeEntry` + 数据库 CHECK | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs`、`tests/daily-record-service.test.mjs` |
+| I04 | 子任务模式下当天实际量只来自子项之和，不另存父总量；直接与分项互斥 | `dayActual`、`DailyRecordService` | `tests/daily-rules.test.mjs`（求和）；互斥替换：`tests/daily-record-service.test.mjs` |
 | I05 | 完整部数只由同一顺序任务的基线与日记录推出 | `projectSequential` | `tests/sequential.test.mjs` |
 | I06 | 固定品与自由选品永不改变顺序部数 | 来源分表，顺序投影只读顺序记录 | 结构保证；服务层：无 |
 | I07 | 经典被引用后结构锁定 | `ScriptureService` | `tests/scripture-rules.test.mjs`、`tests/scripture-service.test.mjs`、`tests/task-service.test.mjs` |
@@ -294,7 +296,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | I13 | 记录模式与任务类型匹配 | `normalizeEntry` | `tests/daily-rules.test.mjs` |
 | I14 | 记录日期是真实日期、不在未来、在 [开始日, 归档日) 内 | `checkRecordDate` + 数据库 CHECK | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs` |
 | I15 | 子项键属于当日生效的子任务配置 | `normalizeEntry` | `tests/daily-rules.test.mjs` |
-| I16 | 自由选品的品属于该经；空明细即删除当日汇总 | `normalizeFreeDay` + 数据库外键 | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs` |
+| I16 | 自由选品的品属于该经；空明细即删除当日汇总 | `normalizeFreeDay` + 数据库外键 | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs`、`tests/free-chapter-service.test.mjs` |
 | I17 | 修习日由本地时钟与日界时间求得；修改日界不搬动已有记录 | `practiceDate`、`SettingsService` | 换算：`tests/local-date.test.mjs`；不搬动：`tests/task-service.test.mjs`；设置保存与重开：`tests/settings-service.test.mjs` |
 | I18 | 顺序任务的单位只来自经典 | 数据库 CHECK | `tests/schema.test.mjs` |
 | I19 | 归档、开始日期调整与删除不让任何记录落在任务区间外 | `taskRules.ts` | `tests/daily-rules.test.mjs`、`tests/task-service.test.mjs` |
