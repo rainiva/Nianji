@@ -1,0 +1,123 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { defaultChapterTitles } from '../entry/src/main/ets/domain/Scripture.ts';
+import { insertRecordRow, openServices } from './support/fixture.mjs';
+
+const violation = code => error => error.code === code;
+const countDef = (changes = {}) => ({
+  kind: 'COUNT', name: '念佛', unit: '声', scriptureId: null, fixedChapterId: null,
+  baselineQuantity: 0, baselineBooks: 0, baselineProgress: 0, longGoal: null, ...changes,
+});
+const sequentialDef = (changes = {}) => countDef({ kind: 'SEQUENTIAL', name: '法华经', unit: null, ...changes });
+const scriptureSpec = (count, title = '法华经') => ({ title, segmentUnit: '品', chapterTitles: defaultChapterTitles(count, '品') });
+const goal = (dailyTarget, subtasks = []) => ({ dailyTarget, subtasks });
+const newTask = (definition, changes = {}) => ({ definition, activeFrom: '2026-11-05', goal: goal(null), newScripture: null, ...changes });
+const tableCount = async (db, table) => (await db.query(`SELECT COUNT(*) AS n FROM ${table}`))[0].n;
+const targets = view => view.goals.map(version => [version.effectiveFrom, version.dailyTarget]);
+const morningEvening = goal(500, [{ key: null, name: '早课', target: 200 }, { key: null, name: '晚课', target: 300 }]);
+
+test('a count task is created with its first goal version on the start date', async () => {
+  const { tasks } = await openServices();
+  const id = await tasks.createTask(newTask(
+    countDef({ name: ' 念佛 ', longGoal: 1000000, baselineQuantity: 30000 }), { activeFrom: '2026-11-01', goal: morningEvening }));
+  const view = await tasks.getTask(id);
+  assert.deepEqual(view.task.definition, countDef({ longGoal: 1000000, baselineQuantity: 30000 }));
+  assert.equal(view.task.activeFrom, '2026-11-01');
+  assert.equal(view.task.archivedFrom, null);
+  assert.deepEqual(targets(view), [['2026-11-01', 500]]);
+  const keys = view.goals[0].subtasks.map(subtask => subtask.key);
+  assert.equal(new Set(keys).size, 2);
+  assert.ok(keys.every(key => key.length > 0));
+  assert.deepEqual(view.goals[0].subtasks.map(subtask => [subtask.name, subtask.target]), [['早课', 200], ['晚课', 300]]);
+  assert.equal(view.recordCount, 0);
+});
+
+test('a sequential task can create its scripture in the same transaction', async () => {
+  const { scriptures, tasks } = await openServices();
+  const id = await tasks.createTask(newTask(sequentialDef({ baselineBooks: 5, baselineProgress: 3 }), { newScripture: scriptureSpec(8) }));
+  const listed = await scriptures.listScriptures();
+  assert.equal(listed.length, 1);
+  assert.equal((await tasks.getTask(id)).task.definition.scriptureId, listed[0].scripture.id);
+  assert.equal(listed[0].scripture.chapters.length, 8);
+  assert.equal(listed[0].locked, true);
+});
+
+test('a failed task creation leaves no new scripture behind', async () => {
+  const { db, tasks } = await openServices();
+  await assert.rejects(
+    tasks.createTask(newTask(sequentialDef({ baselineProgress: 8 }), { newScripture: scriptureSpec(8) })),
+    violation('BASELINE_PROGRESS_OUT_OF_RANGE'));
+  await assert.rejects(tasks.createTask(newTask(countDef(), { newScripture: scriptureSpec(8) })), violation('NEW_SCRIPTURE_NOT_ALLOWED'));
+  assert.equal(await tableCount(db, 'scripture'), 0);
+  assert.equal(await tableCount(db, 'scripture_chapter'), 0);
+  assert.equal(await tableCount(db, 'task'), 0);
+});
+
+test('a fixed-chapter task must use a chapter of its scripture', async () => {
+  const { scriptures, tasks } = await openServices();
+  const lotus = await scriptures.createScripture(scriptureSpec(8));
+  const diamond = await scriptures.createScripture(scriptureSpec(2, '金刚经'));
+  const chapter3 = (await scriptures.getScripture(lotus)).scripture.chapters[2].id;
+  const foreign = (await scriptures.getScripture(diamond)).scripture.chapters[0].id;
+  const fixed = chapterId => countDef({ name: '普门品', unit: '次', scriptureId: lotus, fixedChapterId: chapterId });
+  await assert.rejects(tasks.createTask(newTask(fixed(foreign))), violation('CHAPTER_NOT_FOUND'));
+  await assert.rejects(
+    tasks.createTask(newTask(countDef({ scriptureId: 'missing', fixedChapterId: chapter3 }))), violation('SCRIPTURE_NOT_FOUND'));
+  const id = await tasks.createTask(newTask(fixed(chapter3), { goal: goal(1) }));
+  assert.equal((await tasks.getTask(id)).task.definition.fixedChapterId, chapter3);
+});
+
+test('future start dates and invalid goals are refused', async () => {
+  const { db, tasks } = await openServices();
+  await assert.rejects(tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-06' })), violation('FUTURE_DATE'));
+  await assert.rejects(
+    tasks.createTask(newTask(countDef(), { goal: goal(500, [{ key: null, name: '早课', target: 200 }]) })), violation('INVALID_GOAL'));
+  await assert.rejects(tasks.createTask(newTask(countDef({ unit: ' ' }))), violation('EMPTY_UNIT'));
+  assert.equal(await tableCount(db, 'task'), 0);
+});
+
+test('a scripture used by a task keeps its structure', async () => {
+  const { scriptures, tasks } = await openServices();
+  const lotus = await scriptures.createScripture(scriptureSpec(8));
+  await tasks.createTask(newTask(sequentialDef({ scriptureId: lotus })));
+  await assert.rejects(scriptures.updateScripture(lotus, scriptureSpec(7)), violation('SCRIPTURE_LOCKED'));
+  await scriptures.updateScripture(lotus, scriptureSpec(8, '妙法莲华经'));
+  assert.equal((await scriptures.getScripture(lotus)).scripture.title, '妙法莲华经');
+});
+
+test('task details are edited under the same rules as creation', async () => {
+  const { scriptures, tasks } = await openServices();
+  const count = await tasks.createTask(newTask(countDef()));
+  await tasks.updateDetails(count, { name: '阿弥陀佛', unit: '遍', longGoal: 100000, baselineQuantity: 5000 });
+  assert.deepEqual((await tasks.getTask(count)).task.definition,
+    countDef({ name: '阿弥陀佛', unit: '遍', longGoal: 100000, baselineQuantity: 5000 }));
+  await assert.rejects(
+    tasks.updateDetails(count, { name: ' ', unit: '遍', longGoal: null, baselineQuantity: 0 }), violation('EMPTY_NAME'));
+  const lotus = await scriptures.createScripture(scriptureSpec(8));
+  const reading = await tasks.createTask(newTask(sequentialDef({ scriptureId: lotus })));
+  await assert.rejects(
+    tasks.updateDetails(reading, { name: '法华经', unit: '品', longGoal: 3, baselineQuantity: 0 }), violation('FIELD_NOT_ALLOWED'));
+  await tasks.updateDetails(reading, { name: '法华经', unit: null, longGoal: 3, baselineQuantity: 0 });
+  assert.equal((await tasks.getTask(reading)).task.definition.longGoal, 3);
+});
+
+test('tasks are listed in the order the user arranged', async () => {
+  const { tasks } = await openServices();
+  const a = await tasks.createTask(newTask(countDef({ name: '甲' })));
+  const b = await tasks.createTask(newTask(countDef({ name: '乙' })));
+  const c = await tasks.createTask(newTask(countDef({ name: '丙' })));
+  const order = async () => (await tasks.listTasks()).map(task => task.id);
+  assert.deepEqual(await order(), [a, b, c]);
+  await tasks.reorderTasks([c, a, b]);
+  assert.deepEqual(await order(), [c, a, b]);
+  await assert.rejects(tasks.reorderTasks([c, a]), violation('TASK_LIST_CHANGED'));
+  await assert.rejects(tasks.reorderTasks([c, a, a]), violation('TASK_LIST_CHANGED'));
+  assert.deepEqual(await order(), [c, a, b]);
+});
+
+test('unknown tasks are reported', async () => {
+  const { tasks } = await openServices();
+  await assert.rejects(tasks.getTask('missing'), violation('TASK_NOT_FOUND'));
+  await assert.rejects(
+    tasks.updateDetails('missing', { name: '念佛', unit: '声', longGoal: null, baselineQuantity: 0 }), violation('TASK_NOT_FOUND'));
+});

@@ -2,6 +2,7 @@
 import { prepareDatabase } from '../../entry/src/main/ets/application/DatabaseSetup.ts';
 import { ScriptureService } from '../../entry/src/main/ets/application/ScriptureService.ts';
 import { SettingsService } from '../../entry/src/main/ets/application/SettingsService.ts';
+import { TaskService } from '../../entry/src/main/ets/application/TaskService.ts';
 import { openNodeDatabase } from './node-sql.mjs';
 
 export function sequenceIds(prefix = 'id') {
@@ -33,5 +34,27 @@ export async function openServices(local) {
   const ids = sequenceIds();
   const clock = fixedClock(local);
   const settings = new SettingsService(db, clock);
-  return { db, ids, clock, settings, scriptures: new ScriptureService(db, ids, clock) };
+  return {
+    db, ids, clock, settings,
+    scriptures: new ScriptureService(db, ids, clock),
+    tasks: new TaskService(db, ids, clock, settings),
+  };
+}
+
+// 日记录服务在计划 B3 实现；在那之前测试用 SQL 直接写入日记录，B3 起改走服务。
+let recordCount = 0;
+export async function insertRecordRow(db, taskId, date, { quantity = 1, subtasks = null } = {}) {
+  const id = `record-${++recordCount}`;
+  if (subtasks === null) {
+    await db.run(
+      "INSERT INTO daily_record(id, task_id, local_date, mode, actual_quantity, created_at_ms, updated_at_ms) VALUES (?, ?, ?, 'DIRECT', ?, 1, 1)",
+      [id, taskId, date, quantity]);
+    return;
+  }
+  await db.run(
+    "INSERT INTO daily_record(id, task_id, local_date, mode, created_at_ms, updated_at_ms) VALUES (?, ?, ?, 'SUBTASK', 1, 1)",
+    [id, taskId, date]);
+  for (const subtask of subtasks) {
+    await db.run('INSERT INTO daily_subtask_detail VALUES (?, ?, ?, ?)', [id, subtask.key, subtask.name, subtask.quantity]);
+  }
 }

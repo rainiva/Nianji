@@ -1,0 +1,180 @@
+/**
+ * 任务的唯一写者：创建、修改资料、排序、改目标、调整开始日期、归档、取消归档与删除。
+ * 规则来自 domain（TaskRules、Goals、Scripture、DailyRecord），每个写操作一个事务。
+ * 顺序任务的基线修改会改变历史推定，归 SequenceService（计划 B3），这里不提供。
+ */
+import { RuleViolation, type TaskKind } from '../domain/DailyRecord';
+import { validateGoalVersion, type GoalVersion, type SubtaskPlan } from '../domain/Goals';
+import type { LocalDate } from '../domain/LocalDate';
+import type { ScriptureSpec } from '../domain/Scripture';
+import { checkStartDate, validateTaskDefinition, type TaskDefinition } from '../domain/TaskRules';
+import type { Clock } from './Clock';
+import { recordSpan } from './DailyRecordRepository';
+import type { IdGenerator } from './Ids';
+import { createScriptureIn, requireScripture } from './ScriptureService';
+import type { SettingsService } from './SettingsService';
+import type { SqlDatabase, SqlExecutor } from './SqlPort';
+import {
+  allTasks, findTask, goalVersions, insertGoalVersion, insertTask, nextSortOrder, setSortOrder, updateTaskDetails,
+  type TaskRecord
+} from './TaskRepository';
+
+/** key 为 null 表示新加的子项，由服务分配稳定键；已有子项沿用原键。 */
+export interface SubtaskInput {
+  key: string | null;
+  name: string;
+  target: number;
+}
+
+export interface GoalInput {
+  dailyTarget: number | null;
+  subtasks: SubtaskInput[];
+}
+
+export interface NewTask {
+  definition: TaskDefinition;
+  activeFrom: LocalDate;
+  goal: GoalInput;
+  /** 顺序通读当场新建经典时提供，与任务同一事务写入；此时 definition.scriptureId 为 null。 */
+  newScripture: ScriptureSpec | null;
+}
+
+/** 创建后可直接修改的资料；顺序任务的 unit 为 null、baselineQuantity 为 0。 */
+export interface TaskDetails {
+  name: string;
+  unit: string | null;
+  longGoal: number | null;
+  baselineQuantity: number;
+}
+
+export interface TaskView {
+  task: TaskRecord;
+  goals: GoalVersion[]; // 按生效日升序
+  recordCount: number;  // 为 0 时编辑页才显示“删除”
+}
+
+async function requireTask(sql: SqlExecutor, id: string): Promise<TaskRecord> {
+  const task = await findTask(sql, id);
+  if (task === null) throw new RuleViolation('TASK_NOT_FOUND', `Task ${id} does not exist`);
+  return task;
+}
+
+/** 所选经典的段数；固定品的品须属于该经。没有经典时为 null。 */
+async function chapterCountFor(sql: SqlExecutor, definition: TaskDefinition): Promise<number | null> {
+  if (definition.scriptureId === null) return null;
+  const scripture = await requireScripture(sql, definition.scriptureId);
+  const chapterId = definition.fixedChapterId;
+  if (chapterId !== null && !scripture.chapters.some((chapter): boolean => chapter.id === chapterId)) {
+    throw new RuleViolation('CHAPTER_NOT_FOUND', `Chapter ${chapterId} is not part of scripture ${scripture.id}`);
+  }
+  return scripture.chapters.length;
+}
+
+function withScripture(definition: TaskDefinition, scriptureId: string): TaskDefinition {
+  const copy: TaskDefinition = {
+    kind: definition.kind,
+    name: definition.name,
+    unit: definition.unit,
+    scriptureId: scriptureId,
+    fixedChapterId: definition.fixedChapterId,
+    baselineQuantity: definition.baselineQuantity,
+    baselineBooks: definition.baselineBooks,
+    baselineProgress: definition.baselineProgress,
+    longGoal: definition.longGoal,
+  };
+  return copy;
+}
+
+function withDetails(definition: TaskDefinition, details: TaskDetails): TaskDefinition {
+  const copy: TaskDefinition = {
+    kind: definition.kind,
+    name: details.name,
+    unit: details.unit,
+    scriptureId: definition.scriptureId,
+    fixedChapterId: definition.fixedChapterId,
+    baselineQuantity: details.baselineQuantity,
+    baselineBooks: definition.baselineBooks,
+    baselineProgress: definition.baselineProgress,
+    longGoal: details.longGoal,
+  };
+  return copy;
+}
+
+export class TaskService {
+  private readonly db: SqlDatabase;
+  private readonly ids: IdGenerator;
+  private readonly clock: Clock;
+  private readonly settings: SettingsService;
+
+  constructor(db: SqlDatabase, ids: IdGenerator, clock: Clock, settings: SettingsService) {
+    this.db = db;
+    this.ids = ids;
+    this.clock = clock;
+    this.settings = settings;
+  }
+
+  /** 任务与首个目标版本（生效日为开始日期）同一事务写入；顺序通读可当场新建经典。 */
+  async createTask(input: NewTask): Promise<string> {
+    checkStartDate(input.activeFrom, await this.settings.today());
+    const nowMs = this.clock.epochMs();
+    const taskId = this.ids.next();
+    await this.db.transaction(async (tx): Promise<void> => {
+      let definition = input.definition;
+      if (input.newScripture !== null) {
+        if (definition.kind !== 'SEQUENTIAL' || definition.scriptureId !== null) {
+          throw new RuleViolation('NEW_SCRIPTURE_NOT_ALLOWED', 'Only a sequential task without a chosen scripture can create one');
+        }
+        const created = await createScriptureIn(tx, this.ids, input.newScripture, nowMs);
+        definition = withScripture(definition, created.id);
+      }
+      const valid = validateTaskDefinition(definition, await chapterCountFor(tx, definition));
+      const goal = this.goalVersion(valid.kind, input.activeFrom, input.goal);
+      await insertTask(tx, taskId, valid, input.activeFrom, await nextSortOrder(tx), nowMs);
+      await insertGoalVersion(tx, this.ids.next(), taskId, goal, nowMs);
+    });
+    return taskId;
+  }
+
+  async getTask(id: string): Promise<TaskView> {
+    const task = await requireTask(this.db, id);
+    const view: TaskView = { task: task, goals: await goalVersions(this.db, id), recordCount: (await recordSpan(this.db, id)).count };
+    return view;
+  }
+
+  /** 全部任务（含已归档），按用户排定的顺序。 */
+  async listTasks(): Promise<TaskRecord[]> {
+    return allTasks(this.db);
+  }
+
+  /** 改名称、单位、长期目标与数量任务的基线；已有记录时改单位由界面先提示。 */
+  async updateDetails(id: string, details: TaskDetails): Promise<void> {
+    const nowMs = this.clock.epochMs();
+    await this.db.transaction(async (tx): Promise<void> => {
+      const task = await requireTask(tx, id);
+      const definition = withDetails(task.definition, details);
+      const valid = validateTaskDefinition(definition, await chapterCountFor(tx, definition));
+      await updateTaskDetails(tx, id, valid, nowMs);
+    });
+  }
+
+  /** orderedIds 须恰好是全部任务（含已归档）的一个排列，否则说明列表已变，需重新加载。 */
+  async reorderTasks(orderedIds: string[]): Promise<void> {
+    await this.db.transaction(async (tx): Promise<void> => {
+      const current = (await allTasks(tx)).map((task): string => task.id);
+      const same = orderedIds.length === current.length && new Set<string>(orderedIds).size === current.length &&
+        current.every((id): boolean => orderedIds.includes(id));
+      if (!same) throw new RuleViolation('TASK_LIST_CHANGED', 'The task list has changed; reload and arrange again');
+      for (let index = 0; index < orderedIds.length; index++) await setSortOrder(tx, orderedIds[index], index);
+    });
+  }
+
+  private goalVersion(kind: TaskKind, effectiveFrom: LocalDate, goal: GoalInput): GoalVersion {
+    const subtasks = goal.subtasks.map((subtask): SubtaskPlan => {
+      const plan: SubtaskPlan = { key: subtask.key ?? this.ids.next(), name: subtask.name.trim(), target: subtask.target };
+      return plan;
+    });
+    const version: GoalVersion = { effectiveFrom: effectiveFrom, dailyTarget: goal.dailyTarget, subtasks: subtasks };
+    validateGoalVersion(version, kind);
+    return version;
+  }
+}

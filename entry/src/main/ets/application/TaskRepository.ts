@@ -1,0 +1,159 @@
+/**
+ * task 与 task_goal_version 的读写。写函数只由 TaskService 调用。
+ */
+import type { TaskKind } from '../domain/DailyRecord';
+import type { GoalVersion, SubtaskPlan } from '../domain/Goals';
+import type { LocalDate } from '../domain/LocalDate';
+import type { TaskDefinition } from '../domain/TaskRules';
+import type { SqlExecutor, SqlRow, SqlValue } from './SqlPort';
+
+export interface TaskRecord {
+  id: string;
+  definition: TaskDefinition;
+  activeFrom: LocalDate;
+  archivedFrom: LocalDate | null;
+  sortOrder: number;
+}
+
+const TASK_COLUMNS: string =
+  'id, kind, name, unit, scripture_id, fixed_chapter_id, active_from, archived_from, ' +
+  'baseline_quantity, baseline_books, baseline_progress, long_goal, sort_order';
+
+function textOrNull(value: SqlValue): string | null {
+  return value === null ? null : String(value);
+}
+
+function toTask(row: SqlRow): TaskRecord {
+  const definition: TaskDefinition = {
+    kind: String(row['kind']) as TaskKind,
+    name: String(row['name']),
+    unit: textOrNull(row['unit']),
+    scriptureId: textOrNull(row['scripture_id']),
+    fixedChapterId: textOrNull(row['fixed_chapter_id']),
+    baselineQuantity: Number(row['baseline_quantity']),
+    baselineBooks: Number(row['baseline_books']),
+    baselineProgress: Number(row['baseline_progress']),
+    longGoal: row['long_goal'] === null ? null : Number(row['long_goal']),
+  };
+  const task: TaskRecord = {
+    id: String(row['id']),
+    definition: definition,
+    activeFrom: String(row['active_from']),
+    archivedFrom: textOrNull(row['archived_from']),
+    sortOrder: Number(row['sort_order']),
+  };
+  return task;
+}
+
+export async function findTask(sql: SqlExecutor, id: string): Promise<TaskRecord | null> {
+  const rows = await sql.query(`SELECT ${TASK_COLUMNS} FROM task WHERE id = ?`, [id]);
+  return rows.length === 0 ? null : toTask(rows[0]);
+}
+
+/** 全部任务（含已归档），按用户排定的顺序；同序号按创建先后。 */
+export async function allTasks(sql: SqlExecutor): Promise<TaskRecord[]> {
+  const rows = await sql.query(`SELECT ${TASK_COLUMNS} FROM task ORDER BY sort_order, rowid`);
+  return rows.map(toTask);
+}
+
+export async function nextSortOrder(sql: SqlExecutor): Promise<number> {
+  const rows = await sql.query('SELECT COALESCE(MAX(sort_order) + 1, 0) AS next_order FROM task');
+  return Number(rows[0]['next_order']);
+}
+
+export async function insertTask(
+  sql: SqlExecutor, id: string, definition: TaskDefinition, activeFrom: LocalDate, sortOrder: number, nowMs: number
+): Promise<void> {
+  await sql.run(
+    'INSERT INTO task(id, kind, name, unit, scripture_id, fixed_chapter_id, active_from, baseline_quantity, ' +
+    'baseline_books, baseline_progress, long_goal, sort_order, created_at_ms, updated_at_ms) ' +
+    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [id, definition.kind, definition.name, definition.unit, definition.scriptureId, definition.fixedChapterId, activeFrom,
+      definition.baselineQuantity, definition.baselineBooks, definition.baselineProgress, definition.longGoal,
+      sortOrder, nowMs, nowMs]);
+}
+
+/** 只写创建后允许直接修改的字段：名称、单位、长期目标、数量任务的基线。 */
+export async function updateTaskDetails(sql: SqlExecutor, id: string, definition: TaskDefinition, nowMs: number): Promise<void> {
+  await sql.run(
+    'UPDATE task SET name = ?, unit = ?, long_goal = ?, baseline_quantity = ?, updated_at_ms = ? WHERE id = ?',
+    [definition.name, definition.unit, definition.longGoal, definition.baselineQuantity, nowMs, id]);
+}
+
+export async function setActiveFrom(sql: SqlExecutor, id: string, activeFrom: LocalDate, nowMs: number): Promise<void> {
+  await sql.run('UPDATE task SET active_from = ?, updated_at_ms = ? WHERE id = ?', [activeFrom, nowMs, id]);
+}
+
+export async function setArchivedFrom(sql: SqlExecutor, id: string, archivedFrom: LocalDate | null, nowMs: number): Promise<void> {
+  await sql.run('UPDATE task SET archived_from = ?, updated_at_ms = ? WHERE id = ?', [archivedFrom, nowMs, id]);
+}
+
+export async function setSortOrder(sql: SqlExecutor, id: string, sortOrder: number): Promise<void> {
+  await sql.run('UPDATE task SET sort_order = ? WHERE id = ?', [sortOrder, id]);
+}
+
+export async function deleteTaskRow(sql: SqlExecutor, id: string): Promise<void> {
+  await sql.run('DELETE FROM task WHERE id = ?', [id]);
+}
+
+// 持久化内容在读取边界核对形状；损坏即报错，不静默修补。
+function parseSubtasks(json: string): SubtaskPlan[] {
+  const parsed = JSON.parse(json) as Object;
+  if (!Array.isArray(parsed)) throw new Error(`Corrupt subtask plan: ${json}`);
+  return (parsed as Object[]).map((item: Object): SubtaskPlan => {
+    if (item === null || typeof item !== 'object') throw new Error(`Corrupt subtask plan: ${json}`);
+    const fields = item as Record<string, Object>;
+    if (typeof fields['key'] !== 'string' || typeof fields['name'] !== 'string' || typeof fields['target'] !== 'number') {
+      throw new Error(`Corrupt subtask plan: ${json}`);
+    }
+    const subtask: SubtaskPlan = { key: fields['key'] as string, name: fields['name'] as string, target: fields['target'] as number };
+    return subtask;
+  });
+}
+
+function subtaskJson(subtasks: SubtaskPlan[]): string {
+  return JSON.stringify(subtasks.map((subtask: SubtaskPlan): SubtaskPlan => {
+    const plain: SubtaskPlan = { key: subtask.key, name: subtask.name, target: subtask.target };
+    return plain;
+  }));
+}
+
+/** 按生效日升序。 */
+export async function goalVersions(sql: SqlExecutor, taskId: string): Promise<GoalVersion[]> {
+  const rows = await sql.query(
+    'SELECT effective_from, daily_target, subtask_plan_json FROM task_goal_version WHERE task_id = ? ORDER BY effective_from',
+    [taskId]);
+  return rows.map((row: SqlRow): GoalVersion => {
+    const version: GoalVersion = {
+      effectiveFrom: String(row['effective_from']),
+      dailyTarget: row['daily_target'] === null ? null : Number(row['daily_target']),
+      subtasks: parseSubtasks(String(row['subtask_plan_json'])),
+    };
+    return version;
+  });
+}
+
+export async function insertGoalVersion(sql: SqlExecutor, id: string, taskId: string, version: GoalVersion, nowMs: number): Promise<void> {
+  await sql.run(
+    'INSERT INTO task_goal_version(id, task_id, effective_from, daily_target, subtask_plan_json, created_at_ms) VALUES (?, ?, ?, ?, ?, ?)',
+    [id, taskId, version.effectiveFrom, version.dailyTarget, subtaskJson(version.subtasks), nowMs]);
+}
+
+/** 覆盖同一生效日的版本内容。 */
+export async function replaceGoalVersion(sql: SqlExecutor, taskId: string, version: GoalVersion): Promise<void> {
+  await sql.run(
+    'UPDATE task_goal_version SET daily_target = ?, subtask_plan_json = ? WHERE task_id = ? AND effective_from = ?',
+    [version.dailyTarget, subtaskJson(version.subtasks), taskId, version.effectiveFrom]);
+}
+
+export async function moveGoalVersion(sql: SqlExecutor, taskId: string, from: LocalDate, to: LocalDate): Promise<void> {
+  await sql.run('UPDATE task_goal_version SET effective_from = ? WHERE task_id = ? AND effective_from = ?', [to, taskId, from]);
+}
+
+export async function deleteGoalVersion(sql: SqlExecutor, taskId: string, effectiveFrom: LocalDate): Promise<void> {
+  await sql.run('DELETE FROM task_goal_version WHERE task_id = ? AND effective_from = ?', [taskId, effectiveFrom]);
+}
+
+export async function deleteGoalVersions(sql: SqlExecutor, taskId: string): Promise<void> {
+  await sql.run('DELETE FROM task_goal_version WHERE task_id = ?', [taskId]);
+}
