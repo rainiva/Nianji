@@ -1,0 +1,271 @@
+# 念迹技术设计
+
+本文件维护架构、数据与接口语义、事实所有者、重要决策和不变量。可执行的类型、常量和算法以 `reference/` 与 `tests/` 为准，本文只写含义、所有者和理由。功能归[产品规划](product.md)，验收归[质量与验收](quality.md)，进展归[工作清单](work.md)。
+
+## 当前代码形态
+
+尚无 HarmonyOS 工程。业务规则的可执行版本是平台无关的参考实现：
+
+| 位置 | 内容 |
+|---|---|
+| `reference/src/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径 |
+| `reference/schema.sql` | SQLite 参考建表语句 |
+| `tests/` | 参考实现与建表约束的测试；`tests/fixtures/engine-vectors.json` 是黄金样例 |
+
+参考实现迁移为 ArkTS 后即退役，不与 ArkTS 版本长期并存（ADR-018）；黄金样例随迁移保留，由 ArkTS 测试继续使用。
+
+## 分层与规范入口
+
+目标工程采用单应用、单进程、模块化单体：
+
+```text
+pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/（纯规则）
+                                   ↓
+                         infrastructure/（ArkData 仓储、文件、平台适配）
+```
+
+- `domain/` 不依赖 ArkUI、ArkData 或任何平台 API；`application/` 只依赖 `domain/` 和自己定义的端口；`infrastructure/` 实现这些端口。
+- 页面只发出业务意图，不写 SQL、不计算部数、不直接改仓储。
+- **多适配、单执行；多读取、单写入。** 同一业务动作可以从多个界面入口触发（今日卡片、历史页、补记），但都必须调用下表同一个用例，不各写一套校验或保存逻辑。
+
+| 业务能力 | 规范入口（语义接口） | 说明 |
+|---|---|---|
+| 记录或修改数量 | `DailyRecordService.setDailyQuantity` | SET 语义；今日“按目标记录”也走这里 |
+| 记录或修改子任务 | `DailyRecordService.replaceDailySubtasks` | 整体替换当天子项；全为0则删除当天记录 |
+| 删除日记录 | `DailyRecordService.deleteDailyRecord` | 数量与固定品；顺序任务走下一行 |
+| 顺序记录、补记、删除、改基线 | `SequenceService.previewEdit` → `confirmEdit` | 一律先预览；见[历史更正与影响预览](#历史更正与影响预览) |
+| 自由选品 | `FreeChapterService.replaceFreeChapterDay` / `deleteFreeChapterDay` | 同经同日整体替换 |
+| 任务创建、改目标、改开始日期、归档、取消归档、删除 | `TaskService` 对应方法 | 规则见[目标、基线、开始日期与归档](#目标基线开始日期与归档) |
+| 经典与分段 | `ScriptureService` | 有引用后锁定结构 |
+| 日界时间 | `SettingsService.setDayStartHour` | 只影响之后的新记录 |
+| 备份与恢复 | `BackupService.export` / `restore` | 见[备份与恢复](#备份与恢复) |
+| 统计查询 | `StatsService` | 只读，现算 |
+
+每个用例负责前置校验、事务边界、幂等、错误映射，并调用 `domain/` 的同一组规则函数；规则函数现阶段即 `reference/src/` 中的同名函数。
+
+## 事实目录与所有者
+
+| 事实 | 唯一权威来源 | 唯一写者 | 副本与派生 |
+|---|---|---|---|
+| 每日实际量 | `daily_record.actual_quantity`；子任务模式为 `daily_subtask_detail` 各行 | `DailyRecordService`、`SequenceService` | 今日状态、累计、部数均为派生，不存储 |
+| 顺序推定起始品锚点 | `daily_record.seq_confirmed_start_ordinal` | `SequenceService` | 只用于核对历史修改，不参与计数 |
+| 自由选品 | `free_chapter_day` + `free_chapter_item` | `FreeChapterService` | 自由品次为派生 |
+| 每日目标与子任务配置 | `task_goal_version`（按生效日的不可变快照） | `TaskService` | 某日目标由 `goalOn` 现取 |
+| 任务定义、基线、开始与归档日期 | `task` | `TaskService`、基线改动经 `SequenceService` 预览 | — |
+| 经典结构与分段单位 | `scripture`、`scripture_chapter` | `ScriptureService` | 顺序任务的单位取自经典，`task.unit` 为空 |
+| 日界时间 | `app_meta.day_start_hour`；缺行取 `DEFAULT_DAY_START_HOUR` | `SettingsService` | 默认值只在代码常量一处 |
+| 数据集身份与结构版本 | `app_meta.dataset_id`、`schema_version` | 启动初始化与迁移 | 备份头中的同名字段是导出时的快照 |
+| 界面状态 | 页面状态 | 页面 | 只读投影，保存成功后从仓储重读 |
+
+不设持久化统计缓存。日后若为性能加缓存，缓存只能从上表权威来源重算，可整体丢弃，不得反写。
+
+## 数据模型
+
+表结构以 `reference/schema.sql` 为准，这里只写关系与含义。
+
+| 表 | 含义 |
+|---|---|
+| `scripture` / `scripture_chapter` | 经典与分段；`segment_unit` 是该经的分段单位；`(scripture_id, ordinal)` 唯一且 1～N 连续 |
+| `task` | 日课定义，`kind` 为 `COUNT` 或 `SEQUENTIAL`；固定品是带 `scripture_id + fixed_chapter_id` 的 `COUNT`；基线是开始日期之前的状态 |
+| `task_goal_version` | 每个生效日一份目标配置，子任务以 `subtask_plan_json` 快照保存 |
+| `daily_record` | 每任务每修习日最多一条，`mode` 为 `DIRECT`、`SUBTASK` 或 `SEQUENTIAL` |
+| `daily_subtask_detail` | 子任务模式下各子项当天实际量，以稳定 `subtask_key` 关联当日配置 |
+| `free_chapter_day` / `free_chapter_item` | 某经某日的自由选品汇总与各品次数 |
+| `app_meta` | 结构版本、数据集身份、日界时间 |
+
+- 全部主键为应用生成的稳定 UUID，不用自增 ID 作外部身份。
+- 子任务模式不再保存父级总量，避免明细与总量两套事实；当天实际量由 `dayActual` 求和。
+- 跨表规则（记录模式与任务类型匹配、日期在任务区间内、子项键属于当日配置、自由品属于该经）由用例调用 `reference/src/dailyRecord.ts` 的校验函数守护，数据库只守单表约束。
+
+## 时间与日界
+
+- 所有业务日期都是修习日字符串 `YYYY-MM-DD`，由 `practiceDate` 根据设备本地时钟读数和日界时间求得；不用 UTC 时间戳表示“哪一天”。
+- `created_at_ms`、`updated_at_ms` 只用于审计显示，不参与排序或统计。
+- 用户在历史页选哪天就写哪天；修改日界、时区变化或旅行都不搬动已存日期。
+- 不允许记录未来日期，也不允许早于任务开始日期；之前的累计用基线表达。
+- 日期必须是真实日历日期：服务层用 `isValidLocalDate`，数据库用 `date(x) IS x` 双重守护。
+- 将来做云端备份时，也不把 `local_date` 换算成服务器时区的日期。
+
+## 目标、基线、开始日期与归档
+
+- **目标版本**：创建任务时在开始日期建首个版本。改目标默认次日生效，可确认从今天生效；同一生效日重复修改即覆盖该日版本。若今天已有子任务明细而新配置不兼容，须让用户重新确认今天的明细，或改为次日生效。旧日期按 `goalOn` 取当日版本，历史显示用当日的子任务快照。
+- **基线**：数量任务记开始前的累计量；顺序任务记已完成部数 B 与当前轮已读段数 P（0 ≤ P < 段数）。修改有历史的顺序基线，走与历史更正相同的预览确认。
+- **开始日期**：可提前；可推后到第一条记录当天为止；不晚于今天。调整时同一事务内把首个目标版本的生效日一并改为新开始日期。规则函数 `checkActiveFromChange`。
+- **归档**：归档日当天起不出现。归档日不早于开始日期、晚于最后一条记录（`checkArchiveDate`）；可取消归档；归档区间内不产生“未记录”。
+- **删除**：仅无日记录的任务可删（`checkTaskDeletable`），连同其目标版本一并删除；其余只能归档。
+- **经典锁定**：有任务或记录引用后，段数、顺序、分段单位不可改，`structure_version` 不变；只允许改显示名称。
+
+## 统计计算
+
+| 指标 | 来源与规则函数 |
+|---|---|
+| 顺序完整部数、当前进度、下一段 | 仅该顺序任务的基线与日记录，`projectSequential`；公式要点：部数 = B + ⌊(P + 累计段数) / 段数⌋ |
+| 数量累计（含固定品）、长期目标进度 | `countTotal`：基线 + 各日实际量 |
+| 当日状态 | `dayStatus(实际量, 当日目标)`；子任务模式实际量为 `dayActual` |
+| 记录天数、达标天数 | `practiceDayStats`，口径见[产品统计](product.md#p-09-统计) |
+| 自由品次 | `free_chapter_item.repeat_count` 求和，按经或按品分组 |
+| 顺序中某段被经过次数 | `chapterVisitCounts`，不含基线 |
+| 某段全来源次数 | 三种来源分项相加并标注来源，只作参考，不反算部数 |
+
+- 普门品这类单篇以“部”为单位的数量任务，其“部”属于该任务，不与顺序完整部数合并。
+- 不同单位或不同任务的数值不相加成“总功课数”。
+- 顺序投影每天只做一次整除和取模，不把品数展开成逐条记录；重算复杂度与该任务有记录的天数成正比，个人数据量下每次查询全量重算即可。
+
+## 历史更正与影响预览
+
+**两个不能混淆的事实**：每天读了几段，数据库能如实保存；具体是哪几段，是在“从基线开始、按顺序、无跳读重复”前提下推定的，数据库无法证明。`seq_confirmed_start_ordinal` 记录用户保存那天时界面展示的推定起始段，用来发现之后的修改会不会重新解释这一天。
+
+预览流程：
+
+1. 读取任务基线、经典结构、全部顺序日记录和 `task.record_revision`。
+2. 先用 `findAnchorConflicts` 检查现有锚点与当前投影是否一致；不一致说明数据需要核查，禁止在其上继续做顺序修改，引导用户核查或从备份恢复。
+3. 构造拟议的日记录列表或新基线，调用 `compareHistory(段数, 原历史, 拟议历史, 被编辑日期)`；修改基线时被编辑日期传 `null`。
+4. 展示 `changedDays`：每个受影响日期的旧→新起始段、部数变化和完成日期变化；超过10天时显示“共影响N天”并可滚动查看全部。
+5. `requiresReaffirmation` 为真时（其他已有日期的起始段变了），须用户确认新推定符合实际所读；只有部数变化、起始段不变时只展示不要求确认。
+6. 用户确认后在一个事务内：比较并递增 `task.record_revision`，写入被编辑日，把所有受影响日的锚点更新为新投影起点并递增各行 `row_revision`。revision 不符则拒绝并返回 `STALE_PREVIEW`，重新预览。
+
+- 用户取消、确认失败或冲突时，数据库不变。
+- 新推定不符合实际时，不得用“确认”把假定当事实：应取消，修正原记录，或改用自由选品；顺序完全接不上时，可归档旧任务、新建任务并设可信基线。
+- 修改目标值不触发段落重算。
+- SQLite 没有 `SELECT … FOR UPDATE`；用写事务加 `UPDATE task SET record_revision = record_revision + 1 WHERE id = ? AND record_revision = ?` 做乐观并发控制，回滚时 revision 一并回退。
+
+## 事务与幂等
+
+一次用户操作涉及多张表时全部提交或全部失败。预览和用户思考不在事务内，只在最终确认后开启短事务：
+
+```text
+校验输入 → 预览/确认 → 开启事务 → 校验 revision 与业务规则 → 写主记录 → 写明细/锚点
+→ 递增 revision → 提交 → 提示成功并从仓储重读
+任一错误：回滚 → 保留原数据 → 显示可重试的错误
+```
+
+| 操作 | 同一事务内完成 |
+|---|---|
+| 创建任务 | `task`（含基线）＋首个目标版本；新经典连同全部分段 |
+| 保存数量或子任务 | 插入或更新 `daily_record`，删除旧子项并写入新子项；切换模式时旧形式的数据同时消失 |
+| 保存顺序记录 | 校验任务 revision → 写当日 → 更新受影响锚点 → 递增 revision |
+| 保存自由选品 | 插入或更新 `free_chapter_day`，整体替换当日 `free_chapter_item`，递增 revision |
+| 改开始日期 | `task.active_from` 与首个目标版本生效日一起改 |
+| 恢复备份 | 见[备份与恢复](#备份与恢复) |
+
+- 界面在执行中禁用重复提交；`UNIQUE(task_id, local_date)` 与 `UNIQUE(scripture_id, local_date)` 是最后一道防线。
+- 写入是 SET：重复发送“今天500声”结果仍是500。
+- 修改旧记录比对 `row_revision`，冲突时提示“记录已被其他操作更新，请刷新核对”，不显示保存成功。
+- 不用 SQLite 的 `REPLACE` 冲突策略：它会隐式删除旧行并级联删除子项。显式判断存在后 UPDATE 或 INSERT，或使用在目标 SDK 上验证过的 UPSERT。
+
+## 备份与恢复
+
+**格式**：逻辑数据快照（JSON），不复制数据库文件；ArkData 运行时有 `.db-wal` / `.db-shm` 伴随文件，单独复制 `.db` 不可靠。
+
+```json
+{
+  "format": "nianji-backup",
+  "backupFormatVersion": 1,
+  "schemaVersion": 1,
+  "datasetId": "uuid",
+  "exportedAt": "2026-11-05T15:00:00+08:00",
+  "payloadHashSha256": "<规范化 payload 的 SHA-256>",
+  "payload": {
+    "settings": {}, "scriptures": [], "chapters": [], "tasks": [],
+    "goalVersions": [], "dailyRecords": [], "subtaskDetails": [],
+    "freeDays": [], "freeItems": []
+  }
+}
+```
+
+- 规范化：对象键按字典序、数组按主键排序、UTF-8、无多余空白，再计算摘要。摘要只发现意外损坏，不防篡改，也不是加密。
+- `settings` 收录 `app_meta` 中的用户设置（目前为日界时间）。
+- **导出**：一致性读取全部表 → 规范化序列化 → 计算摘要 → 写入用户选定文件；失败不覆盖已有文件。
+- **恢复**：解析 → 格式与版本校验（比当前新的版本拒绝；旧版本先按迁移步骤升级 payload）→ UUID、日期、数量、引用、分段连续性校验 → 用顺序引擎核验每个顺序任务可计算、锚点无冲突 → 展示备份日期、任务数、记录数并确认 → **自动导出当前数据为一份恢复前备份** → 停止其他写入 → 在一个可回滚的事务内替换全部逻辑行 → 提交后重载各页面。任何一步失败，原数据保持可用。
+- 首版是整库覆盖，不做合并。
+
+## 为云同步保留的边界
+
+云同步已确认是后续要做的方向（ADR-012），首版不实现。首版只保持以下不需要额外成本的边界，使以后加同步不必迁移身份或日期：
+
+- 全部主键是应用生成的稳定 UUID；`app_meta.dataset_id` 标识“这一份数据”。
+- 业务日期是修习日字符串，任何时候都不换算成服务器时区。
+- 每日记录、自由选品与任务都有 `row_revision` 或 `record_revision`，可作为以后检测并发修改的依据。
+- 统计全部由原始记录现算，同步只需传原始记录，不传派生值。
+- 备份经 `BackupStore` 端口读写，以后可以增加云存储实现。
+
+首版**不**建同步冲突表、变更队列、远端 ID、账号模块或空的同步服务。开始做云同步时，先在本文件写明同步范围、冲突合并规则（尤其是同一天同一任务在两台设备上各记了不同数量、顺序历史在两边被分别修改）与账号边界，再实现；整库恢复不能当作同步使用。
+
+## 平台待核验
+
+以下是平台能力验证项，不是已验证结论：
+
+1. 目标设备 HarmonyOS/API 版本、DevEco SDK 中 `@kit.ArkData` `RdbStore` 的事务方法；用适配层封装，不照搬未确认的接口。
+2. `PRAGMA foreign_keys=ON`、复合外键、`CHECK`、`date()` 函数和事务组合在 ArkData 上的实际行为。
+3. 系统文件选择器导出时的 URI 权限、写入与持久访问。
+4. 杀进程、闪退、导入中断下的恢复行为。
+5. 鸿蒙应用数据备份恢复与换机迁移框架能否、如何接入（见[待决定事项](product.md#待决定事项)）。
+
+相关官方资料：[ArkData 常见问题](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/data-faq)、[ArkData API 变更清单](https://developer.huawei.com/consumer/cn/doc/doccenter-release-notes/js-apidiff-arkdata-b123sp18)、[数据存储方案如何选择](https://developer.huawei.com/consumer/cn/doc/doccenter-dev-faq/faqs-local-database-management-38)。
+
+## 重要决策
+
+ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，原文存于 `_archive/v0.2-v0.4/`；ADR-013 起为 v0.5 新增。日后只修改受影响的决策并注明替代关系。
+
+| ID | 状态 | 决定与理由 |
+|---|---|---|
+| ADR-001 | Accepted | 只做事后登记，不做实时计数、电子念珠、经文库；用户已用其他工具计数 |
+| ADR-002 | Accepted | 底层只有 `COUNT` 与 `SEQUENTIAL` 两类任务，固定品是绑定某品的 `COUNT` 预设；避免五种重叠类型 |
+| ADR-003 | Accepted | 每任务每修习日一份汇总记录，写入为 SET；符合事后登记习惯，消除叠加歧义 |
+| ADR-004 | Accepted | 完整部数唯一来源是同一顺序任务的完整轮次；固定品、自由选品、其他任务与单篇“部”均不折算 |
+| ADR-005 | Accepted | 自由选品是临时记录，不进每日任务分母 |
+| ADR-006 | Accepted | 子任务只一层，直接总量与分项互斥，子项目标和等于父目标；避免双计 |
+| ADR-007 | Accepted | 目标按生效日版本化，默认次日生效；旧日达标结论不被改写 |
+| ADR-008 | Accepted | 经典结构被引用后锁定，变更须另建经典；防止历史被重新解释 |
+| ADR-009 | Accepted | 顺序日记录存段数加推定起始段锚点；历史修改走预览、确认、乐观并发提交 |
+| ADR-010 | Accepted | 本地 RDB 是唯一真源，统计全部现算，不持久化缓存 |
+| ADR-011 | Accepted，ADR-016 修订 | 逻辑备份、整库覆盖恢复；云端只预留存储接口 |
+| ADR-012 | Accepted，2026-11-05 修订（用户确认） | 首版离线、无账号。云同步是已确认的后续方向，首版只保留[必要边界](#为云同步保留的边界)，不预建同步或账号模块；范围、服务商与交付期未定 |
+| ADR-013 | Accepted 2026-11-05（用户决定） | 文档按卷舒治理结构重组：产品规划、技术设计、质量与验收、工作清单四份正文，AGENTS 规定归属与写法，Markdown 唯一正文；旧版文档原样归档 |
+| ADR-014 | Accepted 2026-11-05，默认值待定 | 引入日界时间（0～6点），默认值只在 `DEFAULT_DAY_START_HOUR`；晚课常过零点，按自然日记录会错记到次日。修改日界不搬动历史 |
+| ADR-015 | Accepted 2026-11-05 | 分段单位归经典（`scripture.segment_unit`），顺序任务不再存单位；《华严经》按卷、《金刚经》按分，单位写死为“品”不符合实际，且两处存单位会成为双真源 |
+| ADR-016 | Accepted 2026-11-05 | 恢复前强制自动备份当前数据；备份格式标识改为 `nianji-backup` 并在首发前冻结；备份收录用户设置 |
+| ADR-017 | Accepted 2026-11-05 | 开始日期可提前、可推后至首条记录；归档日须晚于最后记录，可取消归档；只有无记录的任务可删除 |
+| ADR-018 | Accepted 2026-11-05 | 在 ArkTS 工程建立前，`reference/` 是业务规则的唯一可执行版本；迁移后退役，不长期并存两套规则；黄金样例由两边共用 |
+| ADR-019 | Accepted 2026-11-05 | 只有其他已有日期的推定起始段变化才要求重新确认；修改基线时所有已有日期都参与比较。理由是只变部数不会重新解释用户读过哪些段 |
+
+## 模块地图
+
+状态只描述实现范围，不代表验证结果。
+
+| 功能 | 入口 | 状态 |
+|---|---|---|
+| 修习日与日界 | `reference/src/localDate.ts` `practiceDate`、`isValidLocalDate` | 参考实现 |
+| 顺序投影与历史影响 | `reference/src/sequential.ts` `projectSequential`、`compareHistory`、`findAnchorConflicts`、`chapterVisitCounts` | 参考实现 |
+| 目标版本与当日状态 | `reference/src/goals.ts` `validateGoalVersion`、`goalOn`、`dayStatus` | 参考实现 |
+| 日记录与自由选品校验 | `reference/src/dailyRecord.ts` `checkRecordDate`、`normalizeEntry`、`dayActual`、`normalizeFreeDay` | 参考实现 |
+| 任务生命周期规则 | `reference/src/taskRules.ts` `checkArchiveDate`、`checkActiveFromChange`、`checkTaskDeletable` | 参考实现 |
+| 累计与天数口径 | `reference/src/stats.ts` `countTotal`、`practiceDayStats` | 参考实现 |
+| 数据库模式 | `reference/schema.sql` | 参考实现 |
+| 各应用服务、仓储、页面、备份 | — | 未实现 |
+
+## 关键不变量
+
+“守护测试”是实际执行该规则的测试文件；“无”表示目前没有自动化覆盖，补测列在[工作清单](work.md)。
+
+| 编号 | 不变量 | 写者或执行位置 | 守护测试 |
+|---|---|---|---|
+| I01 | 一个任务一个修习日最多一条日记录 | 数据库 UNIQUE | `tests/test_schema.py` |
+| I02 | 一部经一个修习日最多一份自由选品汇总，每品一个次数 | 数据库 UNIQUE | `tests/test_schema.py` |
+| I03 | 实际量为正整数；未记录不是0；子项全为0即无记录 | `normalizeEntry` + 数据库 CHECK | `tests/daily-rules.test.mjs`、`tests/test_schema.py` |
+| I04 | 子任务模式下当天实际量只来自子项之和，不另存父总量；直接与分项互斥 | `dayActual`、`DailyRecordService` | `tests/daily-rules.test.mjs`（求和）；互斥替换：无 |
+| I05 | 完整部数只由同一顺序任务的基线与日记录推出 | `projectSequential` | `tests/sequential.test.mjs` |
+| I06 | 固定品与自由选品永不改变顺序部数 | 来源分表，顺序投影只读顺序记录 | 结构保证；服务层：无 |
+| I07 | 经典被引用后结构锁定 | `ScriptureService` | 无 |
+| I08 | 旧日期按当日生效的目标版本判定 | `goalOn` | `tests/daily-rules.test.mjs` |
+| I09 | 顺序历史修改先预览、确认、比对 revision 后提交；取消或冲突不改数据 | `compareHistory`、`SequenceService` | 预览：`tests/sequential.test.mjs`；提交与冲突：无 |
+| I10 | 提示保存成功的数据在重启或崩溃后可读；失败不半提交 | 事务 | 无 |
+| I11 | 同一原始数据在所有页面得出相同统计 | 统计只走规则函数 | 结构保证 |
+| I12 | 备份恢复后统计与导出前相同；失败不破坏原库；恢复前自动备份 | `BackupService` | 无 |
+| I13 | 记录模式与任务类型匹配 | `normalizeEntry` | `tests/daily-rules.test.mjs` |
+| I14 | 记录日期是真实日期、不在未来、在 [开始日, 归档日) 内 | `checkRecordDate` + 数据库 CHECK | `tests/daily-rules.test.mjs`、`tests/test_schema.py` |
+| I15 | 子项键属于当日生效的子任务配置 | `normalizeEntry` | `tests/daily-rules.test.mjs` |
+| I16 | 自由选品的品属于该经；空明细即删除当日汇总 | `normalizeFreeDay` + 数据库外键 | `tests/daily-rules.test.mjs`、`tests/test_schema.py` |
+| I17 | 修习日由本地时钟与日界时间求得；修改日界不搬动已有记录 | `practiceDate`、`SettingsService` | 换算：`tests/local-date.test.mjs`；不搬动：无 |
+| I18 | 顺序任务的单位只来自经典 | 数据库 CHECK | `tests/test_schema.py` |
+| I19 | 归档、开始日期调整与删除不让任何记录落在任务区间外 | `taskRules.ts` | `tests/daily-rules.test.mjs` |

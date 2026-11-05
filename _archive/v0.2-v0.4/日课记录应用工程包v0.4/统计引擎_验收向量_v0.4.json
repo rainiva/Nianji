@@ -1,0 +1,64 @@
+{
+  "description": "念迹 v0.4 — 无需真实设备即可复算的业务黄金测试向量。以下品目编号均为示例，不代表特定经典。",
+  "schemaVersion": 1,
+  "sequentialCases": [
+    {
+      "id": "SEQ-001",
+      "given": {"chapterCount": 8, "baselineBooks": 0, "baselineProgress": 0, "dailyCounts": [2,3,3]},
+      "expected": {"completeBooks": 1, "progressChapters": 0, "nextChapter": 1, "newBooks": 1}
+    },
+    {
+      "id": "SEQ-002",
+      "given": {"chapterCount": 8, "baselineBooks": 1, "baselineProgress": 7, "dailyCounts": [3]},
+      "expected": {"completeBooks": 2, "progressChapters": 2, "nextChapter": 3, "newBooks": 1}
+    },
+    {
+      "id": "SEQ-003",
+      "given": {"chapterCount": 8, "baselineBooks": 5, "baselineProgress": 3, "dailyCounts": [5]},
+      "expected": {"completeBooks": 6, "progressChapters": 0, "nextChapter": 1, "newBooks": 1}
+    },
+    {
+      "id": "SEQ-004",
+      "given": {"chapterCount": 8, "baselineBooks": 0, "baselineProgress": 0, "dailyCounts": [20]},
+      "expected": {"completeBooks": 2, "progressChapters": 4, "nextChapter": 5, "newBooks": 2}
+    },
+    {
+      "id": "SEQ-005",
+      "given": {"chapterCount": 1, "baselineBooks": 0, "baselineProgress": 0, "dailyCounts": [3]},
+      "expected": {"completeBooks": 3, "progressChapters": 0, "nextChapter": 1, "newBooks": 3}
+    },
+    {
+      "id": "SEQ-006",
+      "given": {"chapterCount": 8, "baselineBooks": 1, "baselineProgress": 3, "dailyCounts": []},
+      "expected": {"completeBooks": 1, "progressChapters": 3, "nextChapter": 4, "newBooks": 0}
+    }
+  ],
+  "historyImpactCase": {
+    "id": "HISTORY-001",
+    "chapterCount": 8,
+    "baselineBooks": 1,
+    "baselineProgress": 3,
+    "before": [
+      {"date": "2026-11-02", "quantity": 2, "inferredChapters": [4,5]},
+      {"date": "2026-11-03", "quantity": 1, "inferredChapters": [6]},
+      {"date": "2026-11-04", "quantity": 1, "inferredChapters": [7]}
+    ],
+    "change": {"date": "2026-11-02", "newQuantity": 3},
+    "after": [
+      {"date": "2026-11-02", "quantity": 3, "inferredChapters": [4,5,6]},
+      {"date": "2026-11-03", "quantity": 1, "inferredChapters": [7]},
+      {"date": "2026-11-04", "quantity": 1, "inferredChapters": [8]}
+    ],
+    "expected": {"completeBooksBefore": 1, "completeBooksAfter": 2, "needsExplicitConfirmation": true}
+  },
+  "countCases": [
+    {"id":"COUNT-001", "goal":500, "oldActual":320, "replaceActual":500, "expectedDailyTotal":500},
+    {"id":"COUNT-002", "goal":500, "actual":700, "expectedAccumulatedIncrease":700},
+    {"id":"COUNT-003", "subtasks":[200,120], "expectedParentTotal":320},
+    {"id":"COUNT-004", "subtasks":[200,300], "replaceMode":"DIRECT", "replaceActual":450, "expectedParentTotal":450}
+  ],
+  "freeCases": [
+    {"id":"FREE-001", "chapters":{"1":1,"3":2,"5":1}, "expectedTotalChapterInstances":4,"expectedIncrementOfSequentialBooks":0},
+    {"id":"FREE-002", "chapters":{"1":1,"2":1,"3":1,"4":1,"5":1,"6":1,"7":1,"8":1},"expectedTotalChapterInstances":8,"expectedIncrementOfSequentialBooks":0}
+  ]
+}

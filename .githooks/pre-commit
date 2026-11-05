@@ -1,0 +1,20 @@
+#!/bin/sh
+set -e
+cd "$(git rev-parse --show-toplevel)"
+
+if ! git diff --quiet; then
+  echo "pre-commit: 工作区存在未暂存的修改，拒绝检查。" >&2
+  echo "  已暂存的内容可能依赖这些未暂存的改动，工作区测试通过不代表提交内容通过。" >&2
+  echo "  请先 git add 或 git stash 后再提交。" >&2
+  exit 1
+fi
+
+untracked=$(git ls-files --others --exclude-standard)
+if [ -n "$untracked" ]; then
+  echo "pre-commit: 工作区存在未跟踪文件，拒绝检查：" >&2
+  echo "$untracked" | sed 's/^/  /' >&2
+  echo "  请先 git add 或清理后再提交。" >&2
+  exit 1
+fi
+
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1

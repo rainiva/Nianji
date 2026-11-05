@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  projectSequential, compareHistory, chapterVisitCounts, findAnchorConflicts
+} from '../reference/src/sequential.ts';
+
+const vectors = JSON.parse(readFileSync(new URL('./fixtures/engine-vectors.json', import.meta.url), 'utf8'));
+const zero = { completedBooks: 0, progressChapters: 0 };
+const days = counts => counts.map((quantity, i) => ({ date: `2026-11-${String(i + 1).padStart(2, '0')}`, quantity }));
+
+for (const c of vectors.sequentialCases) {
+  test(`golden ${c.id}`, () => {
+    const g = c.given;
+    const r = projectSequential(g.chapterCount, { completedBooks: g.baselineBooks, progressChapters: g.baselineProgress }, days(g.dailyCounts));
+    assert.deepEqual(
+      { completeBooks: r.totalBooks, progressChapters: r.progressChapters, nextChapter: r.nextChapter, newBooks: r.newBooksDuringApp },
+      c.expected
+    );
+  });
+}
+
+test('history correction previews later days and requires reaffirmation', () => {
+  const h = vectors.historyImpactCase;
+  const baseline = { completedBooks: h.baselineBooks, progressChapters: h.baselineProgress };
+  const strip = list => list.map(({ date, quantity }) => ({ date, quantity }));
+  const impact = compareHistory(h.chapterCount, { baseline, days: strip(h.before) }, { baseline, days: strip(h.after) }, h.change.date);
+  assert.equal(impact.before.totalBooks, h.expected.completeBooksBefore);
+  assert.equal(impact.after.totalBooks, h.expected.completeBooksAfter);
+  assert.equal(impact.changedDays.length, h.expected.changedDays);
+  assert.equal(impact.requiresReaffirmation, h.expected.needsExplicitConfirmation);
+  assert.deepEqual(impact.after.days.map(d => d.chapterPreview), h.after.map(d => d.inferredChapters));
+});
+
+test('adding a whole round to an old day shows the book change without reaffirmation', () => {
+  const before = days([2, 2]);
+  const after = [{ date: '2026-11-01', quantity: 10 }, { date: '2026-11-02', quantity: 2 }];
+  const impact = compareHistory(8, { baseline: zero, days: before }, { baseline: zero, days: after }, '2026-11-01');
+  assert.equal(impact.requiresReaffirmation, false);
+  const later = impact.changedDays.find(d => d.date === '2026-11-02');
+  assert.equal(later.startChanged, false);
+  assert.equal(later.oldBooksAfter, 0);
+  assert.equal(later.newBooksAfter, 1);
+});
+
+test('changing the baseline previews every existing day', () => {
+  const recorded = days([2, 1]);
+  const impact = compareHistory(
+    8,
+    { baseline: { completedBooks: 0, progressChapters: 3 }, days: recorded },
+    { baseline: { completedBooks: 0, progressChapters: 4 }, days: recorded },
+    null
+  );
+  assert.equal(impact.requiresReaffirmation, true);
+  assert.deepEqual(impact.changedDays.map(d => [d.date, d.oldStart, d.newStart]), [
+    ['2026-11-01', 4, 5],
+    ['2026-11-02', 6, 7],
+  ]);
+});
+
+test('editing only the latest day needs no reaffirmation', () => {
+  const impact = compareHistory(8, { baseline: zero, days: days([2, 2]) }, { baseline: zero, days: days([2, 5]) }, '2026-11-02');
+  assert.equal(impact.requiresReaffirmation, false);
+});
+
+test('deleting an old day reaffirms the shifted later days', () => {
+  const impact = compareHistory(8, { baseline: zero, days: days([2, 2]) }, { baseline: zero, days: [{ date: '2026-11-02', quantity: 2 }] }, '2026-11-01');
+  assert.equal(impact.requiresReaffirmation, true);
+});
+
+test('chapter visits count whole rounds and the remainder', () => {
+  const projection = projectSequential(8, zero, [{ date: '2026-11-05', quantity: 20 }]);
+  assert.deepEqual(chapterVisitCounts(8, projection), [3, 3, 3, 3, 2, 2, 2, 2]);
+});
+
+test('anchor conflicts are reported against the current projection', () => {
+  const projection = projectSequential(8, zero, days([2, 1]));
+  const conflicts = findAnchorConflicts(projection, [
+    { date: '2026-11-01', quantity: 2, confirmedStart: 1 },
+    { date: '2026-11-02', quantity: 1, confirmedStart: 4 },
+  ]);
+  assert.deepEqual(conflicts, [{ date: '2026-11-02', confirmedStart: 4, projectedStart: 3 }]);
+});
+
+test('invalid input is rejected', () => {
+  assert.throws(() => projectSequential(8, zero, [{ date: '2026-11-02', quantity: 1 }, { date: '2026-11-02', quantity: 2 }]));
+  assert.throws(() => projectSequential(8, zero, [{ date: '2026-02-30', quantity: 1 }]));
+  assert.throws(() => projectSequential(8, { completedBooks: 0, progressChapters: 8 }, []));
+  assert.throws(() => projectSequential(8, zero, [{ date: '2026-11-05', quantity: 0 }]));
+  assert.throws(() => projectSequential(0, zero, []));
+  assert.throws(() => compareHistory(8, { baseline: zero, days: [] }, { baseline: zero, days: [] }, '2026/11/04'));
+});
