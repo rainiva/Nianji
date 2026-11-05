@@ -2,6 +2,7 @@
  * 数据库结构（SQLite 方言）。仓储按顺序逐条执行；外键开关由仓储打开连接时设置。
  * 日期列为修习日 YYYY-MM-DD，CHECK 用 date(x) IS x 拒绝格式错误与不存在的日期。
  * 跨表规则（记录模式与任务类型、日期区间、子任务键等）由业务服务按 domain 规则函数校验。
+ * 不使用 ON DELETE CASCADE：设备上事务连接不执行外键，级联不会触发；子记录由服务显式删除（ADR-022）。
  */
 export const SCHEMA_VERSION: number = 1;
 
@@ -101,7 +102,7 @@ export const SCHEMA_STATEMENTS: string[] = [
     title_snapshot TEXT NOT NULL CHECK (length(trim(title_snapshot)) > 0),
     actual_quantity INTEGER NOT NULL CHECK (actual_quantity BETWEEN 0 AND 1000000),
     PRIMARY KEY (record_id, subtask_key),
-    FOREIGN KEY (record_id) REFERENCES daily_record(id) ON DELETE CASCADE
+    FOREIGN KEY (record_id) REFERENCES daily_record(id) ON DELETE RESTRICT
   )`,
   `CREATE TABLE IF NOT EXISTS free_chapter_day (
     id TEXT PRIMARY KEY,
@@ -121,7 +122,7 @@ export const SCHEMA_STATEMENTS: string[] = [
     chapter_id TEXT NOT NULL,
     repeat_count INTEGER NOT NULL CHECK (repeat_count BETWEEN 1 AND 1000000),
     PRIMARY KEY (free_day_id, chapter_id),
-    FOREIGN KEY (free_day_id, scripture_id) REFERENCES free_chapter_day(id, scripture_id) ON DELETE CASCADE,
+    FOREIGN KEY (free_day_id, scripture_id) REFERENCES free_chapter_day(id, scripture_id) ON DELETE RESTRICT,
     FOREIGN KEY (chapter_id, scripture_id) REFERENCES scripture_chapter(id, scripture_id) ON DELETE RESTRICT
   )`,
   'CREATE INDEX IF NOT EXISTS idx_daily_local_date ON daily_record(local_date)',

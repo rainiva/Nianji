@@ -88,3 +88,18 @@ test('a missing version row is refused rather than rebuilt', async () => {
   await db.run("DELETE FROM app_meta WHERE key = 'schema_version'");
   await assert.rejects(prepareDatabase(db, sequenceIds()), rejectsWith('SCHEMA_VERSION_MISSING'));
 });
+
+test('foreign keys that are not enforced are detected by a probe write', async () => {
+  const db = openNodeDatabase();
+  // node:sqlite 默认开启外键；先关掉，再拦截开启语句，模拟外键开不起来的平台。
+  await db.run('PRAGMA foreign_keys = OFF');
+  const ignoringPragma = {
+    ...db,
+    async run(sql, args) {
+      if (/^PRAGMA foreign_keys/i.test(sql)) return;
+      return db.run(sql, args);
+    },
+  };
+  await assert.rejects(prepareDatabase(ignoringPragma, sequenceIds()), rejectsWith('FOREIGN_KEYS_OFF'));
+  assert.deepEqual(await db.query("SELECT COUNT(*) AS n FROM task_goal_version WHERE id = '__fk_probe__'"), [{ n: 0 }]);
+});

@@ -62,8 +62,9 @@ export default function databaseTests(context: common.UIAbilityContext): void {
       expect(String(version[0]['value'])).assertEqual(String(SCHEMA_VERSION));
       const dataset = await opened.query("SELECT value FROM app_meta WHERE key = 'dataset_id'");
       expect(dataset.length).assertEqual(1);
-      const fk = await opened.query('PRAGMA foreign_keys');
-      expect(Number(fk[0]['foreign_keys'])).assertEqual(1);
+      const rejected = await rejectsWithConstraint((): Promise<void> => opened.run(
+        "INSERT INTO task_goal_version VALUES ('G','missing-task','2026-11-05',500,'[]',1)"));
+      expect(rejected).assertTrue();
     });
 
     it('prepareIsRepeatableAndKeepsDatasetId', 0, async (): Promise<void> => {
@@ -127,6 +128,8 @@ export default function databaseTests(context: common.UIAbilityContext): void {
         caught = error as Object;
       }
       expect(caught instanceof SqlConstraintError).assertTrue();
+      const rows = await opened.query("SELECT COUNT(*) AS n FROM task_goal_version WHERE id = 'G'");
+      expect(Number(rows[0]['n'])).assertEqual(0);
     });
 
     it('failedTransactionRollsBackAndRethrowsOriginalError', 0, async (): Promise<void> => {
@@ -144,6 +147,25 @@ export default function databaseTests(context: common.UIAbilityContext): void {
       }
       expect(caught === failure).assertTrue();
       expect(await recordCount(opened)).assertEqual(0);
+    });
+
+    it('deletingParentWithChildrenIsRestricted', 0, async (): Promise<void> => {
+      const opened = await open();
+      await seed(opened);
+      await opened.run("INSERT INTO daily_record(id,task_id,local_date,mode,created_at_ms,updated_at_ms) VALUES ('RS','T','2026-11-06','SUBTASK',1,1)");
+      await opened.run("INSERT INTO daily_subtask_detail VALUES ('RS','morning','早课',200)");
+      const direct = await rejectsWithConstraint((): Promise<void> => opened.run("DELETE FROM daily_record WHERE id = 'RS'"));
+      let caught: Object | undefined = undefined;
+      try {
+        await opened.transaction(async (tx: SqlExecutor): Promise<void> => {
+          await tx.run("DELETE FROM daily_record WHERE id = 'RS'");
+        });
+      } catch (error) {
+        caught = error as Object;
+      }
+      expect(direct).assertTrue();
+      expect(caught instanceof SqlConstraintError).assertTrue();
+      expect(await recordCount(opened)).assertEqual(1);
     });
   });
 }

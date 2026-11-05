@@ -89,3 +89,13 @@ test('free chapter items belong to their scripture and are unique per day', () =
   rejects(() => run("INSERT INTO free_chapter_item VALUES ('F1','S1','X1',2)"));
   rejects(() => run("INSERT INTO free_chapter_item VALUES ('F1','S1','C3',2)"));
 });
+
+test('deleting a parent with children is restricted rather than cascaded', () => {
+  const { run } = open();
+  insertRecord(run, 'RS', '2026-11-06', 'SUBTASK', null);
+  run("INSERT INTO daily_subtask_detail VALUES ('RS','morning','早课',200)");
+  rejects(() => run("DELETE FROM daily_record WHERE id = 'RS'"));
+  run("INSERT INTO free_chapter_day(id,scripture_id,local_date,created_at_ms,updated_at_ms) VALUES ('F1','S1','2026-11-05',1,1)");
+  run("INSERT INTO free_chapter_item VALUES ('F1','S1','C3',2)");
+  rejects(() => run("DELETE FROM free_chapter_day WHERE id = 'F1'"));
+});

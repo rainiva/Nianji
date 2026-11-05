@@ -13,7 +13,10 @@ export interface SqlExecutor {
 }
 
 export interface SqlDatabase extends SqlExecutor {
-  /** 在一个写事务内执行 work；work 或提交失败时回滚并原样抛出原错误。不支持嵌套。 */
+  /**
+   * 在一个写事务内执行 work；work 或提交失败时回滚并原样抛出原错误。不支持嵌套。
+   * 外键违规在提交时才报告为 SqlConstraintError（ArkData 事务连接不执行外键，见 ADR-022）。
+   */
   transaction<T>(work: (tx: SqlExecutor) => Promise<T>): Promise<T>;
 }
 

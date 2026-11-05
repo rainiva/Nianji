@@ -57,3 +57,17 @@ test('a failing transaction rolls back and rethrows the original error', async (
   }), SqlConstraintError);
   assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM item'), [{ n: 0 }]);
 });
+
+test('foreign key violations inside a transaction are reported at commit and roll back', async () => {
+  const db = openNodeDatabase();
+  await db.run('PRAGMA foreign_keys = ON');
+  await db.run('CREATE TABLE parent (id TEXT PRIMARY KEY)');
+  await db.run('CREATE TABLE child (id TEXT PRIMARY KEY, parent_id TEXT NOT NULL REFERENCES parent(id))');
+  let insertedWithoutError = false;
+  await assert.rejects(db.transaction(async tx => {
+    await tx.run("INSERT INTO child VALUES ('c1', 'missing')");
+    insertedWithoutError = true;
+  }), SqlConstraintError);
+  assert.equal(insertedWithoutError, true);
+  assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM child'), [{ n: 0 }]);
+});

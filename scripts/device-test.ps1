@@ -1,6 +1,6 @@
 param(
   [Parameter(Mandatory = $true)][string]$Target,
-  [int]$Expected = 8,
+  [int]$Expected = 9,
   [int]$TimeoutMs = 60000
 )
 $ErrorActionPreference = 'Stop'

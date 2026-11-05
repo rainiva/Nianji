@@ -34,9 +34,11 @@ export function openNodeDatabase(path = ':memory:') {
       if (inTransaction) throw new Error('Nested transactions are not supported');
       inTransaction = true;
       db.exec('BEGIN IMMEDIATE');
+      // 与设备一致：外键违规在提交时才报告。
+      db.exec('PRAGMA defer_foreign_keys = ON');
       try {
         const result = await work(executor);
-        db.exec('COMMIT');
+        guarded(() => db.exec('COMMIT'));
         return result;
       } catch (error) {
         try {

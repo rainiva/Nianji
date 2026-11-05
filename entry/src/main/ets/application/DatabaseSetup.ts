@@ -1,8 +1,9 @@
 /**
- * 打开数据库后调用一次：开启外键、按需建表、确认结构版本、确保数据集身份。可重复调用。
+ * 打开数据库后调用一次：开启外键、按需建表、确认结构版本、确认外键生效、确保数据集身份。可重复调用。
  */
 import { SCHEMA_STATEMENTS, SCHEMA_VERSION } from '../domain/Schema';
 import type { IdGenerator } from './Ids';
+import { SqlConstraintError } from './SqlPort';
 import type { SqlDatabase } from './SqlPort';
 
 export class DatabaseSetupError extends Error {
@@ -24,12 +25,22 @@ async function storedSchemaVersion(db: SqlDatabase): Promise<number | null> {
   return Number(raw);
 }
 
+// 回读 PRAGMA 不可靠（ArkData 的查询走读连接），所以试写一条孤儿记录，确认写入路径会拒绝。
+async function assertForeignKeysEnforced(db: SqlDatabase): Promise<void> {
+  try {
+    await db.run(
+      "INSERT INTO task_goal_version(id, task_id, effective_from, daily_target, subtask_plan_json, created_at_ms) " +
+      "VALUES ('__fk_probe__', '__missing__', '2000-01-01', NULL, '[]', 0)");
+  } catch (error) {
+    if (error instanceof SqlConstraintError) return;
+    throw error as Error;
+  }
+  await db.run("DELETE FROM task_goal_version WHERE id = '__fk_probe__'");
+  throw new DatabaseSetupError('FOREIGN_KEYS_OFF', 'Foreign keys are not enforced');
+}
+
 export async function prepareDatabase(db: SqlDatabase, ids: IdGenerator): Promise<void> {
   await db.run('PRAGMA foreign_keys = ON');
-  const foreignKeys = await db.query('PRAGMA foreign_keys');
-  if (foreignKeys.length !== 1 || Number(foreignKeys[0]['foreign_keys']) !== 1) {
-    throw new DatabaseSetupError('FOREIGN_KEYS_OFF', 'Foreign keys could not be enabled');
-  }
 
   const version = await storedSchemaVersion(db);
   if (version === null) {
@@ -41,6 +52,8 @@ export async function prepareDatabase(db: SqlDatabase, ids: IdGenerator): Promis
   } else if (version < SCHEMA_VERSION) {
     throw new DatabaseSetupError('NO_MIGRATION', `No migration from schema ${version} to ${SCHEMA_VERSION}`);
   }
+
+  await assertForeignKeysEnforced(db);
 
   await db.transaction(async (tx): Promise<void> => {
     const existing = await tx.query("SELECT value FROM app_meta WHERE key = 'dataset_id'");

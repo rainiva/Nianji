@@ -17,7 +17,7 @@
 
 **执行环境约定：** Windows PowerShell 5.1 按系统编码读取无 BOM 的 UTF-8，`.ps1` 只写 ASCII。受限沙箱里 Node 测试若报 `spawn EPERM`，验证时可追加 `--test-isolation=none`，不改脚本。
 
-**审查记录：** 2026-11-05 经 Codex 只读审查一轮，已按意见修订：设备测试判定须精确匹配用例数；端口不再承诺 INSERT 计数；回滚测试核对原异常；建表原子性与非法版本号有测试；回滚失败保留原异常；文档同步含工作清单。
+**审查记录：** 2026-11-05 经 Codex 只读审查一轮，已按意见修订：设备测试判定须精确匹配用例数；端口不再承诺 INSERT 计数；回滚测试核对原异常；建表原子性与非法版本号有测试；回滚失败保留原异常；文档同步含工作清单。同日首次设备运行发现 ArkData 事务不执行外键，经用户同意补充 Task 4A。
 
 ---
 
@@ -1099,6 +1099,314 @@ git commit -m "新增 ArkData 核验设备测试包与结果判定"
 
 ---
 
+### Task 4A: ArkData 外键差异的修正（设备核验后补充）
+
+**背景（2026-11-05 测试机诊断）：** ArkData 的普通查询走读连接，`createTransaction` 的事务跑在单独连接上，`PRAGMA foreign_keys=ON` 只作用于执行它的写连接；SQLite 规定事务内不能再开启外键。实测：直接写入孤儿记录被拒绝（14800032），但事务内写入孤儿记录成功；事务内 `PRAGMA foreign_key_check` 能准确查出违规。旧式 `beginTransaction` 虽执行外键，但事务内查询读不到自己刚写的数据，不采用。
+
+**修正：** 事务提交前执行 `PRAGMA foreign_key_check`，有违规则回滚并抛 `SqlConstraintError`；电脑端事务用 `PRAGMA defer_foreign_keys = ON`，使外键错误同样在提交时报告；结构不再使用 `ON DELETE CASCADE`（设备事务内级联不会触发），改为 `ON DELETE RESTRICT`，子记录由服务显式删除；初始化改为试写孤儿记录确认外键生效，不再回读开关。
+
+**Files:**
+- Modify: `entry/src/main/ets/application/SqlPort.ts`（注释）、`entry/src/main/ets/application/DatabaseSetup.ts`、`entry/src/main/ets/domain/Schema.ts`、`entry/src/main/ets/infrastructure/RdbDatabase.ets`、`tests/support/node-sql.mjs`
+- Modify: `tests/sql-port.test.mjs`、`tests/database-setup.test.mjs`、`tests/schema.test.mjs`、`entry/src/ohosTest/ets/test/Database.test.ets`、`scripts/device-test.ps1`
+
+- [ ] **Step 1: 电脑端先写失败的测试**
+
+Append to `tests/sql-port.test.mjs`:
+
+```js
+test('foreign key violations inside a transaction are reported at commit and roll back', async () => {
+  const db = openNodeDatabase();
+  await db.run('PRAGMA foreign_keys = ON');
+  await db.run('CREATE TABLE parent (id TEXT PRIMARY KEY)');
+  await db.run('CREATE TABLE child (id TEXT PRIMARY KEY, parent_id TEXT NOT NULL REFERENCES parent(id))');
+  let insertedWithoutError = false;
+  await assert.rejects(db.transaction(async tx => {
+    await tx.run("INSERT INTO child VALUES ('c1', 'missing')");
+    insertedWithoutError = true;
+  }), SqlConstraintError);
+  assert.equal(insertedWithoutError, true);
+  assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM child'), [{ n: 0 }]);
+});
+```
+
+Append to `tests/database-setup.test.mjs`:
+
+```js
+test('foreign keys that are not enforced are detected by a probe write', async () => {
+  const db = openNodeDatabase();
+  // node:sqlite 默认开启外键；先关掉，再拦截开启语句，模拟外键开不起来的平台。
+  await db.run('PRAGMA foreign_keys = OFF');
+  const ignoringPragma = {
+    ...db,
+    async run(sql, args) {
+      if (/^PRAGMA foreign_keys/i.test(sql)) return;
+      return db.run(sql, args);
+    },
+  };
+  await assert.rejects(prepareDatabase(ignoringPragma, sequenceIds()), rejectsWith('FOREIGN_KEYS_OFF'));
+  assert.deepEqual(await db.query("SELECT COUNT(*) AS n FROM task_goal_version WHERE id = '__fk_probe__'"), [{ n: 0 }]);
+});
+```
+
+Append to `tests/schema.test.mjs`:
+
+```js
+test('deleting a parent with children is restricted rather than cascaded', () => {
+  const { run } = open();
+  insertRecord(run, 'RS', '2026-11-06', 'SUBTASK', null);
+  run("INSERT INTO daily_subtask_detail VALUES ('RS','morning','早课',200)");
+  rejects(() => run("DELETE FROM daily_record WHERE id = 'RS'"));
+  run("INSERT INTO free_chapter_day(id,scripture_id,local_date,created_at_ms,updated_at_ms) VALUES ('F1','S1','2026-11-05',1,1)");
+  run("INSERT INTO free_chapter_item VALUES ('F1','S1','C3',2)");
+  rejects(() => run("DELETE FROM free_chapter_day WHERE id = 'F1'"));
+});
+```
+
+Run: `node --no-warnings --import ./tests/register-ets.mjs --test tests/sql-port.test.mjs tests/database-setup.test.mjs tests/schema.test.mjs`
+Expected: 3 项 FAIL（事务内孤儿记录在写入时就被拒绝，`insertedWithoutError` 为 false；外键探测不存在；删除父记录被级联而非拒绝）
+
+- [ ] **Step 2: 结构改为 RESTRICT**
+
+In `entry/src/main/ets/domain/Schema.ts` replace:
+
+```ts
+    FOREIGN KEY (record_id) REFERENCES daily_record(id) ON DELETE CASCADE
+```
+
+with:
+
+```ts
+    FOREIGN KEY (record_id) REFERENCES daily_record(id) ON DELETE RESTRICT
+```
+
+and replace:
+
+```ts
+    FOREIGN KEY (free_day_id, scripture_id) REFERENCES free_chapter_day(id, scripture_id) ON DELETE CASCADE,
+```
+
+with:
+
+```ts
+    FOREIGN KEY (free_day_id, scripture_id) REFERENCES free_chapter_day(id, scripture_id) ON DELETE RESTRICT,
+```
+
+In the file header comment, after the line ` * 跨表规则（记录模式与任务类型、日期区间、子任务键等）由业务服务按 domain 规则函数校验。` add:
+
+```ts
+ * 不使用 ON DELETE CASCADE：设备上事务连接不执行外键，级联不会触发；子记录由服务显式删除（ADR-022）。
+```
+
+- [ ] **Step 3: 端口注释**
+
+In `entry/src/main/ets/application/SqlPort.ts` replace:
+
+```ts
+  /** 在一个写事务内执行 work；work 或提交失败时回滚并原样抛出原错误。不支持嵌套。 */
+```
+
+with:
+
+```ts
+  /**
+   * 在一个写事务内执行 work；work 或提交失败时回滚并原样抛出原错误。不支持嵌套。
+   * 外键违规在提交时才报告为 SqlConstraintError（ArkData 事务连接不执行外键，见 ADR-022）。
+   */
+```
+
+- [ ] **Step 4: Node 实现对齐提交时检查**
+
+In `tests/support/node-sql.mjs` replace:
+
+```js
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const result = await work(executor);
+        db.exec('COMMIT');
+        return result;
+```
+
+with:
+
+```js
+      db.exec('BEGIN IMMEDIATE');
+      // 与设备一致：外键违规在提交时才报告。
+      db.exec('PRAGMA defer_foreign_keys = ON');
+      try {
+        const result = await work(executor);
+        guarded(() => db.exec('COMMIT'));
+        return result;
+```
+
+- [ ] **Step 5: 初始化改为试写确认外键**
+
+Replace the whole of `entry/src/main/ets/application/DatabaseSetup.ts` with:
+
+```ts
+/**
+ * 打开数据库后调用一次：开启外键、按需建表、确认结构版本、确认外键生效、确保数据集身份。可重复调用。
+ */
+import { SCHEMA_STATEMENTS, SCHEMA_VERSION } from '../domain/Schema';
+import type { IdGenerator } from './Ids';
+import { SqlConstraintError } from './SqlPort';
+import type { SqlDatabase } from './SqlPort';
+
+export class DatabaseSetupError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'DatabaseSetupError';
+    this.code = code;
+  }
+}
+
+async function storedSchemaVersion(db: SqlDatabase): Promise<number | null> {
+  const tables = await db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'app_meta'");
+  if (tables.length === 0) return null;
+  const rows = await db.query("SELECT value FROM app_meta WHERE key = 'schema_version'");
+  if (rows.length === 0) throw new DatabaseSetupError('SCHEMA_VERSION_MISSING', 'app_meta has no schema_version');
+  const raw = String(rows[0]['value']);
+  if (!/^\d+$/.test(raw)) throw new DatabaseSetupError('SCHEMA_VERSION_INVALID', `Invalid schema_version: ${raw}`);
+  return Number(raw);
+}
+
+// 回读 PRAGMA 不可靠（ArkData 的查询走读连接），所以试写一条孤儿记录，确认写入路径会拒绝。
+async function assertForeignKeysEnforced(db: SqlDatabase): Promise<void> {
+  try {
+    await db.run(
+      "INSERT INTO task_goal_version(id, task_id, effective_from, daily_target, subtask_plan_json, created_at_ms) " +
+      "VALUES ('__fk_probe__', '__missing__', '2000-01-01', NULL, '[]', 0)");
+  } catch (error) {
+    if (error instanceof SqlConstraintError) return;
+    throw error as Error;
+  }
+  await db.run("DELETE FROM task_goal_version WHERE id = '__fk_probe__'");
+  throw new DatabaseSetupError('FOREIGN_KEYS_OFF', 'Foreign keys are not enforced');
+}
+
+export async function prepareDatabase(db: SqlDatabase, ids: IdGenerator): Promise<void> {
+  await db.run('PRAGMA foreign_keys = ON');
+
+  const version = await storedSchemaVersion(db);
+  if (version === null) {
+    await db.transaction(async (tx): Promise<void> => {
+      for (const statement of SCHEMA_STATEMENTS) await tx.run(statement);
+    });
+  } else if (version > SCHEMA_VERSION) {
+    throw new DatabaseSetupError('SCHEMA_TOO_NEW', `Stored schema ${version} is newer than ${SCHEMA_VERSION}`);
+  } else if (version < SCHEMA_VERSION) {
+    throw new DatabaseSetupError('NO_MIGRATION', `No migration from schema ${version} to ${SCHEMA_VERSION}`);
+  }
+
+  await assertForeignKeysEnforced(db);
+
+  await db.transaction(async (tx): Promise<void> => {
+    const existing = await tx.query("SELECT value FROM app_meta WHERE key = 'dataset_id'");
+    if (existing.length === 0) await tx.run("INSERT INTO app_meta(key, value) VALUES('dataset_id', ?)", [ids.next()]);
+  });
+}
+```
+
+- [ ] **Step 6: 运行电脑端测试，确认通过**
+
+Run: `node --no-warnings --import ./tests/register-ets.mjs --test tests/*.test.mjs`
+Expected: `ℹ pass 73`、`ℹ fail 0`
+
+- [ ] **Step 7: ArkData 实现在提交前检查外键**
+
+In `entry/src/main/ets/infrastructure/RdbDatabase.ets` add after the `readRows` function:
+
+```ts
+// ArkData 的事务连接不执行外键（ADR-022），提交前检查全部外键；有违规即视为约束错误。
+async function assertNoForeignKeyViolations(executor: SqlExecutor): Promise<void> {
+  const violations = await executor.query('PRAGMA foreign_key_check');
+  if (violations.length > 0) {
+    const first = violations[0];
+    throw new SqlConstraintError(`FOREIGN KEY constraint failed: ${String(first['table'])} -> ${String(first['parent'])}`);
+  }
+}
+```
+
+and in `RdbDatabase.transaction` replace:
+
+```ts
+      const result = await work(executor);
+      await tx.commit();
+```
+
+with:
+
+```ts
+      const result = await work(executor);
+      await assertNoForeignKeyViolations(executor);
+      await tx.commit();
+```
+
+- [ ] **Step 8: 设备用例同步（共 9 个）**
+
+In `entry/src/ohosTest/ets/test/Database.test.ets`:
+
+1. 在 `prepareCreatesSchemaAndEnablesForeignKeys` 中，把
+
+```ts
+      const fk = await opened.query('PRAGMA foreign_keys');
+      expect(Number(fk[0]['foreign_keys'])).assertEqual(1);
+```
+
+替换为（查询走读连接，回读不可靠，改为验证写入路径的行为）：
+
+```ts
+      const rejected = await rejectsWithConstraint((): Promise<void> => opened.run(
+        "INSERT INTO task_goal_version VALUES ('G','missing-task','2026-11-05',500,'[]',1)"));
+      expect(rejected).assertTrue();
+```
+
+2. 在 `foreignKeysAreEnforcedInsideTransactions` 的最后一行 `expect(caught instanceof SqlConstraintError).assertTrue();` 之后加：
+
+```ts
+      const rows = await opened.query("SELECT COUNT(*) AS n FROM task_goal_version WHERE id = 'G'");
+      expect(Number(rows[0]['n'])).assertEqual(0);
+```
+
+3. 在 `failedTransactionRollsBackAndRethrowsOriginalError` 用例之后（`describe` 结束之前）加入第 9 个用例：
+
+```ts
+    it('deletingParentWithChildrenIsRestricted', 0, async (): Promise<void> => {
+      const opened = await open();
+      await seed(opened);
+      await opened.run("INSERT INTO daily_record(id,task_id,local_date,mode,created_at_ms,updated_at_ms) VALUES ('RS','T','2026-11-06','SUBTASK',1,1)");
+      await opened.run("INSERT INTO daily_subtask_detail VALUES ('RS','morning','早课',200)");
+      const direct = await rejectsWithConstraint((): Promise<void> => opened.run("DELETE FROM daily_record WHERE id = 'RS'"));
+      let caught: Object | undefined = undefined;
+      try {
+        await opened.transaction(async (tx: SqlExecutor): Promise<void> => {
+          await tx.run("DELETE FROM daily_record WHERE id = 'RS'");
+        });
+      } catch (error) {
+        caught = error as Object;
+      }
+      expect(direct).assertTrue();
+      expect(caught instanceof SqlConstraintError).assertTrue();
+      expect(await recordCount(opened)).assertEqual(1);
+    });
+```
+
+In `scripts/device-test.ps1` replace `[int]$Expected = 8,` with `[int]$Expected = 9,`.
+
+- [ ] **Step 9: 完整检查（编译两个目标）**
+
+Run: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1`
+Expected: 两次 `BUILD SUCCESSFUL`、`ℹ pass 73`、`ℹ fail 0`、`==> check.ps1 passed`
+
+- [ ] **Step 10: Commit**
+
+```bash
+git add -A
+git commit -m "修正 ArkData 事务不执行外键：提交前检查、电脑端延迟外键、结构改用 RESTRICT"
+```
+
+---
+
 ### Task 5: 在模拟器或测试机上运行核验（需用户授权）
 
 **Files:**
@@ -1122,7 +1430,7 @@ Expected: 存在 `entry/build/default/outputs/default/entry-default-signed.hap` 
 先列出设备：`& 'D:\Apps\DevEco Studio\sdk\default\openharmony\toolchains\hdc.exe' list targets`，由用户确认使用哪一台。
 
 Run: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/device-test.ps1 -Target <设备标识>`
-Expected: 输出 `OHOS_REPORT_RESULT: stream=Tests run: 8, Failure: 0, Error: 0, Pass: 8, Ignore: 0` 与 `==> device tests passed`
+Expected: 输出 `OHOS_REPORT_RESULT: stream=Tests run: 9, Failure: 0, Error: 0, Pass: 9, Ignore: 0` 与 `==> device tests passed`
 
 - [ ] **Step 4: 任一用例失败时**
 
@@ -1133,8 +1441,8 @@ Expected: 输出 `OHOS_REPORT_RESULT: stream=Tests run: 8, Failure: 0, Error: 0,
 全部通过后，在 `docs/technical-design.md` 的“## 平台待核验”中，把第1、2项替换为下面两行（日期、设备与系统版本按实际运行填写，例如 `2026-11-06`、`nova 14 Pro，HarmonyOS 6.0.0.130`）：
 
 ```markdown
-1. ArkData 事务与连接：`createTransaction`（IMMEDIATE）的提交与回滚、事务内外键约束、UPDATE/DELETE 返回受影响行数，已于 2026-11-06 在 nova 14 Pro（HarmonyOS 6.0.0.130）上由 `entry/src/ohosTest/ets/test/Database.test.ets` 验证通过。
-2. 约束行为：`PRAGMA foreign_keys=ON`、复合外键、`CHECK (date(x) IS x)`、`UNIQUE(task_id, local_date)` 在 ArkData 上与 SQLite 参考一致，同上验证。提交或回滚本身失败的路径难以在设备上人为制造，暂无自动化覆盖。
+1. ArkData 事务与连接：`createTransaction`（IMMEDIATE）的提交与回滚、提交前外键检查（ADR-022）、UPDATE/DELETE 返回受影响行数，已于 2026-11-06 在 nova 14 Pro（HarmonyOS 6.0.0.130）上由 `entry/src/ohosTest/ets/test/Database.test.ets` 验证通过。
+2. 约束行为：直接写入路径的外键（`PRAGMA foreign_keys=ON` 只作用于写连接）、复合外键、`RESTRICT`、`CHECK (date(x) IS x)`、`UNIQUE(task_id, local_date)` 在 ArkData 上与 SQLite 参考一致，同上验证。提交或回滚本身失败的路径难以在设备上人为制造，暂无自动化覆盖。
 ```
 
 并把“## 模块地图”中“数据库结构”一行的状态 `已实现（ArkData 未核验）` 改为 `已实现（ArkData 已核验）`。
@@ -1172,11 +1480,12 @@ git commit -m "记录 ArkData 核验结论"
 ```
 
 3. “## 事实目录与所有者”表中“数据集身份与结构版本”一行的“唯一写者”改为 `` `prepareDatabase`（启动初始化，迁移出现后含迁移） ``。
-4. “## 事务与幂等”一节末尾加一条：`- 数据库端口只对 UPDATE/DELETE 返回受影响行数（\`update\`），乐观并发一律用它判断；其余写语句用 \`run\`。事务失败后回滚也失败时抛 \`SqlRollbackError\`，保留两个错误，调用方不得当作已回滚。`
+4. “## 重要决策”表末尾加一行：`| ADR-022 | Accepted 2026-11-05（设备核验发现） | ArkData 的查询走读连接、`createTransaction` 事务跑在单独连接上，`PRAGMA foreign_keys` 只作用于写连接，事务内不执行外键。处理：事务提交前执行 `PRAGMA foreign_key_check`，违规回滚并报约束错误；电脑端事务用 `defer_foreign_keys` 使报错时机一致；结构不用 `ON DELETE CASCADE`，子记录由服务显式删除；初始化以试写孤儿记录确认外键。代价：事务内外键错误在提交时才报告；旧式 `beginTransaction` 事务内读不到自己的写入，不采用 |`
+5. “## 事务与幂等”一节末尾加一条：`- 数据库端口只对 UPDATE/DELETE 返回受影响行数（\`update\`），乐观并发一律用它判断；其余写语句用 \`run\`。事务失败后回滚也失败时抛 \`SqlRollbackError\`，保留两个错误，调用方不得当作已回滚。`
 
 - [ ] **Step 2: 质量与验收**
 
-“## 测试复用生产代码”正文末尾加：`数据库相关测试通过 \`tests/support/node-sql.mjs\` 用真实 SQLite 实现数据库端口，这是电脑端唯一的平台替身。ArkData 实现由设备测试 \`entry/src/ohosTest/ets/test/Database.test.ets\` 核验与平台相关的部分：建表与外键开启、重复初始化、日期检查、复合外键、唯一约束、UPDATE/DELETE 计数、事务内外键与回滚；版本号分支等纯逻辑只在电脑端覆盖。设备测试结果只按汇总行判定，要求用例数、通过数都等于预期。`
+“## 测试复用生产代码”正文末尾加：`数据库相关测试通过 \`tests/support/node-sql.mjs\` 用真实 SQLite 实现数据库端口，这是电脑端唯一的平台替身，其事务按 ADR-022 在提交时检查外键以与设备一致。ArkData 实现由设备测试 \`entry/src/ohosTest/ets/test/Database.test.ets\` 核验与平台相关的部分：建表与外键生效、重复初始化、日期检查、复合外键、唯一约束、UPDATE/DELETE 计数、事务提交前外键检查与回滚、删除父记录受限；版本号分支等纯逻辑只在电脑端覆盖。设备测试结果只按汇总行判定，要求用例数、通过数都等于预期。`
 
 - [ ] **Step 3: 工作清单**
 

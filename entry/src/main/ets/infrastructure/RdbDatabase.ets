@@ -35,6 +35,15 @@ function readRows(resultSet: relationalStore.ResultSet): SqlRow[] {
   return rows;
 }
 
+// ArkData 的事务连接不执行外键（ADR-022），提交前检查全部外键；有违规即视为约束错误。
+async function assertNoForeignKeyViolations(executor: SqlExecutor): Promise<void> {
+  const violations = await executor.query('PRAGMA foreign_key_check');
+  if (violations.length > 0) {
+    const first = violations[0];
+    throw new SqlConstraintError(`FOREIGN KEY constraint failed: ${String(first['table'])} -> ${String(first['parent'])}`);
+  }
+}
+
 class RdbExecutor implements SqlExecutor {
   private readonly executeFn: ExecuteFn;
   private readonly queryFn: QueryFn;
@@ -109,6 +118,7 @@ export class RdbDatabase implements SqlDatabase {
       (sql: string, args: Array<relationalStore.ValueType>): Promise<relationalStore.ResultSet> => tx.querySql(sql, args));
     try {
       const result = await work(executor);
+      await assertNoForeignKeyViolations(executor);
       await tx.commit();
       return result;
     } catch (error) {
