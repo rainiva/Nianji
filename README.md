@@ -16,7 +16,7 @@
 
 ## 环境
 
-- DevEco Studio（含 HarmonyOS SDK 26），默认路径 `D:\Apps\DevEco Studio`，其他路径设环境变量 `DEVECO_HOME`。检查脚本使用其自带的 Node（24.x）与 hvigor。
+- DevEco Studio（含 HarmonyOS SDK 26），默认路径 `D:\Apps\DevEco Studio`，其他路径设环境变量 `DEVECO_HOME`。检查脚本使用其自带的 Node（24.x）与 hvigor。首次需运行 `ohpm install` 安装测试框架。
 - Python 3：仅用于生成品牌资源。
 - 首次克隆后启用提交钩子：`git config core.hooksPath .githooks`。
 - PowerShell 脚本（`scripts/*.ps1`）只写 ASCII 字符：Windows PowerShell 5.1 会按系统编码读取无 BOM 的 UTF-8 脚本，中文会破坏解析。
@@ -24,7 +24,7 @@
 ## 常用命令
 
 ```powershell
-# 完整检查：编译 HAP（无签名）+ 全部测试 + domain/application 类型检查
+# 完整检查：编译主包与设备测试包（无签名）+ 全部测试 + domain/application 类型检查
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
 
 # 只跑测试与类型检查，不编译（提交钩子使用）
@@ -32,6 +32,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Quick
 
 # 只编译
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1
+
+# 签名两个目标（签名凭据由 DevEco Studio 自动签名写入被忽略的 build-profile.json5）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1 -Task 'default@SignHap' -NoIncremental
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1 -Task 'ohosTest@SignHap' -Target ohosTest -NoIncremental
+
+# 设备测试（需已签名两个目标，并获授权安装到指定设备；设备标识见 hdc list targets）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/device-test.ps1 -Target <设备标识>
 ```
 
 提交钩子 `.githooks/pre-commit` 在工作区存在未暂存修改或未跟踪文件时拒绝提交，然后运行快速检查。

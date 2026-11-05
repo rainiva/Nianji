@@ -9,7 +9,9 @@ HarmonyOS 工程已建立（`entry/` 单模块），尚无业务页面。业务�
 | 位置 | 内容 |
 |---|---|
 | `entry/src/main/ets/domain/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径、记数圈换算、建表语句 |
-| `tests/` | 在电脑上直接运行 `domain/` 的测试；`tests/fixtures/engine-vectors.json` 是黄金样例 |
+| `entry/src/main/ets/application/` | 数据库端口 `SqlPort`（`run`／`update`／`query`／`transaction`）、`IdGenerator` 与数据库初始化 `prepareDatabase` |
+| `entry/src/main/ets/infrastructure/` | ArkData 实现 `RdbDatabase`、系统 UUID |
+| `tests/` | 在电脑上直接运行 `domain/` 与 `application/` 的测试；`tests/fixtures/engine-vectors.json` 是黄金样例 |
 
 `domain/` 与 `application/` 写成不依赖平台模块的 `.ts`，由 `tests/register-ets.mjs` 补全无扩展名导入后在 Node 上测试；页面与平台适配写 `.ets`，由 hvigor 编译。ArkTS 编译只覆盖页面可达的文件，因此 `domain/` 与 `application/` 另由检查脚本用 SDK 自带 TypeScript 做严格类型检查。分层方向由 `tests/layering.test.mjs` 守护。
 
@@ -56,7 +58,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 | 日界时间 | `app_meta.day_start_hour`；缺行取 `DEFAULT_DAY_START_HOUR` | `SettingsService` | 默认值只在代码常量一处 |
 | 单手操作方式 | `app_meta.one_hand_mode`（跟随握姿／固定右手／固定左手）；缺行为固定右手 | `SettingsService` | 当前握持侧是运行时状态，不持久化 |
 | 当前握持侧 | 系统握持手事件，经 `GripSideAdapter` 防抖 | `GripSideAdapter` | 页面只读它给出的左右侧 |
-| 数据集身份与结构版本 | `app_meta.dataset_id`、`schema_version` | 启动初始化与迁移 | 备份头中的同名字段是导出时的快照 |
+| 数据集身份与结构版本 | `app_meta.dataset_id`、`schema_version` | `prepareDatabase`（启动初始化，迁移出现后含迁移） | 备份头中的同名字段是导出时的快照 |
 | 界面状态 | 页面状态 | 页面 | 只读投影，保存成功后从仓储重读 |
 
 不设持久化统计缓存。日后若为性能加缓存，缓存只能从上表权威来源重算，可整体丢弃，不得反写。
@@ -153,7 +155,8 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 - 界面在执行中禁用重复提交；`UNIQUE(task_id, local_date)` 与 `UNIQUE(scripture_id, local_date)` 是最后一道防线。
 - 写入是 SET：重复发送“今天500声”结果仍是500。
 - 修改旧记录比对 `row_revision`，冲突时提示“记录已被其他操作更新，请刷新核对”，不显示保存成功。
-- 不用 SQLite 的 `REPLACE` 冲突策略：它会隐式删除旧行并级联删除子项。显式判断存在后 UPDATE 或 INSERT，或使用在目标 SDK 上验证过的 UPSERT。
+- 不用 SQLite 的 `REPLACE` 冲突策略：它会隐式删除旧行再插入，有子项时违反外键（结构不用级联，见 ADR-022）。显式判断存在后 UPDATE 或 INSERT，或使用在目标 SDK 上验证过的 UPSERT。
+- 数据库端口只对 UPDATE/DELETE 返回受影响行数（`update`），乐观并发一律用它判断；其余写语句用 `run`。事务失败后回滚也失败时抛 `SqlRollbackError`，保留两个错误，调用方不得当作已回滚。
 
 ## 备份与恢复
 
@@ -245,6 +248,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | ADR-019 | Accepted 2026-11-05 | 只有其他已有日期的推定起始段变化才要求重新确认；修改基线时所有已有日期都参与比较。理由是只变部数不会重新解释用户读过哪些段 |
 | ADR-020 | Accepted 2026-11-05（用户选定） | 界面采用“念佛记数图”视觉方向，记数圈为唯一标志性元素，今日最多10圈并按目标换算、长期目标用108圈莲花；系统骨架用鸿蒙原生组件，品牌体现在配色、字体与记数圈。替代 v0.3 原型。理由：最贴近居士手填记数图的习惯；固定圈数解决上万声无法画圈的问题 |
 | ADR-021 | Accepted 2026-11-05（用户决定） | 单手操作支持智感握姿跟随，并提供固定左右手的设置作兜底，默认固定右手；只在用户开启跟随时申请权限。理由：单手够不着右上角；能力仅部分机型支持 |
+| ADR-022 | Accepted 2026-11-05（设备核验发现） | ArkData 的查询走读连接、`createTransaction` 事务跑在单独连接上，`PRAGMA foreign_keys` 只作用于写连接，事务内不执行外键。处理：事务提交前执行 `PRAGMA foreign_key_check`，违规回滚并报约束错误；电脑端事务用 `defer_foreign_keys` 使报错时机一致；结构不用 `ON DELETE CASCADE`，子记录由服务显式删除；初始化以试写孤儿记录确认外键。代价：事务内外键错误在提交时才报告；旧式 `beginTransaction` 事务内读不到自己的写入，不采用 |
 
 ## 模块地图
 
@@ -259,6 +263,8 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 任务生命周期规则 | `domain/TaskRules.ts` `checkArchiveDate`、`checkActiveFromChange`、`checkTaskDeletable` | 已实现 |
 | 累计、天数口径与今日概览 | `domain/Stats.ts` `countTotal`、`practiceDayStats`、`todaySummary` | 已实现 |
 | 记数圈换算 | `domain/CountCircles.ts` `circleUnit`、`dailyCircles`、`subtaskCircles`、`sequentialCircles`、`longGoalCircles` | 已实现 |
+| 数据库端口与初始化 | `application/SqlPort.ts`、`application/DatabaseSetup.ts` `prepareDatabase` | 已实现 |
+| ArkData 实现 | `infrastructure/RdbDatabase.ets` `RdbDatabase.open/run/update/query/transaction` | 已实现（ArkData 已核验） |
 | 数据库结构 | `domain/Schema.ts` `SCHEMA_STATEMENTS`、`SCHEMA_VERSION` | 已实现（ArkData 已核验） |
 | 握持侧适配 | `GripSideAdapter` | 未实现 |
 | 各应用服务、仓储、页面、备份 | — | 未实现 |
