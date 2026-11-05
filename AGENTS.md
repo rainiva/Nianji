@@ -1,10 +1,10 @@
 # 念迹开发规则
 
-HarmonyOS 原生、离线优先的个人日课登记应用。目前只有平台无关的业务规则参考实现 `reference/` 与测试 `tests/`；目标工程分层见[技术设计](docs/technical-design.md#分层与规范入口)。
+HarmonyOS 原生、离线优先的个人日课登记应用。工程在 `entry/`，业务规则在 `entry/src/main/ets/domain/`；分层见[技术设计](docs/technical-design.md#分层与规范入口)，由 `tests/layering.test.mjs` 守护。
 
 ## 完成标准
 
-- 行为、规则、建表语句或测试有变更，运行完整检查 `scripts/check.ps1`，命令见 [README](README.md#常用命令)。“验证受阻”不算通过。
+- 行为、规则、建表语句、工程配置或测试有变更，运行完整检查 `scripts/check.ps1`（含编译），命令见 [README](README.md#常用命令)。只改测试或纯规则时可先用 `-Quick`，交付前仍跑完整检查。“验证受阻”不算通过。
 - 改了行为就改或补测试；补的测试要能在行为被破坏时失败。
 - 纯文档变更运行 `tests/docs-maintenance.test.mjs`（链接、锚点、编码），再核对内容一致性。
 - 用通俗的中文汇报结果、失败和未验证的部分：先说结论和对用户的影响，再说细节；电脑上的测试结果与模拟器、真机结果分开写。
@@ -51,6 +51,7 @@ HarmonyOS 原生、离线优先的个人日课登记应用。目前只有平台�
 | 未关闭事项与下一步 | [工作清单](docs/work.md) |
 | 命令、环境、提交钩子、品牌资源生成 | [README](README.md) |
 | AI 执行规则 | 本文件 |
+| 实施计划（过程记录，不是需求或契约的来源） | `docs/superpowers/plans/` |
 
 - 别处需要时放链接，不复述。
 - 结论先写；一段只说一件事，过长就拆成要点或删减。

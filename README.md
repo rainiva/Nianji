@@ -16,24 +16,25 @@
 
 ## 环境
 
-- Node.js 22.18 或更高（直接运行 TypeScript，无需编译）；当前在 Node 24 上验证。
-- Python 3（建表约束测试，使用内置 sqlite3）。
+- DevEco Studio（含 HarmonyOS SDK 26），默认路径 `D:\Apps\DevEco Studio`，其他路径设环境变量 `DEVECO_HOME`。检查脚本使用其自带的 Node（24.x）与 hvigor。
+- Python 3：仅用于生成品牌资源。
 - 首次克隆后启用提交钩子：`git config core.hooksPath .githooks`。
+- PowerShell 脚本（`scripts/*.ps1`）只写 ASCII 字符：Windows PowerShell 5.1 会按系统编码读取无 BOM 的 UTF-8 脚本，中文会破坏解析。
 
 ## 常用命令
 
 ```powershell
-# 完整检查：参考实现测试、文档检查、建表约束测试
+# 完整检查：编译 HAP（无签名）+ 全部测试 + domain/application 类型检查
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
 
-# 追加 TypeScript 严格类型检查（经 npx 取编译器，较慢）
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -TypeCheck
+# 只跑测试与类型检查，不编译（提交钩子使用）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Quick
 
-# 只检查文档（纯文档改动）
-node --test tests/docs-maintenance.test.mjs
+# 只编译
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1
 ```
 
-提交钩子 `.githooks/pre-commit` 在工作区存在未暂存修改或未跟踪文件时拒绝提交，然后运行完整检查。
+提交钩子 `.githooks/pre-commit` 在工作区存在未暂存修改或未跟踪文件时拒绝提交，然后运行快速检查。
 
 ## 品牌资源
 
@@ -48,11 +49,11 @@ python 品牌/gen_logo.py
 ## 目录
 
 ```text
-docs/            四份正式文档
-reference/src/   业务规则参考实现（迁移 ArkTS 后退役）
-reference/       schema.sql 参考建表语句
-tests/           测试与黄金样例 fixtures/
-scripts/         检查脚本
-品牌/            标志与图标
-_archive/        历史原稿
+docs/                 四份正式文档；docs/superpowers/plans/ 为实施计划
+entry/src/main/ets/   ArkTS 源码；domain/ 为业务规则
+AppScope/             应用级配置与图标
+tests/                测试与黄金样例 fixtures/
+scripts/              构建与检查脚本
+品牌/                 标志与图标
+_archive/             历史原稿
 ```

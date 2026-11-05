@@ -1,18 +1,17 @@
 # 念迹技术设计
 
-本文件维护架构、数据与接口语义、事实所有者、重要决策和不变量。可执行的类型、常量和算法以 `reference/` 与 `tests/` 为准，本文只写含义、所有者和理由。功能归[产品规划](product.md)，验收归[质量与验收](quality.md)，进展归[工作清单](work.md)。
+本文件维护架构、数据与接口语义、事实所有者、重要决策和不变量。可执行的类型、常量和算法以 `entry/src/main/ets/domain/` 与 `tests/` 为准，本文只写含义、所有者和理由。功能归[产品规划](product.md)，验收归[质量与验收](quality.md)，进展归[工作清单](work.md)。
 
 ## 当前代码形态
 
-尚无 HarmonyOS 工程。业务规则的可执行版本是平台无关的参考实现：
+HarmonyOS 工程已建立（`entry/` 单模块），尚无业务页面。业务规则的唯一可执行版本在 `entry/src/main/ets/domain/`：
 
 | 位置 | 内容 |
 |---|---|
-| `reference/src/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径 |
-| `reference/schema.sql` | SQLite 参考建表语句 |
-| `tests/` | 参考实现与建表约束的测试；`tests/fixtures/engine-vectors.json` 是黄金样例 |
+| `entry/src/main/ets/domain/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径、记数圈换算、建表语句 |
+| `tests/` | 在电脑上直接运行 `domain/` 的测试；`tests/fixtures/engine-vectors.json` 是黄金样例 |
 
-参考实现迁移为 ArkTS 后即退役，不与 ArkTS 版本长期并存（ADR-018）；黄金样例随迁移保留，由 ArkTS 测试继续使用。
+`domain/` 与 `application/` 写成不依赖平台模块的 `.ts`，由 `tests/register-ets.mjs` 补全无扩展名导入后在 Node 上测试；页面与平台适配写 `.ets`，由 hvigor 编译。ArkTS 编译只覆盖页面可达的文件，因此 `domain/` 与 `application/` 另由检查脚本用 SDK 自带 TypeScript 做严格类型检查。分层方向由 `tests/layering.test.mjs` 守护。
 
 ## 分层与规范入口
 
@@ -42,7 +41,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 | 备份与恢复 | `BackupService.export` / `restore` | 见[备份与恢复](#备份与恢复) |
 | 统计查询 | `StatsService` | 只读，现算 |
 
-每个用例负责前置校验、事务边界、幂等、错误映射，并调用 `domain/` 的同一组规则函数；规则函数现阶段即 `reference/src/` 中的同名函数。
+每个用例负责前置校验、事务边界、幂等、错误映射，并调用 `domain/` 的同一组规则函数；规则函数在 `domain/`，见[模块地图](#模块地图)。
 
 ## 事实目录与所有者
 
@@ -64,7 +63,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 
 ## 数据模型
 
-表结构以 `reference/schema.sql` 为准，这里只写关系与含义。
+表结构以 `entry/src/main/ets/domain/Schema.ts` 为准，这里只写关系与含义。
 
 | 表 | 含义 |
 |---|---|
@@ -78,7 +77,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 
 - 全部主键为应用生成的稳定 UUID，不用自增 ID 作外部身份。
 - 子任务模式不再保存父级总量，避免明细与总量两套事实；当天实际量由 `dayActual` 求和。
-- 跨表规则（记录模式与任务类型匹配、日期在任务区间内、子项键属于当日配置、自由品属于该经）由用例调用 `reference/src/dailyRecord.ts` 的校验函数守护，数据库只守单表约束。
+- 跨表规则（记录模式与任务类型匹配、日期在任务区间内、子项键属于当日配置、自由品属于该经）由用例调用 `domain/DailyRecord.ts` 的校验函数守护，数据库只守单表约束。
 
 ## 时间与日界
 
@@ -214,7 +213,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 3. 系统文件选择器导出时的 URI 权限、写入与持久访问。
 4. 杀进程、闪退、导入中断下的恢复行为。
 5. 鸿蒙应用数据备份恢复与换机迁移框架能否、如何接入（见[待决定事项](product.md#待决定事项)）。
-6. 智感握姿：官方指南写明 API 20 起可用 `@kit.MultimodalAwarenessKit` 的 `motion.on('holdingHandChanged')`，需 `ohos.permission.DETECT_GESTURE`，仅部分机型支持（否则 801），识别受握持姿势、壳厚、横竖屏与是否接触其他物体影响。待核验：该权限是否需用户动态授权、`HoldingHandStatus` 的枚举值、关怀模式下的行为、HDS 组件是否自带握姿适配（社区资料称 API 23 起，未经官方确认）。资料：[获取用户动作开发指导](https://developer.huawei.com/consumer/cn/doc/doccenter-capabilities/motion-guidelines.md)。
+6. 智感握姿：API 20 起可用 `@kit.MultimodalAwarenessKit` 的 `motion.on('holdingHandChanged')`。本机 SDK 26 声明确认：`HoldingHandStatus` 为 `NOT_HELD`=0、`LEFT_HAND_HELD`=1、`RIGHT_HAND_HELD`=2、`BOTH_HANDS_HELD`=3、`UNKNOWN_STATUS`=16；所需权限为 `ohos.permission.ACTIVITY_MOTION` 或 `ohos.permission.DETECT_GESTURE`。仅部分机型支持（否则 801），识别受握持姿势、壳厚、横竖屏与是否接触其他物体影响。待核验：权限是否需用户动态授权、关怀模式下的行为、HDS 组件是否自带握姿适配。资料：[获取用户动作开发指导](https://developer.huawei.com/consumer/cn/doc/doccenter-capabilities/motion-guidelines.md)。
 7. 霞鹜文楷打包进应用的方式（字体子集化、体积）与 OFL 许可声明的放置位置。
 
 相关官方资料：[ArkData 常见问题](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/data-faq)、[ArkData API 变更清单](https://developer.huawei.com/consumer/cn/doc/doccenter-release-notes/js-apidiff-arkdata-b123sp18)、[数据存储方案如何选择](https://developer.huawei.com/consumer/cn/doc/doccenter-dev-faq/faqs-local-database-management-38)。
@@ -242,7 +241,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | ADR-015 | Accepted 2026-11-05 | 分段单位归经典（`scripture.segment_unit`），顺序任务不再存单位；《华严经》按卷、《金刚经》按分，单位写死为“品”不符合实际，且两处存单位会成为双真源 |
 | ADR-016 | Accepted 2026-11-05 | 恢复前强制自动备份当前数据；备份格式标识改为 `nianji-backup` 并在首发前冻结；备份收录用户设置 |
 | ADR-017 | Accepted 2026-11-05 | 开始日期可提前、可推后至首条记录；归档日须晚于最后记录，可取消归档；只有无记录的任务可删除 |
-| ADR-018 | Accepted 2026-11-05 | 在 ArkTS 工程建立前，`reference/` 是业务规则的唯一可执行版本；迁移后退役，不长期并存两套规则；黄金样例由两边共用 |
+| ADR-018 | Accepted 2026-11-05，计划 A 落实 | 业务规则唯一可执行版本在 `entry/src/main/ets/domain/`，原参考实现已删除；domain 与 application 用不依赖平台的 `.ts`，在 Node 上直接测试；ArkTS 编译只覆盖页面可达的文件，所以这两层由检查脚本用 SDK 自带 TypeScript 做严格类型检查；黄金样例保留在 `tests/fixtures/` |
 | ADR-019 | Accepted 2026-11-05 | 只有其他已有日期的推定起始段变化才要求重新确认；修改基线时所有已有日期都参与比较。理由是只变部数不会重新解释用户读过哪些段 |
 | ADR-020 | Accepted 2026-11-05（用户选定） | 界面采用“念佛记数图”视觉方向，记数圈为唯一标志性元素，今日最多10圈并按目标换算、长期目标用108圈莲花；系统骨架用鸿蒙原生组件，品牌体现在配色、字体与记数圈。替代 v0.3 原型。理由：最贴近居士手填记数图的习惯；固定圈数解决上万声无法画圈的问题 |
 | ADR-021 | Accepted 2026-11-05（用户决定） | 单手操作支持智感握姿跟随，并提供固定左右手的设置作兜底，默认固定右手；只在用户开启跟随时申请权限。理由：单手够不着右上角；能力仅部分机型支持 |
@@ -253,14 +252,14 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 
 | 功能 | 入口 | 状态 |
 |---|---|---|
-| 修习日与日界 | `reference/src/localDate.ts` `practiceDate`、`isValidLocalDate` | 参考实现 |
-| 顺序投影与历史影响 | `reference/src/sequential.ts` `projectSequential`、`compareHistory`、`findAnchorConflicts`、`chapterVisitCounts` | 参考实现 |
-| 目标版本与当日状态 | `reference/src/goals.ts` `validateGoalVersion`、`goalOn`、`dayStatus` | 参考实现 |
-| 日记录与自由选品校验 | `reference/src/dailyRecord.ts` `checkRecordDate`、`normalizeEntry`、`dayActual`、`normalizeFreeDay` | 参考实现 |
-| 任务生命周期规则 | `reference/src/taskRules.ts` `checkArchiveDate`、`checkActiveFromChange`、`checkTaskDeletable` | 参考实现 |
-| 累计与天数口径 | `reference/src/stats.ts` `countTotal`、`practiceDayStats` | 参考实现 |
-| 数据库模式 | `reference/schema.sql` | 参考实现 |
-| 记数圈换算 | — | 未实现（规则已定，见[界面展示规则](#界面展示规则)） |
+| 修习日与日界 | `domain/LocalDate.ts` `practiceDate`、`isValidLocalDate` | 已实现 |
+| 顺序投影与历史影响 | `domain/Sequential.ts` `projectSequential`、`compareHistory`、`findAnchorConflicts`、`chapterVisitCounts` | 已实现 |
+| 目标版本与当日状态 | `domain/Goals.ts` `validateGoalVersion`、`goalOn`、`dayStatus` | 已实现 |
+| 日记录与自由选品校验 | `domain/DailyRecord.ts` `checkRecordDate`、`normalizeEntry`、`dayActual`、`normalizeFreeDay` | 已实现 |
+| 任务生命周期规则 | `domain/TaskRules.ts` `checkArchiveDate`、`checkActiveFromChange`、`checkTaskDeletable` | 已实现 |
+| 累计、天数口径与今日概览 | `domain/Stats.ts` `countTotal`、`practiceDayStats`、`todaySummary` | 已实现 |
+| 记数圈换算 | `domain/CountCircles.ts` `circleUnit`、`dailyCircles`、`subtaskCircles`、`sequentialCircles`、`longGoalCircles` | 已实现 |
+| 数据库结构 | `domain/Schema.ts` `SCHEMA_STATEMENTS`、`SCHEMA_VERSION` | 已实现（ArkData 未核验） |
 | 握持侧适配 | `GripSideAdapter` | 未实现 |
 | 各应用服务、仓储、页面、备份 | — | 未实现 |
 
@@ -270,9 +269,9 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 
 | 编号 | 不变量 | 写者或执行位置 | 守护测试 |
 |---|---|---|---|
-| I01 | 一个任务一个修习日最多一条日记录 | 数据库 UNIQUE | `tests/test_schema.py` |
-| I02 | 一部经一个修习日最多一份自由选品汇总，每品一个次数 | 数据库 UNIQUE | `tests/test_schema.py` |
-| I03 | 实际量为正整数；未记录不是0；子项全为0即无记录 | `normalizeEntry` + 数据库 CHECK | `tests/daily-rules.test.mjs`、`tests/test_schema.py` |
+| I01 | 一个任务一个修习日最多一条日记录 | 数据库 UNIQUE | `tests/schema.test.mjs` |
+| I02 | 一部经一个修习日最多一份自由选品汇总，每品一个次数 | 数据库 UNIQUE | `tests/schema.test.mjs` |
+| I03 | 实际量为正整数；未记录不是0；子项全为0即无记录 | `normalizeEntry` + 数据库 CHECK | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs` |
 | I04 | 子任务模式下当天实际量只来自子项之和，不另存父总量；直接与分项互斥 | `dayActual`、`DailyRecordService` | `tests/daily-rules.test.mjs`（求和）；互斥替换：无 |
 | I05 | 完整部数只由同一顺序任务的基线与日记录推出 | `projectSequential` | `tests/sequential.test.mjs` |
 | I06 | 固定品与自由选品永不改变顺序部数 | 来源分表，顺序投影只读顺序记录 | 结构保证；服务层：无 |
@@ -283,9 +282,9 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | I11 | 同一原始数据在所有页面得出相同统计 | 统计只走规则函数 | 结构保证 |
 | I12 | 备份恢复后统计与导出前相同；失败不破坏原库；恢复前自动备份 | `BackupService` | 无 |
 | I13 | 记录模式与任务类型匹配 | `normalizeEntry` | `tests/daily-rules.test.mjs` |
-| I14 | 记录日期是真实日期、不在未来、在 [开始日, 归档日) 内 | `checkRecordDate` + 数据库 CHECK | `tests/daily-rules.test.mjs`、`tests/test_schema.py` |
+| I14 | 记录日期是真实日期、不在未来、在 [开始日, 归档日) 内 | `checkRecordDate` + 数据库 CHECK | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs` |
 | I15 | 子项键属于当日生效的子任务配置 | `normalizeEntry` | `tests/daily-rules.test.mjs` |
-| I16 | 自由选品的品属于该经；空明细即删除当日汇总 | `normalizeFreeDay` + 数据库外键 | `tests/daily-rules.test.mjs`、`tests/test_schema.py` |
+| I16 | 自由选品的品属于该经；空明细即删除当日汇总 | `normalizeFreeDay` + 数据库外键 | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs` |
 | I17 | 修习日由本地时钟与日界时间求得；修改日界不搬动已有记录 | `practiceDate`、`SettingsService` | 换算：`tests/local-date.test.mjs`；不搬动：无 |
-| I18 | 顺序任务的单位只来自经典 | 数据库 CHECK | `tests/test_schema.py` |
+| I18 | 顺序任务的单位只来自经典 | 数据库 CHECK | `tests/schema.test.mjs` |
 | I19 | 归档、开始日期调整与删除不让任何记录落在任务区间外 | `taskRules.ts` | `tests/daily-rules.test.mjs` |
