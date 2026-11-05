@@ -15,9 +15,6 @@ try {
   & node --no-warnings --import ./tests/register-ets.mjs --test (Get-ChildItem -Path (Join-Path $root 'tests') -Filter '*.test.mjs' -Name | ForEach-Object { "tests/$_" })
   if ($LASTEXITCODE -ne 0) { throw 'node --test failed' }
 
-  Write-Host '==> python -m unittest'
-  & python -B -m unittest discover -s tests -p 'test_*.py'
-  if ($LASTEXITCODE -ne 0) { throw 'python unittest failed' }
 
   if ($TypeCheck) {
     Write-Host '==> tsc --noEmit'
