@@ -38,6 +38,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 | 任务创建、改目标、改开始日期、归档、取消归档、删除 | `TaskService` 对应方法 | 规则见[目标、基线、开始日期与归档](#目标基线开始日期与归档) |
 | 经典与分段 | `ScriptureService` | 有引用后锁定结构 |
 | 日界时间 | `SettingsService.setDayStartHour` | 只影响之后的新记录 |
+| 单手操作方式 | `SettingsService.setOneHandMode` | 跟随握姿时由 `GripSideAdapter` 提供左右侧，见[单手操作与握姿](#单手操作与握姿) |
 | 备份与恢复 | `BackupService.export` / `restore` | 见[备份与恢复](#备份与恢复) |
 | 统计查询 | `StatsService` | 只读，现算 |
 
@@ -54,6 +55,8 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 | 任务定义、基线、开始与归档日期 | `task` | `TaskService`、基线改动经 `SequenceService` 预览 | — |
 | 经典结构与分段单位 | `scripture`、`scripture_chapter` | `ScriptureService` | 顺序任务的单位取自经典，`task.unit` 为空 |
 | 日界时间 | `app_meta.day_start_hour`；缺行取 `DEFAULT_DAY_START_HOUR` | `SettingsService` | 默认值只在代码常量一处 |
+| 单手操作方式 | `app_meta.one_hand_mode`（跟随握姿／固定右手／固定左手）；缺行为固定右手 | `SettingsService` | 当前握持侧是运行时状态，不持久化 |
+| 当前握持侧 | 系统握持手事件，经 `GripSideAdapter` 防抖 | `GripSideAdapter` | 页面只读它给出的左右侧 |
 | 数据集身份与结构版本 | `app_meta.dataset_id`、`schema_version` | 启动初始化与迁移 | 备份头中的同名字段是导出时的快照 |
 | 界面状态 | 页面状态 | 页面 | 只读投影，保存成功后从仓储重读 |
 
@@ -174,10 +177,21 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 ```
 
 - 规范化：对象键按字典序、数组按主键排序、UTF-8、无多余空白，再计算摘要。摘要只发现意外损坏，不防篡改，也不是加密。
-- `settings` 收录 `app_meta` 中的用户设置（目前为日界时间）。
+- `settings` 收录 `app_meta` 中的用户设置（目前为日界时间与单手操作方式）。
 - **导出**：一致性读取全部表 → 规范化序列化 → 计算摘要 → 写入用户选定文件；失败不覆盖已有文件。
 - **恢复**：解析 → 格式与版本校验（比当前新的版本拒绝；旧版本先按迁移步骤升级 payload）→ UUID、日期、数量、引用、分段连续性校验 → 用顺序引擎核验每个顺序任务可计算、锚点无冲突 → 展示备份日期、任务数、记录数并确认 → **自动导出当前数据为一份恢复前备份** → 停止其他写入 → 在一个可回滚的事务内替换全部逻辑行 → 提交后重载各页面。任何一步失败，原数据保持可用。
 - 首版是整库覆盖，不做合并。
+
+## 界面展示规则
+
+- **记数圈换算**（每圈代表多少、画几个圈、超额与子任务分段、长经只显示当前十段）是确定性规则，归 `domain/` 纯函数，页面只按结果绘制；规则含义见[产品记数圈](product.md#视觉方向念佛记数图)。108圈莲花的填充数同理。
+- **影响预览**的内容全部来自 `compareHistory` 的结果，页面不自行计算品目或部数。
+
+## 单手操作与握姿
+
+- `GripSideAdapter` 是唯一订阅系统握持手事件的地方，输出“左／右／保持不变”。规则：左手或右手稳定约1秒才变化；双手、未握持、无法识别时保持原值；页面通知其处于滚动、输入或面板打开期间时冻结；离开前台时取消订阅。
+- 设置为固定左手或右手时不订阅事件。不支持（错误码801）、未授权或关怀模式时，设置页只提供两个固定选项，已选的跟随握姿回落为固定右手。
+- 只有用户在设置中选择“跟随握姿”时才申请权限；握姿数据不落盘、不进备份。
 
 ## 为云同步保留的边界
 
@@ -200,6 +214,8 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 3. 系统文件选择器导出时的 URI 权限、写入与持久访问。
 4. 杀进程、闪退、导入中断下的恢复行为。
 5. 鸿蒙应用数据备份恢复与换机迁移框架能否、如何接入（见[待决定事项](product.md#待决定事项)）。
+6. 智感握姿：官方指南写明 API 20 起可用 `@kit.MultimodalAwarenessKit` 的 `motion.on('holdingHandChanged')`，需 `ohos.permission.DETECT_GESTURE`，仅部分机型支持（否则 801），识别受握持姿势、壳厚、横竖屏与是否接触其他物体影响。待核验：该权限是否需用户动态授权、`HoldingHandStatus` 的枚举值、关怀模式下的行为、HDS 组件是否自带握姿适配（社区资料称 API 23 起，未经官方确认）。资料：[获取用户动作开发指导](https://developer.huawei.com/consumer/cn/doc/doccenter-capabilities/motion-guidelines.md)。
+7. 霞鹜文楷打包进应用的方式（字体子集化、体积）与 OFL 许可声明的放置位置。
 
 相关官方资料：[ArkData 常见问题](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/data-faq)、[ArkData API 变更清单](https://developer.huawei.com/consumer/cn/doc/doccenter-release-notes/js-apidiff-arkdata-b123sp18)、[数据存储方案如何选择](https://developer.huawei.com/consumer/cn/doc/doccenter-dev-faq/faqs-local-database-management-38)。
 
@@ -228,6 +244,8 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | ADR-017 | Accepted 2026-11-05 | 开始日期可提前、可推后至首条记录；归档日须晚于最后记录，可取消归档；只有无记录的任务可删除 |
 | ADR-018 | Accepted 2026-11-05 | 在 ArkTS 工程建立前，`reference/` 是业务规则的唯一可执行版本；迁移后退役，不长期并存两套规则；黄金样例由两边共用 |
 | ADR-019 | Accepted 2026-11-05 | 只有其他已有日期的推定起始段变化才要求重新确认；修改基线时所有已有日期都参与比较。理由是只变部数不会重新解释用户读过哪些段 |
+| ADR-020 | Accepted 2026-11-05（用户选定） | 界面采用“念佛记数图”视觉方向，记数圈为唯一标志性元素，今日最多10圈并按目标换算、长期目标用108圈莲花；系统骨架用鸿蒙原生组件，品牌体现在配色、字体与记数圈。替代 v0.3 原型。理由：最贴近居士手填记数图的习惯；固定圈数解决上万声无法画圈的问题 |
+| ADR-021 | Accepted 2026-11-05（用户决定） | 单手操作支持智感握姿跟随，并提供固定左右手的设置作兜底，默认固定右手；只在用户开启跟随时申请权限。理由：单手够不着右上角；能力仅部分机型支持 |
 
 ## 模块地图
 
@@ -242,6 +260,8 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 任务生命周期规则 | `reference/src/taskRules.ts` `checkArchiveDate`、`checkActiveFromChange`、`checkTaskDeletable` | 参考实现 |
 | 累计与天数口径 | `reference/src/stats.ts` `countTotal`、`practiceDayStats` | 参考实现 |
 | 数据库模式 | `reference/schema.sql` | 参考实现 |
+| 记数圈换算 | — | 未实现（规则已定，见[界面展示规则](#界面展示规则)） |
+| 握持侧适配 | `GripSideAdapter` | 未实现 |
 | 各应用服务、仓储、页面、备份 | — | 未实现 |
 
 ## 关键不变量

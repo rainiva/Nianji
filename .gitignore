@@ -4,3 +4,5 @@ node_modules/
 /local/
 # 字体文件较大，按 README 从发布页下载；许可证随库保留。
 /品牌/字体/*.ttf
+# impeccable 本地工具产物（决策页草图、截图等），不入库
+/.impeccable/
