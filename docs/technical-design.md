@@ -9,7 +9,7 @@ HarmonyOS 工程已建立（`entry/` 单模块），尚无业务页面。业务�
 | 位置 | 内容 |
 |---|---|
 | `entry/src/main/ets/domain/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径、记数圈换算、建表语句 |
-| `entry/src/main/ets/application/` | 数据库端口 `SqlPort`（`run`／`update`／`query`／`transaction`）、`IdGenerator` 与数据库初始化 `prepareDatabase` |
+| `entry/src/main/ets/application/` | 端口 `SqlPort`、`IdGenerator`、`Clock` 与初始化 `prepareDatabase`；用例服务 `SettingsService`、`ScriptureService`、`TaskService` 及其仓储（只经数据库端口执行 SQL） |
 | `entry/src/main/ets/infrastructure/` | ArkData 实现 `RdbDatabase`、系统 UUID |
 | `tests/` | 在电脑上直接运行 `domain/` 与 `application/` 的测试；`tests/fixtures/engine-vectors.json` 是黄金样例 |
 
@@ -22,10 +22,10 @@ HarmonyOS 工程已建立（`entry/` 单模块），尚无业务页面。业务�
 ```text
 pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/（纯规则）
                                    ↓
-                         infrastructure/（ArkData 仓储、文件、平台适配）
+                         infrastructure/（ArkData 数据库、UUID、文件、平台适配）
 ```
 
-- `domain/` 不依赖 ArkUI、ArkData 或任何平台 API；`application/` 只依赖 `domain/` 和自己定义的端口；`infrastructure/` 实现这些端口。
+- `domain/` 不依赖 ArkUI、ArkData 或任何平台 API；`application/` 只依赖 `domain/` 和自己定义的端口；`infrastructure/` 实现这些端口。仓储写在 `application/`，只经数据库端口执行 SQL，因而能在电脑上用真实 SQLite 测试。
 - 页面只发出业务意图，不写 SQL、不计算部数、不直接改仓储。
 - **多适配、单执行；多读取、单写入。** 同一业务动作可以从多个界面入口触发（今日卡片、历史页、补记），但都必须调用下表同一个用例，不各写一套校验或保存逻辑。
 
@@ -36,9 +36,9 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 | 删除日记录 | `DailyRecordService.deleteDailyRecord` | 数量与固定品；顺序任务走下一行 |
 | 顺序记录、补记、删除、改基线 | `SequenceService.previewEdit` → `confirmEdit` | 一律先预览；见[历史更正与影响预览](#历史更正与影响预览) |
 | 自由选品 | `FreeChapterService.replaceFreeChapterDay` / `deleteFreeChapterDay` | 同经同日整体替换 |
-| 任务创建、改目标、改开始日期、归档、取消归档、删除 | `TaskService` 对应方法 | 规则见[目标、基线、开始日期与归档](#目标基线开始日期与归档) |
-| 经典与分段 | `ScriptureService` | 有引用后锁定结构 |
-| 日界时间 | `SettingsService.setDayStartHour` | 只影响之后的新记录 |
+| 任务创建、改资料、排序、改目标、改开始日期、归档、取消归档、删除 | `TaskService.createTask`、`updateDetails`、`reorderTasks`、`changeGoal`、`changeActiveFrom`、`archiveTask`、`unarchiveTask`、`deleteTask` | 规则见[目标、基线、开始日期与归档](#目标基线开始日期与归档)；编辑页所需读取（`getTask`、`listTasks`）也由该服务提供 |
+| 经典与分段 | `ScriptureService` | 有引用后锁定结构；读取（`getScripture`、`listScriptures`）也由该服务提供 |
+| 日界时间 | `SettingsService.setDayStartHour` | 只影响之后的新记录；“今天”是哪个修习日由 `SettingsService.today` 求得 |
 | 单手操作方式 | `SettingsService.setOneHandMode` | 跟随握姿时由 `GripSideAdapter` 提供左右侧，见[单手操作与握姿](#单手操作与握姿) |
 | 备份与恢复 | `BackupService.export` / `restore` | 见[备份与恢复](#备份与恢复) |
 | 统计查询 | `StatsService` | 只读，现算 |
@@ -75,7 +75,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 | `daily_record` | 每任务每修习日最多一条，`mode` 为 `DIRECT`、`SUBTASK` 或 `SEQUENTIAL` |
 | `daily_subtask_detail` | 子任务模式下各子项当天实际量，以稳定 `subtask_key` 关联当日配置 |
 | `free_chapter_day` / `free_chapter_item` | 某经某日的自由选品汇总与各品次数 |
-| `app_meta` | 结构版本、数据集身份、日界时间 |
+| `app_meta` | 结构版本、数据集身份、日界时间、单手操作方式 |
 
 - 全部主键为应用生成的稳定 UUID，不用自增 ID 作外部身份。
 - 子任务模式不再保存父级总量，避免明细与总量两套事实；当天实际量由 `dayActual` 求和。
@@ -92,12 +92,12 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 
 ## 目标、基线、开始日期与归档
 
-- **目标版本**：创建任务时在开始日期建首个版本。改目标默认次日生效，可确认从今天生效；同一生效日重复修改即覆盖该日版本。若今天已有子任务明细而新配置不兼容，须让用户重新确认今天的明细，或改为次日生效。旧日期按 `goalOn` 取当日版本，历史显示用当日的子任务快照。
+- **目标版本**：创建任务时在开始日期建首个版本。改目标默认次日生效，可确认从今天生效；同一生效日重复修改即覆盖该日版本，更晚、尚未生效的版本以这次修改为准删除（`goalChangeEffects`）。生效日及以后的已有记录须能按新配置保存（`normalizeEntry`），否则整笔拒绝并返回 `RECORDS_INCOMPATIBLE`，由用户换生效日或先改那天的记录；通常只有今天可能已有记录，日界改晚后原先那天会落在“明天”。子项以稳定键跨版本关联，新子项由服务分配键。旧日期按 `goalOn` 取当日版本，历史显示用当日的子任务快照。
 - **基线**：数量任务记开始前的累计量；顺序任务记已完成部数 B 与当前轮已读段数 P（0 ≤ P < 段数）。修改有历史的顺序基线，走与历史更正相同的预览确认。
-- **开始日期**：可提前；可推后到第一条记录当天为止；不晚于今天。调整时同一事务内把首个目标版本的生效日一并改为新开始日期。规则函数 `checkActiveFromChange`。
+- **开始日期**：可提前；可推后到第一条记录当天为止；不晚于今天。调整时同一事务内调整目标版本（`rebaseGoalVersions`）：提前时首个版本随之提前；推后时新开始日期当天生效的版本移到新开始日期，更早的版本不再适用于任何日期而删除，之后再提前也不恢复。规则函数 `checkActiveFromChange`。
 - **归档**：归档日当天起不出现。归档日不早于开始日期、晚于最后一条记录（`checkArchiveDate`）；可取消归档；归档区间内不产生“未记录”。
 - **删除**：仅无日记录的任务可删（`checkTaskDeletable`），连同其目标版本一并删除；其余只能归档。
-- **经典锁定**：有任务或记录引用后，段数、顺序、分段单位不可改，`structure_version` 不变；只允许改显示名称。
+- **经典锁定**：被任务或自由选品引用后，段数、顺序、分段单位不可改，`structure_version` 不变；只允许改显示名称。未被引用时修改段数或分段单位，`structure_version` 加1，保留的段沿用原 id。
 
 ## 统计计算
 
@@ -149,7 +149,8 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 | 保存数量或子任务 | 插入或更新 `daily_record`，删除旧子项并写入新子项；切换模式时旧形式的数据同时消失 |
 | 保存顺序记录 | 校验任务 revision → 写当日 → 更新受影响锚点 → 递增 revision |
 | 保存自由选品 | 插入或更新 `free_chapter_day`，整体替换当日 `free_chapter_item`，递增 revision |
-| 改开始日期 | `task.active_from` 与首个目标版本生效日一起改 |
+| 改开始日期 | `task.active_from` 与目标版本的调整（见[开始日期](#目标基线开始日期与归档)） |
+| 删除任务 | 先删目标版本，再删任务 |
 | 恢复备份 | 见[备份与恢复](#备份与恢复) |
 
 - 界面在执行中禁用重复提交；`UNIQUE(task_id, local_date)` 与 `UNIQUE(scripture_id, local_date)` 是最后一道防线。
@@ -267,7 +268,10 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | ArkData 实现 | `infrastructure/RdbDatabase.ets` `RdbDatabase.open/run/update/query/transaction` | 已实现（ArkData 已核验） |
 | 数据库结构 | `domain/Schema.ts` `SCHEMA_STATEMENTS`、`SCHEMA_VERSION` | 已实现（ArkData 已核验） |
 | 握持侧适配 | `GripSideAdapter` | 未实现 |
-| 各应用服务、仓储、页面、备份 | — | 未实现 |
+| 设置与修习日 | `application/SettingsService.ts` `getSettings`、`setDayStartHour`、`setOneHandMode`、`today` | 已实现 |
+| 经典与分段 | `domain/Scripture.ts`；`application/ScriptureService.ts` `createScripture`、`updateScripture`、`getScripture`、`listScriptures` | 已实现 |
+| 任务管理 | `domain/TaskRules.ts` `validateTaskDefinition`、`checkStartDate`；`domain/Goals.ts` `goalChangeEffects`、`rebaseGoalVersions`；`application/TaskService.ts` | 已实现 |
+| 日记录、顺序、自由选品与统计服务、页面、备份 | — | 未实现 |
 
 ## 关键不变量
 
@@ -281,7 +285,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | I04 | 子任务模式下当天实际量只来自子项之和，不另存父总量；直接与分项互斥 | `dayActual`、`DailyRecordService` | `tests/daily-rules.test.mjs`（求和）；互斥替换：无 |
 | I05 | 完整部数只由同一顺序任务的基线与日记录推出 | `projectSequential` | `tests/sequential.test.mjs` |
 | I06 | 固定品与自由选品永不改变顺序部数 | 来源分表，顺序投影只读顺序记录 | 结构保证；服务层：无 |
-| I07 | 经典被引用后结构锁定 | `ScriptureService` | 无 |
+| I07 | 经典被引用后结构锁定 | `ScriptureService` | `tests/scripture-rules.test.mjs`、`tests/scripture-service.test.mjs`、`tests/task-service.test.mjs` |
 | I08 | 旧日期按当日生效的目标版本判定 | `goalOn` | `tests/daily-rules.test.mjs` |
 | I09 | 顺序历史修改先预览、确认、比对 revision 后提交；取消或冲突不改数据 | `compareHistory`、`SequenceService` | 预览：`tests/sequential.test.mjs`；提交与冲突：无 |
 | I10 | 提示保存成功的数据在重启或崩溃后可读；失败不半提交 | 事务 | 无 |
@@ -291,6 +295,6 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | I14 | 记录日期是真实日期、不在未来、在 [开始日, 归档日) 内 | `checkRecordDate` + 数据库 CHECK | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs` |
 | I15 | 子项键属于当日生效的子任务配置 | `normalizeEntry` | `tests/daily-rules.test.mjs` |
 | I16 | 自由选品的品属于该经；空明细即删除当日汇总 | `normalizeFreeDay` + 数据库外键 | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs` |
-| I17 | 修习日由本地时钟与日界时间求得；修改日界不搬动已有记录 | `practiceDate`、`SettingsService` | 换算：`tests/local-date.test.mjs`；不搬动：无 |
+| I17 | 修习日由本地时钟与日界时间求得；修改日界不搬动已有记录 | `practiceDate`、`SettingsService` | 换算：`tests/local-date.test.mjs`；不搬动：`tests/task-service.test.mjs`；设置保存与重开：`tests/settings-service.test.mjs` |
 | I18 | 顺序任务的单位只来自经典 | 数据库 CHECK | `tests/schema.test.mjs` |
-| I19 | 归档、开始日期调整与删除不让任何记录落在任务区间外 | `taskRules.ts` | `tests/daily-rules.test.mjs` |
+| I19 | 归档、开始日期调整与删除不让任何记录落在任务区间外 | `taskRules.ts` | `tests/daily-rules.test.mjs`、`tests/task-service.test.mjs` |
