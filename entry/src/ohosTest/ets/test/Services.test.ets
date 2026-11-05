@@ -8,7 +8,12 @@ import type { Clock } from '../../../main/ets/application/Clock';
 import { SettingsService } from '../../../main/ets/application/SettingsService';
 import { ScriptureService } from '../../../main/ets/application/ScriptureService';
 import { TaskService } from '../../../main/ets/application/TaskService';
-import type { NewTask, TaskView } from '../../../main/ets/application/TaskService';
+import type { NewTask, SubtaskInput, TaskView } from '../../../main/ets/application/TaskService';
+import { DailyRecordService } from '../../../main/ets/application/DailyRecordService';
+import type { RecordTarget, SubtaskValue } from '../../../main/ets/application/DailyRecordService';
+import { FreeChapterService } from '../../../main/ets/application/FreeChapterService';
+import type { FreeDayTarget, FreeItemInput } from '../../../main/ets/application/FreeChapterService';
+import type { RowVersion } from '../../../main/ets/application/RowVersion';
 import { RuleViolation } from '../../../main/ets/domain/DailyRecord';
 import type { TaskKind } from '../../../main/ets/domain/DailyRecord';
 import type { LocalClock } from '../../../main/ets/domain/LocalDate';
@@ -68,6 +73,22 @@ function newTask(value: TaskDefinition, activeFrom: string, dailyTarget: number 
     newScripture: newScripture,
   };
   return task;
+}
+
+function recordTarget(taskId: string, expected: RowVersion | null): RecordTarget {
+  const target: RecordTarget = { taskId: taskId, date: '2026-11-05', expected: expected };
+  return target;
+}
+
+function freeTarget(scriptureId: string, expected: RowVersion | null): FreeDayTarget {
+  const target: FreeDayTarget = { scriptureId: scriptureId, date: '2026-11-05', expected: expected };
+  return target;
+}
+
+// 把查询结果的各行按给定列名依次压成一行文本，便于一次断言整表内容。ArkData 返回的列顺序不保证与 SQL 一致。
+async function rowsText(db: RdbDatabase, sql: string, columns: string[]): Promise<string> {
+  const rows = await db.query(sql);
+  return rows.map((row): string => columns.map((column: string): string => String(row[column])).join('/')).join(';');
 }
 
 export default function servicesTests(context: common.UIAbilityContext): void {
@@ -143,6 +164,80 @@ export default function servicesTests(context: common.UIAbilityContext): void {
       await tasks.unarchiveTask(id);
       await tasks.deleteTask(id);
       expect(await violationCode((): Promise<TaskView> => tasks.getTask(id))).assertEqual('TASK_NOT_FOUND');
+    });
+
+    it('dailyRecordReplacesModesAndRefusesStaleVersions', 0, async (): Promise<void> => {
+      const opened = await open();
+      const ids = new UuidGenerator();
+      const settings = new SettingsService(opened, clock);
+      const tasks = new TaskService(opened, ids, clock, settings);
+      const records = new DailyRecordService(opened, ids, clock, settings);
+      const plan: SubtaskInput[] = [{ key: null, name: '早课', target: 200 }, { key: null, name: '晚课', target: 300 }];
+      const create: NewTask = {
+        definition: definition('COUNT', 0),
+        activeFrom: '2026-11-01',
+        goal: { dailyTarget: 500, subtasks: plan },
+        newScripture: null,
+      };
+      const id = await tasks.createTask(create);
+      const keys = (await tasks.getTask(id)).goals[0].subtasks;
+      const recordSql = 'SELECT mode, actual_quantity, row_revision FROM daily_record';
+      const detailSql = 'SELECT title_snapshot, actual_quantity FROM daily_subtask_detail ORDER BY actual_quantity';
+
+      await records.setDailyQuantity(recordTarget(id, null), 450);
+      await records.setDailyQuantity(recordTarget(id, null), 450);
+      expect(await rowsText(opened, recordSql, ['mode', 'actual_quantity', 'row_revision'])).assertEqual('DIRECT/450/1');
+
+      const first = await records.getDailyRecord(id, '2026-11-05');
+      const firstVersion: RowVersion | null = first === null ? null : first.version;
+      const split: SubtaskValue[] = [{ key: keys[0].key, quantity: 200 }, { key: keys[1].key, quantity: 120 }];
+      await records.replaceDailySubtasks(recordTarget(id, firstVersion), split);
+      expect(await rowsText(opened, recordSql, ['mode', 'actual_quantity', 'row_revision'])).assertEqual('SUBTASK/null/2');
+      expect(await rowsText(opened, detailSql, ['title_snapshot', 'actual_quantity'])).assertEqual('晚课/120;早课/200');
+
+      const stale = await violationCode((): Promise<void> => records.setDailyQuantity(recordTarget(id, firstVersion), 600));
+      expect(stale).assertEqual('STALE_RECORD');
+
+      const second = await records.getDailyRecord(id, '2026-11-05');
+      await records.setDailyQuantity(recordTarget(id, second === null ? null : second.version), 450);
+      expect(await rowsText(opened, recordSql, ['mode', 'actual_quantity', 'row_revision'])).assertEqual('DIRECT/450/3');
+      expect(await rowsText(opened, detailSql, ['title_snapshot', 'actual_quantity'])).assertEqual('');
+
+      const third = await records.getDailyRecord(id, '2026-11-05');
+      await records.deleteDailyRecord(recordTarget(id, third === null ? null : third.version));
+      expect(await rowsText(opened, recordSql, ['mode', 'actual_quantity', 'row_revision'])).assertEqual('');
+    });
+
+    it('freeChapterDayIsReplacedAndRefusesStaleVersions', 0, async (): Promise<void> => {
+      const opened = await open();
+      const ids = new UuidGenerator();
+      const settings = new SettingsService(opened, clock);
+      const scriptures = new ScriptureService(opened, ids, clock);
+      const freeDays = new FreeChapterService(opened, ids, clock, settings);
+      const scriptureId = await scriptures.createScripture(scriptureSpec(8));
+      const itemSql = 'SELECT c.ordinal, i.repeat_count FROM free_chapter_item i JOIN scripture_chapter c ON c.id = i.chapter_id ORDER BY c.ordinal';
+      const chapters = (await scriptures.getScripture(scriptureId)).scripture.chapters;
+
+      const first: FreeItemInput[] = [{ chapterId: chapters[2].id, repeatCount: 2 }, { chapterId: chapters[0].id, repeatCount: 1 }];
+      await freeDays.replaceFreeChapterDay(freeTarget(scriptureId, null), first);
+      expect(await rowsText(opened, itemSql, ['ordinal', 'repeat_count'])).assertEqual('1/1;3/2');
+
+      const view = await freeDays.getFreeChapterDay(scriptureId, '2026-11-05');
+      const firstVersion: RowVersion | null = view === null ? null : view.version;
+      const second: FreeItemInput[] = [{ chapterId: chapters[1].id, repeatCount: 3 }];
+      await freeDays.replaceFreeChapterDay(freeTarget(scriptureId, firstVersion), second);
+      expect(await rowsText(opened, itemSql, ['ordinal', 'repeat_count'])).assertEqual('2/3');
+
+      const conflicting: FreeItemInput[] = [{ chapterId: chapters[1].id, repeatCount: 4 }];
+      const stale = await violationCode((): Promise<void> => freeDays.replaceFreeChapterDay(freeTarget(scriptureId, firstVersion), conflicting));
+      expect(stale).assertEqual('STALE_RECORD');
+      expect(await rowsText(opened, itemSql, ['ordinal', 'repeat_count'])).assertEqual('2/3');
+
+      const latest = await freeDays.getFreeChapterDay(scriptureId, '2026-11-05');
+      const cleared: FreeItemInput[] = [];
+      await freeDays.replaceFreeChapterDay(freeTarget(scriptureId, latest === null ? null : latest.version), cleared);
+      expect(await rowsText(opened, itemSql, ['ordinal', 'repeat_count'])).assertEqual('');
+      expect(await rowsText(opened, 'SELECT id FROM free_chapter_day', ['id'])).assertEqual('');
     });
   });
 }
