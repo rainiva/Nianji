@@ -3,6 +3,7 @@ import { window } from '@kit.ArkUI';
 import { abilityDelegatorRegistry } from '@kit.TestKit';
 import { Hypium } from '@ohos/hypium';
 import databaseTests from '../test/Database.test';
+import servicesTests from '../test/Services.test';
 
 export default class TestAbility extends UIAbility {
   onWindowStageCreate(stage: window.WindowStage): void {
@@ -14,6 +15,7 @@ export default class TestAbility extends UIAbility {
       }
       Hypium.hypiumTest(delegator, abilityDelegatorRegistry.getArguments(), (): void => {
         databaseTests(this.context);
+        servicesTests(this.context);
       });
     });
   }
