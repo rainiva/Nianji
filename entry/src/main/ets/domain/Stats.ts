@@ -39,3 +39,25 @@ export function practiceDayStats(days: PracticeDay[]): { recordedDays: number; r
   }
   return { recordedDays, reachedDays };
 }
+
+export interface TodaySummary {
+  recorded: number;  // 有记录的日课数
+  total: number;     // 今天生效的日课数
+  reached: number;   // 已达标的日课数
+  targeted: number;  // 设了目标的日课数
+}
+
+/** 今日概览；只传入今天生效的日课，自由选品不在其中。 */
+export function todaySummary(tasks: TaskDay[]): TodaySummary {
+  let recorded = 0;
+  let reached = 0;
+  let targeted = 0;
+  for (const task of tasks) {
+    if (task.actual !== null) recorded++;
+    if (task.target !== null) {
+      targeted++;
+      if (task.actual !== null && task.actual >= task.target) reached++;
+    }
+  }
+  return { recorded, total: tasks.length, reached, targeted };
+}

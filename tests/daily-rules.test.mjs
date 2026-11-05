@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkRecordDate, normalizeEntry, dayActual, normalizeFreeDay } from '../entry/src/main/ets/domain/DailyRecord.ts';
 import { validateGoalVersion, goalOn, dayStatus } from '../entry/src/main/ets/domain/Goals.ts';
-import { countTotal, practiceDayStats } from '../entry/src/main/ets/domain/Stats.ts';
+import { countTotal, practiceDayStats, todaySummary } from '../entry/src/main/ets/domain/Stats.ts';
 import { checkArchiveDate, checkActiveFromChange, checkTaskDeletable } from '../entry/src/main/ets/domain/TaskRules.ts';
 
 const vectors = JSON.parse(readFileSync(new URL('./fixtures/engine-vectors.json', import.meta.url), 'utf8'));
@@ -121,4 +121,12 @@ test('archive, start date and deletion follow the lifecycle rules', () => {
 
   checkTaskDeletable(0);
   assert.throws(() => checkTaskDeletable(1), violation('HAS_RECORDS'));
+});
+
+test('today summary counts recorded and reached tasks separately', () => {
+  assert.deepEqual(
+    todaySummary([{ target: 500, actual: 320 }, { target: 1, actual: 1 }, { target: null, actual: 10 }, { target: 1, actual: null }]),
+    { recorded: 3, total: 4, reached: 1, targeted: 3 }
+  );
+  assert.deepEqual(todaySummary([]), { recorded: 0, total: 0, reached: 0, targeted: 0 });
 });
