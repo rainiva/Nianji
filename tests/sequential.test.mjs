@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   projectSequential, compareHistory, chapterVisitCounts, findAnchorConflicts
-} from '../reference/src/sequential.ts';
+} from '../entry/src/main/ets/domain/Sequential.ts';
 
 const vectors = JSON.parse(readFileSync(new URL('./fixtures/engine-vectors.json', import.meta.url), 'utf8'));
 const zero = { completedBooks: 0, progressChapters: 0 };

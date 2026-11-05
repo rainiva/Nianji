@@ -2,9 +2,9 @@
  * 写入日记录与自由选品前的业务校验与归一化。
  * 服务层在事务内调用；返回 null 表示该日不应存在记录（调用方删除已有记录）。
  */
-import { isValidLocalDate, type LocalDate } from './localDate.ts';
-import type { GoalVersion } from './goals.ts';
-import { MAX_DAILY_QUANTITY } from './sequential.ts';
+import { isValidLocalDate, type LocalDate } from './LocalDate';
+import type { GoalVersion } from './Goals';
+import { MAX_DAILY_QUANTITY } from './Sequential';
 
 export type TaskKind = 'COUNT' | 'SEQUENTIAL';
 

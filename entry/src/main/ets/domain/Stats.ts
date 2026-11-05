@@ -1,7 +1,7 @@
 /**
  * 数量累计与修习天数口径。全部由原始记录与基线现算，不持久化。
  */
-import type { LocalDate } from './localDate.ts';
+import type { LocalDate } from './LocalDate';
 
 /** 数量任务（含固定品）的累计：基线 + 各日实际量。长期目标进度也用这个总数。 */
 export function countTotal(baselineQuantity: number, dayActuals: number[]): number {

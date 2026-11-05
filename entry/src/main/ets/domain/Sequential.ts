@@ -3,7 +3,7 @@
  * 无 I/O、无数据库访问；输入须先由业务服务校验任务与经典结构。
  * “段”是经典的分段单位（品/卷/分/章），由经典定义，不在这里区分。
  */
-import { isValidLocalDate, type LocalDate } from './localDate.ts';
+import { isValidLocalDate, type LocalDate } from './LocalDate';
 
 export interface SequentialDay {
   date: LocalDate;

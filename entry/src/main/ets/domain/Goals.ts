@@ -1,7 +1,7 @@
 /**
  * 每日目标版本与当日状态。旧日期按当日生效的版本判定，不用当前目标重算。
  */
-import { isValidLocalDate, type LocalDate } from './localDate.ts';
+import { isValidLocalDate, type LocalDate } from './LocalDate';
 
 export interface SubtaskPlan {
   key: string;     // 稳定键，跨版本不变

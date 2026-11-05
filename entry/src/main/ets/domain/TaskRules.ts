@@ -2,8 +2,8 @@
  * 任务生命周期：开始日期调整、归档与删除的前置条件。
  * lastRecordDate / firstRecordDate 为该任务已有日记录的最晚 / 最早日期，没有记录时为 null。
  */
-import { isValidLocalDate, type LocalDate } from './localDate.ts';
-import { RuleViolation, type TaskWindow } from './dailyRecord.ts';
+import { isValidLocalDate, type LocalDate } from './LocalDate';
+import { RuleViolation, type TaskWindow } from './DailyRecord';
 
 /**
  * 归档日当天起任务不再出现。归档日不得早于开始日，且必须晚于最后一条记录，

@@ -12,7 +12,7 @@ try {
   }
 
   Write-Host '==> node --test'
-  & node --no-warnings --test (Get-ChildItem -Path (Join-Path $root 'tests') -Filter '*.test.mjs' -Name | ForEach-Object { "tests/$_" })
+  & node --no-warnings --import ./tests/register-ets.mjs --test (Get-ChildItem -Path (Join-Path $root 'tests') -Filter '*.test.mjs' -Name | ForEach-Object { "tests/$_" })
   if ($LASTEXITCODE -ne 0) { throw 'node --test failed' }
 
   Write-Host '==> python -m unittest'

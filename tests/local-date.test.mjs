@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isValidLocalDate, addDays, practiceDate, DEFAULT_DAY_START_HOUR } from '../reference/src/localDate.ts';
+import { isValidLocalDate, addDays, practiceDate, DEFAULT_DAY_START_HOUR } from '../entry/src/main/ets/domain/LocalDate.ts';
 
 test('only real calendar dates in YYYY-MM-DD are valid', () => {
   for (const ok of ['2026-11-05', '2024-02-29', '2026-12-31']) assert.ok(isValidLocalDate(ok), ok);

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { checkRecordDate, normalizeEntry, dayActual, normalizeFreeDay } from '../reference/src/dailyRecord.ts';
-import { validateGoalVersion, goalOn, dayStatus } from '../reference/src/goals.ts';
-import { countTotal, practiceDayStats } from '../reference/src/stats.ts';
-import { checkArchiveDate, checkActiveFromChange, checkTaskDeletable } from '../reference/src/taskRules.ts';
+import { checkRecordDate, normalizeEntry, dayActual, normalizeFreeDay } from '../entry/src/main/ets/domain/DailyRecord.ts';
+import { validateGoalVersion, goalOn, dayStatus } from '../entry/src/main/ets/domain/Goals.ts';
+import { countTotal, practiceDayStats } from '../entry/src/main/ets/domain/Stats.ts';
+import { checkArchiveDate, checkActiveFromChange, checkTaskDeletable } from '../entry/src/main/ets/domain/TaskRules.ts';
 
 const vectors = JSON.parse(readFileSync(new URL('./fixtures/engine-vectors.json', import.meta.url), 'utf8'));
 const count = { kind: 'COUNT', activeFrom: '2026-11-01', archivedFrom: null };

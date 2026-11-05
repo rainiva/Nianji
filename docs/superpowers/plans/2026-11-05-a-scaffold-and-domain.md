@@ -11,7 +11,7 @@
 **整体路线：** 本计划是三份中的第一份。计划 B：数据层与应用服务（ArkData 约束核验、仓储与事务、各服务、备份恢复，含模拟器测试）。计划 C：界面（记数圈组件、今日页与记录面板、历史与影响预览、统计、新建编辑、经典、设置、握姿适配、深色与大字号、真机验收、整理设计规范）。B、C 依赖本计划落地后的真实接口，届时再写。
 
 **开工前需用户确认的两个值**（写入后难改）：
-- 应用包名：本计划用 `com.rainiva.nianji`。
+- 应用包名：本计划用 `com.app.nianji`。
 - 目标 SDK：本计划用 `26.0.0`（本机 SDK 与卷舒相同；智感握姿只要求 API 20 以上）。
 
 ---
@@ -627,8 +627,8 @@ Expected: `ℹ pass 7`、`ℹ fail 0`
 
 - [ ] **Step 5: 故意改坏一条规则，确认测试能抓到**
 
-在 `CountCircles.ts` 中把 `if (done >= target) return { circles, filled: circles };` 临时改为 `if (done > target) return { circles, filled: circles };`，再运行 Step 4 的命令。
-Expected: FAIL（`a short last circle fills completely…` 失败）。然后改回原样，再次运行 Step 4，Expected: PASS。
+在 `CountCircles.ts` 中把 `if (done >= target) return { circles, filled: circles };` 临时改为 `if (done >= target) return { circles, filled: circles - 1 };`，再运行 Step 4 的命令。（注意：改成 `done > target` 不是有效的改坏方式，刚好达标时会落入最后一圈的公式，结果相同。）
+Expected: FAIL（至少 `daily circles fill by actual quantity…` 与 `a short last circle fills completely…` 失败）。然后改回原样，再次运行 Step 4，Expected: PASS。
 
 - [ ] **Step 6: Commit**
 
@@ -738,7 +738,7 @@ Create `AppScope/app.json5`:
 ```json5
 {
   "app": {
-    "bundleName": "com.rainiva.nianji",
+    "bundleName": "com.app.nianji",
     "vendor": "rainiva",
     "versionCode": 100,
     "versionName": "0.1.0",
