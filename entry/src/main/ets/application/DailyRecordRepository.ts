@@ -1,5 +1,6 @@
 /**
- * daily_record 与 daily_subtask_detail 的只读查询。写入归 DailyRecordService 与 SequenceService（计划 B3）。
+ * daily_record 与 daily_subtask_detail 的读写。计数类记录（DIRECT/SUBTASK）只由 DailyRecordService 写；
+ * 顺序记录由 SequenceService 写（计划 B3b）。
  */
 import type { DailyEntry } from '../domain/DailyRecord';
 import type { LocalDate } from '../domain/LocalDate';
@@ -56,4 +57,69 @@ export async function entriesFrom(sql: SqlExecutor, taskId: string, fromDate: Lo
     entries.push(dated);
   }
   return entries;
+}
+
+export interface StoredRecord {
+  id: string;
+  revision: number;
+  entry: DailyEntry;
+}
+
+export async function findRecord(sql: SqlExecutor, taskId: string, date: LocalDate): Promise<StoredRecord | null> {
+  const rows = await sql.query(
+    'SELECT id, mode, actual_quantity, row_revision FROM daily_record WHERE task_id = ? AND local_date = ?', [taskId, date]);
+  if (rows.length === 0) return null;
+  const record: StoredRecord = {
+    id: String(rows[0]['id']),
+    revision: Number(rows[0]['row_revision']),
+    entry: await entryOf(sql, rows[0]),
+  };
+  return record;
+}
+
+/** 子项明细：键、写入当日的子项名称快照、数量。 */
+export interface SubtaskDetail {
+  key: string;
+  title: string;
+  quantity: number;
+}
+
+// DIRECT 存当天总量；SUBTASK 不存父级总量，当天实际量只来自明细。
+function countQuantity(entry: DailyEntry): number | null {
+  return entry.mode === 'SUBTASK' ? null : entry.quantity;
+}
+
+export async function insertCountRecord(
+  sql: SqlExecutor, id: string, taskId: string, date: LocalDate, entry: DailyEntry, nowMs: number
+): Promise<void> {
+  await sql.run(
+    'INSERT INTO daily_record(id, task_id, local_date, mode, actual_quantity, created_at_ms, updated_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [id, taskId, date, entry.mode, countQuantity(entry), nowMs, nowMs]);
+}
+
+/** 比对 row_revision 后改写并递增版本，返回受影响行数；0 表示读取后已被别处修改。 */
+export async function updateCountRecord(
+  sql: SqlExecutor, id: string, entry: DailyEntry, expectedRevision: number, nowMs: number
+): Promise<number> {
+  return sql.update(
+    'UPDATE daily_record SET mode = ?, actual_quantity = ?, row_revision = row_revision + 1, updated_at_ms = ? ' +
+    'WHERE id = ? AND row_revision = ?',
+    [entry.mode, countQuantity(entry), nowMs, id, expectedRevision]);
+}
+
+export async function insertSubtaskDetails(sql: SqlExecutor, recordId: string, details: SubtaskDetail[]): Promise<void> {
+  for (const detail of details) {
+    await sql.run(
+      'INSERT INTO daily_subtask_detail(record_id, subtask_key, title_snapshot, actual_quantity) VALUES (?, ?, ?, ?)',
+      [recordId, detail.key, detail.title, detail.quantity]);
+  }
+}
+
+export async function deleteSubtaskDetails(sql: SqlExecutor, recordId: string): Promise<void> {
+  await sql.run('DELETE FROM daily_subtask_detail WHERE record_id = ?', [recordId]);
+}
+
+/** 比对 row_revision 后删除记录行（明细须先删），返回受影响行数。 */
+export async function deleteRecordRow(sql: SqlExecutor, id: string, expectedRevision: number): Promise<number> {
+  return sql.update('DELETE FROM daily_record WHERE id = ? AND row_revision = ?', [id, expectedRevision]);
 }

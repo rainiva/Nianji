@@ -59,13 +59,13 @@ export interface TaskView {
 /** 改目标默认从明天起生效，用户确认后可从今天起。 */
 export type GoalStart = 'TODAY' | 'TOMORROW';
 
-async function requireTask(sql: SqlExecutor, id: string): Promise<TaskRecord> {
+export async function requireTask(sql: SqlExecutor, id: string): Promise<TaskRecord> {
   const task = await findTask(sql, id);
   if (task === null) throw new RuleViolation('TASK_NOT_FOUND', `Task ${id} does not exist`);
   return task;
 }
 
-function windowOf(task: TaskRecord): TaskWindow {
+export function windowOf(task: TaskRecord): TaskWindow {
   const window: TaskWindow = { kind: task.definition.kind, activeFrom: task.activeFrom, archivedFrom: task.archivedFrom };
   return window;
 }
