@@ -1,0 +1,247 @@
+/**
+ * 统计页的只读视图：记录与达标天数、各日课的累计与长期目标、顺序通读的部数与各部完成日期，
+ * 以及每部经各段按顺序、固定、自由三种来源的次数。全部由记录现算，不存储、不缓存。
+ * 各段三种来源都只计本应用记录的次数，不含使用前累计；只作参考，不能折算成完整部数。
+ */
+import { dayActual, isEffectiveOn, type TaskKind } from '../domain/DailyRecord';
+import { goalOn, type GoalVersion } from '../domain/Goals';
+import type { LocalDate } from '../domain/LocalDate';
+import { bookCompletions, chapterVisitCounts, type BookCompletion } from '../domain/Sequential';
+import { countTotal, practiceDayStats, type PracticeDay, type TaskDay } from '../domain/Stats';
+import { entriesFrom } from './DailyRecordRepository';
+import { freeChapterCounts, freeInstancesByDate } from './FreeChapterRepository';
+import { listScriptureIds, type ChapterRecord, type ScriptureRecord } from './ScriptureRepository';
+import { requireScripture } from './ScriptureService';
+import { readSequence } from './SequenceService';
+import type { SettingsService } from './SettingsService';
+import type { SqlDatabase, SqlExecutor } from './SqlPort';
+import { allTasks, goalVersions, type TaskRecord } from './TaskRepository';
+import { windowOf } from './TaskService';
+
+/** 顺序通读的部数与进度。 */
+export interface SequenceStats {
+  chapterCount: number;
+  newBooks: number;              // 本应用记录期间完成的部数
+  progressChapters: number;      // 当前一轮已读段数
+  nextChapter: number;
+  nextChapterTitle: string;
+  completions: BookCompletion[]; // 各部完成日期，按部序；页面默认显示最近两条
+}
+
+export interface TaskStats {
+  taskId: string;
+  name: string;
+  kind: TaskKind;
+  unit: string;                   // 数量任务的单位；顺序任务取经典的分段单位（累计与长期目标按“部”）
+  archived: boolean;              // 今天已不再出现（归档日不晚于今天），收在最后一节
+  baseline: number;               // 数量任务：使用前累计；顺序任务：使用前完成的部数
+  total: number;                  // 数量任务（含固定品）：使用前累计 + 各日实际量；顺序任务：完整部数（含使用前）
+  longGoal: number | null;        // 与 total 比较
+  sequence: SequenceStats | null; // 仅顺序任务
+}
+
+/** 某段三种来源的次数。 */
+export interface ChapterSources {
+  ordinal: number;
+  title: string;
+  sequential: number; // 顺序通读经过的次数
+  fixed: number;      // 固定品记录的次数
+  free: number;       // 自由选品的次数
+  total: number;      // 三者之和
+}
+
+export interface ScriptureStats {
+  scriptureId: string;
+  title: string;
+  segmentUnit: string;
+  freeInstances: number;      // 自由品次累计
+  chapters: ChapterSources[]; // 按段序，含次数为 0 的段
+}
+
+export interface StatsView {
+  recordedDays: number;
+  reachedDays: number;
+  tasks: TaskStats[];           // 先列今天仍出现的，再列已归档的，各按用户排定的顺序
+  scriptures: ScriptureStats[]; // 按经典列表顺序；只列至少有一种来源次数的经
+}
+
+// 一个任务的目标版本与各日实际量（修习日 → 当天实际量）。
+interface LoadedTask {
+  task: TaskRecord;
+  versions: GoalVersion[];
+  actuals: Map<string, number>;
+}
+
+// 一部经各段三种来源的次数，下标为段序减一。
+interface SourceCounts {
+  scripture: ScriptureRecord;
+  sequential: number[];
+  fixed: number[];
+  free: number[];
+}
+
+function zeros(count: number): number[] {
+  const values: number[] = [];
+  for (let i = 0; i < count; i++) values.push(0);
+  return values;
+}
+
+async function loadTask(sql: SqlExecutor, task: TaskRecord): Promise<LoadedTask> {
+  const actuals = new Map<string, number>();
+  for (const dated of await entriesFrom(sql, task.id, task.activeFrom)) actuals.set(dated.date, dayActual(dated.entry));
+  const loaded: LoadedTask = { task: task, versions: await goalVersions(sql, task.id), actuals: actuals };
+  return loaded;
+}
+
+// 只需判定有日记录或自由选品的日子：没有任何记录的日子既不算记录天，也不可能达标。
+// 每个这样的日子按当天生效的日课与当日目标判定。
+function practiceDays(loaded: LoadedTask[], freeByDate: Map<string, number>): PracticeDay[] {
+  const dates = new Set<string>();
+  for (const item of loaded) {
+    item.actuals.forEach((actual: number, date: string): void => {
+      dates.add(date);
+    });
+  }
+  freeByDate.forEach((count: number, date: string): void => {
+    dates.add(date);
+  });
+  const days: PracticeDay[] = [];
+  dates.forEach((date: string): void => {
+    const tasks: TaskDay[] = [];
+    for (const item of loaded) {
+      if (!isEffectiveOn(windowOf(item.task), date)) continue;
+      const goal = goalOn(item.versions, date);
+      const actual = item.actuals.get(date);
+      const day: TaskDay = { target: goal === null ? null : goal.dailyTarget, actual: actual === undefined ? null : actual };
+      tasks.push(day);
+    }
+    const free = freeByDate.get(date);
+    const practice: PracticeDay = { date: date, tasks: tasks, freeChapterInstances: free === undefined ? 0 : free };
+    days.push(practice);
+  });
+  return days;
+}
+
+function actualsOf(item: LoadedTask): number[] {
+  const values: number[] = [];
+  item.actuals.forEach((actual: number): void => {
+    values.push(actual);
+  });
+  return values;
+}
+
+async function taskStats(sql: SqlExecutor, item: LoadedTask, sources: Map<string, SourceCounts>, today: LocalDate): Promise<TaskStats> {
+  const task = item.task;
+  const definition = task.definition;
+  const archived = task.archivedFrom !== null && task.archivedFrom <= today;
+  if (definition.kind === 'SEQUENTIAL') {
+    const snapshot = await readSequence(sql, task);
+    const chapters: ChapterRecord[] = snapshot.scripture.chapters;
+    const projection = snapshot.projection;
+    const counts = sources.get(snapshot.scripture.id) as SourceCounts;
+    const visits = chapterVisitCounts(chapters.length, projection);
+    for (let i = 0; i < visits.length; i++) counts.sequential[i] += visits[i];
+    const sequence: SequenceStats = {
+      chapterCount: chapters.length,
+      newBooks: projection.newBooksDuringApp,
+      progressChapters: projection.progressChapters,
+      nextChapter: projection.nextChapter,
+      nextChapterTitle: chapters[projection.nextChapter - 1].title,
+      completions: bookCompletions(projection),
+    };
+    const stats: TaskStats = {
+      taskId: task.id, name: definition.name, kind: definition.kind, unit: snapshot.scripture.segmentUnit, archived: archived,
+      baseline: definition.baselineBooks, total: projection.totalBooks, longGoal: definition.longGoal, sequence: sequence,
+    };
+    return stats;
+  }
+  const actuals = actualsOf(item);
+  const fixedChapterId = definition.fixedChapterId;
+  if (fixedChapterId !== null) {
+    const counts = sources.get(definition.scriptureId as string) as SourceCounts;
+    const chapter = counts.scripture.chapters.find((candidate: ChapterRecord): boolean => candidate.id === fixedChapterId) as ChapterRecord;
+    counts.fixed[chapter.ordinal - 1] += countTotal(0, actuals); // 不含使用前累计
+  }
+  const stats: TaskStats = {
+    taskId: task.id, name: definition.name, kind: definition.kind, unit: definition.unit as string, archived: archived,
+    baseline: definition.baselineQuantity, total: countTotal(definition.baselineQuantity, actuals), longGoal: definition.longGoal,
+    sequence: null,
+  };
+  return stats;
+}
+
+function scriptureStats(counts: SourceCounts): ScriptureStats | null {
+  const chapters: ChapterSources[] = [];
+  let freeInstances = 0;
+  let used = false;
+  for (let i = 0; i < counts.scripture.chapters.length; i++) {
+    const chapter = counts.scripture.chapters[i];
+    const total = counts.sequential[i] + counts.fixed[i] + counts.free[i];
+    if (total > 0) used = true;
+    freeInstances += counts.free[i];
+    const row: ChapterSources = {
+      ordinal: chapter.ordinal, title: chapter.title,
+      sequential: counts.sequential[i], fixed: counts.fixed[i], free: counts.free[i], total: total,
+    };
+    chapters.push(row);
+  }
+  if (!used) return null;
+  const stats: ScriptureStats = {
+    scriptureId: counts.scripture.id, title: counts.scripture.title, segmentUnit: counts.scripture.segmentUnit,
+    freeInstances: freeInstances, chapters: chapters,
+  };
+  return stats;
+}
+
+async function buildOverview(sql: SqlExecutor, today: LocalDate): Promise<StatsView> {
+  const loaded: LoadedTask[] = [];
+  for (const task of await allTasks(sql)) loaded.push(await loadTask(sql, task));
+  const freeByDate = new Map<string, number>();
+  for (const dated of await freeInstancesByDate(sql)) freeByDate.set(dated.date, dated.count);
+  const days = practiceDayStats(practiceDays(loaded, freeByDate));
+
+  const scriptureIds = await listScriptureIds(sql);
+  const sources = new Map<string, SourceCounts>();
+  for (const id of scriptureIds) {
+    const scripture = await requireScripture(sql, id);
+    const n = scripture.chapters.length;
+    const counts: SourceCounts = { scripture: scripture, sequential: zeros(n), fixed: zeros(n), free: zeros(n) };
+    sources.set(id, counts);
+  }
+  const current: TaskStats[] = [];
+  const archived: TaskStats[] = [];
+  for (const item of loaded) {
+    const stats = await taskStats(sql, item, sources, today);
+    if (stats.archived) archived.push(stats);
+    else current.push(stats);
+  }
+  for (const free of await freeChapterCounts(sql)) {
+    (sources.get(free.scriptureId) as SourceCounts).free[free.ordinal - 1] += free.count;
+  }
+  const scriptures: ScriptureStats[] = [];
+  for (const id of scriptureIds) {
+    const stats = scriptureStats(sources.get(id) as SourceCounts);
+    if (stats !== null) scriptures.push(stats);
+  }
+  const view: StatsView = {
+    recordedDays: days.recordedDays, reachedDays: days.reachedDays, tasks: current.concat(archived), scriptures: scriptures,
+  };
+  return view;
+}
+
+// 数据库同一时刻只允许一个事务（见 SqlPort）；页面须串行调用。
+export class StatsService {
+  private readonly db: SqlDatabase;
+  private readonly settings: SettingsService;
+
+  constructor(db: SqlDatabase, settings: SettingsService) {
+    this.db = db;
+    this.settings = settings;
+  }
+
+  /** 统计页的全部数据（已保存的记录）。整份在一个短事务里读完。 */
+  async overview(): Promise<StatsView> {
+    const today = await this.settings.today();
+    return this.db.transaction(async (tx): Promise<StatsView> => buildOverview(tx, today));
+  }
+}

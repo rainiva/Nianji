@@ -6,6 +6,7 @@ import { DailyRecordService } from '../../entry/src/main/ets/application/DailyRe
 import { FreeChapterService } from '../../entry/src/main/ets/application/FreeChapterService.ts';
 import { SequenceService } from '../../entry/src/main/ets/application/SequenceService.ts';
 import { DayQueryService } from '../../entry/src/main/ets/application/DayQueryService.ts';
+import { StatsService } from '../../entry/src/main/ets/application/StatsService.ts';
 import { TaskService } from '../../entry/src/main/ets/application/TaskService.ts';
 import { openNodeDatabase } from './node-sql.mjs';
 
@@ -63,5 +64,6 @@ export async function openServices(local) {
     freeDays: new FreeChapterService(db, ids, clock, settings),
     sequences: new SequenceService(db, ids, clock, settings),
     days: new DayQueryService(db),
+    stats: new StatsService(db, settings),
   };
 }

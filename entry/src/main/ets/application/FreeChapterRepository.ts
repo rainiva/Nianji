@@ -84,3 +84,42 @@ export async function freeDayDatesBetween(sql: SqlExecutor, from: LocalDate, to:
     'SELECT DISTINCT local_date FROM free_chapter_day WHERE local_date BETWEEN ? AND ? ORDER BY local_date', [from, to]);
   return rows.map((row: SqlRow): LocalDate => String(row['local_date']));
 }
+
+/** 某修习日的自由选品品次之和。 */
+export interface DatedCount {
+  date: LocalDate;
+  count: number;
+}
+
+/** 每个有自由选品的修习日及其品次之和，按日期升序。 */
+export async function freeInstancesByDate(sql: SqlExecutor): Promise<DatedCount[]> {
+  const rows = await sql.query(
+    'SELECT d.local_date, SUM(i.repeat_count) AS instances FROM free_chapter_day d JOIN free_chapter_item i ON i.free_day_id = d.id ' +
+    'GROUP BY d.local_date ORDER BY d.local_date');
+  return rows.map((row: SqlRow): DatedCount => {
+    const dated: DatedCount = { date: String(row['local_date']), count: Number(row['instances']) };
+    return dated;
+  });
+}
+
+/** 某部经某段的自由选品次数之和。 */
+export interface ChapterCount {
+  scriptureId: string;
+  ordinal: number;
+  count: number;
+}
+
+/** 每部经每段的自由选品次数之和。 */
+export async function freeChapterCounts(sql: SqlExecutor): Promise<ChapterCount[]> {
+  const rows = await sql.query(
+    'SELECT i.scripture_id, c.ordinal, SUM(i.repeat_count) AS repeats FROM free_chapter_item i ' +
+    'JOIN scripture_chapter c ON c.id = i.chapter_id GROUP BY i.scripture_id, c.ordinal');
+  return rows.map((row: SqlRow): ChapterCount => {
+    const count: ChapterCount = {
+      scriptureId: String(row['scripture_id']),
+      ordinal: Number(row['ordinal']),
+      count: Number(row['repeats']),
+    };
+    return count;
+  });
+}
