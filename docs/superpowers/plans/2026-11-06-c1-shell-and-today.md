@@ -646,21 +646,7 @@ git commit -m "数据层与规则补充：数据库调用统一排队、保存�
 
 - [ ] **Step 1: 写失败的测试**
 
-In `tests/layering.test.mjs` replace
-
-```js
-const ALLOWED = { domain: ['domain'], application: ['domain', 'application'] };
-const PURE = new Set(['domain', 'application']);
-```
-
-with
-
-```js
-const ALLOWED = {
-  domain: ['domain'], application: ['domain', 'application'], presentation: ['domain', 'application', 'presentation'],
-};
-const PURE = new Set(['domain', 'application', 'presentation']);
-```
+分层规则（`ALLOWED`、`PURE`）与检查器在同一个测试文件里：这一步只加 `presentation/` 的违规样例与预期，规则留到 Step 3 再改，先看到检查器漏报。
 
 In the test `'the checker reports each kind of violation'` replace
 
@@ -728,6 +714,22 @@ Run: `node --import ./tests/register-ets.mjs --test tests/layering.test.mjs test
 Expected: FAIL：分层检查少报 `presentation/V.ts` 两条；找不到 `Format.ts`。
 
 - [ ] **Step 3: 实现**
+
+In `tests/layering.test.mjs` replace the layer rules
+
+```js
+const ALLOWED = { domain: ['domain'], application: ['domain', 'application'] };
+const PURE = new Set(['domain', 'application']);
+```
+
+with
+
+```js
+const ALLOWED = {
+  domain: ['domain'], application: ['domain', 'application'], presentation: ['domain', 'application', 'presentation'],
+};
+const PURE = new Set(['domain', 'application', 'presentation']);
+```
 
 Create `entry/src/main/ets/presentation/Format.ts`:
 

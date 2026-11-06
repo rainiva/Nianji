@@ -11,8 +11,10 @@ const studio = process.env.DEVECO_HOME ?? 'D:/Apps/DevEco Studio';
 const ts = require(join(studio, 'sdk/default/openharmony/ets/build-tools/ets-loader/node_modules/typescript'));
 const ETS = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'entry', 'src', 'main', 'ets');
 
-const ALLOWED = { domain: ['domain'], application: ['domain', 'application'] };
-const PURE = new Set(['domain', 'application']);
+const ALLOWED = {
+  domain: ['domain'], application: ['domain', 'application'], presentation: ['domain', 'application', 'presentation'],
+};
+const PURE = new Set(['domain', 'application', 'presentation']);
 const MAY_IMPORT_PAGES = new Set(['pages', 'entryability']);
 
 function sourceFiles(dir) {
@@ -64,7 +66,8 @@ test('layers import only inward and pure layers stay platform-free', () => {
 test('the checker reports each kind of violation', () => {
   const root = mkdtempSync(join(tmpdir(), 'layering-'));
   try {
-    for (const dir of ['domain', 'application', 'infrastructure', 'pages']) mkdirSync(join(root, dir));
+    for (const dir of ['domain', 'application', 'presentation', 'infrastructure', 'pages']) mkdirSync(join(root, dir));
+    writeFileSync(join(root, 'presentation', 'V.ts'), "import { c } from '../infrastructure/C';\nimport { y } from '@kit.ArkUI';\n");
     writeFileSync(join(root, 'domain', 'A.ts'), "import { b } from '../application/B';\nimport { x } from '@kit.ArkUI';\n");
     writeFileSync(join(root, 'application', 'B.ts'), "import { c } from '../infrastructure/C';\nexport const b = 1;\n");
     writeFileSync(join(root, 'infrastructure', 'C.ets'), "import { P } from '../pages/P';\nexport const c = 1;\n");
@@ -74,6 +77,8 @@ test('the checker reports each kind of violation', () => {
       'domain/A.ts: domain imports application',
       'domain/A.ts: domain imports platform module @kit.ArkUI',
       'infrastructure/C.ets: infrastructure imports pages',
+      'presentation/V.ts: presentation imports infrastructure',
+      'presentation/V.ts: presentation imports platform module @kit.ArkUI',
     ]);
   } finally {
     rmSync(root, { recursive: true, force: true });

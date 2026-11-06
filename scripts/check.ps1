@@ -25,9 +25,9 @@ try {
 
   # The ArkTS build only compiles files reachable from pages, so pure layers are
   # type-checked here with the TypeScript bundled in the SDK (no download).
-  Write-Host '==> tsc --noEmit (domain, application)'
+  Write-Host '==> tsc --noEmit (domain, application, presentation)'
   $tsc = Join-Path $studio 'sdk\default\openharmony\ets\build-tools\ets-loader\node_modules\typescript\bin\tsc'
-  $pure = Get-ChildItem -Path 'entry/src/main/ets/domain', 'entry/src/main/ets/application' -Filter '*.ts' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+  $pure = Get-ChildItem -Path 'entry/src/main/ets/domain', 'entry/src/main/ets/application', 'entry/src/main/ets/presentation' -Filter '*.ts' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
   & $node $tsc --noEmit --strict --target ES2020 --module ES2020 --moduleResolution node --lib ES2020 @pure
   if ($LASTEXITCODE -ne 0) { throw 'tsc failed' }
 } finally {

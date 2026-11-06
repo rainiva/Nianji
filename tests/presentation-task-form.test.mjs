@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  UNIT_CHOICES, buildNewTask, duplicateNameHint, startDateText, subtaskSumHint, targetHint, taskErrorField
+} from '../entry/src/main/ets/presentation/TaskForm.ts';
+import { errorMessage } from '../entry/src/main/ets/presentation/Errors.ts';
+import { openServices } from './support/fixture.mjs';
+
+const form = (changes = {}) => ({
+  name: '念佛', unit: '声', dailyTarget: '500', longGoal: '', baseline: '', activeFrom: '2026-11-05', subtasks: [], ...changes,
+});
+const rows = (...pairs) => pairs.map(([name, target]) => ({ name, target }));
+
+test('the unit shortcuts are the four common units', () => {
+  assert.deepEqual(UNIT_CHOICES, ['声', '遍', '部', '次']);
+});
+
+test('a filled form becomes the new task the service expects', () => {
+  assert.deepEqual(buildNewTask(form()), {
+    task: {
+      definition: {
+        kind: 'COUNT', name: '念佛', unit: '声', scriptureId: null, fixedChapterId: null,
+        baselineQuantity: 0, baselineBooks: 0, baselineProgress: 0, longGoal: null,
+      },
+      activeFrom: '2026-11-05', goal: { dailyTarget: 500, subtasks: [] }, newScripture: null,
+    },
+    errors: [],
+  });
+  const full = buildNewTask(form({
+    longGoal: '1000000', baseline: '12000', subtasks: rows(['早课', '200'], ['', ''], ['晚课', '300']),
+  }));
+  assert.equal(full.task.definition.longGoal, 1000000);
+  assert.equal(full.task.definition.baselineQuantity, 12000);
+  assert.deepEqual(full.task.goal, { dailyTarget: 500, subtasks: [{ key: null, name: '早课', target: 200 }, { key: null, name: '晚课', target: 300 }] });
+  assert.equal(buildNewTask(form({ dailyTarget: '' })).task.goal.dailyTarget, null);
+});
+
+test('numbers that are not whole numbers are pointed out on their field', () => {
+  assert.deepEqual(buildNewTask(form({ dailyTarget: 'abc' })), { task: null, errors: [{ field: 'dailyTarget', message: '请填写整数' }] });
+  assert.deepEqual(buildNewTask(form({ baseline: '-1', longGoal: '1.5' })).errors, [
+    { field: 'longGoal', message: '请填写整数' }, { field: 'baseline', message: '请填写整数' },
+  ]);
+  assert.deepEqual(buildNewTask(form({ subtasks: rows(['早课', '']) })).errors, [{ field: 'subtasks', message: '子项目标请填写整数' }]);
+});
+
+test('the subtask line checks the sum against the daily goal as the user types', () => {
+  assert.equal(subtaskSumHint('500', rows(['早课', '200'], ['晚课', '250'])), '子项合计 450，还差 50');
+  assert.equal(subtaskSumHint('500', rows(['早课', '300'], ['晚课', '300'])), '子项合计 600，多了 100');
+  assert.equal(subtaskSumHint('500', rows(['早课', '200'], ['晚课', '300'])), '子项合计 500，与每日目标一致');
+  assert.equal(subtaskSumHint('', rows(['早课', '200'])), '设子任务须先填每日目标');
+  assert.equal(subtaskSumHint('500', rows(['', ''])), null);
+});
+
+test('the daily goal line shows how the goal turns into circles', () => {
+  assert.equal(targetHint('49', '遍', []), '7 圈，每圈 7 遍');
+  assert.equal(targetHint('13', '遍', []), '7 圈，每圈 2 遍，末圈 1 遍');
+  assert.equal(targetHint('30000', '声', []), '10 圈，每圈 3,000 声');
+  assert.equal(targetHint('49', '遍', rows(['早课', '21'], ['晚课', '28'])), '7 圈，每圈 7 遍');
+  assert.equal(targetHint('14', '遍', rows(['早课', '7'], ['晚课', '7'])), '8 圈，每圈 2 遍');
+  assert.equal(targetHint('49', '遍', rows(['早课', '21'], ['晚课', '21'])), '7 圈，每圈 7 遍', 'parts that do not add up yet use the daily goal');
+  assert.equal(targetHint('49', '', []), '7 圈，每圈 7');
+  for (const empty of ['', '0', 'abc']) assert.equal(targetHint(empty, '遍', []), null, empty);
+});
+
+test('a duplicate name is allowed but pointed out', () => {
+  assert.equal(duplicateNameHint(' 念佛 ', ['念佛', '拜佛']), '已有同名日课「念佛」，仍可保存');
+  assert.equal(duplicateNameHint('经行', ['念佛']), null);
+  assert.equal(duplicateNameHint('  ', ['念佛']), null);
+});
+
+test('the start date reads as a day, marked when it is today', () => {
+  assert.equal(startDateText('2026-11-06', '2026-11-06'), '11月6日（今天）');
+  assert.equal(startDateText('2026-10-01', '2026-11-06'), '10月1日');
+});
+
+test('the service decides the business rules and its errors land on the right field', async () => {
+  const { tasks } = await openServices();
+  await tasks.createTask(buildNewTask(form({ subtasks: rows(['早课', '200'], ['晚课', '300']) })).task);
+  assert.equal((await tasks.listTasks()).length, 1);
+  const cases = [
+    [form({ dailyTarget: '0' }), 'dailyTarget'],
+    [form({ subtasks: rows(['早课', '200'], ['晚课', '250']) }), 'subtasks'],
+    [form({ name: '  ' }), 'name'],
+    [form({ unit: '' }), 'unit'],
+    [form({ activeFrom: '2026-11-06' }), 'activeFrom'],
+  ];
+  for (const [input, field] of cases) {
+    const error = await tasks.createTask(buildNewTask(input).task).then(() => null, failure => failure);
+    assert.ok(error, field);
+    assert.equal(taskErrorField(error, input.subtasks.length > 0), field);
+    assert.notEqual(errorMessage(error, 'TASK'), '没有保存成功，日课没有建立。请重试', field);
+  }
+  assert.equal(taskErrorField(new Error('disk'), false), null);
+});
