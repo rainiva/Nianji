@@ -303,6 +303,8 @@ export struct TodayPage {
       height: SheetSize.FIT_CONTENT,
       dragBar: true,
       showClose: false,
+      // 系统避让只抬到输入框露出为止，保存按钮仍被挡；改由面板自己按键盘高度留白（RecordSheet）。
+      keyboardAvoidMode: SheetKeyboardAvoidMode.NONE,
       backgroundColor: $r('app.color.surface'),
       maskColor: $r('app.color.scrim'),
       onDisappear: (): void => {

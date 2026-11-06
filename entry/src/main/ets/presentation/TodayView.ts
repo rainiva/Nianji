@@ -169,7 +169,8 @@ function noteOf(task: DayTask, circles: DailyCircles | null): string {
   if (task.subtasks.length > 0 && task.mode === 'DIRECT') parts.push('直接填总量');
   if (task.subtasks.length > 0 && task.mode === 'SUBTASK') {
     task.subtasks.forEach((line: SubtaskLine): void => {
-      parts.push(`${line.name} ${line.actual === null ? '未填' : grouped(line.actual)}`);
+      // 留空的子项按 0 保存；0 与没填一样读作“未填”。
+      parts.push(`${line.name} ${line.actual === null || line.actual === 0 ? '未填' : grouped(line.actual)}`);
     });
   }
   circleParts(circles, task.unit).forEach((part: string): void => {

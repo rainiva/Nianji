@@ -1,3 +1,4 @@
+import { window } from '@kit.ArkUI';
 import type { DayTask, SubtaskLine } from '../../application/DayQueryService';
 import type { RecordTarget } from '../../application/DailyRecordService';
 import { appServices } from '../../infrastructure/AppServices';
@@ -39,7 +40,21 @@ export struct RecordSheet {
   @Local canRetry: boolean = false;
   private lastWrite: Write = 'SAVE';
 
+  @Local keyboardHeight: number = 0; // vp；键盘弹出时面板底部留出这么高，整块面板露在键盘上方
+  private appWindow: window.Window | null = null;
+  private onKeyboard = (height: number): void => {
+    this.keyboardHeight = this.getUIContext().px2vp(height);
+  };
+
+  aboutToDisappear(): void {
+    if (this.appWindow !== null) this.appWindow.off('keyboardHeightChange', this.onKeyboard);
+  }
+
   aboutToAppear(): void {
+    window.getLastWindow(this.getUIContext().getHostContext() as Context).then((win: window.Window): void => {
+      this.appWindow = win;
+      win.on('keyboardHeightChange', this.onKeyboard);
+    });
     const prefill = panelPrefill(this.task);
     this.mode = prefill.mode;
     this.quantityText = prefill.quantityText;
@@ -372,6 +387,6 @@ export struct RecordSheet {
         .margin({ top: 10 })
     }
     .alignItems(HorizontalAlign.Start)
-    .padding({ left: GUTTER, right: GUTTER, bottom: 28 })
+    .padding({ left: GUTTER, right: GUTTER, bottom: this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 28 })
   }
 }

@@ -109,6 +109,8 @@ test('recording only the morning part fills the morning segment and leaves the e
   const row = taskRow(task({ target: 500, subtasks: parts(200, null, [200, 300]), mode: 'SUBTASK', actual: 200, status: 'RECORDED' }));
   assert.deepEqual(row.circles.segments, [{ startIndex: 0, fills: [1, 1, 1, 1] }, { startIndex: 4, fills: [0, 0, 0, 0, 0, 0] }]);
   assert.equal(row.note, '早课 200 · 晚课 未填 · 每圈 50 声');
+  const saved = taskRow(task({ target: 500, subtasks: parts(200, 0, [200, 300]), mode: 'SUBTASK', actual: 200, status: 'RECORDED' }));
+  assert.equal(saved.note, '早课 200 · 晚课 未填 · 每圈 50 声', 'a part saved as zero reads as not filled');
 });
 
 test('split circles that cannot divide evenly do not name a last circle', () => {

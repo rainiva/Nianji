@@ -60,7 +60,7 @@
 | `entry/src/main/resources/rawfile/fonts/`（新） | 字体子集与 OFL 许可证 |
 | `entry/src/main/module.json5`（改） | 声明震动权限 |
 | `品牌/subset_font.py`（新）、`品牌/字体子集.txt`（新，生成） | 生成字体子集与所收字符清单 |
-| `tests/serial-database.test.mjs`、`tests/presentation-*.test.mjs`、`tests/font-coverage.test.mjs`、`tests/design-colors.test.mjs`（新） | 电脑端测试 |
+| `tests/serial-database.test.mjs`、`tests/presentation-*.test.mjs`、`tests/font-coverage.test.mjs`、`tests/design-colors.test.mjs`、`tests/page-builders.test.mjs`（新） | 电脑端测试；最后一个守护页面里带参数的 `@Builder` |
 | `tests/count-circles.test.mjs`、`tests/layering.test.mjs`、`scripts/check.ps1`（改） | 记数圈新规则；`presentation/` 的分层守护与类型检查 |
 | `tests/daily-rules.test.mjs`、`tests/stats-service.test.mjs`、`tests/database-setup.test.mjs`（改） | 保存后累计与测试库名的用例 |
 | `README.md`（改） | 字体子集的生成命令 |
@@ -930,6 +930,8 @@ test('recording only the morning part fills the morning segment and leaves the e
   const row = taskRow(task({ target: 500, subtasks: parts(200, null, [200, 300]), mode: 'SUBTASK', actual: 200, status: 'RECORDED' }));
   assert.deepEqual(row.circles.segments, [{ startIndex: 0, fills: [1, 1, 1, 1] }, { startIndex: 4, fills: [0, 0, 0, 0, 0, 0] }]);
   assert.equal(row.note, '早课 200 · 晚课 未填 · 每圈 50 声');
+  const saved = taskRow(task({ target: 500, subtasks: parts(200, 0, [200, 300]), mode: 'SUBTASK', actual: 200, status: 'RECORDED' }));
+  assert.equal(saved.note, '早课 200 · 晚课 未填 · 每圈 50 声', 'a part saved as zero reads as not filled');
 });
 
 test('split circles that cannot divide evenly do not name a last circle', () => {
@@ -1137,7 +1139,8 @@ function noteOf(task: DayTask, circles: DailyCircles | null): string {
   if (task.subtasks.length > 0 && task.mode === 'DIRECT') parts.push('直接填总量');
   if (task.subtasks.length > 0 && task.mode === 'SUBTASK') {
     task.subtasks.forEach((line: SubtaskLine): void => {
-      parts.push(`${line.name} ${line.actual === null ? '未填' : grouped(line.actual)}`);
+      // 留空的子项按 0 保存；0 与没填一样读作“未填”。
+      parts.push(`${line.name} ${line.actual === null || line.actual === 0 ? '未填' : grouped(line.actual)}`);
     });
   }
   circleParts(circles, task.unit).forEach((part: string): void => {
@@ -1303,6 +1306,7 @@ test('the panel opens prefilled with what the day already holds', () => {
   assert.deepEqual(panelPrefill(task({ subtasks: lines(null, null), mode: 'DIRECT', actual: 450 })), {
     mode: 'DIRECT', quantityText: '450', subtaskTexts: ['', ''],
   });
+  assert.deepEqual(panelPrefill(task({ subtasks: lines(200, 0), mode: 'SUBTASK', actual: 200 })).subtaskTexts, ['200', '']);
 });
 ```
 
@@ -1451,7 +1455,7 @@ export function panelPrefill(task: DayTask): PanelPrefill {
   const prefill: PanelPrefill = {
     mode: subtaskMode ? 'SUBTASK' : 'DIRECT',
     quantityText: task.mode === 'DIRECT' && task.actual !== null ? String(task.actual) : '',
-    subtaskTexts: task.subtasks.map((line: SubtaskLine): string => line.actual === null ? '' : String(line.actual)),
+    subtaskTexts: task.subtasks.map((line: SubtaskLine): string => line.actual === null || line.actual === 0 ? '' : String(line.actual)),
   };
   return prefill;
 }
@@ -2573,11 +2577,11 @@ Create `entry/src/main/ets/pages/today/LotusMark.ets`:
 ```ts
 import type { LotusState } from '../../presentation/TodayView';
 
-// 标志的三片莲瓣（品牌/念迹-logo.svg，坐标系 1024，单位 px），两侧花瓣已按 ±40° 绕 (512, 600) 旋转。
+// 标志的三片莲瓣（品牌/念迹-logo.svg，坐标系 1024，单位 px），两侧花瓣已按 ±40° 绕 (512, 600) 旋转，整体平移 (-290, -170) 使视口从 0 开始（视口起点不为 0 时设备上不显示，2026-11-06 实测）。
 const PETALS: string[] = [
-  'M306.3 354.9 C397.9 382.4 566.8 420.3 512.0 600.0 C325.5 622.8 317.5 449.9 306.3 354.9 Z',
-  'M717.7 354.9 C706.5 449.9 698.5 622.8 512.0 600.0 C457.2 420.3 626.1 382.4 717.7 354.9 Z',
-  'M512 180 C564.5 285.0 669.5 465.6 512 600 C354.5 465.6 459.5 285.0 512 180 Z',
+  'M16.3 184.9 C107.9 212.4 276.8 250.3 222 430 C35.5 452.8 27.5 279.9 16.3 184.9 Z',
+  'M427.7 184.9 C416.5 279.9 408.5 452.8 222 430 C167.2 250.3 336.1 212.4 427.7 184.9 Z',
+  'M222 10 C274.5 115 379.5 295.6 222 430 C64.5 295.6 169.5 115 222 10 Z',
 ];
 
 /** 三档莲花：未记录为空心描边（控件灰），部分记录为墨绿，有目标的日课全部达标为金色。 */
@@ -2585,7 +2589,7 @@ const PETALS: string[] = [
 export struct LotusMark {
   @Param state: LotusState = 'EMPTY';
   @Param label: string = '';
-  @Param markSize: number = 26; // 不能叫 size，同 Icon
+  @Param markSize: number = 26;
 
   build() {
     Shape() {
@@ -2598,7 +2602,7 @@ export struct LotusMark {
           .strokeWidth('22px')
       }, (petal: string, index: number): string => `${index}`)
     }
-    .viewPort({ x: '290px', y: '170px', width: '444px', height: '460px' })
+    .viewPort({ x: '0px', y: '0px', width: '444px', height: '460px' })
     .width(this.markSize)
     .height(this.markSize * 460 / 444)
     .accessibilityText(this.label)
@@ -3125,6 +3129,8 @@ export struct TodayPage {
       height: SheetSize.FIT_CONTENT,
       dragBar: true,
       showClose: false,
+      // 系统避让只抬到输入框露出为止，保存按钮仍被挡；改由面板自己按键盘高度留白（RecordSheet）。
+      keyboardAvoidMode: SheetKeyboardAvoidMode.NONE,
       backgroundColor: $r('app.color.surface'),
       maskColor: $r('app.color.scrim'),
       onDisappear: (): void => {
@@ -3154,6 +3160,7 @@ ForEach 的子组件参数写 `this.rows[index]` 而不是回调里的 `row`：�
 Create `entry/src/main/ets/pages/today/RecordSheet.ets`:
 
 ```ts
+import { window } from '@kit.ArkUI';
 import type { DayTask, SubtaskLine } from '../../application/DayQueryService';
 import type { RecordTarget } from '../../application/DailyRecordService';
 import { appServices } from '../../infrastructure/AppServices';
@@ -3195,7 +3202,21 @@ export struct RecordSheet {
   @Local canRetry: boolean = false;
   private lastWrite: Write = 'SAVE';
 
+  @Local keyboardHeight: number = 0; // vp；键盘弹出时面板底部留出这么高，整块面板露在键盘上方
+  private appWindow: window.Window | null = null;
+  private onKeyboard = (height: number): void => {
+    this.keyboardHeight = this.getUIContext().px2vp(height);
+  };
+
+  aboutToDisappear(): void {
+    if (this.appWindow !== null) this.appWindow.off('keyboardHeightChange', this.onKeyboard);
+  }
+
   aboutToAppear(): void {
+    window.getLastWindow(this.getUIContext().getHostContext() as Context).then((win: window.Window): void => {
+      this.appWindow = win;
+      win.on('keyboardHeightChange', this.onKeyboard);
+    });
     const prefill = panelPrefill(this.task);
     this.mode = prefill.mode;
     this.quantityText = prefill.quantityText;
@@ -3528,7 +3549,7 @@ export struct RecordSheet {
         .margin({ top: 10 })
     }
     .alignItems(HorizontalAlign.Start)
-    .padding({ left: GUTTER, right: GUTTER, bottom: 28 })
+    .padding({ left: GUTTER, right: GUTTER, bottom: this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 28 })
   }
 }
 ```
@@ -3603,6 +3624,7 @@ git commit -m "新增应用外壳与今日页：启动装配、带图标的三�
 Create `entry/src/main/ets/pages/task/TaskCreatePage.ets`:
 
 ```ts
+import { LengthMetrics } from '@kit.ArkUI';
 import type { TaskRecord } from '../../application/TaskRepository';
 import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
@@ -3616,6 +3638,83 @@ import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD,
   RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
+
+type NoteTone = 'HELP' | 'INK' | 'ERROR';
+
+/** 字段下方的一行小字；text 为 null 时不显示。用子组件而不是带参数的 @Builder：按值传给 @Builder 的参数变了不会刷新界面（2026-11-06 设备实测）。 */
+@ComponentV2
+struct FieldNote {
+  @Param text: string | null = null;
+  @Param tone: NoteTone = 'HELP';
+
+  build() {
+    Column() {
+      if (this.text !== null) {
+        Text(this.text)
+          .fontSize(FS_NOTE)
+          .fontColor(this.tone === 'ERROR' ? $r('app.color.danger') : (this.tone === 'INK' ? $r('app.color.ink') : $r('app.color.muted')))
+          .margin({ top: 6 })
+      }
+    }
+    .alignItems(HorizontalAlign.Start)
+  }
+}
+
+@ComponentV2
+struct UnitChip {
+  @Require @Param label: string;
+  @Require @Param chipId: string;
+  @Param selected: boolean = false;
+  @Event onSelect: () => void = (): void => {};
+
+  build() {
+    Button(this.label)
+      .id(this.chipId)
+      .type(ButtonType.Capsule)
+      .height(BUTTON_HEIGHT)
+      .padding({ left: 14, right: 14 })
+      .fontSize(FS_BODY)
+      .fontWeight(this.selected ? FontWeight.Medium : FontWeight.Normal)
+      .fontColor(this.selected ? $r('app.color.ink') : $r('app.color.text'))
+      .backgroundColor(this.selected ? $r('app.color.ink_soft') : $r('app.color.surface'))
+      .border({ width: 1, color: this.selected ? $r('app.color.ink') : $r('app.color.control'), radius: RADIUS_PILL })
+      .responseRegion(TOUCH_REGION)
+      .accessibilityText(this.selected ? `${this.label}，已选中` : this.label)
+      .onClick((): void => this.onSelect())
+  }
+}
+
+// 输入框外观：面板底色、控件灰边框、12 圆角；suffix 为框内右侧的单位。
+@ComponentV2
+struct FormField {
+  @Require @Param fieldId: string;
+  @Param text: string = '';
+  @Param placeholder: string = '';
+  @Param numeric: boolean = false;
+  @Param suffix: string = '';
+  @Event onInput: (value: string) => void = (value: string): void => {};
+
+  build() {
+    Row() {
+      TextInput({ text: this.text, placeholder: this.placeholder })
+        .id(this.fieldId)
+        .type(this.numeric ? InputType.Number : InputType.Normal)
+        .fontSize(FS_VALUE)
+        .backgroundColor(Color.Transparent)
+        .padding(0)
+        .layoutWeight(1)
+        .height('100%')
+        .onChange((value: string): void => this.onInput(value))
+      if (this.suffix !== '') {
+        Text(this.suffix).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ left: 8 })
+      }
+    }
+    .height(FIELD_HEIGHT)
+    .padding({ left: 14, right: 14 })
+    .backgroundColor($r('app.color.surface'))
+    .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+  }
+}
 
 /** 页面上的一行子项；id 只用作列表的 key，删除中间一行时其余行的输入不串位。 */
 @ObservedV2
@@ -3736,71 +3835,21 @@ export struct TaskCreatePage {
   }
 
   @Builder
-  note(text: string | null, tone: 'HELP' | 'INK' | 'ERROR'): void {
-    if (text !== null) {
-      Text(text)
-        .fontSize(FS_NOTE)
-        .fontColor(tone === 'ERROR' ? $r('app.color.danger') : (tone === 'INK' ? $r('app.color.ink') : $r('app.color.muted')))
-        .margin({ top: 6 })
-    }
-  }
-
-  // 输入框外观：面板底色、控件灰边框、12 圆角；suffix 为框内右侧的单位。
-  @Builder
-  field(id: string, text: string, placeholder: string, numeric: boolean, suffix: string, change: (value: string) => void): void {
-    Row() {
-      TextInput({ text: text, placeholder: placeholder })
-        .id(id)
-        .type(numeric ? InputType.Number : InputType.Normal)
-        .fontSize(FS_VALUE)
-        .backgroundColor(Color.Transparent)
-        .padding(0)
-        .layoutWeight(1)
-        .height('100%')
-        .onChange(change)
-      if (suffix !== '') {
-        Text(suffix).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ left: 8 })
-      }
-    }
-    .height(FIELD_HEIGHT)
-    .padding({ left: 14, right: 14 })
-    .backgroundColor($r('app.color.surface'))
-    .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
-  }
-
-  @Builder
-  unitChip(label: string, id: string, selected: boolean, action: () => void): void {
-    Button(label)
-      .id(id)
-      .type(ButtonType.Capsule)
-      .height(BUTTON_HEIGHT)
-      .padding({ left: 14, right: 14 })
-      .fontSize(FS_BODY)
-      .fontWeight(selected ? FontWeight.Medium : FontWeight.Normal)
-      .fontColor(selected ? $r('app.color.ink') : $r('app.color.text'))
-      .backgroundColor(selected ? $r('app.color.ink_soft') : $r('app.color.surface'))
-      .border({ width: 1, color: selected ? $r('app.color.ink') : $r('app.color.control'), radius: RADIUS_PILL })
-      .responseRegion(TOUCH_REGION)
-      .accessibilityText(selected ? `${label}，已选中` : label)
-      .onClick(action)
-  }
-
-  @Builder
   moreSettings(): void {
     Column() {
       this.label('子任务（各子项目标之和须等于每日目标）')
       ForEach(this.rows, (row: FormRow, index: number): void => {
         Row({ space: 8 }) {
           Column() {
-            this.field(`subtask-name-${index}`, row.name, '子项名称', false, '', (value: string): void => {
+            FormField({ fieldId: `subtask-name-${index}`, text: row.name, placeholder: '子项名称', numeric: false, suffix: '', onInput: (value: string): void => {
               row.name = value;
-            })
+            } })
           }
           .layoutWeight(1)
           Column() {
-            this.field(`subtask-target-${index}`, row.target, '目标', true, '', (value: string): void => {
+            FormField({ fieldId: `subtask-target-${index}`, text: row.target, placeholder: '目标', numeric: true, suffix: '', onInput: (value: string): void => {
               row.target = value;
-            })
+            } })
           }
           .width(96)
           Button({ type: ButtonType.Circle }) {
@@ -3815,8 +3864,8 @@ export struct TaskCreatePage {
         .width('100%')
         .margin({ bottom: 8 })
       }, (row: FormRow): string => `${row.id}`)
-      this.note(subtaskSumHint(this.dailyTarget, this.rows), 'HELP')
-      this.note(this.errorFor('subtasks'), 'ERROR')
+      FieldNote({ text: subtaskSumHint(this.dailyTarget, this.rows), tone: 'HELP' })
+      FieldNote({ text: this.errorFor('subtasks'), tone: 'ERROR' })
       Button('＋ 添加子项')
         .id('subtask-add')
         .height(BUTTON_HEIGHT)
@@ -3834,19 +3883,19 @@ export struct TaskCreatePage {
     Row({ space: 12 }) {
       Column() {
         this.label('长期目标（选填）')
-        this.field('task-long-goal', this.longGoal, '如 10,000', true, this.unit, (value: string): void => {
+        FormField({ fieldId: 'task-long-goal', text: this.longGoal, placeholder: '如 10,000', numeric: true, suffix: this.unit, onInput: (value: string): void => {
           this.longGoal = value;
-        })
-        this.note(this.errorFor('longGoal'), 'ERROR')
+        } })
+        FieldNote({ text: this.errorFor('longGoal'), tone: 'ERROR' })
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       Column() {
         this.label('使用前累计')
-        this.field('task-baseline', this.baseline, '0', true, this.unit, (value: string): void => {
+        FormField({ fieldId: 'task-baseline', text: this.baseline, placeholder: '0', numeric: true, suffix: this.unit, onInput: (value: string): void => {
           this.baseline = value;
-        })
-        this.note(this.errorFor('baseline'), 'ERROR')
+        } })
+        FieldNote({ text: this.errorFor('baseline'), tone: 'ERROR' })
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
@@ -3867,8 +3916,8 @@ export struct TaskCreatePage {
       .backgroundColor($r('app.color.surface'))
       .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
       .onClick((): void => this.pickStartDate())
-      this.note('可以提前，用于补记建日课之前的日子', 'HELP')
-      this.note(this.errorFor('activeFrom'), 'ERROR')
+      FieldNote({ text: '可以提前，用于补记建日课之前的日子', tone: 'HELP' })
+      FieldNote({ text: this.errorFor('activeFrom'), tone: 'ERROR' })
     }
     .alignItems(HorizontalAlign.Start)
     .margin({ bottom: 16 })
@@ -3897,47 +3946,47 @@ export struct TaskCreatePage {
           Column() {
             Column() {
               this.label('名称')
-              this.field('task-name', this.name, '如：念佛', false, '', (value: string): void => {
+              FormField({ fieldId: 'task-name', text: this.name, placeholder: '如：念佛', numeric: false, suffix: '', onInput: (value: string): void => {
                 this.name = value;
-              })
-              this.note(this.errorFor('name'), 'ERROR')
-              this.note(duplicateNameHint(this.name, this.names), 'HELP')
+              } })
+              FieldNote({ text: this.errorFor('name'), tone: 'ERROR' })
+              FieldNote({ text: duplicateNameHint(this.name, this.names), tone: 'HELP' })
             }
             .alignItems(HorizontalAlign.Start)
             .margin({ bottom: 16 })
 
             Column() {
               this.label('单位')
-              Flex({ wrap: FlexWrap.Wrap }) {
+              Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(8), cross: LengthMetrics.vp(8) } }) {
                 ForEach(UNIT_CHOICES, (choice: string, index: number): void => {
-                  this.unitChip(choice, `task-unit-${index}`, !this.customUnit && this.unit === choice, (): void => {
+                  UnitChip({ label: choice, chipId: `task-unit-${index}`, selected: !this.customUnit && this.unit === choice, onSelect: (): void => {
                     this.customUnit = false;
                     this.unit = choice;
-                  })
+                  } })
                 }, (choice: string): string => choice)
-                this.unitChip('自填', 'task-unit-custom', this.customUnit, (): void => {
+                UnitChip({ label: '自填', chipId: 'task-unit-custom', selected: this.customUnit, onSelect: (): void => {
                   this.customUnit = true;
                   this.unit = '';
-                })
+                } })
               }
               .margin({ bottom: 8 })
               if (this.customUnit) {
-                this.field('task-unit', this.unit, '填写单位', false, '', (value: string): void => {
+                FormField({ fieldId: 'task-unit', text: this.unit, placeholder: '填写单位', numeric: false, suffix: '', onInput: (value: string): void => {
                   this.unit = value;
-                })
+                } })
               }
-              this.note(this.errorFor('unit'), 'ERROR')
+              FieldNote({ text: this.errorFor('unit'), tone: 'ERROR' })
             }
             .alignItems(HorizontalAlign.Start)
             .margin({ bottom: 16 })
 
             Column() {
               this.label('每日目标（选填）')
-              this.field('task-target', this.dailyTarget, '不填则不设目标', true, this.unit, (value: string): void => {
+              FormField({ fieldId: 'task-target', text: this.dailyTarget, placeholder: '不填则不设目标', numeric: true, suffix: this.unit, onInput: (value: string): void => {
                 this.dailyTarget = value;
-              })
-              this.note(targetHint(this.dailyTarget, this.unit, this.rows), 'INK')
-              this.note(this.errorFor('dailyTarget'), 'ERROR')
+              } })
+              FieldNote({ text: targetHint(this.dailyTarget, this.unit, this.rows), tone: 'INK' })
+              FieldNote({ text: this.errorFor('dailyTarget'), tone: 'ERROR' })
             }
             .alignItems(HorizontalAlign.Start)
             .margin({ bottom: 16 })
@@ -4108,20 +4157,19 @@ Create `entry/src/ohosTest/ets/test/TodayUi.test.ets`:
 import { beforeAll, describe, expect, it } from '@ohos/hypium';
 import { abilityDelegatorRegistry, Component, Driver, ON } from '@kit.TestKit';
 import { application, common, Want } from '@kit.AbilityKit';
-import { relationalStore } from '@kit.ArkData';
 import { fileIo } from '@kit.CoreFileKit';
 import { KeyCode } from '@kit.InputKit';
 import { UITEST_DATABASE_PARAM } from '../../../main/ets/application/DatabaseSetup';
 
 // 启动正式应用，但用独立的测试库（只接受 nianji-uitest 开头的名字），正式记录不受影响。
 // 测试库只在应用冷启动（EntryAbility.onCreate）时选定；scripts/device-test.ps1 先 install -r，应用进程是新起的。
-// 启动后先确认测试库文件确由应用建出，否则说明应用用的不是测试库，所有用例在任何操作之前中止。
-const UITEST_DB: string = 'nianji-uitest.db';
+// 每次运行用新的测试库名，旧的测试库按名字前缀清理；新文件出现才证明应用用的是测试库。
 const WAIT_MS: number = 5000;
 let usingTestDatabase: boolean = false;
+let checkedFile: string = '';
 
 function requireTestDatabase(): void {
-  if (!usingTestDatabase) throw new Error('The app is not on the UI test database; stopping before any write');
+  if (!usingTestDatabase) throw new Error(`The app is not on the UI test database (checked ${checkedFile}); stopping before any write`);
 }
 
 async function byId(driver: Driver, id: string): Promise<Component> {
@@ -4162,20 +4210,48 @@ async function closeKeyboard(driver: Driver, stayId: string): Promise<void> {
   await byId(driver, stayId);
 }
 
+// 打开记录面板：点行后面板滑出、键盘弹出、面板再按键盘高度上移；等它停稳再找面板里的控件，否则点到旧位置。
+async function openPanel(driver: Driver, rowId: string): Promise<void> {
+  await (await byId(driver, rowId)).click();
+  await driver.delayMs(1500);
+}
+
 export default function todayUiTests(context: common.UIAbilityContext): void {
   describe('TodayUi', (): void => {
     beforeAll(async (): Promise<void> => {
       const entryContext = await application.createModuleContext(context, 'entry');
-      const file = `${entryContext.databaseDir}/rdb/${UITEST_DB}`;
-      await relationalStore.deleteRdbStore(entryContext, UITEST_DB);
+      const name = `nianji-uitest-${Date.now()}.db`;
+      // 2026-11-06 实测：测试进程里 createModuleContext(context, 'entry') 的 databaseDir 不带模块名（/data/storage/el2/database），
+      // 应用的库在 entry 模块目录下（.../database/entry/rdb）。
+      const base = entryContext.databaseDir;
+      const directory = base.endsWith('/entry') ? `${base}/rdb` : `${base}/entry/rdb`;
+      try {
+        for (const oldName of fileIo.listFileSync(directory)) {
+          if (!oldName.startsWith('nianji-uitest')) continue;
+          try {
+            fileIo.unlinkSync(`${directory}/${oldName}`);
+          } catch {
+            // 旧测试库清理失败不影响本轮使用新库，继续清理其余文件。
+          }
+        }
+      } catch {
+        // 首次运行目录可能尚未创建；清理失败不阻止应用新建测试库。
+      }
+      const file = `${directory}/${name}`;
+      checkedFile = file;
       if (fileIo.accessSync(file)) return;
       const parameters: Record<string, Object> = {};
-      parameters[UITEST_DATABASE_PARAM] = UITEST_DB;
+      parameters[UITEST_DATABASE_PARAM] = name;
       const want: Want = { bundleName: 'com.app.nianji', moduleName: 'entry', abilityName: 'EntryAbility', parameters: parameters };
       await abilityDelegatorRegistry.getAbilityDelegator().startAbility(want);
       // 页头出现说明服务已启动、数据库已打开。
       await Driver.create().waitForComponent(ON.text('今日日课'), WAIT_MS);
-      usingTestDatabase = fileIo.accessSync(file);
+      let fileExists = fileIo.accessSync(file);
+      for (let attempt = 0; !fileExists && attempt < 30; attempt++) {
+        await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 500); });
+        fileExists = fileIo.accessSync(file);
+      }
+      usingTestDatabase = fileExists;
     });
 
     it('quantityTaskIsCreatedRecordedChangedAndCleared', 0, async (): Promise<void> => {
@@ -4191,12 +4267,12 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await (await byId(driver, 'task-save')).click();
       await tapText(driver, '按目标记录 500 声');
       expect(await shows(driver, '500 声 · 已达标')).assertTrue();
-      await (await byId(driver, 'today-row-0')).click();
+      await openPanel(driver, 'today-row-0');
       await type(await byId(driver, 'record-input'), '700');
       await tapText(driver, '将今日设为 700 声');
       expect(await shows(driver, '超 200')).assertTrue();
       expect(await shows(driver, '每圈 50 声 · 记了超过目标')).assertTrue();
-      await (await byId(driver, 'today-row-0')).click();
+      await openPanel(driver, 'today-row-0');
       await (await byId(driver, 'record-delete')).click();
       expect(await shows(driver, '按目标记录 500 声')).assertTrue();
     });
@@ -4222,11 +4298,11 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await closeKeyboard(driver, 'task-save');
       expect(await shows(driver, '子项合计 450，与每日目标一致')).assertTrue();
       await (await byId(driver, 'task-save')).click();
-      await (await byId(driver, 'today-row-1')).click();
+      await openPanel(driver, 'today-row-1');
       await type(await byId(driver, 'record-subtask-0'), '150');
       await tapText(driver, '将今日设为 150 声');
       expect(await shows(driver, '早课 150 · 晚课 未填 · 每圈 50 声')).assertTrue();
-      await (await byId(driver, 'today-row-1')).click();
+      await openPanel(driver, 'today-row-1');
       await (await byId(driver, 'record-all-target')).click();
       await tapText(driver, '将今日设为 450 声');
       expect(await shows(driver, '450 声 · 已达标')).assertTrue();
@@ -4263,7 +4339,12 @@ Expected: `device tests passed`，20 项全过。界面测试失败时先看 `en
 
 - 台账行设了读屏分组（`accessibilityGroup`）。若 UiTest 因此找不到行内的文字（如“500 声 · 已达标”），改为找 `today-row-<序号>`，断言它可读到的文字包含同一个值（如包含“500 声 · 已达标”）。UiTest 读不到分组的文字时停下来报告用户，不自行换别的断言。
 - `TaskRow` 的 `id` 设在可点的内层 `Column` 上；点它就打开面板。
-- 测试库确认：`databaseDir/rdb/<库名>` 的路径已于 2026-11-06 在测试机上核对（`entry_test` 模块的库在 `/data/app/el2/100/database/com.app.nianji/entry_test/rdb/`）。
+- 2026-11-06 首次在测试机上运行时发现并已修正（上面的代码已同步）：
+  - 新建页的带参数 `@Builder`（字段提示、单位快捷项、输入框）按值传参，不随状态刷新 → 改为子组件 `@Param`；新增 `tests/page-builders.test.mjs`，带参数的 `@Builder` 须列入允许名单并写明参数不变的理由。
+  - 记录面板弹出键盘后，系统避让只抬到输入框露出，保存按钮被挡 → 面板关闭自带避让，按键盘高度在底部留白，整块面板在键盘上方（用户选定按设计稿实现）。
+  - 子项留空按 0 保存，行上显示成“晚课 0” → 0 与空一样读作“未填”，面板预填为空。
+  - 测试一侧：`createModuleContext(context, 'entry')` 的 `databaseDir` 不带模块名，测试库查错目录、旧库删不掉 → 每轮新库名、按前缀清理、路径补上 `entry`；打开面板后等面板随键盘上移停稳再点。
+- 测试库确认：`databaseDir/rdb/<库名>` 的路径已于 2026-11-06 在测试机上核对。测试进程里 `deleteRdbStore(entry 模块的 context, 名字)` 删不掉 entry 目录下的旧库（实测），所以每次运行用新的库名、按前缀清理旧测试库。
 
 - [ ] **Step 4: 真机检查（主会话执行，结果写进汇报，不入库）**
 

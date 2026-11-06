@@ -82,6 +82,7 @@ test('the panel opens prefilled with what the day already holds', () => {
   assert.deepEqual(panelPrefill(task({ subtasks: lines(null, null), mode: 'DIRECT', actual: 450 })), {
     mode: 'DIRECT', quantityText: '450', subtaskTexts: ['', ''],
   });
+  assert.deepEqual(panelPrefill(task({ subtasks: lines(200, 0), mode: 'SUBTASK', actual: 200 })).subtaskTexts, ['200', '']);
 });
 
 test('subtask lines show each part\'s goal and the running total with the number in bold', () => {

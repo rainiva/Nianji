@@ -6,6 +6,7 @@ import { UuidGenerator } from '../../../main/ets/infrastructure/UuidGenerator';
 import { prepareDatabase } from '../../../main/ets/application/DatabaseSetup';
 import type { Clock } from '../../../main/ets/application/Clock';
 import { SettingsService } from '../../../main/ets/application/SettingsService';
+import { SerialDatabase } from '../../../main/ets/application/SerialDatabase';
 import { ScriptureService } from '../../../main/ets/application/ScriptureService';
 import { TaskService } from '../../../main/ets/application/TaskService';
 import type { NewTask, SubtaskInput, TaskView } from '../../../main/ets/application/TaskService';
@@ -334,6 +335,27 @@ export default function servicesTests(context: common.UIAbilityContext): void {
         .assertEqual('1@2026-11-05');
       const first = view.scriptures[0].chapters[0];
       expect(`${first.sequential}/${first.fixed}/${first.free}/${first.total}/${view.scriptures[0].freeInstances}`).assertEqual('1/0/2/3/2');
+    });
+
+    // 服务在事务前先读设置，同时发出时谁先进事务不确定：并发阶段只断言都成功，保存后的结果之后依次读出。
+    it('callsMadeTogetherAllSucceedThroughTheQueue', 0, async (): Promise<void> => {
+      const serial = new SerialDatabase(await open());
+      const ids = new UuidGenerator();
+      const settings = new SettingsService(serial, clock);
+      const tasks = new TaskService(serial, ids, clock, settings);
+      const records = new DailyRecordService(serial, ids, clock, settings);
+      const days = new DayQueryService(serial, settings);
+      const stats = new StatsService(serial, settings);
+      const taskId = await tasks.createTask(newTask(definition('COUNT', 0), '2026-11-05', 500, null));
+      const results = await Promise.all([
+        days.dayView('2026-11-05').then((): string => 'view'),
+        records.setDailyQuantity(recordTarget(taskId, null), 500).then((): string => 'saved'),
+        stats.overview().then((): string => 'stats'),
+        stats.savedTotal(taskId).then((): string => 'total'),
+      ]);
+      expect(results.join(',')).assertEqual('view,saved,stats,total');
+      expect(await stats.savedTotal(taskId)).assertEqual(500);
+      expect((await days.dayView('2026-11-05')).tasks[0].actual).assertEqual(500);
     });
   });
 }

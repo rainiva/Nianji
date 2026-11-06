@@ -1,3 +1,4 @@
+import { LengthMetrics } from '@kit.ArkUI';
 import type { TaskRecord } from '../../application/TaskRepository';
 import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
@@ -11,6 +12,83 @@ import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD,
   RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
+
+type NoteTone = 'HELP' | 'INK' | 'ERROR';
+
+/** 字段下方的一行小字；text 为 null 时不显示。用子组件而不是带参数的 @Builder：按值传给 @Builder 的参数变了不会刷新界面（2026-11-06 设备实测）。 */
+@ComponentV2
+struct FieldNote {
+  @Param text: string | null = null;
+  @Param tone: NoteTone = 'HELP';
+
+  build() {
+    Column() {
+      if (this.text !== null) {
+        Text(this.text)
+          .fontSize(FS_NOTE)
+          .fontColor(this.tone === 'ERROR' ? $r('app.color.danger') : (this.tone === 'INK' ? $r('app.color.ink') : $r('app.color.muted')))
+          .margin({ top: 6 })
+      }
+    }
+    .alignItems(HorizontalAlign.Start)
+  }
+}
+
+@ComponentV2
+struct UnitChip {
+  @Require @Param label: string;
+  @Require @Param chipId: string;
+  @Param selected: boolean = false;
+  @Event onSelect: () => void = (): void => {};
+
+  build() {
+    Button(this.label)
+      .id(this.chipId)
+      .type(ButtonType.Capsule)
+      .height(BUTTON_HEIGHT)
+      .padding({ left: 14, right: 14 })
+      .fontSize(FS_BODY)
+      .fontWeight(this.selected ? FontWeight.Medium : FontWeight.Normal)
+      .fontColor(this.selected ? $r('app.color.ink') : $r('app.color.text'))
+      .backgroundColor(this.selected ? $r('app.color.ink_soft') : $r('app.color.surface'))
+      .border({ width: 1, color: this.selected ? $r('app.color.ink') : $r('app.color.control'), radius: RADIUS_PILL })
+      .responseRegion(TOUCH_REGION)
+      .accessibilityText(this.selected ? `${this.label}，已选中` : this.label)
+      .onClick((): void => this.onSelect())
+  }
+}
+
+// 输入框外观：面板底色、控件灰边框、12 圆角；suffix 为框内右侧的单位。
+@ComponentV2
+struct FormField {
+  @Require @Param fieldId: string;
+  @Param text: string = '';
+  @Param placeholder: string = '';
+  @Param numeric: boolean = false;
+  @Param suffix: string = '';
+  @Event onInput: (value: string) => void = (value: string): void => {};
+
+  build() {
+    Row() {
+      TextInput({ text: this.text, placeholder: this.placeholder })
+        .id(this.fieldId)
+        .type(this.numeric ? InputType.Number : InputType.Normal)
+        .fontSize(FS_VALUE)
+        .backgroundColor(Color.Transparent)
+        .padding(0)
+        .layoutWeight(1)
+        .height('100%')
+        .onChange((value: string): void => this.onInput(value))
+      if (this.suffix !== '') {
+        Text(this.suffix).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ left: 8 })
+      }
+    }
+    .height(FIELD_HEIGHT)
+    .padding({ left: 14, right: 14 })
+    .backgroundColor($r('app.color.surface'))
+    .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+  }
+}
 
 /** 页面上的一行子项；id 只用作列表的 key，删除中间一行时其余行的输入不串位。 */
 @ObservedV2
@@ -131,71 +209,21 @@ export struct TaskCreatePage {
   }
 
   @Builder
-  note(text: string | null, tone: 'HELP' | 'INK' | 'ERROR'): void {
-    if (text !== null) {
-      Text(text)
-        .fontSize(FS_NOTE)
-        .fontColor(tone === 'ERROR' ? $r('app.color.danger') : (tone === 'INK' ? $r('app.color.ink') : $r('app.color.muted')))
-        .margin({ top: 6 })
-    }
-  }
-
-  // 输入框外观：面板底色、控件灰边框、12 圆角；suffix 为框内右侧的单位。
-  @Builder
-  field(id: string, text: string, placeholder: string, numeric: boolean, suffix: string, change: (value: string) => void): void {
-    Row() {
-      TextInput({ text: text, placeholder: placeholder })
-        .id(id)
-        .type(numeric ? InputType.Number : InputType.Normal)
-        .fontSize(FS_VALUE)
-        .backgroundColor(Color.Transparent)
-        .padding(0)
-        .layoutWeight(1)
-        .height('100%')
-        .onChange(change)
-      if (suffix !== '') {
-        Text(suffix).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ left: 8 })
-      }
-    }
-    .height(FIELD_HEIGHT)
-    .padding({ left: 14, right: 14 })
-    .backgroundColor($r('app.color.surface'))
-    .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
-  }
-
-  @Builder
-  unitChip(label: string, id: string, selected: boolean, action: () => void): void {
-    Button(label)
-      .id(id)
-      .type(ButtonType.Capsule)
-      .height(BUTTON_HEIGHT)
-      .padding({ left: 14, right: 14 })
-      .fontSize(FS_BODY)
-      .fontWeight(selected ? FontWeight.Medium : FontWeight.Normal)
-      .fontColor(selected ? $r('app.color.ink') : $r('app.color.text'))
-      .backgroundColor(selected ? $r('app.color.ink_soft') : $r('app.color.surface'))
-      .border({ width: 1, color: selected ? $r('app.color.ink') : $r('app.color.control'), radius: RADIUS_PILL })
-      .responseRegion(TOUCH_REGION)
-      .accessibilityText(selected ? `${label}，已选中` : label)
-      .onClick(action)
-  }
-
-  @Builder
   moreSettings(): void {
     Column() {
       this.label('子任务（各子项目标之和须等于每日目标）')
       ForEach(this.rows, (row: FormRow, index: number): void => {
         Row({ space: 8 }) {
           Column() {
-            this.field(`subtask-name-${index}`, row.name, '子项名称', false, '', (value: string): void => {
+            FormField({ fieldId: `subtask-name-${index}`, text: row.name, placeholder: '子项名称', numeric: false, suffix: '', onInput: (value: string): void => {
               row.name = value;
-            })
+            } })
           }
           .layoutWeight(1)
           Column() {
-            this.field(`subtask-target-${index}`, row.target, '目标', true, '', (value: string): void => {
+            FormField({ fieldId: `subtask-target-${index}`, text: row.target, placeholder: '目标', numeric: true, suffix: '', onInput: (value: string): void => {
               row.target = value;
-            })
+            } })
           }
           .width(96)
           Button({ type: ButtonType.Circle }) {
@@ -210,8 +238,8 @@ export struct TaskCreatePage {
         .width('100%')
         .margin({ bottom: 8 })
       }, (row: FormRow): string => `${row.id}`)
-      this.note(subtaskSumHint(this.dailyTarget, this.rows), 'HELP')
-      this.note(this.errorFor('subtasks'), 'ERROR')
+      FieldNote({ text: subtaskSumHint(this.dailyTarget, this.rows), tone: 'HELP' })
+      FieldNote({ text: this.errorFor('subtasks'), tone: 'ERROR' })
       Button('＋ 添加子项')
         .id('subtask-add')
         .height(BUTTON_HEIGHT)
@@ -229,19 +257,19 @@ export struct TaskCreatePage {
     Row({ space: 12 }) {
       Column() {
         this.label('长期目标（选填）')
-        this.field('task-long-goal', this.longGoal, '如 10,000', true, this.unit, (value: string): void => {
+        FormField({ fieldId: 'task-long-goal', text: this.longGoal, placeholder: '如 10,000', numeric: true, suffix: this.unit, onInput: (value: string): void => {
           this.longGoal = value;
-        })
-        this.note(this.errorFor('longGoal'), 'ERROR')
+        } })
+        FieldNote({ text: this.errorFor('longGoal'), tone: 'ERROR' })
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       Column() {
         this.label('使用前累计')
-        this.field('task-baseline', this.baseline, '0', true, this.unit, (value: string): void => {
+        FormField({ fieldId: 'task-baseline', text: this.baseline, placeholder: '0', numeric: true, suffix: this.unit, onInput: (value: string): void => {
           this.baseline = value;
-        })
-        this.note(this.errorFor('baseline'), 'ERROR')
+        } })
+        FieldNote({ text: this.errorFor('baseline'), tone: 'ERROR' })
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
@@ -262,8 +290,8 @@ export struct TaskCreatePage {
       .backgroundColor($r('app.color.surface'))
       .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
       .onClick((): void => this.pickStartDate())
-      this.note('可以提前，用于补记建日课之前的日子', 'HELP')
-      this.note(this.errorFor('activeFrom'), 'ERROR')
+      FieldNote({ text: '可以提前，用于补记建日课之前的日子', tone: 'HELP' })
+      FieldNote({ text: this.errorFor('activeFrom'), tone: 'ERROR' })
     }
     .alignItems(HorizontalAlign.Start)
     .margin({ bottom: 16 })
@@ -292,47 +320,47 @@ export struct TaskCreatePage {
           Column() {
             Column() {
               this.label('名称')
-              this.field('task-name', this.name, '如：念佛', false, '', (value: string): void => {
+              FormField({ fieldId: 'task-name', text: this.name, placeholder: '如：念佛', numeric: false, suffix: '', onInput: (value: string): void => {
                 this.name = value;
-              })
-              this.note(this.errorFor('name'), 'ERROR')
-              this.note(duplicateNameHint(this.name, this.names), 'HELP')
+              } })
+              FieldNote({ text: this.errorFor('name'), tone: 'ERROR' })
+              FieldNote({ text: duplicateNameHint(this.name, this.names), tone: 'HELP' })
             }
             .alignItems(HorizontalAlign.Start)
             .margin({ bottom: 16 })
 
             Column() {
               this.label('单位')
-              Flex({ wrap: FlexWrap.Wrap }) {
+              Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(8), cross: LengthMetrics.vp(8) } }) {
                 ForEach(UNIT_CHOICES, (choice: string, index: number): void => {
-                  this.unitChip(choice, `task-unit-${index}`, !this.customUnit && this.unit === choice, (): void => {
+                  UnitChip({ label: choice, chipId: `task-unit-${index}`, selected: !this.customUnit && this.unit === choice, onSelect: (): void => {
                     this.customUnit = false;
                     this.unit = choice;
-                  })
+                  } })
                 }, (choice: string): string => choice)
-                this.unitChip('自填', 'task-unit-custom', this.customUnit, (): void => {
+                UnitChip({ label: '自填', chipId: 'task-unit-custom', selected: this.customUnit, onSelect: (): void => {
                   this.customUnit = true;
                   this.unit = '';
-                })
+                } })
               }
               .margin({ bottom: 8 })
               if (this.customUnit) {
-                this.field('task-unit', this.unit, '填写单位', false, '', (value: string): void => {
+                FormField({ fieldId: 'task-unit', text: this.unit, placeholder: '填写单位', numeric: false, suffix: '', onInput: (value: string): void => {
                   this.unit = value;
-                })
+                } })
               }
-              this.note(this.errorFor('unit'), 'ERROR')
+              FieldNote({ text: this.errorFor('unit'), tone: 'ERROR' })
             }
             .alignItems(HorizontalAlign.Start)
             .margin({ bottom: 16 })
 
             Column() {
               this.label('每日目标（选填）')
-              this.field('task-target', this.dailyTarget, '不填则不设目标', true, this.unit, (value: string): void => {
+              FormField({ fieldId: 'task-target', text: this.dailyTarget, placeholder: '不填则不设目标', numeric: true, suffix: this.unit, onInput: (value: string): void => {
                 this.dailyTarget = value;
-              })
-              this.note(targetHint(this.dailyTarget, this.unit, this.rows), 'INK')
-              this.note(this.errorFor('dailyTarget'), 'ERROR')
+              } })
+              FieldNote({ text: targetHint(this.dailyTarget, this.unit, this.rows), tone: 'INK' })
+              FieldNote({ text: this.errorFor('dailyTarget'), tone: 'ERROR' })
             }
             .alignItems(HorizontalAlign.Start)
             .margin({ bottom: 16 })

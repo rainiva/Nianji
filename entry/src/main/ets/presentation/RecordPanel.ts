@@ -134,7 +134,7 @@ export function panelPrefill(task: DayTask): PanelPrefill {
   const prefill: PanelPrefill = {
     mode: subtaskMode ? 'SUBTASK' : 'DIRECT',
     quantityText: task.mode === 'DIRECT' && task.actual !== null ? String(task.actual) : '',
-    subtaskTexts: task.subtasks.map((line: SubtaskLine): string => line.actual === null ? '' : String(line.actual)),
+    subtaskTexts: task.subtasks.map((line: SubtaskLine): string => line.actual === null || line.actual === 0 ? '' : String(line.actual)),
   };
   return prefill;
 }
