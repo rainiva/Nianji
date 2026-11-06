@@ -108,10 +108,11 @@ export class DailyRecordService {
     const nowMs = this.clock.epochMs();
     await this.db.transaction(async (tx): Promise<void> => {
       const task = await requireCountTask(tx, target.taskId);
-      checkRecordDate(windowOf(task), target.date, today);
+      const existing = await findRecord(tx, task.id, target.date);
+      // 已有记录的日期当初已校验；日界改晚后原先那天会落在“明天”，那天已有的记录仍可修改或清空，只是不能新建。
+      if (existing === null) checkRecordDate(windowOf(task), target.date, today);
       const goal = goalOn(await goalVersions(tx, task.id), target.date);
       const entry = normalizeEntry(windowOf(task), goal, requested);
-      const existing = await findRecord(tx, task.id, target.date);
       if (entry === null) {
         if (existing !== null) await removeRecord(tx, existing, target.expected);
         return;

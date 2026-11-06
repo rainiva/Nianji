@@ -77,7 +77,7 @@ export class FreeChapterService {
 
   /** 整体替换某经某天的自由选品；items 为空即删除当天汇总。 */
   async replaceFreeChapterDay(target: FreeDayTarget, items: FreeItemInput[]): Promise<void> {
-    checkNotFutureDate(target.date, await this.settings.today());
+    const today = await this.settings.today();
     const nowMs = this.clock.epochMs();
     await this.db.transaction(async (tx): Promise<void> => {
       const scripture = await requireScripture(tx, target.scriptureId);
@@ -93,6 +93,8 @@ export class FreeChapterService {
       });
       const normalized = normalizeFreeDay(scripture.chapters.length, requested);
       const existing = await findFreeDay(tx, target.scriptureId, target.date);
+      // 已有汇总的日期当初已校验；日界改晚后原先那天会落在“明天”，那天已有的汇总仍可修改或清空，只是不能新建。
+      if (existing === null) checkNotFutureDate(target.date, today);
       if (normalized === null) {
         if (existing !== null) await removeFreeDay(tx, existing, target.expected);
         return;

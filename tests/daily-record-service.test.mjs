@@ -167,6 +167,24 @@ test('records outside the task window, in the future or off the plan are refused
   assert.equal((await recordRows(services.db)).length, 0);
 });
 
+test('a record left on "tomorrow" by a later day start can still be changed or cleared, but not created', async () => {
+  const services = await openServices({ year: 2026, month: 11, day: 6, hour: 4 });
+  const { records, settings } = services;
+  const date = '2026-11-06';
+  const direct = await countTask(services);
+  const { id, morning, evening } = await subtaskTask(services);
+  const empty = await countTask(services);
+  await records.setDailyQuantity(at(direct, date), 320);
+  await records.replaceDailySubtasks(at(id, date), [{ key: morning, quantity: 200 }]);
+  await settings.setDayStartHour(5);
+  assert.equal(await settings.today(), '2026-11-05');
+  await records.setDailyQuantity(at(direct, date, await versionOf(records, direct, date)), 500);
+  assert.deepEqual(await saved(records, direct, date), { revision: 2, entry: { mode: 'DIRECT', quantity: 500 } });
+  await records.replaceDailySubtasks(at(id, date, await versionOf(records, id, date)), [{ key: morning, quantity: 0 }, { key: evening, quantity: 0 }]);
+  assert.equal(await saved(records, id, date), null);
+  await assert.rejects(records.setDailyQuantity(at(empty, date), 500), violation('FUTURE_DATE'));
+});
+
 test('moving the start date earlier lets earlier days be back-filled', async () => {
   const services = await openServices();
   const { records, tasks } = services;

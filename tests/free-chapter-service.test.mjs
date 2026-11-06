@@ -50,6 +50,23 @@ test('saving again replaces the day, and clearing it deletes the day', async () 
   assert.equal(await tableCount(db, 'free_chapter_item'), 0);
 });
 
+test('a free-chapter day left on "tomorrow" by a later day start can still be changed or cleared, but not created', async () => {
+  const services = await openServices({ year: 2026, month: 11, day: 6, hour: 4 });
+  const { freeDays, settings } = services;
+  const date = '2026-11-06';
+  const { id, chapters } = await scripture(services);
+  const empty = await scripture(services, 2, '金刚经');
+  await freeDays.replaceFreeChapterDay(on(id, date), [{ chapterId: chapters[0], repeatCount: 1 }]);
+  await settings.setDayStartHour(5);
+  assert.equal(await settings.today(), '2026-11-05');
+  await freeDays.replaceFreeChapterDay(on(id, date, await versionOf(freeDays, id, date)), [{ chapterId: chapters[1], repeatCount: 3 }]);
+  assert.deepEqual(await saved(freeDays, id, date), { revision: 2, items: [{ chapterId: chapters[1], repeatCount: 3 }] });
+  await freeDays.replaceFreeChapterDay(on(id, date, await versionOf(freeDays, id, date)), []);
+  assert.equal(await saved(freeDays, id, date), null);
+  await assert.rejects(
+    freeDays.replaceFreeChapterDay(on(empty.id, date), [{ chapterId: empty.chapters[0], repeatCount: 1 }]), violation('FUTURE_DATE'));
+});
+
 test('foreign or repeated chapters, zero counts and future dates are refused', async () => {
   const services = await openServices();
   const lotus = await scripture(services);
