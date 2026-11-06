@@ -1,0 +1,129 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { openServices } from './support/fixture.mjs';
+
+const D = '2026-11-05';
+const violation = code => error => error.code === code;
+const countDef = (changes = {}) => ({
+  kind: 'COUNT', name: '念佛', unit: '声', scriptureId: null, fixedChapterId: null,
+  baselineQuantity: 0, baselineBooks: 0, baselineProgress: 0, longGoal: null, ...changes,
+});
+const goal = (dailyTarget, subtasks = []) => ({ dailyTarget, subtasks });
+const create = (services, definition, activeFrom = '2026-11-01', dailyGoal = goal(null)) =>
+  services.tasks.createTask({ definition, activeFrom, goal: dailyGoal, newScripture: null });
+const at = (taskId, date = D) => ({ taskId, date, expected: null });
+const brief = task => ({ name: task.name, target: task.target, actual: task.actual, status: task.status, archived: task.archived });
+const lotusTitles = ['序品', '方便品', '譬喻品', '信解品', '药草喻品', '授记品', '化城喻品', '五百弟子受记品'];
+
+async function scripture(services, title, segmentUnit, chapterTitles) {
+  const id = await services.scriptures.createScripture({ title, segmentUnit, chapterTitles });
+  return { id, chapters: (await services.scriptures.getScripture(id)).scripture.chapters.map(chapter => chapter.id) };
+}
+
+test('a day lists the tasks in effect that day, in the user\'s order, with that day\'s goal and status', async () => {
+  const services = await openServices();
+  const { days, records, tasks } = services;
+  const chant = await create(services, countDef(), '2026-11-01', goal(500));
+  const bow = await create(services, countDef({ name: '拜佛', unit: '拜' }), '2026-11-01', goal(108));
+  const walk = await create(services, countDef({ name: '经行', unit: '圈' }), '2026-11-04');
+  const mantra = await create(services, countDef({ name: '持咒', unit: '遍' }), '2026-11-01', goal(21));
+  await tasks.reorderTasks([bow, chant, walk, mantra]);
+  await tasks.archiveTask(mantra, '2026-11-03');
+  await records.setDailyQuantity(at(chant), 700);
+  await records.setDailyQuantity(at(walk), 3);
+  await tasks.changeGoal(chant, goal(800), 'TOMORROW');
+
+  const today = await days.dayView(D);
+  assert.equal(today.date, D);
+  assert.deepEqual(today.tasks.map(brief), [
+    { name: '拜佛', target: 108, actual: null, status: 'NOT_RECORDED', archived: false },
+    { name: '念佛', target: 500, actual: 700, status: 'REACHED', archived: false },
+    { name: '经行', target: null, actual: 3, status: 'RECORDED', archived: false },
+  ]);
+  assert.deepEqual(today.tasks.map(task => [task.kind, task.unit, task.mode]), [['COUNT', '拜', null], ['COUNT', '声', 'DIRECT'], ['COUNT', '圈', 'DIRECT']]);
+  assert.deepEqual(today.summary, { recorded: 2, total: 3, reached: 1, targeted: 2 });
+
+  const earlier = await days.dayView('2026-11-02');
+  assert.deepEqual(earlier.tasks.map(brief), [
+    { name: '拜佛', target: 108, actual: null, status: 'NOT_RECORDED', archived: false },
+    { name: '念佛', target: 500, actual: null, status: 'NOT_RECORDED', archived: false },
+    { name: '持咒', target: 21, actual: null, status: 'NOT_RECORDED', archived: true },
+  ]);
+  assert.deepEqual((await days.dayView('2026-10-31')).tasks, []);
+});
+
+test('subtask lines follow the day\'s configuration, with the names saved with the record', async () => {
+  const services = await openServices();
+  const { days, records, tasks } = services;
+  const id = await create(services, countDef(), '2026-11-01',
+    goal(500, [{ key: null, name: '早课', target: 200 }, { key: null, name: '晚课', target: 300 }]));
+  const [morning, evening] = (await tasks.getTask(id)).goals[0].subtasks;
+  await records.replaceDailySubtasks(at(id), [{ key: evening.key, quantity: 120 }]);
+  await tasks.changeGoal(id, goal(500, [{ key: evening.key, name: '夜课', target: 300 }, { key: morning.key, name: '晨课', target: 200 }]), 'TODAY');
+
+  const [line] = (await days.dayView(D)).tasks;
+  assert.deepEqual(line.subtasks.map(subtask => [subtask.key, subtask.name, subtask.target, subtask.actual]),
+    [[evening.key, '晚课', 300, 120], [morning.key, '晨课', 200, null]]);
+  assert.deepEqual({ mode: line.mode, actual: line.actual, status: line.status }, { mode: 'SUBTASK', actual: 120, status: 'RECORDED' });
+
+  await records.setDailyQuantity({ taskId: id, date: D, expected: line.version }, 500);
+  const [after] = (await days.dayView(D)).tasks;
+  assert.deepEqual({ mode: after.mode, actual: after.actual, status: after.status, subtasks: after.subtasks.map(subtask => subtask.actual) },
+    { mode: 'DIRECT', actual: 500, status: 'REACHED', subtasks: [null, null] });
+  assert.equal(after.version.revision, 2);
+});
+
+test('a sequential task shows the chapters read that day and where the reading stands', async () => {
+  const services = await openServices();
+  const { db, days, sequences } = services;
+  const lotus = await scripture(services, '法华经', '品', lotusTitles);
+  const id = await create(services,
+    countDef({ kind: 'SEQUENTIAL', name: '法华经', unit: null, scriptureId: lotus.id, baselineBooks: 2 }), '2026-11-01', goal(3));
+  await sequences.confirmEdit(await sequences.previewDay(id, '2026-11-03', 4), false);
+  await sequences.confirmEdit(await sequences.previewDay(id, D, 3), false);
+
+  const [task] = (await days.dayView(D)).tasks;
+  assert.deepEqual({ kind: task.kind, unit: task.unit, target: task.target, actual: task.actual, status: task.status, mode: task.mode, version: task.version },
+    { kind: 'SEQUENTIAL', unit: '品', target: 3, actual: 3, status: 'REACHED', mode: 'SEQUENTIAL', version: null });
+  assert.deepEqual(task.subtasks, []);
+  assert.deepEqual(task.sequence, {
+    chapterCount: 8, baselineBooks: 2, totalBooks: 2, progressChapters: 7, nextChapter: 8, nextChapterTitle: '五百弟子受记品',
+    conflicts: [],
+    day: { quantity: 3, startChapter: 5, chapterTitles: ['药草喻品', '授记品', '化城喻品'], truncated: false, booksCompletedOnDay: 0 },
+  });
+  const [quiet] = (await days.dayView('2026-11-04')).tasks;
+  assert.deepEqual({ status: quiet.status, day: quiet.sequence.day, next: quiet.sequence.nextChapter }, { status: 'NOT_RECORDED', day: null, next: 8 });
+
+  // 模拟需要核查的数据（服务自身写不出）：视图照常打开，并列出是哪几天对不上。
+  await db.run("UPDATE daily_record SET seq_confirmed_start_ordinal = 2 WHERE local_date = '2026-11-05'");
+  const [conflicted] = (await days.dayView(D)).tasks;
+  assert.deepEqual(conflicted.sequence.conflicts, [{ date: D, confirmedStart: 2, projectedStart: 5 }]);
+});
+
+test('a day lists its free-chapter records, which do not count toward the day\'s tasks', async () => {
+  const services = await openServices();
+  const { days, freeDays, records } = services;
+  const chant = await create(services, countDef(), '2026-11-01', goal(500));
+  await records.setDailyQuantity(at(chant), 200);
+  const lotus = await scripture(services, '法华经', '品', lotusTitles);
+  const diamond = await scripture(services, '金刚经', '分', ['法会因由分', '善现启请分']);
+  await freeDays.replaceFreeChapterDay({ scriptureId: lotus.id, date: D, expected: null }, [
+    { chapterId: lotus.chapters[4], repeatCount: 1 }, { chapterId: lotus.chapters[0], repeatCount: 1 }, { chapterId: lotus.chapters[2], repeatCount: 2 },
+  ]);
+  await freeDays.replaceFreeChapterDay({ scriptureId: diamond.id, date: D, expected: null }, [{ chapterId: diamond.chapters[1], repeatCount: 3 }]);
+  await freeDays.replaceFreeChapterDay({ scriptureId: lotus.id, date: '2026-11-04', expected: null }, [{ chapterId: lotus.chapters[1], repeatCount: 1 }]);
+
+  const view = await days.dayView(D);
+  assert.deepEqual(view.freeDays.map(day => ({
+    scriptureId: day.scriptureId, title: day.title, segmentUnit: day.segmentUnit, instances: day.instances,
+    items: day.items.map(item => [item.ordinal, item.title, item.repeatCount]),
+  })), [
+    { scriptureId: lotus.id, title: '法华经', segmentUnit: '品', instances: 4, items: [[1, '序品', 1], [3, '譬喻品', 2], [5, '药草喻品', 1]] },
+    { scriptureId: diamond.id, title: '金刚经', segmentUnit: '分', instances: 3, items: [[2, '善现启请分', 3]] },
+  ]);
+  assert.deepEqual(view.summary, { recorded: 1, total: 1, reached: 0, targeted: 1 });
+
+  await freeDays.replaceFreeChapterDay({ scriptureId: lotus.id, date: D, expected: view.freeDays[0].version }, []);
+  assert.deepEqual((await days.dayView(D)).freeDays.map(day => day.title), ['金刚经']);
+  await assert.rejects(days.dayView('2026-13-01'), violation('INVALID_DATE'));
+});

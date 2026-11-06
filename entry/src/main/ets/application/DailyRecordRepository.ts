@@ -171,3 +171,17 @@ export async function updateSequentialRecord(
 export async function deleteSequentialRecord(sql: SqlExecutor, id: string): Promise<void> {
   await sql.run('DELETE FROM daily_record WHERE id = ?', [id]);
 }
+
+/** 某条分项记录的各子项：键、保存时的名称快照、数量。 */
+export async function subtaskDetails(sql: SqlExecutor, recordId: string): Promise<SubtaskDetail[]> {
+  const rows = await sql.query(
+    'SELECT subtask_key, title_snapshot, actual_quantity FROM daily_subtask_detail WHERE record_id = ? ORDER BY subtask_key', [recordId]);
+  return rows.map((row: SqlRow): SubtaskDetail => {
+    const detail: SubtaskDetail = {
+      key: String(row['subtask_key']),
+      title: String(row['title_snapshot']),
+      quantity: Number(row['actual_quantity']),
+    };
+    return detail;
+  });
+}

@@ -69,3 +69,11 @@ export async function deleteFreeItems(sql: SqlExecutor, dayId: string): Promise<
 export async function deleteFreeDayRow(sql: SqlExecutor, id: string, expectedRevision: number): Promise<number> {
   return sql.update('DELETE FROM free_chapter_day WHERE id = ? AND row_revision = ?', [id, expectedRevision]);
 }
+
+/** 某天有自由选品的经，按经典的列表顺序（插入先后）。 */
+export async function freeDayScripturesOn(sql: SqlExecutor, date: LocalDate): Promise<string[]> {
+  const rows = await sql.query(
+    'SELECT d.scripture_id FROM free_chapter_day d JOIN scripture s ON s.id = d.scripture_id WHERE d.local_date = ? ORDER BY s.rowid',
+    [date]);
+  return rows.map((row: SqlRow): string => String(row['scripture_id']));
+}

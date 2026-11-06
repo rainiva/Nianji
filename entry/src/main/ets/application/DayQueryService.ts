@@ -1,0 +1,230 @@
+/**
+ * 今日页与历史页某一天的只读视图：当天生效的日课（含当天仍生效、后来归档的，按用户排定的顺序）、
+ * 各自当日目标与记录、顺序任务的推定品目与当前进度，以及当天的自由选品。今日页就是“今天”这一天，与历史页共用。
+ * 全部由记录现算，不存储；写入一律经各自的记录服务。
+ */
+import { dayActual, RuleViolation, type TaskKind } from '../domain/DailyRecord';
+import { dayStatus, goalOn, type DayStatus, type GoalVersion, type SubtaskPlan } from '../domain/Goals';
+import { isValidLocalDate, type LocalDate } from '../domain/LocalDate';
+import type { AnchorConflict, DayProjection } from '../domain/Sequential';
+import { todaySummary, type TaskDay, type TodaySummary } from '../domain/Stats';
+import { findRecord, subtaskDetails, type SubtaskDetail } from './DailyRecordRepository';
+import { findFreeDay, freeDayScripturesOn, type StoredFreeDay, type StoredFreeItem } from './FreeChapterRepository';
+import type { RowVersion } from './RowVersion';
+import type { ChapterRecord } from './ScriptureRepository';
+import { requireScripture } from './ScriptureService';
+import { readSequence, type SequenceSnapshot } from './SequenceService';
+import type { SqlDatabase, SqlExecutor } from './SqlPort';
+import { allTasks, goalVersions, type TaskRecord } from './TaskRepository';
+
+export type RecordMode = 'DIRECT' | 'SUBTASK' | 'SEQUENTIAL';
+
+/** 当日配置的一个子项。 */
+export interface SubtaskLine {
+  key: string;
+  name: string;          // 有记录时取保存时的名称快照，否则取当日配置里的名称
+  target: number;
+  actual: number | null; // 该子项当天的量；当天没有分项记录或该项没填为 null
+}
+
+/** 顺序任务在所查这天推定读到的段。 */
+export interface SequenceDayView {
+  quantity: number;
+  startChapter: number;
+  chapterTitles: string[]; // 至多 16 个
+  truncated: boolean;      // 段数超过 16，只列了前 16 个
+  booksCompletedOnDay: number;
+}
+
+/** 顺序任务读到哪里了（按全部记录推定），以及所查这天的推定品目。 */
+export interface SequenceStateView {
+  chapterCount: number;
+  baselineBooks: number;
+  totalBooks: number;
+  progressChapters: number;
+  nextChapter: number;
+  nextChapterTitle: string;
+  conflicts: AnchorConflict[];   // 非空表示记录前后对不上，顺序修改会被拒绝；页面据此列出是哪几天
+  day: SequenceDayView | null;   // 所查这天没有记录为 null
+}
+
+export interface DayTask {
+  taskId: string;
+  name: string;
+  kind: TaskKind;
+  unit: string;                 // 数量任务的单位；顺序任务取经典的分段单位
+  archived: boolean;            // 已归档（所查这天仍在其生效区间内）
+  target: number | null;        // 当日生效的目标
+  subtasks: SubtaskLine[];      // 当日配置的子项，按配置顺序；没有子任务为空
+  mode: RecordMode | null;      // 当天记录的方式；未记录为 null
+  actual: number | null;        // 当天实际量；未记录为 null（不是 0）
+  status: DayStatus;
+  version: RowVersion | null;   // 数量与固定品已有记录时修改须带回；顺序任务经预览确认，为 null
+  sequence: SequenceStateView | null; // 仅顺序任务
+}
+
+export interface FreeItemLine {
+  chapterId: string;
+  ordinal: number;
+  title: string;
+  repeatCount: number;
+}
+
+export interface FreeDayLine {
+  scriptureId: string;
+  title: string;
+  segmentUnit: string;
+  version: RowVersion;    // 修改或删除时带回
+  items: FreeItemLine[];  // 按段序
+  instances: number;      // 品次之和
+}
+
+export interface DayView {
+  date: LocalDate;
+  tasks: DayTask[];
+  freeDays: FreeDayLine[];
+  summary: TodaySummary;  // 只算日课，不含自由选品
+}
+
+// 当天在任务生效区间 [开始日, 归档日) 内。
+function effectiveOn(task: TaskRecord, date: LocalDate): boolean {
+  return task.activeFrom <= date && (task.archivedFrom === null || date < task.archivedFrom);
+}
+
+function subtaskLines(goal: GoalVersion | null, details: SubtaskDetail[]): SubtaskLine[] {
+  if (goal === null) return [];
+  const saved = new Map<string, SubtaskDetail>();
+  for (const detail of details) saved.set(detail.key, detail);
+  return goal.subtasks.map((plan: SubtaskPlan): SubtaskLine => {
+    const detail = saved.get(plan.key);
+    const line: SubtaskLine = {
+      key: plan.key,
+      name: detail === undefined ? plan.name : detail.title,
+      target: plan.target,
+      actual: detail === undefined ? null : detail.quantity,
+    };
+    return line;
+  });
+}
+
+function sequenceView(sequence: SequenceSnapshot, date: LocalDate): SequenceStateView {
+  const chapters: ChapterRecord[] = sequence.scripture.chapters;
+  const projection = sequence.projection;
+  const projected = projection.days.find((day: DayProjection): boolean => day.date === date);
+  let day: SequenceDayView | null = null;
+  if (projected !== undefined) {
+    const view: SequenceDayView = {
+      quantity: projected.quantity,
+      startChapter: projected.startChapter,
+      chapterTitles: projected.chapterPreview.map((ordinal: number): string => chapters[ordinal - 1].title),
+      truncated: projected.previewTruncated,
+      booksCompletedOnDay: projected.booksCompletedOnDay,
+    };
+    day = view;
+  }
+  const state: SequenceStateView = {
+    chapterCount: chapters.length,
+    baselineBooks: sequence.history.baseline.completedBooks,
+    totalBooks: projection.totalBooks,
+    progressChapters: projection.progressChapters,
+    nextChapter: projection.nextChapter,
+    nextChapterTitle: chapters[projection.nextChapter - 1].title,
+    conflicts: sequence.conflicts,
+    day: day,
+  };
+  return state;
+}
+
+async function dayTask(sql: SqlExecutor, task: TaskRecord, date: LocalDate): Promise<DayTask> {
+  const goal = goalOn(await goalVersions(sql, task.id), date);
+  const target = goal === null ? null : goal.dailyTarget;
+  const record = await findRecord(sql, task.id, date);
+  const actual = record === null ? null : dayActual(record.entry);
+  const details = record !== null && record.entry.mode === 'SUBTASK' ? await subtaskDetails(sql, record.id) : [];
+  const sequential = task.definition.kind === 'SEQUENTIAL';
+  let unit = task.definition.unit as string;
+  let sequence: SequenceStateView | null = null;
+  if (sequential) {
+    const snapshot = await readSequence(sql, task);
+    unit = snapshot.scripture.segmentUnit;
+    sequence = sequenceView(snapshot, date);
+  }
+  let version: RowVersion | null = null;
+  if (record !== null && !sequential) {
+    const rowVersion: RowVersion = { id: record.id, revision: record.revision };
+    version = rowVersion;
+  }
+  const view: DayTask = {
+    taskId: task.id,
+    name: task.definition.name,
+    kind: task.definition.kind,
+    unit: unit,
+    archived: task.archivedFrom !== null,
+    target: target,
+    subtasks: subtaskLines(goal, details),
+    mode: record === null ? null : record.entry.mode,
+    actual: actual,
+    status: dayStatus(actual, target),
+    version: version,
+    sequence: sequence,
+  };
+  return view;
+}
+
+async function freeDayLines(sql: SqlExecutor, date: LocalDate): Promise<FreeDayLine[]> {
+  const lines: FreeDayLine[] = [];
+  for (const scriptureId of await freeDayScripturesOn(sql, date)) {
+    const scripture = await requireScripture(sql, scriptureId);
+    // 同一事务内刚列出的汇总必然存在。
+    const day = await findFreeDay(sql, scriptureId, date) as StoredFreeDay;
+    let instances = 0;
+    const items = day.items.map((item: StoredFreeItem): FreeItemLine => {
+      instances += item.repeatCount;
+      const line: FreeItemLine = {
+        chapterId: item.chapterId,
+        ordinal: item.ordinal,
+        title: scripture.chapters[item.ordinal - 1].title,
+        repeatCount: item.repeatCount,
+      };
+      return line;
+    });
+    const line: FreeDayLine = {
+      scriptureId: scriptureId,
+      title: scripture.title,
+      segmentUnit: scripture.segmentUnit,
+      version: { id: day.id, revision: day.revision },
+      items: items,
+      instances: instances,
+    };
+    lines.push(line);
+  }
+  return lines;
+}
+
+export class DayQueryService {
+  private readonly db: SqlDatabase;
+
+  constructor(db: SqlDatabase) {
+    this.db = db;
+  }
+
+  /**
+   * 某修习日的视图；今日页传今天（SettingsService.today）。
+   * 整份视图在一个短事务里读完，读到一半时别处的写入（例如刚删除一条自由选品）不会让视图前后不一致。
+   */
+  async dayView(date: LocalDate): Promise<DayView> {
+    if (!isValidLocalDate(date)) throw new RuleViolation('INVALID_DATE', `Invalid date: ${date}`);
+    return this.db.transaction(async (tx): Promise<DayView> => {
+      const tasks: DayTask[] = [];
+      for (const task of await allTasks(tx)) {
+        if (effectiveOn(task, date)) tasks.push(await dayTask(tx, task, date));
+      }
+      const summary = todaySummary(tasks.map((task: DayTask): TaskDay => {
+        const day: TaskDay = { target: task.target, actual: task.actual };
+        return day;
+      }));
+      const view: DayView = { date: date, tasks: tasks, freeDays: await freeDayLines(tx, date), summary: summary };
+      return view;
+    });
+  }
+}
