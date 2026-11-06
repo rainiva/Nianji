@@ -20,13 +20,14 @@ HarmonyOS 工程已建立（`entry/` 单模块），尚无业务页面。业务�
 目标工程采用单应用、单进程、模块化单体：
 
 ```text
-pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/（纯规则）
+pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断）→ application/（用例服务）→ domain/（纯规则）
                                    ↓
                          infrastructure/（ArkData 数据库、UUID、文件、平台适配）
 ```
 
 - `domain/` 不依赖 ArkUI、ArkData 或任何平台 API；`application/` 只依赖 `domain/` 和自己定义的端口；`infrastructure/` 实现这些端口。仓储写在 `application/`，只经数据库端口执行 SQL，因而能在电脑上用真实 SQLite 测试。
-- 页面只发出业务意图，不写 SQL、不计算部数、不直接改仓储。
+- `presentation/` 是不依赖平台的 `.ts`，只依赖 `domain/` 与 `application/`：把视图数据变成页面要显示的文字与界面判断（按钮文案、记数圈说明、读屏整句、错误码对应的提示、表单就地校验的文案），在电脑上测试。它不写入、不调用服务，见 ADR-023。
+- 页面只发出业务意图，不写 SQL、不计算部数、不直接改仓储；要显示的文字与判断取自 `presentation/`，页面只负责摆放与绑定。
 - **多适配、单执行；多读取、单写入。** 同一业务动作可以从多个界面入口触发（今日卡片、历史页、补记），但都必须调用下表同一个用例，不各写一套校验或保存逻辑。
 
 | 业务能力 | 规范入口（语义接口） | 说明 |
@@ -59,7 +60,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 | 顺序历史版本 | `task.record_revision` | `SequenceService` | 预览与确认之间的乐观并发；顺序日记录不再逐行比对版本 |
 | 经典结构与分段单位 | `scripture`、`scripture_chapter` | `ScriptureService` | 顺序任务的单位取自经典，`task.unit` 为空 |
 | 日界时间 | `app_meta.day_start_hour`；缺行取 `DEFAULT_DAY_START_HOUR` | `SettingsService` | 默认值只在代码常量一处 |
-| 单手操作方式 | `app_meta.one_hand_mode`（跟随握姿／固定右手／固定左手）；缺行为固定右手 | `SettingsService` | 当前握持侧是运行时状态，不持久化 |
+| 单手操作方式 | `app_meta.one_hand_mode`（跟随握姿／固定右手）；缺行为固定右手 | `SettingsService` | 当前握持侧是运行时状态，不持久化 |
 | 当前握持侧 | 系统握持手事件，经 `GripSideAdapter` 防抖 | `GripSideAdapter` | 页面只读它给出的左右侧 |
 | 数据集身份与结构版本 | `app_meta.dataset_id`、`schema_version` | `prepareDatabase`（启动初始化，迁移出现后含迁移） | 备份头中的同名字段是导出时的快照 |
 | 界面状态 | 页面状态 | 页面 | 只读投影，保存成功后从仓储重读 |
@@ -193,13 +194,13 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 
 ## 界面展示规则
 
-- **记数圈换算**（每圈代表多少、画几个圈、超额与子任务分段、长经只显示当前十段）是确定性规则，归 `domain/` 纯函数，页面只按结果绘制；规则含义见[产品记数圈](product.md#视觉方向念佛记数图)。108圈莲花的填充数同理。
+- **记数圈换算**（每圈代表多少、画几个圈、超额与子任务分段、长经只显示当前十段）是确定性规则，归 `domain/` 纯函数，页面只按结果绘制；规则含义见[产品记数圈](product.md#视觉方向念佛记数图)。108瓣重瓣莲花的填充数与花瓣排布同理。
 - **影响预览**的内容全部来自 `compareHistory` 的结果，页面不自行计算品目或部数。
 
 ## 单手操作与握姿
 
 - `GripSideAdapter` 是唯一订阅系统握持手事件的地方，输出“左／右／保持不变”。规则：左手或右手稳定约1秒才变化；双手、未握持、无法识别时保持原值；页面通知其处于滚动、输入或面板打开期间时冻结；离开前台时取消订阅。
-- 设置为固定左手或右手时不订阅事件。不支持（错误码801）、未授权或关怀模式时，设置页只提供两个固定选项，已选的跟随握姿回落为固定右手。
+- 设置页的“智感握姿”开关对应 `FOLLOW_GRIP`（开）与 `FIXED_RIGHT`（关）。关闭时不订阅事件，界面一律按右手摆放；没有固定左手。不支持（错误码801）、未授权或关怀模式时不显示开关，已选的跟随握姿回落为固定右手。
 - 只有用户在设置中选择“跟随握姿”时才申请权限；握姿数据不落盘、不进备份。
 
 ## 为云同步保留的边界
@@ -224,7 +225,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 4. 杀进程、闪退、导入中断下的恢复行为。
 5. 鸿蒙应用数据备份恢复与换机迁移框架能否、如何接入（见[待决定事项](product.md#待决定事项)）。
 6. 智感握姿：API 20 起可用 `@kit.MultimodalAwarenessKit` 的 `motion.on('holdingHandChanged')`。本机 SDK 26 声明确认：`HoldingHandStatus` 为 `NOT_HELD`=0、`LEFT_HAND_HELD`=1、`RIGHT_HAND_HELD`=2、`BOTH_HANDS_HELD`=3、`UNKNOWN_STATUS`=16；所需权限为 `ohos.permission.ACTIVITY_MOTION` 或 `ohos.permission.DETECT_GESTURE`。仅部分机型支持（否则 801），识别受握持姿势、壳厚、横竖屏与是否接触其他物体影响。待核验：权限是否需用户动态授权、关怀模式下的行为、HDS 组件是否自带握姿适配。资料：[获取用户动作开发指导](https://developer.huawei.com/consumer/cn/doc/doccenter-capabilities/motion-guidelines.md)。
-7. 霞鹜文楷打包进应用的方式（字体子集化、体积）与 OFL 许可声明的放置位置。
+7. 霞鹜文楷子集（ADR-025）在应用内注册后的显示、字表外的字是否自动回落到系统字体、打包后的体积，以及 OFL 许可声明的放置位置。
 
 相关官方资料：[ArkData 常见问题](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/data-faq)、[ArkData API 变更清单](https://developer.huawei.com/consumer/cn/doc/doccenter-release-notes/js-apidiff-arkdata-b123sp18)、[数据存储方案如何选择](https://developer.huawei.com/consumer/cn/doc/doccenter-dev-faq/faqs-local-database-management-38)。
 
@@ -253,9 +254,12 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | ADR-017 | Accepted 2026-11-05 | 开始日期可提前、可推后至首条记录；归档日须晚于最后记录，可取消归档；只有无记录的任务可删除 |
 | ADR-018 | Accepted 2026-11-05，计划 A 落实 | 业务规则唯一可执行版本在 `entry/src/main/ets/domain/`，原参考实现已删除；domain 与 application 用不依赖平台的 `.ts`，在 Node 上直接测试；ArkTS 编译只覆盖页面可达的文件，所以这两层由检查脚本用 SDK 自带 TypeScript 做严格类型检查；黄金样例保留在 `tests/fixtures/` |
 | ADR-019 | Accepted 2026-11-05 | 只有其他已有日期的推定起始段变化才要求重新确认；修改基线时所有已有日期都参与比较。理由是只变部数不会重新解释用户读过哪些段 |
-| ADR-020 | Accepted 2026-11-05（用户选定） | 界面采用“念佛记数图”视觉方向，记数圈为唯一标志性元素，今日最多10圈并按目标换算、长期目标用108圈莲花；系统骨架用鸿蒙原生组件，品牌体现在配色、字体与记数圈。替代 v0.3 原型。理由：最贴近居士手填记数图的习惯；固定圈数解决上万声无法画圈的问题 |
-| ADR-021 | Accepted 2026-11-05（用户决定） | 单手操作支持智感握姿跟随，并提供固定左右手的设置作兜底，默认固定右手；只在用户开启跟随时申请权限。理由：单手够不着右上角；能力仅部分机型支持 |
+| ADR-020 | Accepted 2026-11-05（用户选定），2026-11-06 修订（用户选定） | 界面采用“念佛记数图”视觉方向，记数圈为唯一标志性元素，今日最多10圈并按目标换算（能整除时每圈一样多）、长期目标用108瓣重瓣莲花（原为莲花轮廓内的108圈点阵，用户认为不美观）；系统骨架用鸿蒙原生组件，品牌体现在配色、字体与记数圈。替代 v0.3 原型。理由：最贴近居士手填记数图的习惯；固定圈数解决上万声无法画圈的问题 |
+| ADR-021 | Accepted 2026-11-05（用户决定），2026-11-06 修订（用户决定） | 单手操作支持智感握姿跟随，兜底为固定右手（默认）；不提供固定左手，设置只有一个“智感握姿”开关。只在用户开启跟随时申请权限。理由：单手够不着右上角；能力仅部分机型支持 |
 | ADR-022 | Accepted 2026-11-05（设备核验发现） | ArkData 的查询走读连接、`createTransaction` 事务跑在单独连接上，`PRAGMA foreign_keys` 只作用于写连接，事务内不执行外键。处理：事务提交前执行 `PRAGMA foreign_key_check`，违规回滚并报约束错误；电脑端事务用 `defer_foreign_keys` 使报错时机一致；结构不用 `ON DELETE CASCADE`，子记录由服务显式删除；初始化以试写孤儿记录确认外键。代价：事务内外键错误在提交时才报告；旧式 `beginTransaction` 事务内读不到自己的写入，不采用 |
+| ADR-023 | Accepted 2026-11-06（用户确认） | 新增 `presentation/` 层承载显示文案与界面判断，页面只摆放与绑定。理由：页面代码在电脑上跑不了测试，逻辑写进页面只能靠真机界面测试，慢且覆盖弱；放进 `application/` 又会把界面文案混进用例 |
+| ADR-024 | Accepted 2026-11-06（用户确认） | 数据库调用由包在数据库端口外的一层统一排队、依次执行，页面不自行保证先后。理由：数据库同一时刻只允许一个事务（含只读短事务），同时发出时第二个会失败，电脑端已复现；由一处排队比要求每个页面串行可靠。代价：前提是服务不在事务回调里再直接调用数据库，否则互相等待 |
+| ADR-025 | Accepted 2026-11-06（用户选定） | 霞鹜文楷只打包一个字重，并子集化为 GB2312 全部汉字加界面文案用字与常用符号，子集由脚本从字体原件生成并提交进库；字表外的字由系统字体显示。理由：一个字重原件约 26 MB；日课名由用户输入，只收界面用字不够 |
 
 ## 模块地图
 

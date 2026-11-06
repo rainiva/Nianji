@@ -54,6 +54,10 @@ test('corrupt stored settings are reported instead of falling back to defaults',
   await db.run("UPDATE app_meta SET value = '3' WHERE key = 'day_start_hour'");
   await db.run("INSERT INTO app_meta(key, value) VALUES ('one_hand_mode', 'SIDEWAYS')");
   await assert.rejects(settings.getSettings(), /one_hand_mode/);
+
+  // 固定左手已取消，服务写不出这个值；直接写表模拟旧数据
+  await db.run("UPDATE app_meta SET value = 'FIXED_LEFT' WHERE key = 'one_hand_mode'");
+  await assert.rejects(settings.getSettings(), /one_hand_mode/);
 });
 
 test('today follows the day start hour', async () => {

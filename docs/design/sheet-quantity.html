@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=390">
+<title>记录面板 · 数量</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="design.css">
+<style>
+.row .go { color: var(--muted); display: grid; place-items: center; width: 24px; height: 36px; }
+.row .go .icon { width: 20px; height: 20px; }
+.row .name .prog { font: var(--fs-note) var(--sans); color: var(--muted); margin-left: 8px; }
+.keys { position: absolute; left: 0; right: 0; bottom: 0; height: 252px; background: #D4D6DB; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px 6px 28px; }
+:root[data-theme="dark"] .keys { background: #2A2C30; }
+.keys span { background: #fff; border-radius: 8px; display: grid; place-items: center; font-size: 22px; color: #111; }
+:root[data-theme="dark"] .keys span { background: #4A4C52; color: #eee; }
+.keys .fn { background: transparent; font-size: var(--fs-body); }
+.sheet.kb { bottom: 252px; border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding-bottom: 16px; }
+.quick { display: flex; align-items: center; gap: 12px; margin-top: 12px; }</style>
+</head><body>
+<iframe class="bg" src="today.html" tabindex="-1" aria-hidden="true"></iframe>
+<script>document.querySelector('.bg').src = 'today.html' + location.search;</script>
+<div class="scrim"></div>
+<div class="sheet kb" role="dialog" aria-label="记录念佛"><div class="grab"></div><div class="bar"><span class="btn danger">删除今日记录</span><span class="icon-btn" aria-label="关闭"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span></div><div class="title">11月6日 · 当天累计总量</div><h3>念佛</h3><div class="big-input">2,400<span class="caret"></span><span class="unit">声</span></div><div class="quick"><span class="chip">按目标 3,000</span><span class="muted small">原为 1,800 声</span></div><div class="foot"><span class="btn solid wide">将今日设为 2,400 声</span></div><div class="after">保存后累计 426,000 声</div></div>
+<div class="keys" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span class="fn">收起</span><span>0</span><span class="fn">⌫</span></div>
+</body></html>

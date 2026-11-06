@@ -9,8 +9,8 @@ import {
 import type { Clock } from './Clock';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
 
-/** 跟随握姿／固定右手／固定左手。 */
-export type OneHandMode = 'FOLLOW_GRIP' | 'FIXED_RIGHT' | 'FIXED_LEFT';
+/** 跟随握姿／固定右手。 */
+export type OneHandMode = 'FOLLOW_GRIP' | 'FIXED_RIGHT';
 export const DEFAULT_ONE_HAND_MODE: OneHandMode = 'FIXED_RIGHT';
 
 export interface Settings {
@@ -22,7 +22,7 @@ const DAY_START_KEY: string = 'day_start_hour';
 const ONE_HAND_KEY: string = 'one_hand_mode';
 
 function isOneHandMode(value: string): boolean {
-  return value === 'FOLLOW_GRIP' || value === 'FIXED_RIGHT' || value === 'FIXED_LEFT';
+  return value === 'FOLLOW_GRIP' || value === 'FIXED_RIGHT';
 }
 
 async function readMeta(sql: SqlExecutor, key: string): Promise<string | null> {

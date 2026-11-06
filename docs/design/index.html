@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>念迹界面设计稿</title>
+<style>
+:root { --bg: #E9E4D6; --text: #2B2A27; --muted: #6F6A60; --ink: #2E5A4C; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font: 15px/1.5 "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; padding: 28px 32px 60px; }
+h1 { font-size: 22px; font-weight: 600; }
+.lead { color: var(--muted); margin: 6px 0 18px; max-width: 70ch; }
+.lead a { color: var(--ink); }
+.switch { display: inline-flex; gap: 6px; margin-bottom: 22px; }
+.switch a { padding: 6px 14px; border-radius: 16px; border: 1px solid var(--ink); color: var(--ink); text-decoration: none; font-size: 14px; }
+.switch a.on { background: var(--ink); color: #F5F1E8; }
+h2 { font-size: 16px; font-weight: 600; margin: 26px 0 12px; }
+.grid { display: flex; flex-wrap: wrap; gap: 22px; }
+figure { width: 234px; }
+.frame { width: 234px; height: 506px; border-radius: 26px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.18); background: #000; }
+.frame iframe { width: 390px; height: 844px; border: 0; transform: scale(.6); transform-origin: 0 0; pointer-events: none; }
+figcaption { margin-top: 10px; font-size: 14px; }
+figcaption a { color: var(--text); text-decoration: none; font-weight: 600; }
+figcaption span { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+</style>
+</head><body>
+<h1>念迹界面设计稿</h1>
+<p class="lead">手机竖屏 390 × 844。视觉方向“念佛记数图”，今日页为“记数台账”构图，示例数据各页一致；规则与文案以<a href="../product.md">产品规划</a>为准，色值与组件见 <code>design.css</code>。点标题打开单页；页面数据为示例。</p>
+<div class="switch"><a href="?theme=light" id="light">浅色</a><a href="?theme=dark" id="dark">深色</a></div>
+<div id="groups"></div>
+<script>
+var theme = new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light';
+document.getElementById(theme).className = 'on';
+var groups = [
+  ['今日', [
+    ['today.html', '今日', '记数台账；已记的行点整行修改，未记的行带主按钮'],
+    ['today-menu.html', '凌晨与＋菜单', '日界前仍记前一天；＋点开选自由选品或新建日课'],
+    ['today-longpress.html', '长按菜单', '编辑、调整顺序、归档'],
+    ['today-cases.html', '记数圈的几种情形', '超额、末圈、直接填总量、顺序读满、无目标'],
+    ['today-large.html', '字号约 2 倍', '数字与按钮上下排列，圈的大小不变'],
+    ['today-empty.html', '首次打开', '没有日课时的空状态'],
+  ]],
+  ['记录面板（半屏，只有一层）', [
+    ['sheet-quantity.html', '数量', '大号数字框、按目标、保存后累计、删除在远离拇指一侧'],
+    ['sheet-error.html', '保存失败', '写明原记录未改动，可重试'],
+    ['sheet-subtask.html', '子任务 · 切换前提示', '已有分项时切到“直接填总量”先确认'],
+    ['sheet-sequence.html', '顺序通读', '加减品数，实时预览品目与进度；读满即转金'],
+    ['sheet-sequence-delete.html', '删除顺序记录', '面板内一行确认，再进入影响预览'],
+    ['sheet-impact.html', '影响预览', '确认在远侧、返回在拇指侧'],
+    ['sheet-impact-stale.html', '影响预览已过期', '别处已更新，须重新查看'],
+    ['sheet-conflict.html', '顺序记录对不上', '暂时不能修改：查看哪几天或从备份恢复'],
+    ['sheet-free.html', '自由选品', '品目方块多选，各填次数'],
+    ['sheet-free-clear.html', '自由选品全部取消', '按钮变为删除这天的自由记录'],
+  ]],
+  ['历史与统计', [
+    ['history.html', '历史', '一周日期条、日期两侧翻天、当天日课与自由选品'],
+    ['history-month.html', '整月与没有日课的日子', '点月份展开；开始之前的日子'],
+    ['stats.html', '统计', '108 瓣重瓣莲花、顺序部数与完成日期、短目标一排圈'],
+    ['stats-more.html', '达标、各品次数与已归档', '长期目标达成转金；三种来源分列'],
+    ['stats-empty.html', '还没有记录', '统计页的空状态'],
+  ]],
+  ['整页', [
+    ['task-new.html', '新建日课', '普通日课，更多设置展开，子项合计实时核对'],
+    ['scripture.html', '经典', '被引用后结构锁定，只能改名称'],
+    ['settings.html', '设置', '智感握姿只有一个开关'],
+  ]],
+];
+var html = '';
+groups.forEach(function (group) {
+  html += '<h2>' + group[0] + '</h2><div class="grid">';
+  group[1].forEach(function (page) {
+    var src = page[0] + '?theme=' + theme;
+    html += '<figure><div class="frame"><iframe loading="lazy" src="' + src + '" title="' + page[1] + '"></iframe></div>' +
+      '<figcaption><a href="' + src + '">' + page[1] + '</a><span>' + page[2] + '</span></figcaption></figure>';
+  });
+  html += '</div>';
+});
+document.getElementById('groups').innerHTML = html;
+</script>
+</body></html>

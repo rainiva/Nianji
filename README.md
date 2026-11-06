@@ -41,6 +41,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1 -Task 'oh
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/device-test.ps1 -Target <设备标识>
 ```
 
+界面设计稿在 `docs/design/`，从仓库根目录起一个本地服务器后打开 `http://127.0.0.1:8765/docs/design/index.html`（字体与样式用相对路径，直接双击文件打开会缺样式）：
+
+```powershell
+python -m http.server 8765 --bind 127.0.0.1
+```
+
 提交钩子 `.githooks/pre-commit` 在工作区存在未暂存修改或未跟踪文件时拒绝提交，然后运行快速检查。
 
 ## 品牌资源

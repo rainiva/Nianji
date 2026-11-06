@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=390">
+<title>统计 · 还没有记录</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="design.css">
+<style>
+.row .go { color: var(--muted); display: grid; place-items: center; width: 24px; height: 36px; }
+.row .go .icon { width: 20px; height: 20px; }
+.row .name .prog { font: var(--fs-note) var(--sans); color: var(--muted); margin-left: 8px; }
+.scrollbox { position: absolute; top: 36px; bottom: 80px; left: 0; right: 0; overflow: hidden; }
+.days { display: flex; align-items: center; gap: 2px; padding: 0 var(--gutter) 6px; font-size: var(--fs-value); }
+.days b { font-weight: 600; }
+.days .icon-btn { color: var(--muted); }
+.sec { margin: 10px var(--gutter) 0; padding-top: 14px; border-top: 1px solid var(--rule); }
+.sec h3 { font: 400 var(--fs-section) var(--kai); display: flex; justify-content: space-between; align-items: baseline; }
+.sec h3 small { font: var(--fs-note) var(--sans); color: var(--muted); }
+.goal { display: grid; grid-template-columns: 180px 1fr; gap: 14px; align-items: center; margin-top: 8px; }
+.lotus { width: 180px; height: 180px; display: block; }
+.lotus path { fill: none; stroke: var(--control); stroke-width: .9; }
+.lotus path.f { fill: var(--ink); stroke: none; }
+.lotus.reached path.f { fill: var(--gold-fill); }
+.fig { font-size: var(--fs-figure); font-weight: 500; line-height: 1.1; white-space: nowrap; }
+.fig small { font-size: var(--fs-body); color: var(--muted); font-weight: 400; }
+.facts p { font-size: var(--fs-note); color: var(--muted); margin-top: 4px; }
+.books { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; }
+.round { display: grid; grid-template-columns: repeat(14, var(--circle-sm)); gap: 8px 10px; margin-top: 12px; }
+.round .c { width: var(--circle-sm); height: var(--circle-sm); border-width: 1.2px; }
+.done-list { margin-top: 10px; }
+.done-list div { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.fold { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; height: 48px; padding: 0 14px; border-radius: var(--r-field); background: var(--surface); }
+.row30 { display: grid; grid-template-columns: repeat(15, var(--circle-sm)); gap: 8px 9px; margin-top: 10px; }
+.row30 .c { width: var(--circle-sm); height: var(--circle-sm); border-width: 1.2px; }
+.reachtext { color: var(--gold-text); margin-top: 6px; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: var(--fs-body); }
+th { font-weight: 400; color: var(--muted); font-size: var(--fs-meta); text-align: right; padding: 6px 0; border-bottom: 1px solid var(--rule); }
+th:first-child, td:first-child { text-align: left; }
+td { text-align: right; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+td .k { font-family: var(--kai); font-size: var(--fs-name); }
+td b { font-weight: 600; }
+.tnote { font-size: var(--fs-note); color: var(--muted); margin-top: 8px; }</style>
+</head><body>
+<div class="status"><span>21:42</span><span>5G 86%</span></div><header class="head"><div><h1>统计</h1></div><div class="head-actions"><span class="icon-btn" aria-label="设置"><svg class="icon" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span></div></header><div class="days" style="padding:0 20px">记录 <b>&nbsp;0&nbsp;</b> 天 · 达标 <b>&nbsp;0&nbsp;</b> 天</div><div style="margin:72px 28px 0"><svg width="64" height="65" viewBox="290 170 444 460" role="img" aria-label="今天还没有记录"><g fill="none" stroke="var(--control)" stroke-width="22"><path d="M306.3 354.9C397.9 382.4 566.8 420.3 512 600C325.5 622.8 317.5 449.9 306.3 354.9Z"/><path d="M717.7 354.9C706.5 449.9 698.5 622.8 512 600C457.2 420.3 626.1 382.4 717.7 354.9Z"/><path d="M512 180C564.5 285 669.5 465.6 512 600C354.5 465.6 459.5 285 512 180Z"/></g></svg><p style="font-size:var(--fs-value);line-height:1.7;margin-top:20px">记录几天后，这里会出现每项日课的累计、长期目标和通读部数。</p></div><nav class="tabbar"><span><svg class="icon" viewBox="0 0 24 24"><circle cx="8" cy="8" r="2.6"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/><circle cx="16" cy="16" r="2.6"/></svg>今日</span><span><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>历史</span><span class="on"><svg class="icon" viewBox="0 0 24 24"><path d="M5 19V11M12 19V5M19 19v-6"/></svg>统计</span></nav>
+</body></html>

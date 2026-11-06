@@ -6,6 +6,7 @@ node_modules/
 /品牌/字体/*.ttf
 # impeccable 本地工具产物（决策页草图、截图等），不入库
 /.impeccable/
+/.taste-skill/
 # HarmonyOS 构建产物、本地签名与 IDE 文件
 /build-profile.json5
 build/

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=390">
+<title>经典</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="design.css">
+<style>
+.row .go { color: var(--muted); display: grid; place-items: center; width: 24px; height: 36px; }
+.row .go .icon { width: 20px; height: 20px; }
+.row .name .prog { font: var(--fs-note) var(--sans); color: var(--muted); margin-left: 8px; }
+.body { padding: 4px var(--gutter) 0; height: 668px; overflow: hidden; }
+.units { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.more { display: flex; justify-content: space-between; align-items: center; min-height: 56px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin: 4px 0 14px; }
+.more .muted { display: block; font-size: var(--fs-note); }
+.subs { display: grid; grid-template-columns: 1fr 96px 48px; gap: 8px; margin-bottom: 8px; align-items: center; }
+.subs .x { color: var(--muted); display: grid; place-items: center; height: 48px; }
+.check { font-size: var(--fs-note); margin: 2px 0 6px; }
+.check b { font-weight: 600; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ink { color: var(--ink); }
+.savebar { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px var(--gutter) 28px; background: var(--paper); border-top: 1px solid var(--rule); }
+.locked .chip, .locked .input { opacity: .7; }
+.lock { font-size: var(--fs-meta); color: var(--muted); margin-left: 6px; }
+.chapters { border-top: 1px solid var(--rule); }
+.chapters div { display: grid; grid-template-columns: 56px 1fr 48px; align-items: center; min-height: 48px; border-bottom: 1px solid var(--rule); }
+.chapters .o { color: var(--muted); font-size: var(--fs-note); }
+.chapters .t { font: 400 var(--fs-name) var(--kai); }
+.chapters .e { color: var(--muted); display: grid; place-items: center; }
+.paste { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 8px; }</style>
+</head><body>
+<div class="status"><span>21:48</span><span>5G 86%</span></div><div class="page-head"><span class="icon-btn" aria-label="返回"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></span><h2>编辑经典</h2></div><div class="body"><div class="notice" style="margin-bottom:16px"><svg class="icon" viewBox="0 0 24 24" style="width:20px;height:20px"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span class="grow">已有记录引用：段数与顺序已锁定，只能改名称</span></div><div class="field"><label>名称</label><div class="input focus">妙法莲华经</div><div class="help">原名“法华经”，改名不影响记录</div></div><div class="locked"><div class="field"><label>分段单位<span class="lock">已锁定</span></label><div class="units"><span class="chip on">品</span><span class="chip">卷</span><span class="chip">分</span><span class="chip">章</span></div></div><div class="field"><label>段数<span class="lock">已锁定</span></label><div class="input">28</div></div></div><div class="paste"><span class="muted small">各品名称，可逐个修改</span><span class="btn">粘贴品名</span></div><div class="chapters"><div><span class="o">第1品</span><span class="t">序品</span><span class="e" aria-label="改名"><svg class="icon" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></span></div><div><span class="o">第2品</span><span class="t">方便品</span><span class="e" aria-label="改名"><svg class="icon" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></span></div><div><span class="o">第3品</span><span class="t">譬喻品</span><span class="e" aria-label="改名"><svg class="icon" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></span></div><div><span class="o">第4品</span><span class="t">信解品</span><span class="e" aria-label="改名"><svg class="icon" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></span></div><div><span class="o">第5品</span><span class="t">药草喻品</span><span class="e" aria-label="改名"><svg class="icon" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></span></div></div></div><div class="savebar"><span class="btn solid wide">保存</span></div>
+</body></html>
