@@ -50,6 +50,8 @@ test('a day lists the tasks in effect that day, in the user\'s order, with that 
     { name: '持咒', target: 21, actual: null, status: 'NOT_RECORDED', archived: true },
   ]);
   assert.deepEqual((await days.dayView('2026-10-31')).tasks, []);
+  assert.deepEqual((await days.dayView('2026-11-03')).tasks.map(task => task.name), ['拜佛', '念佛']);
+  assert.deepEqual((await days.dayView('2026-11-04')).tasks.map(task => task.name), ['拜佛', '念佛', '经行']);
 });
 
 test('subtask lines follow the day\'s configuration, with the names saved with the record', async () => {
@@ -100,6 +102,17 @@ test('a sequential task shows the chapters read that day and where the reading s
   assert.deepEqual(conflicted.sequence.conflicts, [{ date: D, confirmedStart: 2, projectedStart: 5 }]);
 });
 
+test('a long sequential day reports the books it completed and that its chapter list is cut short', async () => {
+  const services = await openServices();
+  const { days, sequences } = services;
+  const lotus = await scripture(services, '法华经', '品', lotusTitles);
+  const id = await create(services, countDef({ kind: 'SEQUENTIAL', name: '法华经', unit: null, scriptureId: lotus.id }));
+  await sequences.confirmEdit(await sequences.previewDay(id, D, 20), false);
+  const { day } = (await days.dayView(D)).tasks[0].sequence;
+  assert.deepEqual({ books: day.booksCompletedOnDay, truncated: day.truncated, titles: day.chapterTitles.length, first: day.chapterTitles[0], ninth: day.chapterTitles[8] },
+    { books: 2, truncated: true, titles: 16, first: '序品', ninth: '序品' });
+});
+
 test('a day lists its free-chapter records, which do not count toward the day\'s tasks', async () => {
   const services = await openServices();
   const { days, freeDays, records } = services;
@@ -107,10 +120,10 @@ test('a day lists its free-chapter records, which do not count toward the day\'s
   await records.setDailyQuantity(at(chant), 200);
   const lotus = await scripture(services, '法华经', '品', lotusTitles);
   const diamond = await scripture(services, '金刚经', '分', ['法会因由分', '善现启请分']);
+  await freeDays.replaceFreeChapterDay({ scriptureId: diamond.id, date: D, expected: null }, [{ chapterId: diamond.chapters[1], repeatCount: 3 }]);
   await freeDays.replaceFreeChapterDay({ scriptureId: lotus.id, date: D, expected: null }, [
     { chapterId: lotus.chapters[4], repeatCount: 1 }, { chapterId: lotus.chapters[0], repeatCount: 1 }, { chapterId: lotus.chapters[2], repeatCount: 2 },
   ]);
-  await freeDays.replaceFreeChapterDay({ scriptureId: diamond.id, date: D, expected: null }, [{ chapterId: diamond.chapters[1], repeatCount: 3 }]);
   await freeDays.replaceFreeChapterDay({ scriptureId: lotus.id, date: '2026-11-04', expected: null }, [{ chapterId: lotus.chapters[1], repeatCount: 1 }]);
 
   const view = await days.dayView(D);
@@ -137,7 +150,8 @@ test('recorded dates cover day records and free-chapter days in a range', async 
   await records.setDailyQuantity(at(chant, '2026-11-03'), 1);
   await freeDays.replaceFreeChapterDay({ scriptureId: lotus.id, date: '2026-11-03', expected: null }, [{ chapterId: lotus.chapters[0], repeatCount: 1 }]);
   await freeDays.replaceFreeChapterDay({ scriptureId: lotus.id, date: '2026-11-04', expected: null }, [{ chapterId: lotus.chapters[0], repeatCount: 1 }]);
-  assert.deepEqual(await days.recordedDates('2026-11-02', D), ['2026-11-03', '2026-11-04']);
+  await freeDays.replaceFreeChapterDay({ scriptureId: lotus.id, date: '2026-11-02', expected: null }, [{ chapterId: lotus.chapters[0], repeatCount: 1 }]);
+  assert.deepEqual(await days.recordedDates('2026-11-02', D), ['2026-11-02', '2026-11-03', '2026-11-04']);
   assert.deepEqual(await days.recordedDates('2026-11-01', '2026-11-01'), ['2026-11-01']);
   assert.deepEqual(await days.recordedDates('2026-10-01', '2026-10-31'), []);
   await assert.rejects(days.recordedDates(D, '2026-11-01'), violation('INVALID_RANGE'));

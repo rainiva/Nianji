@@ -33,11 +33,16 @@ export function checkNotFutureDate(date: LocalDate, today: LocalDate): void {
   if (date > today) throw new RuleViolation('FUTURE_DATE', 'Date cannot be in the future');
 }
 
+/** 当天在任务生效区间 [开始日, 归档日) 内。 */
+export function isEffectiveOn(task: TaskWindow, date: LocalDate): boolean {
+  return task.activeFrom <= date && (task.archivedFrom === null || date < task.archivedFrom);
+}
+
 /** 记录日期须是真实日期，且在 [activeFrom, archivedFrom) 内、不晚于今天（修习日）。 */
 export function checkRecordDate(task: TaskWindow, date: LocalDate, today: LocalDate): void {
   checkNotFutureDate(date, today);
-  if (date < task.activeFrom) throw new RuleViolation('BEFORE_ACTIVE', 'Date is before the task started; use the baseline');
-  if (task.archivedFrom !== null && date >= task.archivedFrom) {
+  if (!isEffectiveOn(task, date)) {
+    if (date < task.activeFrom) throw new RuleViolation('BEFORE_ACTIVE', 'Date is before the task started; use the baseline');
     throw new RuleViolation('AFTER_ARCHIVED', 'Date is on or after the archive date');
   }
 }

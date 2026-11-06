@@ -3,7 +3,7 @@
  * 各自当日目标与记录、顺序任务的推定品目与当前进度，以及当天的自由选品。今日页就是“今天”这一天，与历史页共用。
  * 全部由记录现算，不存储；写入一律经各自的记录服务。
  */
-import { dayActual, RuleViolation, type TaskKind } from '../domain/DailyRecord';
+import { dayActual, isEffectiveOn, RuleViolation, type TaskKind } from '../domain/DailyRecord';
 import { dayStatus, goalOn, type DayStatus, type GoalVersion, type SubtaskPlan } from '../domain/Goals';
 import { isValidLocalDate, type LocalDate } from '../domain/LocalDate';
 import type { AnchorConflict, DayProjection } from '../domain/Sequential';
@@ -18,6 +18,7 @@ import { requireScripture } from './ScriptureService';
 import { readSequence, type SequenceSnapshot } from './SequenceService';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
 import { allTasks, goalVersions, type TaskRecord } from './TaskRepository';
+import { windowOf } from './TaskService';
 
 export type RecordMode = 'DIRECT' | 'SUBTASK' | 'SEQUENTIAL';
 
@@ -55,7 +56,7 @@ export interface DayTask {
   name: string;
   kind: TaskKind;
   unit: string;                 // 数量任务的单位；顺序任务取经典的分段单位
-  archived: boolean;            // 已归档（所查这天仍在其生效区间内）
+  archived: boolean;            // 任务已设归档日；所查这天仍在生效区间内，归档日可能还没到
   target: number | null;        // 当日生效的目标
   subtasks: SubtaskLine[];      // 当日配置的子项，按配置顺序；没有子任务为空
   mode: RecordMode | null;      // 当天记录的方式；未记录为 null
@@ -86,11 +87,6 @@ export interface DayView {
   tasks: DayTask[];
   freeDays: FreeDayLine[];
   summary: TodaySummary;  // 只算日课，不含自由选品
-}
-
-// 当天在任务生效区间 [开始日, 归档日) 内。
-function effectiveOn(task: TaskRecord, date: LocalDate): boolean {
-  return task.activeFrom <= date && (task.archivedFrom === null || date < task.archivedFrom);
 }
 
 function subtaskLines(goal: GoalVersion | null, details: SubtaskDetail[]): SubtaskLine[] {
@@ -203,6 +199,7 @@ async function freeDayLines(sql: SqlExecutor, date: LocalDate): Promise<FreeDayL
   return lines;
 }
 
+// 数据库同一时刻只允许一个事务（见 SqlPort）；页面须串行发出 dayView、recordedDates 与顺序预览等调用。
 export class DayQueryService {
   private readonly db: SqlDatabase;
 
@@ -219,7 +216,7 @@ export class DayQueryService {
     return this.db.transaction(async (tx): Promise<DayView> => {
       const tasks: DayTask[] = [];
       for (const task of await allTasks(tx)) {
-        if (effectiveOn(task, date)) tasks.push(await dayTask(tx, task, date));
+        if (isEffectiveOn(windowOf(task), date)) tasks.push(await dayTask(tx, task, date));
       }
       const summary = todaySummary(tasks.map((task: DayTask): TaskDay => {
         const day: TaskDay = { target: task.target, actual: task.actual };
