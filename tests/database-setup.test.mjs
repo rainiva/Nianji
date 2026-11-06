@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prepareDatabase, DatabaseSetupError } from '../entry/src/main/ets/application/DatabaseSetup.ts';
+import { prepareDatabase, DatabaseSetupError, databaseNameFor, DATABASE_NAME, UITEST_DATABASE_PARAM } from '../entry/src/main/ets/application/DatabaseSetup.ts';
 import { SqlConstraintError } from '../entry/src/main/ets/application/SqlPort.ts';
 import { SCHEMA_VERSION } from '../entry/src/main/ets/domain/Schema.ts';
 import { openNodeDatabase } from './support/node-sql.mjs';
@@ -102,4 +102,15 @@ test('foreign keys that are not enforced are detected by a probe write', async (
   };
   await assert.rejects(prepareDatabase(ignoringPragma, sequenceIds()), rejectsWith('FOREIGN_KEYS_OFF'));
   assert.deepEqual(await db.query("SELECT COUNT(*) AS n FROM task_goal_version WHERE id = '__fk_probe__'"), [{ n: 0 }]);
+});
+
+test('only nianji-uitest database names are accepted from a launch parameter', () => {
+  assert.equal(UITEST_DATABASE_PARAM, 'nianji.uitestDatabase');
+  assert.equal(databaseNameFor(null), DATABASE_NAME);
+  assert.equal(DATABASE_NAME, 'nianji.db');
+  assert.equal(databaseNameFor('nianji-uitest.db'), 'nianji-uitest.db');
+  assert.equal(databaseNameFor('nianji-uitest-2.db'), 'nianji-uitest-2.db');
+  for (const other of ['nianji.db', 'other.db', 'nianji-uitest.db.bak', '../nianji-uitest.db', 'nianji-uitest/x.db', '']) {
+    assert.equal(databaseNameFor(other), DATABASE_NAME, other);
+  }
 });

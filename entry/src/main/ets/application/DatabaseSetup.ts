@@ -6,6 +6,17 @@ import type { IdGenerator } from './Ids';
 import { SqlConstraintError } from './SqlPort';
 import type { SqlDatabase } from './SqlPort';
 
+/** 正式数据库文件名。 */
+export const DATABASE_NAME: string = 'nianji.db';
+/** 设备界面测试启动应用时用这个参数指定另一个数据库文件，正式记录不受测试影响。 */
+export const UITEST_DATABASE_PARAM: string = 'nianji.uitestDatabase';
+const UITEST_DATABASE_PATTERN: RegExp = /^nianji-uitest[a-z0-9-]*\.db$/;
+
+/** 启动参数里的库名只接受 nianji-uitest 开头的测试库；没有或不合规时用正式数据库。 */
+export function databaseNameFor(requested: string | null): string {
+  return requested !== null && UITEST_DATABASE_PATTERN.test(requested) ? requested : DATABASE_NAME;
+}
+
 export class DatabaseSetupError extends Error {
   readonly code: string;
   constructor(code: string, message: string) {

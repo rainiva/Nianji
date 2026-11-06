@@ -61,3 +61,11 @@ export function todaySummary(tasks: TaskDay[]): TodaySummary {
   }
   return { recorded, total: tasks.length, reached, targeted };
 }
+
+/**
+ * 记录面板保存前显示的累计：已保存累计里，把这一天已保存的量换成拟保存的量。
+ * savedDay 为这天已保存的实际量，没有记录为 null；newDay 为保存后这天的实际量，保存后不再有记录（删除、全填 0）为 null。
+ */
+export function totalAfterSave(savedTotal: number, savedDay: number | null, newDay: number | null): number {
+  return savedTotal - (savedDay ?? 0) + (newDay ?? 0);
+}

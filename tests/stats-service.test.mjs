@@ -141,3 +141,16 @@ test('an archived task with a goal no longer holds back later days, and a free d
   const view = await stats.overview();
   assert.deepEqual({ recorded: view.recordedDays, reached: view.reachedDays }, { recorded: 3, reached: 2 });
 });
+
+test('a count task\'s saved total matches the statistics page', async () => {
+  const services = await openServices();
+  const { records, stats } = services;
+  const chant = await create(services, countDef({ baselineQuantity: 1000 }), '2026-11-01', goal(500));
+  await records.setDailyQuantity(at(chant, '2026-11-01'), 320);
+  await records.setDailyQuantity(at(chant, '2026-11-02'), 500);
+  assert.equal(await stats.savedTotal(chant), 1820);
+  assert.equal((await stats.overview()).tasks[0].total, 1820);
+  const lotus = await scripture(services, '法华经', '品', lotusTitles);
+  const reading = await create(services, sequentialDef({ scriptureId: lotus.id }));
+  await assert.rejects(stats.savedTotal(reading), /Sequential/);
+});

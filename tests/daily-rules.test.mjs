@@ -5,7 +5,7 @@ import {
   checkRecordDate, isEffectiveOn, isArchivedBy, normalizeEntry, dayActual, normalizeFreeDay, checkNotFutureDate, sameEntry, sameFreeItems
 } from '../entry/src/main/ets/domain/DailyRecord.ts';
 import { validateGoalVersion, goalOn, dayStatus, goalChangeEffects, rebaseGoalVersions } from '../entry/src/main/ets/domain/Goals.ts';
-import { countTotal, practiceDayStats, todaySummary } from '../entry/src/main/ets/domain/Stats.ts';
+import { countTotal, practiceDayStats, todaySummary, totalAfterSave } from '../entry/src/main/ets/domain/Stats.ts';
 import {
   checkArchiveDate, checkActiveFromChange, checkTaskDeletable, checkStartDate, validateTaskDefinition, checkSequentialBaseline
 } from '../entry/src/main/ets/domain/TaskRules.ts';
@@ -228,4 +228,11 @@ test('a sequential baseline needs whole counts and progress below the chapter co
   assert.throws(() => checkSequentialBaseline({ completedBooks: 5, progressChapters: 8 }, 8), violation('BASELINE_PROGRESS_OUT_OF_RANGE'));
   assert.throws(() => checkSequentialBaseline({ completedBooks: -1, progressChapters: 0 }, 8), violation('INVALID_BASELINE'));
   assert.throws(() => checkSequentialBaseline({ completedBooks: 0, progressChapters: 1.5 }, 8), violation('INVALID_BASELINE'));
+});
+
+test('the total after saving swaps that day\'s saved amount for the new one', () => {
+  assert.equal(totalAfterSave(12000, 320, 700), 12380);
+  assert.equal(totalAfterSave(12000, null, 500), 12500);
+  assert.equal(totalAfterSave(12000, 320, null), 11680);
+  assert.equal(totalAfterSave(0, null, null), 0);
 });

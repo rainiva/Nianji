@@ -3,8 +3,7 @@ import type { common } from '@kit.AbilityKit';
 import type { BusinessError } from '@kit.BasicServicesKit';
 import { SqlConstraintError, SqlRollbackError, assertUpdateStatement } from '../application/SqlPort';
 import type { SqlDatabase, SqlExecutor, SqlRow, SqlValue } from '../application/SqlPort';
-
-export const DATABASE_NAME: string = 'nianji.db';
+import { DATABASE_NAME } from '../application/DatabaseSetup';
 // relationalStore: "SQLite: Abort due to constraint violation."
 const CONSTRAINT_VIOLATION: number = 14800032;
 

@@ -16,7 +16,7 @@ import { readSequence } from './SequenceService';
 import type { SettingsService } from './SettingsService';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
 import { allTasks, goalVersions, type TaskRecord } from './TaskRepository';
-import { windowOf } from './TaskService';
+import { requireTask, windowOf } from './TaskService';
 
 /** 顺序通读的部数与进度。 */
 export interface SequenceStats {
@@ -237,6 +237,18 @@ export class StatsService {
   constructor(db: SqlDatabase, settings: SettingsService) {
     this.db = db;
     this.settings = settings;
+  }
+
+  /**
+   * 一项数量日课（含固定品）已保存的累计：使用前累计加各日实际量，与 overview 的 total 同一算法。
+   * 记录面板据此用 totalAfterSave 换算“保存后累计”。顺序任务按部数统计，不适用。
+   */
+  async savedTotal(taskId: string): Promise<number> {
+    return this.db.transaction(async (tx): Promise<number> => {
+      const task = await requireTask(tx, taskId);
+      if (task.definition.kind === 'SEQUENTIAL') throw new Error('Sequential tasks count books, not a quantity total');
+      return countTotal(task.definition.baselineQuantity, actualsOf(await loadTask(tx, task)));
+    });
   }
 
   /** 统计页的全部数据（已保存的记录）。整份在一个短事务里读完。 */

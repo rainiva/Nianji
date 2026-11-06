@@ -424,7 +424,7 @@ Expected: PASS。
 
 - [ ] **Step 1: 写失败的测试**
 
-In `tests/count-circles.test.mjs` replace the four tests from `'the unit is the smallest 1/2/3/5 x 10^k that keeps at most ten circles'` through `'many small subtasks coarsen the unit until the circles fit'`（顺序圈与长期目标两项保留不动）with:
+In `tests/count-circles.test.mjs` replace the five tests from `'the unit is the smallest 1/2/3/5 x 10^k that keeps at most ten circles'` through `'many small subtasks coarsen the unit until the circles fit'`（顺序圈与长期目标两项保留不动）with:
 
 ```js
 const seg = (circles, filled, lastCircle = null) => ({ circles, filled, lastCircle });
