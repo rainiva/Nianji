@@ -143,6 +143,7 @@ test('new days must be real, inside the task window and not in the future', asyn
   await assert.rejects(sequences.previewDay(id, '2026-11-06', 1), violation('FUTURE_DATE'));
   await assert.rejects(sequences.previewDay(id, '2026-10-31', 1), violation('BEFORE_ACTIVE'));
   await assert.rejects(sequences.previewDay(id, '2026-02-30', 1), violation('INVALID_DATE'));
+  await assert.rejects(sequences.previewDay(id, '2026-02-30', 0), violation('INVALID_DATE'));
   await assert.rejects(sequences.previewDay(id, D, 1.5), violation('INVALID_QUANTITY'));
   await assert.rejects(sequences.previewDay(id, D, -1), violation('INVALID_QUANTITY'));
   const pending = await sequences.previewDay(id, '2026-11-04', 1);
@@ -284,4 +285,16 @@ test('fixed chapters, free chapters and other tasks never move a sequential task
   assert.deepEqual(await progress(second), { books: 0, progress: 4, next: 5 });
   assert.deepEqual(await sequenceRows(db, second), [row('2026-11-01', 4, 1)]);
   assert.equal(await revisionOf(db, second), 1);
+});
+
+test('confirming an unchanged baseline succeeds without writing, even after other changes', async () => {
+  const services = await openServices();
+  const { db, sequences } = services;
+  const id = await sequentialTask(services, { baselineBooks: 2, baselineProgress: 1 });
+  const same = await sequences.previewBaseline(id, { completedBooks: 2, progressChapters: 1 });
+  assert.deepEqual(same.impact.changedDays, []);
+  await record(services, id, D, 3);
+  await sequences.confirmEdit(same, false);
+  assert.equal(await revisionOf(db, id), 1);
+  assert.deepEqual(await sequenceRows(db, id), [row(D, 3, 2)]);
 });

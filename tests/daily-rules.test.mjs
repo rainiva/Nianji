@@ -172,6 +172,8 @@ test('task definitions are validated by kind and trimmed', () => {
   rejects({ ...countDef, baselineQuantity: 1.5 }, null, 'INVALID_BASELINE');
   rejects({ ...countDef, scriptureId: 'S' }, null, 'INCOMPLETE_FIXED_CHAPTER');
   rejects({ ...countDef, baselineBooks: 1 }, null, 'FIELD_NOT_ALLOWED');
+  rejects({ ...seqDef, baselineBooks: -1 }, 8, 'INVALID_BASELINE');
+  rejects({ ...countDef, baselineBooks: -1 }, null, 'FIELD_NOT_ALLOWED');
   rejects({ ...seqDef, scriptureId: null }, null, 'MISSING_SCRIPTURE');
   rejects({ ...seqDef, unit: '品' }, 8, 'FIELD_NOT_ALLOWED');
   rejects({ ...seqDef, baselineProgress: 8 }, 8, 'BASELINE_PROGRESS_OUT_OF_RANGE');

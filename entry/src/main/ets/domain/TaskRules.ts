@@ -56,7 +56,7 @@ export function validateTaskDefinition(definition: TaskDefinition, chapterCount:
   if (longGoal !== null && (!Number.isSafeInteger(longGoal) || longGoal < 1)) {
     throw new RuleViolation('INVALID_LONG_GOAL', 'Long-term goal must be a positive integer or empty');
   }
-  if (!isCount(definition.baselineQuantity) || !isCount(definition.baselineBooks) || !isCount(definition.baselineProgress)) {
+  if (!isCount(definition.baselineQuantity)) {
     throw new RuleViolation('INVALID_BASELINE', 'Baseline values must be non-negative integers');
   }
   if (definition.kind === 'SEQUENTIAL') {

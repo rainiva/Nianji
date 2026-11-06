@@ -6,7 +6,7 @@
  * 内容与已存相同的确认视为成功、不写数据，所以重复点击不会报冲突。
  */
 import { checkRecordDate, normalizeEntry, RuleViolation, type DailyEntry } from '../domain/DailyRecord';
-import type { LocalDate } from '../domain/LocalDate';
+import { isValidLocalDate, type LocalDate } from '../domain/LocalDate';
 import {
   compareHistory, findAnchorConflicts, projectSequential,
   type Baseline, type HistoryImpact, type SequentialDay, type SequentialHistory
@@ -80,9 +80,10 @@ async function loadCurrent(sql: SqlExecutor, taskId: string): Promise<Current> {
   return current;
 }
 
-// 把 date 的段数改为 quantity，0 即删除该日。只有新建记录做日期检查：已有记录的日期当初已校验，
+// 把 date 的段数改为 quantity，0 即删除该日。日期必须真实，只有新建记录检查任务窗口与未来日期：
 // 日界改晚后落在“明天”的那天仍可修改或删除；删除已不存在的日直接视为成功，与 deleteDailyRecord 一致。
 function dayDraft(current: Current, date: LocalDate, quantity: number, today: LocalDate): Draft {
+  if (!isValidLocalDate(date)) throw new RuleViolation('INVALID_DATE', `Invalid date: ${date}`);
   const existing = current.stored.find((day: StoredSequentialDay): boolean => day.date === date);
   if (existing === undefined && quantity !== 0) checkRecordDate(windowOf(current.task), date, today);
   const days = current.history.days.filter((day: SequentialDay): boolean => day.date !== date);
