@@ -29,7 +29,7 @@
 
 ## 测试复用生产代码
 
-测试直接运行生产代码，替身只用在平台边界。`domain/` 与 `application/` 的测试在 Node 上直接加载工程里的 `.ts` 源文件；`tests/fixtures/engine-vectors.json` 是唯一一份黄金样例。数据库相关测试通过 `tests/support/node-sql.mjs` 用真实 SQLite 实现数据库端口，这是电脑端唯一的平台替身，其事务按 ADR-022 在提交时检查外键以与设备一致。ArkData 实现由设备测试 `entry/src/ohosTest/ets/test/Database.test.ets` 核验与平台相关的部分：建表与外键生效、重复初始化、日期检查、复合外键、唯一约束、UPDATE/DELETE 计数、事务提交前外键检查与回滚、删除父记录受限；版本号分支等纯逻辑只在电脑端覆盖。设备上的 SQLite 版本可能旧于电脑端，行为差异只有设备测试能发现；已知差异在电脑端另加静态检查守护（如日期约束必须带 `'+0 days'`）。设备测试结果只按汇总行判定，要求用例数、通过数都等于预期。服务的设备冒烟测试 `entry/src/ohosTest/ets/test/Services.test.ets` 在 ArkData 上跑设置、经典、任务、数量日记录、自由选品与顺序记录的主要写路径，被导入的 `domain/`、`application/` 文件随测试包编译（`.ts` 只经互操作检查，不是完整 ArkTS 语法检查）。服务测试一律经服务写入记录，不直接写表造数；写入中途失败的回滚用 `tests/support/fixture.mjs` 的 `failingAt` 注入故障验证。唯一例外是模拟服务自身写不出的需要核查的数据（如与推定不符的顺序锚点），这时测试直接改表，并在用例中注明。
+测试直接运行生产代码，替身只用在平台边界。`domain/` 与 `application/` 的测试在 Node 上直接加载工程里的 `.ts` 源文件；`tests/fixtures/engine-vectors.json` 是唯一一份黄金样例。数据库相关测试通过 `tests/support/node-sql.mjs` 用真实 SQLite 实现数据库端口，这是电脑端唯一的平台替身，其事务按 ADR-022 在提交时检查外键以与设备一致。ArkData 实现由设备测试 `entry/src/ohosTest/ets/test/Database.test.ets` 核验与平台相关的部分：建表与外键生效、重复初始化、日期检查、复合外键、唯一约束、UPDATE/DELETE 计数、事务提交前外键检查与回滚、删除父记录受限；版本号分支等纯逻辑只在电脑端覆盖。设备上的 SQLite 版本可能旧于电脑端，行为差异只有设备测试能发现；已知差异在电脑端另加静态检查守护（如日期约束必须带 `'+0 days'`）。设备测试结果只按汇总行判定，要求用例数、通过数都等于预期。服务的设备冒烟测试 `entry/src/ohosTest/ets/test/Services.test.ets` 在 ArkData 上跑设置、经典、任务、数量日记录、自由选品与顺序记录的主要写路径，以及某一天视图的读取，被导入的 `domain/`、`application/` 文件随测试包编译（`.ts` 只经互操作检查，不是完整 ArkTS 语法检查）。服务测试一律经服务写入记录，不直接写表造数；写入中途失败的回滚用 `tests/support/fixture.mjs` 的 `failingAt` 注入故障验证。唯一例外是模拟服务自身写不出的需要核查的数据（如与推定不符的顺序锚点），这时测试直接改表，并在用例中注明。
 
 ## 验收用例
 
@@ -55,8 +55,8 @@
 | AC-16 | 修改顺序基线 | 所有已有日期参与预览 | L1 | `sequential`、`sequence-service` |
 | AC-17 | 给旧日加整整一轮 | 展示部数变化，不要求重新确认 | L1 | `sequential`、`sequence-service` |
 | AC-18 | 预览后另一处已提交修改 | 本次确认返回 `STALE_PREVIEW`，不保存 | L1/L2 | `sequence-service`、设备 `Services.test.ets` |
-| AC-19 | 昨天目标500，改为明天起800 | 昨天达标判定不变 | L1 | `daily-rules` |
-| AC-20 | 归档任务；归档日早于最后记录 | 之后不出现、历史可查；后者被拒绝 | L1/L2 | 规则：`daily-rules`；服务：`task-service`；显示：待实现 |
+| AC-19 | 昨天目标500，改为明天起800 | 昨天达标判定不变 | L1 | `daily-rules`、`day-query-service` |
+| AC-20 | 归档任务；归档日早于最后记录 | 之后不出现、历史可查；后者被拒绝 | L1/L2 | 规则：`daily-rules`；服务：`task-service`；显示：`day-query-service`（今日不含已过归档日的、历史含当天仍生效的并标已归档）；界面：待实现 |
 | AC-21 | 提前开始日期补记旧日；删除有记录的任务 | 补记成功；删除被拒绝，只能归档 | L1/L2 | 规则：`daily-rules`；服务：`task-service`（提前开始日期、拒绝删除有记录的任务）、`daily-record-service`（提前开始日期后补记旧日）；设备：`Services.test.ets` 只覆盖提前开始日期与删除无记录任务；界面：待实现 |
 | AC-22 | 经典已被使用后改段数 | 被阻止，只能另建经典 | L1/L2 | `scripture-service`、`task-service`、设备 `Services.test.ets` |
 | AC-23 | 连续快速点击保存 | 不产生重复记录 | L1/L2 | 唯一约束：`schema`；重复保存视为成功：`daily-record-service`、`free-chapter-service`、设备 `Services.test.ets`；界面：待实现 |

@@ -9,7 +9,7 @@ HarmonyOS 工程已建立（`entry/` 单模块），尚无业务页面。业务�
 | 位置 | 内容 |
 |---|---|
 | `entry/src/main/ets/domain/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径、记数圈换算、建表语句 |
-| `entry/src/main/ets/application/` | 端口 `SqlPort`、`IdGenerator`、`Clock` 与初始化 `prepareDatabase`；用例服务 `SettingsService`、`ScriptureService`、`TaskService`、`DailyRecordService`、`FreeChapterService`、`SequenceService` 及其仓储（只经数据库端口执行 SQL） |
+| `entry/src/main/ets/application/` | 端口 `SqlPort`、`IdGenerator`、`Clock` 与初始化 `prepareDatabase`；用例服务 `SettingsService`、`ScriptureService`、`TaskService`、`DailyRecordService`、`FreeChapterService`、`SequenceService` 及其仓储；只读查询 `DayQueryService`（只经数据库端口执行 SQL） |
 | `entry/src/main/ets/infrastructure/` | ArkData 实现 `RdbDatabase`、系统 UUID |
 | `tests/` | 在电脑上直接运行 `domain/` 与 `application/` 的测试；`tests/fixtures/engine-vectors.json` 是黄金样例 |
 
@@ -41,6 +41,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 | 日界时间 | `SettingsService.setDayStartHour` | 只影响之后的新记录；“今天”是哪个修习日由 `SettingsService.today` 求得 |
 | 单手操作方式 | `SettingsService.setOneHandMode` | 跟随握姿时由 `GripSideAdapter` 提供左右侧，见[单手操作与握姿](#单手操作与握姿) |
 | 备份与恢复 | `BackupService.export` / `restore` | 见[备份与恢复](#备份与恢复) |
+| 今日与历史某日 | `DayQueryService.dayView`、`recordedDates` | 只读，现算，整份在一个短事务里读完；今日页即“今天”这一天，与历史页共用同一个查询；子项按当日配置顺序，有记录的子项名称取保存时的快照；顺序任务列出锚点冲突的日期，供页面“查看哪几天” |
 | 统计查询 | `StatsService` | 只读，现算 |
 
 每个用例负责前置校验、事务边界、幂等、错误映射，并调用 `domain/` 的同一组规则函数；规则函数在 `domain/`，见[模块地图](#模块地图)。
@@ -138,7 +139,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 
 ## 事务与幂等
 
-一次用户操作涉及多张表时全部提交或全部失败。用户思考期间不持有事务：顺序预览只在读取和计算期间开短事务（保证版本号与据以计算的历史是同一时刻的），写入只在最终确认后开启短事务：
+一次用户操作涉及多张表时全部提交或全部失败。用户思考期间不持有事务：顺序预览与某一天的视图只在读取和计算期间开短事务（保证读到的是同一时刻的状态），写入只在最终确认后开启短事务：
 
 ```text
 校验输入 → 预览/确认 → 开启事务 → 校验 revision 与业务规则 → 写主记录 → 写明细/锚点
@@ -278,7 +279,8 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 数量日记录 | `application/DailyRecordService.ts` `setDailyQuantity`、`replaceDailySubtasks`、`deleteDailyRecord`、`getDailyRecord` | 已实现 |
 | 自由选品 | `application/FreeChapterService.ts` `replaceFreeChapterDay`、`deleteFreeChapterDay`、`getFreeChapterDay` | 已实现 |
 | 顺序记录与顺序基线 | `domain/TaskRules.ts` `checkSequentialBaseline`；`application/SequenceService.ts` `previewDay`、`previewBaseline`、`confirmEdit` | 已实现 |
-| 今日与历史查询、统计服务、页面、备份 | — | 未实现 |
+| 今日与历史某日 | `application/DayQueryService.ts` `dayView`、`recordedDates`；顺序历史读取：`application/SequenceService.ts` 导出的 `readSequence` | 已实现 |
+| 统计服务、页面、备份 | — | 未实现 |
 
 ## 关键不变量
 
