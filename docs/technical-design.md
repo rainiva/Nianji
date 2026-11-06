@@ -50,6 +50,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 | 事实 | 唯一权威来源 | 唯一写者 | 副本与派生 |
 |---|---|---|---|
 | 每日实际量 | `daily_record.actual_quantity`；子任务模式为 `daily_subtask_detail` 各行 | `DailyRecordService`、`SequenceService` | 今日状态、累计、部数均为派生，不存储 |
+| 子项名称快照 | `daily_subtask_detail.title_snapshot` | `DailyRecordService` | 历史显示的子项名称；含义见[目标版本](#目标基线开始日期与归档) |
 | 顺序推定起始品锚点 | `daily_record.seq_confirmed_start_ordinal` | `SequenceService` | 只用于核对历史修改，不参与计数 |
 | 自由选品 | `free_chapter_day` + `free_chapter_item` | `FreeChapterService` | 自由品次为派生 |
 | 每日目标与子任务配置 | `task_goal_version`（按生效日的不可变快照） | `TaskService` | 某日目标由 `goalOn` 现取 |
@@ -92,7 +93,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 
 ## 目标、基线、开始日期与归档
 
-- **目标版本**：创建任务时在开始日期建首个版本。改目标默认次日生效，可确认从今天生效；同一生效日重复修改即覆盖该日版本，更晚、尚未生效的版本以这次修改为准删除（`goalChangeEffects`）。生效日及以后的已有记录须能按新配置保存（`normalizeEntry`），否则整笔拒绝并返回 `RECORDS_INCOMPATIBLE`，由用户换生效日或先改那天的记录；通常只有今天可能已有记录，日界改晚后原先那天会落在“明天”。子项以稳定键跨版本关联，新子项由服务分配键。旧日期按 `goalOn` 取当日版本，历史显示用当日的子任务快照。
+- **目标版本**：创建任务时在开始日期建首个版本。改目标默认次日生效，可确认从今天生效；同一生效日重复修改即覆盖该日版本，更晚、尚未生效的版本以这次修改为准删除（`goalChangeEffects`）。生效日及以后的已有记录须能按新配置保存（`normalizeEntry`），否则整笔拒绝并返回 `RECORDS_INCOMPATIBLE`，由用户换生效日或先改那天的记录；通常只有今天可能已有记录，日界改晚后原先那天会落在“明天”。子项以稳定键跨版本关联，新子项由服务分配键。旧日期按 `goalOn` 取当日版本，记录的子项键与名称都取自记录日生效的版本。历史显示子项名称用记录里的名称快照 `title_snapshot`：当天内容最后一次改变时写入；内容相同的重复保存不刷新快照，所以同日改名后只要不改数量，仍显示原名。
 - **基线**：数量任务记开始前的累计量；顺序任务记已完成部数 B 与当前轮已读段数 P（0 ≤ P < 段数）。修改有历史的顺序基线，走与历史更正相同的预览确认。
 - **开始日期**：可提前；可推后到第一条记录当天为止；不晚于今天。调整时同一事务内调整目标版本（`rebaseGoalVersions`）：提前时首个版本随之提前；推后时新开始日期当天生效的版本移到新开始日期，更早的版本不再适用于任何日期而删除，之后再提前也不恢复。规则函数 `checkActiveFromChange`。
 - **归档**：归档日当天起不出现。归档日不早于开始日期、晚于最后一条记录（`checkArchiveDate`）；可取消归档；归档区间内不产生“未记录”。
@@ -295,7 +296,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | I12 | 备份恢复后统计与导出前相同；失败不破坏原库；恢复前自动备份 | `BackupService` | 无 |
 | I13 | 记录模式与任务类型匹配 | `normalizeEntry` | `tests/daily-rules.test.mjs` |
 | I14 | 记录日期是真实日期、不在未来、在 [开始日, 归档日) 内 | `checkRecordDate` + 数据库 CHECK | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs` |
-| I15 | 子项键属于当日生效的子任务配置 | `normalizeEntry` | `tests/daily-rules.test.mjs` |
+| I15 | 子项键属于当日生效的子任务配置 | `normalizeEntry` | `tests/daily-rules.test.mjs`；按记录日取配置：`tests/daily-record-service.test.mjs` |
 | I16 | 自由选品的品属于该经；空明细即删除当日汇总 | `normalizeFreeDay` + 数据库外键 | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs`、`tests/free-chapter-service.test.mjs` |
 | I17 | 修习日由本地时钟与日界时间求得；修改日界不搬动已有记录 | `practiceDate`、`SettingsService` | 换算：`tests/local-date.test.mjs`；不搬动：`tests/task-service.test.mjs`；设置保存与重开：`tests/settings-service.test.mjs` |
 | I18 | 顺序任务的单位只来自经典 | 数据库 CHECK | `tests/schema.test.mjs` |

@@ -11,7 +11,7 @@ import {
   type StoredFreeDay, type StoredFreeItem
 } from './FreeChapterRepository';
 import type { IdGenerator } from './Ids';
-import type { RowVersion } from './RowVersion';
+import { readThisRow, staleRecord, type RowVersion } from './RowVersion';
 import type { ChapterRecord } from './ScriptureRepository';
 import { requireScripture } from './ScriptureService';
 import type { SettingsService } from './SettingsService';
@@ -34,16 +34,6 @@ export interface FreeDayView {
   items: FreeItemInput[]; // 按段序
 }
 
-function staleFreeDay(): RuleViolation {
-  return new RuleViolation('STALE_RECORD', 'The free-chapter record was changed elsewhere; reload and check');
-}
-
-// 调用方读取的必须正是这一行；身份不同说明读取后原汇总已删除、当天又建了新汇总。
-function readThisRow(expected: RowVersion | null, existing: StoredFreeDay): RowVersion {
-  if (expected === null || expected.id !== existing.id) throw staleFreeDay();
-  return expected;
-}
-
 function asFreeItems(items: StoredFreeItem[]): FreeItem[] {
   return items.map((item): FreeItem => {
     const free: FreeItem = { chapterOrdinal: item.ordinal, repeatCount: item.repeatCount };
@@ -53,9 +43,9 @@ function asFreeItems(items: StoredFreeItem[]): FreeItem[] {
 
 // 删除已有汇总：先删明细，再比对版本删汇总；对不上时整笔回滚。
 async function removeFreeDay(sql: SqlExecutor, existing: StoredFreeDay, expected: RowVersion | null): Promise<void> {
-  const version = readThisRow(expected, existing);
+  const version = readThisRow(expected, existing.id);
   await deleteFreeItems(sql, existing.id);
-  if ((await deleteFreeDayRow(sql, existing.id, version.revision)) === 0) throw staleFreeDay();
+  if ((await deleteFreeDayRow(sql, existing.id, version.revision)) === 0) throw staleRecord();
 }
 
 export class FreeChapterService {
@@ -117,15 +107,15 @@ export class FreeChapterService {
         return record;
       });
       if (existing === null) {
-        if (target.expected !== null) throw staleFreeDay();
+        if (target.expected !== null) throw staleRecord();
         const id = this.ids.next();
         await insertFreeDay(tx, id, target.scriptureId, target.date, nowMs);
         await insertFreeItems(tx, id, target.scriptureId, stored);
         return;
       }
       if (sameFreeItems(asFreeItems(existing.items), normalized)) return;
-      const version = readThisRow(target.expected, existing);
-      if ((await touchFreeDay(tx, existing.id, version.revision, nowMs)) === 0) throw staleFreeDay();
+      const version = readThisRow(target.expected, existing.id);
+      if ((await touchFreeDay(tx, existing.id, version.revision, nowMs)) === 0) throw staleRecord();
       await deleteFreeItems(tx, existing.id);
       await insertFreeItems(tx, existing.id, target.scriptureId, stored);
     });

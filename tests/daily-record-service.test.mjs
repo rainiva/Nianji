@@ -189,6 +189,19 @@ test('deleting a record removes its details, and deleting again is harmless', as
   assert.deepEqual(await detailRows(db), []);
 });
 
+test('a fixed-chapter task saves a quantity without a free-chapter day', async () => {
+  const services = await openServices();
+  const { db, records, scriptures } = services;
+  const lotus = await scriptures.createScripture({ title: '法华经', segmentUnit: '品', chapterTitles: defaultChapterTitles(8, '品') });
+  const chapter3 = (await scriptures.getScripture(lotus)).scripture.chapters[2].id;
+  const id = await countTask(services, {
+    definition: countDef({ name: '普门品', unit: '次', scriptureId: lotus, fixedChapterId: chapter3 }), goal: goal(3),
+  });
+  await records.setDailyQuantity(at(id, D), 3);
+  assert.deepEqual(await saved(records, id, D), { revision: 1, entry: { mode: 'DIRECT', quantity: 3 } });
+  assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM free_chapter_day'), [{ n: 0 }]);
+});
+
 test('sequential tasks are written only through the sequence preview', async () => {
   const services = await openServices();
   const { records, scriptures, tasks } = services;
@@ -211,4 +224,17 @@ test('subtask titles are kept as they were on the day of the record', async () =
   assert.deepEqual(
     await db.query('SELECT r.local_date, d.title_snapshot FROM daily_subtask_detail d JOIN daily_record r ON r.id = d.record_id ORDER BY r.local_date'),
     [{ local_date: '2026-11-03', title_snapshot: '早课' }, { local_date: D, title_snapshot: '晨课' }]);
+});
+
+test('backfilling an old day uses the subtasks configured for that day', async () => {
+  const services = await openServices();
+  const { db, records, tasks } = services;
+  const { id, morning, evening } = await subtaskTask(services);
+  await tasks.changeGoal(id, goal(200, [{ key: morning, name: '晨课', target: 200 }]), 'TODAY');
+  await records.replaceDailySubtasks(at(id, '2026-11-03'), [{ key: morning, quantity: 200 }, { key: evening, quantity: 100 }]);
+  await assert.rejects(records.replaceDailySubtasks(at(id, D), [{ key: evening, quantity: 100 }]), violation('UNKNOWN_SUBTASK'));
+  await records.replaceDailySubtasks(at(id, D), [{ key: morning, quantity: 150 }]);
+  assert.deepEqual(
+    await db.query('SELECT r.local_date, d.title_snapshot FROM daily_subtask_detail d JOIN daily_record r ON r.id = d.record_id ORDER BY r.local_date, d.actual_quantity'),
+    [{ local_date: '2026-11-03', title_snapshot: '晚课' }, { local_date: '2026-11-03', title_snapshot: '早课' }, { local_date: D, title_snapshot: '晨课' }]);
 });

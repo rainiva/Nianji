@@ -55,11 +55,14 @@ test('foreign or repeated chapters, zero counts and future dates are refused', a
   const lotus = await scripture(services);
   const diamond = await scripture(services, 2, '金刚经');
   const save = (items, date = D) => services.freeDays.replaceFreeChapterDay(on(lotus.id, date), items);
+  await assert.rejects(
+    services.freeDays.replaceFreeChapterDay(on('missing', D), [{ chapterId: lotus.chapters[0], repeatCount: 1 }]), violation('SCRIPTURE_NOT_FOUND'));
   await assert.rejects(save([{ chapterId: diamond.chapters[0], repeatCount: 1 }]), violation('UNKNOWN_CHAPTER'));
   await assert.rejects(
     save([{ chapterId: lotus.chapters[0], repeatCount: 1 }, { chapterId: lotus.chapters[0], repeatCount: 2 }]), violation('DUPLICATE_CHAPTER'));
   await assert.rejects(save([{ chapterId: lotus.chapters[0], repeatCount: 0 }]), violation('INVALID_QUANTITY'));
   await assert.rejects(save([{ chapterId: lotus.chapters[0], repeatCount: 1 }], '2026-11-06'), violation('FUTURE_DATE'));
+  await assert.rejects(save([{ chapterId: lotus.chapters[0], repeatCount: 1 }], '2026-02-30'), violation('INVALID_DATE'));
   assert.equal(await tableCount(services.db, 'free_chapter_day'), 0);
 });
 

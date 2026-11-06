@@ -42,7 +42,7 @@
 | AC-03 | 子任务200＋120、200＋300 | 当天分别为320、500 | L1 | `daily-rules` COUNT-003/004 |
 | AC-04 | 子任务模式切为直接总量450 | 当天只计450，旧分项消失，切换前有提示 | L1/L2 | 替换：`daily-record-service`、设备 `Services.test.ets`；切换前提示：待实现（界面） |
 | AC-05 | 子项全部填0 | 当天不产生记录 | L1 | `daily-rules` COUNT-005、`daily-record-service` |
-| AC-06 | 子项键不在当日配置中 | 拒绝写入 | L1 | `daily-rules` |
+| AC-06 | 子项键不在当日配置中 | 拒绝写入 | L1 | `daily-rules`；按记录日取配置：`daily-record-service` |
 | AC-07 | 8品经依次记2、3、3品 | 完整1部，进度0/8，下次第1品 | L1 | `sequential` SEQ-001 |
 | AC-08 | 进度7/8，再记3品 | 部数加1，进度2/8 | L1 | `sequential` SEQ-002 |
 | AC-09 | 基线5部＋3/8，记5品；或记10品 | 6部＋0/8；或6部＋5/8 | L1 | `sequential` SEQ-003/007 |

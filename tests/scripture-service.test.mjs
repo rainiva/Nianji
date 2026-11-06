@@ -31,7 +31,7 @@ test('pasted chapter titles are kept', async () => {
 });
 
 test('an invalid scripture writes nothing', async () => {
-  const { db, freeDays, scriptures } = await openServices();
+  const { db, scriptures } = await openServices();
   await assert.rejects(scriptures.createScripture({ ...spec(2), chapterTitles: ['第1品', ''] }), violation('EMPTY_CHAPTER_TITLE'));
   assert.equal(await tableCount(db, 'scripture'), 0);
   assert.equal(await tableCount(db, 'scripture_chapter'), 0);

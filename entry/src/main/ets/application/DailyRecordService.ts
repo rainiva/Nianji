@@ -12,7 +12,7 @@ import {
   type StoredRecord, type SubtaskDetail
 } from './DailyRecordRepository';
 import type { IdGenerator } from './Ids';
-import type { RowVersion } from './RowVersion';
+import { readThisRow, staleRecord, type RowVersion } from './RowVersion';
 import type { SettingsService } from './SettingsService';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
 import { goalVersions, type TaskRecord } from './TaskRepository';
@@ -33,16 +33,6 @@ export interface SubtaskValue {
 export interface DailyRecordView {
   version: RowVersion; // 修改或删除时原样带回
   entry: DailyEntry;
-}
-
-function staleRecord(): RuleViolation {
-  return new RuleViolation('STALE_RECORD', 'The record was changed elsewhere; reload and check');
-}
-
-// 调用方读取的必须正是这一行；身份不同说明读取后原记录已删除、当天又建了新记录。
-function readThisRow(expected: RowVersion | null, existing: StoredRecord): RowVersion {
-  if (expected === null || expected.id !== existing.id) throw staleRecord();
-  return expected;
 }
 
 async function requireCountTask(sql: SqlExecutor, taskId: string): Promise<TaskRecord> {
@@ -66,7 +56,7 @@ function detailsOf(entry: DailyEntry, goal: GoalVersion | null): SubtaskDetail[]
 
 // 删除已有记录：先删明细，再比对版本删记录行；对不上时整笔回滚。
 async function removeRecord(sql: SqlExecutor, existing: StoredRecord, expected: RowVersion | null): Promise<void> {
-  const version = readThisRow(expected, existing);
+  const version = readThisRow(expected, existing.id);
   await deleteSubtaskDetails(sql, existing.id);
   if ((await deleteRecordRow(sql, existing.id, version.revision)) === 0) throw staleRecord();
 }
@@ -134,7 +124,7 @@ export class DailyRecordService {
         return;
       }
       if (sameEntry(existing.entry, entry)) return;
-      const version = readThisRow(target.expected, existing);
+      const version = readThisRow(target.expected, existing.id);
       if ((await updateCountRecord(tx, existing.id, entry, version.revision, nowMs)) === 0) throw staleRecord();
       await deleteSubtaskDetails(tx, existing.id);
       await insertSubtaskDetails(tx, existing.id, detailsOf(entry, goal));

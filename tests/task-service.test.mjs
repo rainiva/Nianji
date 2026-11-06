@@ -43,7 +43,7 @@ test('a sequential task can create its scripture in the same transaction', async
 });
 
 test('a failed task creation leaves no new scripture behind', async () => {
-  const { db, records, tasks } = await openServices();
+  const { db, tasks } = await openServices();
   await assert.rejects(
     tasks.createTask(newTask(sequentialDef({ baselineProgress: 8 }), { newScripture: scriptureSpec(8) })),
     violation('BASELINE_PROGRESS_OUT_OF_RANGE'));
@@ -68,7 +68,7 @@ test('a fixed-chapter task must use a chapter of its scripture', async () => {
 });
 
 test('future start dates and invalid goals are refused', async () => {
-  const { db, records, tasks } = await openServices();
+  const { db, tasks } = await openServices();
   await assert.rejects(tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-06' })), violation('FUTURE_DATE'));
   await assert.rejects(
     tasks.createTask(newTask(countDef(), { goal: goal(500, [{ key: null, name: '早课', target: 200 }]) })), violation('INVALID_GOAL'));
