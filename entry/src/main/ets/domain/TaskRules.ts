@@ -4,6 +4,7 @@
  */
 import { isValidLocalDate, type LocalDate } from './LocalDate';
 import { checkNotFutureDate, RuleViolation, type TaskKind, type TaskWindow } from './DailyRecord';
+import type { Baseline } from './Sequential';
 
 /** 任务创建后的资料，字段与 task 表一一对应。 */
 export interface TaskDefinition {
@@ -20,6 +21,16 @@ export interface TaskDefinition {
 
 function isCount(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0;
+}
+
+/** 顺序基线：已完成部数与当前一轮已读段数都是非负整数，且已读段数小于段数。创建任务与修改基线共用。 */
+export function checkSequentialBaseline(baseline: Baseline, chapterCount: number): void {
+  if (!isCount(baseline.completedBooks) || !isCount(baseline.progressChapters)) {
+    throw new RuleViolation('INVALID_BASELINE', 'Baseline values must be non-negative integers');
+  }
+  if (baseline.progressChapters >= chapterCount) {
+    throw new RuleViolation('BASELINE_PROGRESS_OUT_OF_RANGE', 'Progress in the current round must be less than the chapter count');
+  }
 }
 
 function trimmed(definition: TaskDefinition, name: string, unit: string | null): TaskDefinition {
@@ -55,9 +66,8 @@ export function validateTaskDefinition(definition: TaskDefinition, chapterCount:
     if (definition.unit !== null || definition.fixedChapterId !== null || definition.baselineQuantity !== 0) {
       throw new RuleViolation('FIELD_NOT_ALLOWED', 'Sequential tasks take the unit from the scripture and have no fixed chapter or quantity baseline');
     }
-    if (definition.baselineProgress >= chapterCount) {
-      throw new RuleViolation('BASELINE_PROGRESS_OUT_OF_RANGE', 'Progress in the current round must be less than the chapter count');
-    }
+    const baseline: Baseline = { completedBooks: definition.baselineBooks, progressChapters: definition.baselineProgress };
+    checkSequentialBaseline(baseline, chapterCount);
     return trimmed(definition, name, null);
   }
   const unit = (definition.unit ?? '').trim();

@@ -7,7 +7,7 @@ import {
 import { validateGoalVersion, goalOn, dayStatus, goalChangeEffects, rebaseGoalVersions } from '../entry/src/main/ets/domain/Goals.ts';
 import { countTotal, practiceDayStats, todaySummary } from '../entry/src/main/ets/domain/Stats.ts';
 import {
-  checkArchiveDate, checkActiveFromChange, checkTaskDeletable, checkStartDate, validateTaskDefinition
+  checkArchiveDate, checkActiveFromChange, checkTaskDeletable, checkStartDate, validateTaskDefinition, checkSequentialBaseline
 } from '../entry/src/main/ets/domain/TaskRules.ts';
 
 const vectors = JSON.parse(readFileSync(new URL('./fixtures/engine-vectors.json', import.meta.url), 'utf8'));
@@ -201,4 +201,12 @@ test('saved contents compare by value, with subtasks matched by key', () => {
   assert.equal(sameFreeItems([{ chapterOrdinal: 1, repeatCount: 2 }], [{ chapterOrdinal: 1, repeatCount: 2 }]), true);
   assert.equal(sameFreeItems([{ chapterOrdinal: 1, repeatCount: 2 }], [{ chapterOrdinal: 1, repeatCount: 3 }]), false);
   assert.equal(sameFreeItems([{ chapterOrdinal: 1, repeatCount: 2 }], []), false);
+});
+
+test('a sequential baseline needs whole counts and progress below the chapter count', () => {
+  checkSequentialBaseline({ completedBooks: 5, progressChapters: 7 }, 8);
+  checkSequentialBaseline({ completedBooks: 0, progressChapters: 0 }, 1);
+  assert.throws(() => checkSequentialBaseline({ completedBooks: 5, progressChapters: 8 }, 8), violation('BASELINE_PROGRESS_OUT_OF_RANGE'));
+  assert.throws(() => checkSequentialBaseline({ completedBooks: -1, progressChapters: 0 }, 8), violation('INVALID_BASELINE'));
+  assert.throws(() => checkSequentialBaseline({ completedBooks: 0, progressChapters: 1.5 }, 8), violation('INVALID_BASELINE'));
 });
