@@ -9,7 +9,7 @@ HarmonyOS 工程已建立（`entry/` 单模块），尚无业务页面。业务�
 | 位置 | 内容 |
 |---|---|
 | `entry/src/main/ets/domain/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径、记数圈换算、建表语句 |
-| `entry/src/main/ets/application/` | 端口 `SqlPort`、`IdGenerator`、`Clock` 与初始化 `prepareDatabase`；用例服务 `SettingsService`、`ScriptureService`、`TaskService`、`DailyRecordService`、`FreeChapterService` 及其仓储（只经数据库端口执行 SQL） |
+| `entry/src/main/ets/application/` | 端口 `SqlPort`、`IdGenerator`、`Clock` 与初始化 `prepareDatabase`；用例服务 `SettingsService`、`ScriptureService`、`TaskService`、`DailyRecordService`、`FreeChapterService`、`SequenceService` 及其仓储（只经数据库端口执行 SQL） |
 | `entry/src/main/ets/infrastructure/` | ArkData 实现 `RdbDatabase`、系统 UUID |
 | `tests/` | 在电脑上直接运行 `domain/` 与 `application/` 的测试；`tests/fixtures/engine-vectors.json` 是黄金样例 |
 
@@ -34,7 +34,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 | 记录或修改数量 | `DailyRecordService.setDailyQuantity` | SET 语义；今日“按目标记录”也走这里 |
 | 记录或修改子任务 | `DailyRecordService.replaceDailySubtasks` | 整体替换当天子项；全为0则删除当天记录 |
 | 删除日记录 | `DailyRecordService.deleteDailyRecord` | 数量与固定品；顺序任务走下一行 |
-| 顺序记录、补记、删除、改基线 | `SequenceService.previewEdit` → `confirmEdit` | 一律先预览；见[历史更正与影响预览](#历史更正与影响预览) |
+| 顺序记录、补记、删除、改基线 | `SequenceService.previewDay`（某日段数，0 即删除该日）、`previewBaseline` → `confirmEdit` | 一律先预览，确认执行的正是预览里的修改；见[历史更正与影响预览](#历史更正与影响预览) |
 | 自由选品 | `FreeChapterService.replaceFreeChapterDay` / `deleteFreeChapterDay` | 同经同日整体替换 |
 | 任务创建、改资料、排序、改目标、改开始日期、归档、取消归档、删除 | `TaskService.createTask`、`updateDetails`、`reorderTasks`、`changeGoal`、`changeActiveFrom`、`archiveTask`、`unarchiveTask`、`deleteTask` | 规则见[目标、基线、开始日期与归档](#目标基线开始日期与归档)；编辑页所需读取（`getTask`、`listTasks`）也由该服务提供 |
 | 经典与分段 | `ScriptureService` | 有引用后锁定结构；读取（`getScripture`、`listScriptures`）也由该服务提供 |
@@ -54,7 +54,8 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 | 顺序推定起始品锚点 | `daily_record.seq_confirmed_start_ordinal` | `SequenceService` | 只用于核对历史修改，不参与计数 |
 | 自由选品 | `free_chapter_day` + `free_chapter_item` | `FreeChapterService` | 自由品次为派生 |
 | 每日目标与子任务配置 | `task_goal_version`（按生效日的不可变快照） | `TaskService` | 某日目标由 `goalOn` 现取 |
-| 任务定义、基线、开始与归档日期 | `task` | `TaskService`、基线改动经 `SequenceService` 预览 | — |
+| 任务定义、基线、开始与归档日期 | `task` | `TaskService`；创建后的顺序基线只由 `SequenceService` 写 | — |
+| 顺序历史版本 | `task.record_revision` | `SequenceService` | 预览与确认之间的乐观并发；顺序日记录不再逐行比对版本 |
 | 经典结构与分段单位 | `scripture`、`scripture_chapter` | `ScriptureService` | 顺序任务的单位取自经典，`task.unit` 为空 |
 | 日界时间 | `app_meta.day_start_hour`；缺行取 `DEFAULT_DAY_START_HOUR` | `SettingsService` | 默认值只在代码常量一处 |
 | 单手操作方式 | `app_meta.one_hand_mode`（跟随握姿／固定右手／固定左手）；缺行为固定右手 | `SettingsService` | 当前握持侧是运行时状态，不持久化 |
@@ -123,20 +124,21 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 预览流程：
 
 1. 读取任务基线、经典结构、全部顺序日记录和 `task.record_revision`。
-2. 先用 `findAnchorConflicts` 检查现有锚点与当前投影是否一致；不一致说明数据需要核查，禁止在其上继续做顺序修改，引导用户核查或从备份恢复。
+2. 先用 `findAnchorConflicts` 检查现有锚点与当前投影是否一致；不一致说明数据需要核查，禁止在其上继续做顺序修改，引导用户核查或从备份恢复。服务返回 `ANCHOR_CONFLICT`。
 3. 构造拟议的日记录列表或新基线，调用 `compareHistory(段数, 原历史, 拟议历史, 被编辑日期)`；修改基线时被编辑日期传 `null`。
 4. 展示 `changedDays`：每个受影响日期的旧→新起始段、部数变化和完成日期变化；超过10天时显示“共影响N天”并可滚动查看全部。
 5. `requiresReaffirmation` 为真时（其他已有日期的起始段变了），须用户确认新推定符合实际所读；只有部数变化、起始段不变时只展示不要求确认。
-6. 用户确认后在一个事务内：比较并递增 `task.record_revision`，写入被编辑日，把所有受影响日的锚点更新为新投影起点并递增各行 `row_revision`。revision 不符则拒绝并返回 `STALE_PREVIEW`，重新预览。
+6. 用户确认后在一个事务内：按预览里的修改意图重算，比较并递增 `task.record_revision`（不符则返回 `STALE_PREVIEW`，重新预览）；`requiresReaffirmation` 为真而确认未带用户的重新确认时返回 `REAFFIRMATION_REQUIRED`；然后把各日写成新投影：不再存在的删除，新出现的插入，段数或起始段变了的改写并递增该行 `row_revision`，起始段即新锚点。
 
 - 用户取消、确认失败或冲突时，数据库不变。
+- 确认只接受预览结果并执行其中的修改意图，不另传参数，所以写入的正是预览过的那一份。内容与已存相同的确认（段数未变、删除已不存在的日、基线未变）直接视为成功，不比对版本、不写数据；删除已不存在的日不做日期检查。
 - 新推定不符合实际时，不得用“确认”把假定当事实：应取消，修正原记录，或改用自由选品；顺序完全接不上时，可归档旧任务、新建任务并设可信基线。
 - 修改目标值不触发段落重算。
 - SQLite 没有 `SELECT … FOR UPDATE`；用写事务加 `UPDATE task SET record_revision = record_revision + 1 WHERE id = ? AND record_revision = ?` 做乐观并发控制，回滚时 revision 一并回退。
 
 ## 事务与幂等
 
-一次用户操作涉及多张表时全部提交或全部失败。预览和用户思考不在事务内，只在最终确认后开启短事务：
+一次用户操作涉及多张表时全部提交或全部失败。用户思考期间不持有事务：顺序预览只在读取和计算期间开短事务（保证版本号与据以计算的历史是同一时刻的），写入只在最终确认后开启短事务：
 
 ```text
 校验输入 → 预览/确认 → 开启事务 → 校验 revision 与业务规则 → 写主记录 → 写明细/锚点
@@ -156,7 +158,8 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 
 - 界面在执行中禁用重复提交；`UNIQUE(task_id, local_date)` 与 `UNIQUE(scripture_id, local_date)` 是最后一道防线。
 - 写入是 SET：重复发送“今天500声”结果仍是500。
-- 修改或删除已有日记录、自由选品须带回读取时的行身份与版本（`RowVersion`：行 id 与 `row_revision`），两者都对上才写，否则返回 `STALE_RECORD`，提示“记录已被其他操作更新，请刷新核对”，不显示保存成功。只比版本不够：删除后同一天重建的新行版本也从 1 开始。内容与已存相同的重复保存、删除已不存在的记录直接视为成功（`sameEntry`、`sameFreeItems`），所以重复点击不会报冲突。
+- 修改或删除已有数量日记录、自由选品须带回读取时的行身份与版本（`RowVersion`：行 id 与 `row_revision`），两者都对上才写，否则返回 `STALE_RECORD`，提示“记录已被其他操作更新，请刷新核对”，不显示保存成功。只比版本不够：删除后同一天重建的新行版本也从 1 开始。内容与已存相同的重复保存、删除已不存在的记录直接视为成功（`sameEntry`、`sameFreeItems`），所以重复点击不会报冲突。
+- 顺序日记录与顺序基线的并发由任务的 `record_revision` 把关（见[历史更正与影响预览](#历史更正与影响预览)），不逐行比对版本。
 - 不用 SQLite 的 `REPLACE` 冲突策略：它会隐式删除旧行再插入，有子项时违反外键（结构不用级联，见 ADR-022）。显式判断存在后 UPDATE 或 INSERT，或使用在目标 SDK 上验证过的 UPSERT。
 - 数据库端口只对 UPDATE/DELETE 返回受影响行数（`update`），乐观并发一律用它判断；其余写语句用 `run`。事务失败后回滚也失败时抛 `SqlRollbackError`，保留两个错误，调用方不得当作已回滚。
 
@@ -274,7 +277,8 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 任务管理 | `domain/TaskRules.ts` `validateTaskDefinition`、`checkStartDate`；`domain/Goals.ts` `goalChangeEffects`、`rebaseGoalVersions`；`application/TaskService.ts` | 已实现 |
 | 数量日记录 | `application/DailyRecordService.ts` `setDailyQuantity`、`replaceDailySubtasks`、`deleteDailyRecord`、`getDailyRecord` | 已实现 |
 | 自由选品 | `application/FreeChapterService.ts` `replaceFreeChapterDay`、`deleteFreeChapterDay`、`getFreeChapterDay` | 已实现 |
-| 顺序记录、今日与历史查询、统计服务、页面、备份 | — | 未实现 |
+| 顺序记录与顺序基线 | `domain/TaskRules.ts` `checkSequentialBaseline`；`application/SequenceService.ts` `previewDay`、`previewBaseline`、`confirmEdit` | 已实现 |
+| 今日与历史查询、统计服务、页面、备份 | — | 未实现 |
 
 ## 关键不变量
 
@@ -287,10 +291,10 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | I03 | 实际量为正整数；未记录不是0；子项全为0即无记录 | `normalizeEntry` + 数据库 CHECK | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs`、`tests/daily-record-service.test.mjs` |
 | I04 | 子任务模式下当天实际量只来自子项之和，不另存父总量；直接与分项互斥 | `dayActual`、`DailyRecordService` | `tests/daily-rules.test.mjs`（求和）；互斥替换：`tests/daily-record-service.test.mjs` |
 | I05 | 完整部数只由同一顺序任务的基线与日记录推出 | `projectSequential` | `tests/sequential.test.mjs` |
-| I06 | 固定品与自由选品永不改变顺序部数 | 来源分表，顺序投影只读顺序记录 | 结构保证；服务层：无 |
+| I06 | 固定品与自由选品永不改变顺序部数 | 来源分表，顺序投影只读顺序记录 | 结构保证；服务层：`tests/sequence-service.test.mjs` |
 | I07 | 经典被引用后结构锁定 | `ScriptureService` | `tests/scripture-rules.test.mjs`、`tests/scripture-service.test.mjs`、`tests/task-service.test.mjs` |
 | I08 | 旧日期按当日生效的目标版本判定 | `goalOn` | `tests/daily-rules.test.mjs` |
-| I09 | 顺序历史修改先预览、确认、比对 revision 后提交；取消或冲突不改数据 | `compareHistory`、`SequenceService` | 预览：`tests/sequential.test.mjs`；提交与冲突：无 |
+| I09 | 顺序历史修改先预览、确认、比对 revision 后提交；取消或冲突不改数据 | `compareHistory`、`SequenceService` | 预览：`tests/sequential.test.mjs`；确认、取消不变与冲突：`tests/sequence-service.test.mjs`、设备 `Services.test.ets` |
 | I10 | 提示保存成功的数据在重启或崩溃后可读；失败不半提交 | 事务 | 无 |
 | I11 | 同一原始数据在所有页面得出相同统计 | 统计只走规则函数 | 结构保证 |
 | I12 | 备份恢复后统计与导出前相同；失败不破坏原库；恢复前自动备份 | `BackupService` | 无 |
