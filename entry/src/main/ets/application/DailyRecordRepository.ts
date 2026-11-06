@@ -1,6 +1,6 @@
 /**
  * daily_record 与 daily_subtask_detail 的读写。计数类记录（DIRECT/SUBTASK）只由 DailyRecordService 写；
- * 顺序记录由 SequenceService 写（计划 B3b）。
+ * 顺序记录只由 SequenceService 写，并发由任务的 record_revision 把关，所以顺序记录的写入不再逐行比对版本。
  */
 import type { DailyEntry } from '../domain/DailyRecord';
 import type { LocalDate } from '../domain/LocalDate';
@@ -122,4 +122,52 @@ export async function deleteSubtaskDetails(sql: SqlExecutor, recordId: string): 
 /** 比对 row_revision 后删除记录行（明细须先删），返回受影响行数。 */
 export async function deleteRecordRow(sql: SqlExecutor, id: string, expectedRevision: number): Promise<number> {
   return sql.update('DELETE FROM daily_record WHERE id = ? AND row_revision = ?', [id, expectedRevision]);
+}
+
+/** 顺序日记录：该日段数与保存时确认的推定起始段（锚点）。 */
+export interface StoredSequentialDay {
+  id: string;
+  date: LocalDate;
+  quantity: number;
+  confirmedStart: number;
+}
+
+/** 某顺序任务的全部日记录，按日期升序。 */
+export async function sequentialDays(sql: SqlExecutor, taskId: string): Promise<StoredSequentialDay[]> {
+  const rows = await sql.query(
+    "SELECT id, local_date, actual_quantity, seq_confirmed_start_ordinal FROM daily_record WHERE task_id = ? AND mode = 'SEQUENTIAL' " +
+    'ORDER BY local_date', [taskId]);
+  return rows.map((row: SqlRow): StoredSequentialDay => {
+    const day: StoredSequentialDay = {
+      id: String(row['id']),
+      date: String(row['local_date']),
+      quantity: Number(row['actual_quantity']),
+      confirmedStart: Number(row['seq_confirmed_start_ordinal']),
+    };
+    return day;
+  });
+}
+
+export async function insertSequentialRecord(
+  sql: SqlExecutor, id: string, taskId: string, date: LocalDate, quantity: number, confirmedStart: number, nowMs: number
+): Promise<void> {
+  await sql.run(
+    'INSERT INTO daily_record(id, task_id, local_date, mode, actual_quantity, seq_confirmed_start_ordinal, created_at_ms, updated_at_ms) ' +
+    "VALUES (?, ?, ?, 'SEQUENTIAL', ?, ?, ?, ?)",
+    [id, taskId, date, quantity, confirmedStart, nowMs, nowMs]);
+}
+
+/** 改写段数与锚点并递增该行版本。 */
+export async function updateSequentialRecord(
+  sql: SqlExecutor, id: string, quantity: number, confirmedStart: number, nowMs: number
+): Promise<void> {
+  await sql.run(
+    'UPDATE daily_record SET actual_quantity = ?, seq_confirmed_start_ordinal = ?, row_revision = row_revision + 1, updated_at_ms = ? ' +
+    'WHERE id = ?',
+    [quantity, confirmedStart, nowMs, id]);
+}
+
+/** 顺序记录没有明细，直接删除记录行。 */
+export async function deleteSequentialRecord(sql: SqlExecutor, id: string): Promise<void> {
+  await sql.run('DELETE FROM daily_record WHERE id = ?', [id]);
 }

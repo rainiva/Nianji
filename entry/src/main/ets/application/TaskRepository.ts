@@ -1,9 +1,11 @@
 /**
- * task 与 task_goal_version 的读写。写函数只由 TaskService 调用。
+ * task 与 task_goal_version 的读写。写函数只由 TaskService 调用；
+ * 例外是顺序历史版本 record_revision 与创建后的顺序基线，只由 SequenceService 写。
  */
 import type { TaskKind } from '../domain/DailyRecord';
 import type { GoalVersion, SubtaskPlan } from '../domain/Goals';
 import type { LocalDate } from '../domain/LocalDate';
+import type { Baseline } from '../domain/Sequential';
 import type { TaskDefinition } from '../domain/TaskRules';
 import type { SqlExecutor, SqlRow, SqlValue } from './SqlPort';
 
@@ -156,4 +158,20 @@ export async function deleteGoalVersion(sql: SqlExecutor, taskId: string, effect
 
 export async function deleteGoalVersions(sql: SqlExecutor, taskId: string): Promise<void> {
   await sql.run('DELETE FROM task_goal_version WHERE task_id = ?', [taskId]);
+}
+
+/** 顺序历史版本：预览时读取，确认时比对。 */
+export async function recordRevision(sql: SqlExecutor, taskId: string): Promise<number> {
+  const rows = await sql.query('SELECT record_revision FROM task WHERE id = ?', [taskId]);
+  return Number(rows[0]['record_revision']);
+}
+
+/** 比对后递增顺序历史版本，返回受影响行数；0 表示预览后顺序历史已被别处修改。 */
+export async function bumpRecordRevision(sql: SqlExecutor, taskId: string, expected: number): Promise<number> {
+  return sql.update('UPDATE task SET record_revision = record_revision + 1 WHERE id = ? AND record_revision = ?', [taskId, expected]);
+}
+
+export async function setSequentialBaseline(sql: SqlExecutor, taskId: string, baseline: Baseline, nowMs: number): Promise<void> {
+  await sql.run('UPDATE task SET baseline_books = ?, baseline_progress = ?, updated_at_ms = ? WHERE id = ?',
+    [baseline.completedBooks, baseline.progressChapters, nowMs, taskId]);
 }
