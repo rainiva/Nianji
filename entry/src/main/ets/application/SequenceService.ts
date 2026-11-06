@@ -11,6 +11,7 @@ import {
   compareHistory, findAnchorConflicts, projectSequential,
   type Baseline, type HistoryImpact, type SequentialDay, type SequentialHistory
 } from '../domain/Sequential';
+import { checkSequentialBaseline } from '../domain/TaskRules';
 import type { Clock } from './Clock';
 import {
   deleteSequentialRecord, insertSequentialRecord, sequentialDays, updateSequentialRecord, type StoredSequentialDay
@@ -97,7 +98,18 @@ function dayDraft(current: Current, date: LocalDate, quantity: number, today: Lo
   return draft;
 }
 
+// 改顺序基线：所有已有日期都视为“其他日期”参与预览（editedDate 为 null）。
+function baselineDraft(current: Current, baseline: Baseline): Draft {
+  checkSequentialBaseline(baseline, current.chapterCount);
+  const old = current.history.baseline;
+  const candidate: SequentialHistory = { baseline: baseline, days: current.history.days };
+  const unchanged = old.completedBooks === baseline.completedBooks && old.progressChapters === baseline.progressChapters;
+  const draft: Draft = { candidate: candidate, editedDate: null, unchanged: unchanged };
+  return draft;
+}
+
 function draftOf(current: Current, edit: SequenceEdit, today: LocalDate): Draft {
+  if (edit.baseline !== null) return baselineDraft(current, edit.baseline);
   return dayDraft(current, edit.date as LocalDate, edit.quantity, today);
 }
 
@@ -117,6 +129,13 @@ export class SequenceService {
   /** 预览把 date 的段数改为 quantity（0 即删除该日）的影响；不写数据。 */
   async previewDay(taskId: string, date: LocalDate, quantity: number): Promise<SequencePreview> {
     const edit: SequenceEdit = { taskId: taskId, date: date, quantity: quantity, baseline: null };
+    return this.preview(edit);
+  }
+
+  /** 预览把顺序基线改为 baseline 的影响；不写数据。 */
+  async previewBaseline(taskId: string, baseline: Baseline): Promise<SequencePreview> {
+    const copy: Baseline = { completedBooks: baseline.completedBooks, progressChapters: baseline.progressChapters };
+    const edit: SequenceEdit = { taskId: taskId, date: null, quantity: 0, baseline: copy };
     return this.preview(edit);
   }
 

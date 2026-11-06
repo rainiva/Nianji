@@ -199,3 +199,58 @@ test('a failure while updating later anchors rolls back the whole confirmation',
   assert.deepEqual(await sequenceRows(db, id), [row('2026-11-02', 3, 1), row('2026-11-03', 3, 4)]);
   assert.equal(await revisionOf(db, id), 2);
 });
+
+const baselineOf = async (tasks, id) => {
+  const { baselineBooks, baselineProgress } = (await tasks.getTask(id)).task.definition;
+  return [baselineBooks, baselineProgress];
+};
+
+test('a new baseline previews every saved day and needs reaffirmation when starts move', async () => {
+  const services = await openServices();
+  const { db, sequences, tasks } = services;
+  const id = await sequentialTask(services, { baselineBooks: 5, baselineProgress: 3 });
+  const empty = await sequences.previewBaseline(id, { completedBooks: 6, progressChapters: 0 });
+  assert.deepEqual(empty.impact.changedDays, []);
+  await sequences.confirmEdit(empty, false);
+  assert.deepEqual(await baselineOf(tasks, id), [6, 0]);
+
+  await record(services, id, '2026-11-01', 2);
+  await record(services, id, '2026-11-02', 3);
+  const moved = await sequences.previewBaseline(id, { completedBooks: 6, progressChapters: 2 });
+  assert.equal(moved.impact.requiresReaffirmation, true);
+  assert.deepEqual(moved.impact.changedDays.map(day => [day.date, day.oldStart, day.newStart]),
+    [['2026-11-01', 1, 3], ['2026-11-02', 3, 5]]);
+  await assert.rejects(sequences.confirmEdit(moved, false), violation('REAFFIRMATION_REQUIRED'));
+  assert.deepEqual(await baselineOf(tasks, id), [6, 0]);
+  await sequences.confirmEdit(moved, true);
+  assert.deepEqual(await baselineOf(tasks, id), [6, 2]);
+  assert.deepEqual(await sequenceRows(db, id), [row('2026-11-01', 2, 3, 2), row('2026-11-02', 3, 5, 2)]);
+
+  const booksOnly = await sequences.previewBaseline(id, { completedBooks: 7, progressChapters: 2 });
+  assert.equal(booksOnly.impact.requiresReaffirmation, false);
+  assert.deepEqual(booksOnly.impact.changedDays.map(day => [day.date, day.oldBooksAfter, day.newBooksAfter]),
+    [['2026-11-01', 6, 7], ['2026-11-02', 6, 7]]);
+  await sequences.confirmEdit(booksOnly, false);
+  assert.deepEqual(await baselineOf(tasks, id), [7, 2]);
+  assert.deepEqual(await sequenceRows(db, id), [row('2026-11-01', 2, 3, 2), row('2026-11-02', 3, 5, 2)]);
+
+  await assert.rejects(sequences.previewBaseline(id, { completedBooks: 7, progressChapters: 8 }), violation('BASELINE_PROGRESS_OUT_OF_RANGE'));
+  await assert.rejects(sequences.previewBaseline(id, { completedBooks: -1, progressChapters: 0 }), violation('INVALID_BASELINE'));
+});
+
+test('day and baseline edits outdate each other, and a failed baseline confirmation rolls back', async () => {
+  const services = await openServices();
+  const { db, ids, clock, settings, sequences, tasks } = services;
+  const id = await sequentialTask(services);
+  await record(services, id, '2026-11-01', 2);
+  const day = await sequences.previewDay(id, '2026-11-02', 3);
+  const books = await sequences.previewBaseline(id, { completedBooks: 1, progressChapters: 0 });
+  await sequences.confirmEdit(books, false);
+  await assert.rejects(sequences.confirmEdit(day, false), violation('STALE_PREVIEW'));
+  const moved = await sequences.previewBaseline(id, { completedBooks: 1, progressChapters: 3 });
+  const failing = new SequenceService(failingAt(db, 'seq_confirmed_start_ordinal = ?', 1), ids, clock, settings);
+  await assert.rejects(failing.confirmEdit(moved, true), /INJECTED/);
+  assert.deepEqual(await baselineOf(tasks, id), [1, 0]);
+  assert.deepEqual(await sequenceRows(db, id), [row('2026-11-01', 2, 1)]);
+  assert.equal(await revisionOf(db, id), 2);
+});
