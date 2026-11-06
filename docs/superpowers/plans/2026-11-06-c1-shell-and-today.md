@@ -2,42 +2,30 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 做出第一版能每天用的界面：启动装配、三个标签、深浅色与霞鹜文楷子集、新建普通日课、今日页卡片与记数圈、数量与子任务记录面板，并在电脑与测试机上验证。
+**Goal:** 做出第一版能每天用的界面：启动装配、三个标签、深浅色与霞鹜文楷子集、新建普通日课、今日页记数台账与记数圈（整除优先）、数量与子任务记录面板，并在电脑与测试机上验证。
 
-**Architecture:** 页面只摆放与绑定；要显示的文字与界面判断写在新的 `presentation/` 层（纯 `.ts`，电脑上测试，ADR-023）。数据库调用经 `SerialDatabase` 统一排队（ADR-024）。启动时建一次服务，页面从 `appServices()` 取用；保存成功后重读当天视图。字体按 ADR-025 子集化后打包。界面只按右手摆放（ADR-021 修订）。
+**Architecture:** 页面只摆放与绑定，外观按 `docs/design/` 的设计稿（色值、字号、组件以 `design.css` 为准）；要显示的文字与界面判断写在新的 `presentation/` 层（纯 `.ts`，电脑上测试，ADR-023）。数据库调用经 `SerialDatabase` 统一排队（ADR-024）。启动时建一次服务，页面从 `appServices()` 取用；保存成功后重读当天视图。字体按 ADR-025 子集化后打包。界面只按右手摆放（ADR-021 修订）。
 
 **Tech Stack:** HarmonyOS SDK 26、ArkUI 状态管理 V2（`@ComponentV2`、`@Local`、`@Param`、`@Event`、`@ObservedV2`、`@Trace`、`@Monitor`）、`@ohos/hypium` 1.0.25 与 `@kit.TestKit` 的 `Driver`、DevEco 自带 Node 24（`node:test`、`node:sqlite`）、Python 3 + fontTools（只用于生成字体子集）、hvigor、hdc。
 
-**范围：** 产品规划的[整体结构](../../product.md#整体结构)、[今日页](../../product.md#今日页)、[记录面板](../../product.md#记录面板)中数量与子任务两种面板、[新建与编辑日课](../../product.md#新建与编辑日课)中的新建普通日课。不包含：顺序通读与固定品（C2）、历史页与自由选品（C3，历史与统计两个标签先只放一句说明）、统计页（C4）、编辑日课、长按菜单、设置页（C5）、智感握姿、左手摆放、字号放大排版与读屏验收（C6）、“从备份恢复”入口（B4）。
+**范围：** 产品规划的[整体结构](../../product.md#整体结构)、[今日页](../../product.md#今日页)、[记录面板](../../product.md#记录面板)中数量与子任务两种面板、[新建与编辑日课](../../product.md#新建与编辑日课)中的新建普通日课、[视觉方向](../../product.md#视觉方向念佛记数图)的记数圈整除优先换算。不包含：顺序通读与固定品（C2；今日页的顺序通读届时用 `dailyCircles(今日目标品数, 当天品数)` 画圈，`sequentialCircles` 只留给统计页）、历史页与自由选品（C3，历史与统计两个标签先只放一句说明）、统计页（C4）、编辑日课、长按菜单、设置页（C5）、智感握姿、左手摆放、字号放大排版与读屏验收（C6）、“从备份恢复”入口（B4）。
 
 **取舍：**
-- **界面测试用独立的测试库**（2026-11-06 用户确认）：设备界面测试启动应用时带参数 `nianji.uitestDatabase`，应用只接受 `nianji-uitest` 开头的库名，其余一律用正式库 `nianji.db`。测试前删除测试库。正式记录不受测试影响。
-- “按目标记录”在卡片上直接保存，不打开面板；有子任务时把各子项填为各自目标（产品 P-03“全部按目标记录”）。
-- 删除数量记录不另加确认：产品规划只为顺序记录规定了确认，数量记录的删除按钮放在远离拇指的一侧。
-- 已达标时卡片上已填的记数圈改用金色（产品：金色只表示“已达标”与“超额”），真机上看过再定。
-- 读屏把部分填充的圈一律读作“N 圈半”，不足一圈读作“不到 1 圈”（产品示例：320/500 读作“6 圈半”）。
-- 历史页、统计页、长按菜单、设置入口在 C1 不出现；“＋”菜单只有“新建日课”，C3 加“自由选品”。
-- 卡片的类型只处理数量任务；遇到顺序任务抛错（C1 的界面建不出顺序任务，C2 实现）。
-
-**待修订（暂停执行）：** 2026-11-06 用户指出还没有逐屏界面设计图，决定先用 impeccable 画完全部页面（设计稿提交到 `docs/design/`），再按设计稿重写 Task 4、5 的页面代码。同日 Codex 只读审查一轮，下列意见随重写一并处理：
-1. Task 6 设备并发用例：`savedTotal` 直接入队，排在保存之前，实得 `total 0`；并发阶段只断言都成功，保存完成后再单独断言累计。
-2. Task 4.2 今日页 `pushPathByName(..., null, 回调)` 不匹配任何重载（第二个参数须为 `Object`）。
-3. Task 4.2 记数圈：内外两层 `ForEach` 以位置为 key 复用节点，高度读的是回调里的旧值；改为读当前 `this.circles` 或拆成接收 `@Param fill` 的小组件，并在设备上验证空→满→清空的动画。
-4. 界面测试库只在 `onCreate` 选定；应用已在运行时重启走 `onNewWant`，测试参数不生效，可能写进正式库。测试须先保证冷启动，并在任何写入前确认实际用的是测试库，否则中止。
-5. 记录面板打开时固定任务与日期；回到前台跨日时关闭或按新日期重开面板，补跨日用例。
-6. `accessibilityLevel('no-hide-descendants')` 会把节点本身一起隐藏；读屏整句挂到可聚焦的外层，只隐藏装饰性的圈。
-7. 界面测试输入后未收起键盘、展开更多设置后未滚动；用 `pressBack()`、`scrollSearch()` 保证控件可见再点。
-8. AC-37 的设备守护不成立（用例记的是全部按目标）；补“只记早课”并检查分段状态，否则不登记。
-9. 字体覆盖测试只查清单不查字体；读取生成字体的 cmap 确认每个字都有字形且字体可解析。
-
-同日用户确认的规则变更，重写时加入：
-10. 记数圈整除优先（产品规划“视觉方向”）：`circleUnit`、`dailyCircles`、`subtaskCircles` 按新规则改写，`tests/count-circles.test.mjs` 先改成新规则的失败用例；卡片小字在不能整除时写“末圈 N 声”。
-11. 今日页的顺序通读按今日目标品数画圈（与数量同一换算），本轮进度用文字；`sequentialCircles` 只留给统计页。
-12. 今日页改为“记数台账”构图，“＋”与设置齿轮在页头右上角（不浮动）；页面按 `docs/design/` 的设计稿实现。
-13. 已记录的行不放主按钮（行尾灰色箭头，点整行打开面板）：`taskCard` 的 `primaryLabel`、`primaryAction` 对已记录行为空，测试相应改写；“未记录”用次要灰色；金色拆为 `gold-text` 与 `gold-fill`，控件边框用 `control`（色值见 `docs/design/design.css`）。
+- **界面测试用独立的测试库**（2026-11-06 用户确认）：设备界面测试启动应用时带参数 `nianji.uitestDatabase`，应用只接受 `nianji-uitest` 开头的库名，其余一律用正式库 `nianji.db`。测试前删除测试库，启动后先确认测试库文件已由应用建出，否则中止、不做任何操作。正式记录不受测试影响。
+- “按目标记录”在行上直接保存，不打开面板；有子任务时把各子项填为各自目标（产品 P-03“全部按目标记录”）。
+- 删除数量记录不另加确认：产品规划只为顺序记录规定了确认，数量记录的删除按钮放在面板左上、远离拇指。
+- 记数圈整除优先的两处细节（2026-11-06 用户确认，已写进产品规划“视觉方向”）：
+  - 子任务与单一目标用同一条“不少于 5 圈”的下限：能同时整除各子项、总圈数在 5～上限之间（或每圈为 1）时用整除；否则按 1、2、3、5 乘以 10 的整数次方换算。例如早课 7＋晚课 7 不画 2 个大圈，改为每圈 2 遍、4＋4 圈。只有一个子项时与没有子任务的换算结果一致。
+  - “末圈 N”只在不分段时写；子任务按后一种换算时，各段末圈的数量不另写，以行上的分项数值为准。
+- 读屏把一组记数圈读成一句：部分填充的圈读作“N 圈半”，不足一圈读作“不到 1 圈”；未达标读目标，恰好达标读“已达标”，超额读目标与超出量（与设计稿的读屏文字一致）。台账行整行是一个读屏焦点，句首是日课名。
+- 记录面板打开时固定日课与日期（2026-11-06 用户确认，已写进产品规划“记录面板”）。回到前台已跨过日界时面板不关闭、仍写原来那天，按钮随之改为“将11月6日设为 …”（C1 还没有历史页，关掉面板就无处补记昨天）；今日页照常换到新的一天。
+- 设计稿与本计划的范围不一致处按范围取舍：页头只有“＋”，设置齿轮随设置页在 C5 加入；“＋”菜单只有“新建日课”（说明写“普通日课”），C2 改为“普通日课、顺序通读或固定品”，C3 加“自由选品”；空状态不放“从备份恢复”（B4）；新建页不放“普通日课｜顺序通读｜固定品”切换（C2）；字号约 2 倍的上下排版在 C6。
+- 历史页、统计页、长按菜单在 C1 不出现。
+- 台账行只处理数量任务；遇到顺序任务抛错（C1 的界面建不出顺序任务，C2 实现）。
 
 **执行约定：**
 - 代码由 Codex（`codex:codex-rescue`）按步骤编写，主会话审查 diff 并运行验证。页面代码（`.ets`）以编译通过为准：计划中的页面代码若编译报 ArkTS 语法错误，做最小修改让它编译，并在汇报中列出与计划不同的地方；不改业务含义。
+- 页面外观以 `docs/design/` 为准（浏览器打开 `docs/design/index.html`，`?theme=dark` 看深色）：尺寸、色值、字号取自 `design.css`，已写进 `pages/Theme.ets` 与 `color.json`。`Shape` 里的 `viewPort`、`Path` 命令与线宽一律写 px 字符串（`Path` 命令的单位是 px，`viewPort` 默认是 vp，混用会按屏幕密度缩放错位）。
 - Windows PowerShell 5.1 按系统编码读取无 BOM 的 UTF-8，`.ps1` 只写 ASCII 且保持 CRLF 换行。单独运行加载生产 `.ts` 的测试须带 `--import ./tests/register-ets.mjs`；受限沙箱里报 `spawn EPERM` 时追加 `--test-isolation=none`，不改脚本。下文 `node` 指 `D:\Apps\DevEco Studio\tools\node\node.exe`。
 - `domain/`、`application/`、`presentation/` 的 `.ts` 写法贴近 ArkTS：不用对象展开与解构、对象字面量有声明类型（不用属性简写）、不用 `any`、箭头函数标注返回类型。测试文件（`.mjs`）不受此限。
 - 设备测试在已连接的测试机上运行（签名已配置）；`hdc list targets` 为空时先 `hdc tconn <上次的地址>` 重连。每次改代码后重新签名两个目标。
@@ -49,36 +37,40 @@
 
 | 文件 | 职责 |
 |---|---|
-| `entry/src/main/ets/application/SerialDatabase.ts`（新） | 让全部数据库调用依次执行 |
+| `entry/src/main/ets/application/SerialDatabase.ts`（新）、`SqlPort.ts`（改注释） | 让全部数据库调用依次执行 |
 | `entry/src/main/ets/domain/Stats.ts`（改） | 新增 `totalAfterSave` |
+| `entry/src/main/ets/domain/CountCircles.ts`（改） | 记数圈改为整除优先，每段给出末圈代表的数量 |
 | `entry/src/main/ets/application/StatsService.ts`（改） | 新增 `savedTotal` |
 | `entry/src/main/ets/application/DatabaseSetup.ts`（改） | 正式库名与测试库名的选择 `databaseNameFor` |
 | `entry/src/main/ets/presentation/Format.ts`（新） | 日期、数字、数量的显示格式 |
-| `entry/src/main/ets/presentation/TodayView.ts`（新） | 今日页页头与日课卡片的显示模型、“按目标记录”的写入内容 |
+| `entry/src/main/ets/presentation/TodayView.ts`（新） | 今日页页头与台账行的显示模型、“按目标记录”的写入内容、记数圈说明 |
 | `entry/src/main/ets/presentation/RecordPanel.ts`（新） | 记录面板的文案、输入解析、预填与切换提示 |
-| `entry/src/main/ets/presentation/Errors.ts`（新） | 错误对应的提示文字 |
-| `entry/src/main/ets/presentation/TaskForm.ts`（新） | 新建日课表单的解析、实时提示与错误归属字段 |
+| `entry/src/main/ets/presentation/Errors.ts`（新） | 错误对应的提示文字、能否重试 |
+| `entry/src/main/ets/presentation/TaskForm.ts`（新） | 新建日课表单的解析、实时提示（圈数、子项合计、同名）与错误归属字段 |
 | `entry/src/main/ets/infrastructure/SystemClock.ets`（新） | 系统时钟 |
 | `entry/src/main/ets/infrastructure/Feedback.ets`（新） | 保存成功的震动、是否减少动效 |
 | `entry/src/main/ets/infrastructure/AppServices.ets`（新） | 启动装配、取用服务、回到前台的信号 |
 | `entry/src/main/ets/entryability/EntryAbility.ets`（改） | 启动服务、回到前台发信号 |
-| `entry/src/main/ets/pages/Index.ets`（改） | 启动等待与失败页、字体注册、导航与三个标签 |
-| `entry/src/main/ets/pages/Theme.ets`（新） | 字体名与尺寸常量 |
-| `entry/src/main/ets/pages/today/*.ets`（新） | 今日页、日课卡片、记数圈、莲花、记录面板 |
+| `entry/src/main/ets/pages/Index.ets`（改） | 启动等待与失败页、字体注册、导航与带图标的三个标签 |
+| `entry/src/main/ets/pages/Theme.ets`（新） | 字体名、字号、尺寸、圆角常量（取自 `design.css`） |
+| `entry/src/main/ets/pages/Icon.ets`（新） | 设计稿的线条图标 |
+| `entry/src/main/ets/pages/today/*.ets`（新） | 今日页、台账行、记数圈、莲花、记录面板 |
 | `entry/src/main/ets/pages/task/TaskCreatePage.ets`（新） | 新建普通日课 |
-| `entry/src/main/resources/base/element/color.json`（改）、`dark/element/color.json`（新） | 浅色与深色色值 |
+| `entry/src/main/resources/base/element/color.json`（改）、`dark/element/color.json`（新） | 浅色与深色色值，与 `design.css` 一一对应 |
 | `entry/src/main/resources/rawfile/fonts/`（新） | 字体子集与 OFL 许可证 |
 | `entry/src/main/module.json5`（改） | 声明震动权限 |
 | `品牌/subset_font.py`（新）、`品牌/字体子集.txt`（新，生成） | 生成字体子集与所收字符清单 |
-| `tests/serial-database.test.mjs`、`tests/presentation-*.test.mjs`、`tests/font-coverage.test.mjs`（新） | 电脑端测试 |
-| `tests/layering.test.mjs`、`scripts/check.ps1`（改） | `presentation/` 的分层守护与类型检查 |
+| `tests/serial-database.test.mjs`、`tests/presentation-*.test.mjs`、`tests/font-coverage.test.mjs`、`tests/design-colors.test.mjs`（新） | 电脑端测试 |
+| `tests/count-circles.test.mjs`、`tests/layering.test.mjs`、`scripts/check.ps1`（改） | 记数圈新规则；`presentation/` 的分层守护与类型检查 |
+| `tests/daily-rules.test.mjs`、`tests/stats-service.test.mjs`、`tests/database-setup.test.mjs`（改） | 保存后累计与测试库名的用例 |
+| `README.md`（改） | 字体子集的生成命令 |
 | `entry/src/ohosTest/ets/test/TodayUi.test.ets`（新）、`Services.test.ets`、`TestAbility.ets`、`scripts/device-test.ps1`（改） | 设备用例 17 → 20 |
 
 ---
 
-### Task 1: 数据层补充：排队、保存后累计、测试库
+### Task 1: 数据层与规则补充：排队、保存后累计、测试库、记数圈整除优先
 
-三部分各自先写失败的测试再实现；全部通过后一起检查、提交。
+四部分各自先写失败的测试再实现；全部通过后一起检查、提交。
 
 #### 1.1 数据库调用统一排队
 
@@ -164,24 +156,22 @@ test('a failed call does not hold up the calls after it', async () => {
   assert.deepEqual(await after, [{ n: 0 }]);
 });
 
+// 服务在事务前先读设置（today），同时发出时谁先进事务取决于微任务次序；并发阶段只断言都成功，结果在之后依次读出。
 test('page calls made at the same time all succeed through SerialDatabase', async () => {
-  const bare = servicesOn(await openPreparedDatabase());
-  const taskId = await bare.tasks.createTask(chant);
-  const target = { taskId, date: '2026-11-05', expected: null };
-  const clash = await Promise.allSettled([bare.days.dayView('2026-11-05'), bare.records.setDailyQuantity(target, 500)]);
-  assert.ok(clash.some(result => result.status === 'rejected'), 'without the queue one of the calls fails');
-
   const serial = servicesOn(new SerialDatabase(await openPreparedDatabase()));
   const id = await serial.tasks.createTask(chant);
-  const [view, , stats] = await Promise.all([
+  const results = await Promise.allSettled([
     serial.days.dayView('2026-11-05'),
     serial.records.setDailyQuantity({ taskId: id, date: '2026-11-05', expected: null }, 500),
     serial.stats.overview(),
   ]);
-  assert.equal(view.tasks[0].actual, null);
-  assert.equal(stats.tasks[0].total, 500);
+  assert.deepEqual(results.map(result => result.status), ['fulfilled', 'fulfilled', 'fulfilled']);
+  assert.equal((await serial.days.dayView('2026-11-05')).tasks[0].actual, 500);
+  assert.equal((await serial.stats.overview()).tasks[0].total, 500);
 });
 ```
+
+不排队时同时发出的事务会失败，由第 1 项在裸数据库上证明，这里不再重复（它依赖微任务次序，可能时过时不过）。
 
 - [ ] **Step 2: 运行，确认失败**
 
@@ -424,6 +414,211 @@ import { DATABASE_NAME } from '../application/DatabaseSetup';
 Run: `node --import ./tests/register-ets.mjs --test tests/database-setup.test.mjs`
 Expected: PASS。
 
+#### 1.4 记数圈整除优先
+
+规则见[视觉方向](../../product.md#视觉方向念佛记数图)与本计划“取舍”。单一目标：目标有 5～10 的约数时，圈数取其中最大的一个；否则每圈取 1、2、3、5 乘以 10 的整数次方中够用的最小值，最后一圈只代表余数。子任务：能同时整除各子项、总圈数在 5～上限之间（或每圈为 1）时取最小的这样的每圈数；否则沿用原来逐级放大的换算。单一目标与“只有一个子项”走同一个函数，结果一致。
+
+**Files:**
+- Modify: `entry/src/main/ets/domain/CountCircles.ts`
+- Test: `tests/count-circles.test.mjs`
+
+- [ ] **Step 1: 写失败的测试**
+
+In `tests/count-circles.test.mjs` replace the four tests from `'the unit is the smallest 1/2/3/5 x 10^k that keeps at most ten circles'` through `'many small subtasks coarsen the unit until the circles fit'`（顺序圈与长期目标两项保留不动）with:
+
+```js
+const seg = (circles, filled, lastCircle = null) => ({ circles, filled, lastCircle });
+
+test('the unit divides the target evenly into five to ten circles when it can', () => {
+  const even = [[7, 1], [10, 1], [20, 2], [49, 7], [108, 12], [320, 32], [500, 50], [3000, 300], [30000, 3000], [100000, 10000]];
+  for (const [target, unit] of even) assert.equal(circleUnit(target), unit, `target ${target}`);
+});
+
+test('otherwise the unit is the smallest 1/2/3/5 x 10^k that keeps at most ten circles', () => {
+  const nice = [[1, 1], [3, 1], [11, 2], [13, 2], [22, 3], [31, 5], [33, 5], [47, 5]];
+  for (const [target, unit] of nice) assert.equal(circleUnit(target), unit, `target ${target}`);
+  assert.throws(() => circleUnit(0));
+  assert.throws(() => circleUnit(2.5));
+});
+
+test('daily circles fill by actual quantity and never exceed the target', () => {
+  assert.deepEqual(dailyCircles(500, 320), { unit: 50, segments: [seg(10, 6.4)], overflow: 0 });
+  assert.deepEqual(dailyCircles(500, null), { unit: 50, segments: [seg(10, 0)], overflow: 0 });
+  assert.deepEqual(dailyCircles(3000, 3400), { unit: 300, segments: [seg(10, 10)], overflow: 400 });
+  assert.deepEqual(dailyCircles(49, 21), { unit: 7, segments: [seg(7, 3)], overflow: 0 });
+  assert.deepEqual(dailyCircles(108, 108), { unit: 12, segments: [seg(9, 9)], overflow: 0 });
+  assert.deepEqual(dailyCircles(1, 1), { unit: 1, segments: [seg(1, 1)], overflow: 0 });
+  const large = dailyCircles(30000, 19600);
+  assert.deepEqual([large.unit, large.segments[0].circles, large.segments[0].lastCircle], [3000, 10, null]);
+  assert.ok(Math.abs(large.segments[0].filled - 19600 / 3000) < 1e-9);
+});
+
+test('when the target does not divide evenly the last circle stands for the remainder', () => {
+  assert.deepEqual(dailyCircles(13, 7), { unit: 2, segments: [seg(7, 3.5, 1)], overflow: 0 });
+  assert.deepEqual(dailyCircles(13, 12).segments, [seg(7, 6, 1)]);
+  assert.deepEqual(dailyCircles(13, 13).segments, [seg(7, 7, 1)]);
+  assert.deepEqual(dailyCircles(22, 22).segments, [seg(8, 8, 1)]);
+  assert.deepEqual(dailyCircles(47, null).segments, [seg(10, 0, 2)]);
+});
+
+test('subtask circles share a unit that divides every part', () => {
+  assert.deepEqual(subtaskCircles([21, 28], [21, null]), { unit: 7, segments: [seg(3, 3), seg(4, 0)], overflow: 0 });
+  assert.deepEqual(subtaskCircles([200, 300], [200, null]), { unit: 50, segments: [seg(4, 4), seg(6, 0)], overflow: 0 });
+  assert.deepEqual(subtaskCircles([200, 300], [200, 120]).segments, [seg(4, 4), seg(6, 2.4)]);
+  assert.deepEqual(subtaskCircles([150, 300], [150, null]).segments, [seg(3, 3), seg(6, 0)]);
+  assert.equal(subtaskCircles([200, 300], [400, 300]).overflow, 200);
+  assert.equal(subtaskCircles([200, 300], [null, null]).overflow, 0);
+});
+
+test('subtasks keep the five-circle floor and otherwise coarsen a 1/2/3/5 unit until the circles fit', () => {
+  assert.deepEqual(subtaskCircles([7, 7], [7, null]), { unit: 2, segments: [seg(4, 4, 1), seg(4, 0, 1)], overflow: 0 });
+  const many = subtaskCircles([14, 14, 14, 14, 14, 15, 15], [null, null, null, null, null, null, null]);
+  assert.equal(many.unit, 20);
+  assert.deepEqual(many.segments.map(s => [s.circles, s.lastCircle]), [[1, 14], [1, 14], [1, 14], [1, 14], [1, 14], [1, 15], [1, 15]]);
+  assert.deepEqual(subtaskCircles([13], [7]), dailyCircles(13, 7));
+  assert.throws(() => subtaskCircles([200], [null, null]));
+});
+
+test('the largest goals are converted at once', () => {
+  const started = Date.now();
+  const largest = dailyCircles(Number.MAX_SAFE_INTEGER, null);
+  assert.equal(largest.unit, 1e15);
+  assert.equal(largest.segments[0].circles, 10);
+  assert.equal(subtaskCircles([Number.MAX_SAFE_INTEGER - 1, 1], [null, null]).segments.length, 2);
+  assert.ok(Date.now() - started < 50, 'converting must not scan divisors');
+});
+```
+
+- [ ] **Step 2: 运行，确认失败**
+
+Run: `node --import ./tests/register-ets.mjs --test tests/count-circles.test.mjs`
+Expected: FAIL：整除的用例（49、108、320、21＋28 等）圈数不对，各段缺 `lastCircle`。
+
+- [ ] **Step 3: 实现**
+
+In `entry/src/main/ets/domain/CountCircles.ts`:
+
+1. Replace the file header comment
+
+```ts
+/**
+ * 记数圈换算：每圈代表多少、画几个圈、填到哪里。页面只按结果绘制，不自行换算。
+ */
+```
+
+with
+
+```ts
+/**
+ * 记数圈换算：每圈代表多少、画几个圈、填到哪里。页面只按结果绘制，不自行换算。
+ * 今日的圈整除优先：能把目标（或各子项目标）平均分成 5～10 圈时每圈一样多；
+ * 不能时每圈取 1、2、3、5 乘以 10 的整数次方，每段最后一圈只代表余数。
+ */
+```
+
+2. After `const NICE_STEPS: number[] = [1, 2, 3, 5];` insert
+
+```ts
+const MIN_EVEN_CIRCLES: number = 5;
+```
+
+3. Replace
+
+```ts
+export interface CircleSegment {
+  circles: number;  // 本段圈数
+  filled: number;   // 已填圈数，可为小数，0..circles
+}
+```
+
+with
+
+```ts
+export interface CircleSegment {
+  circles: number;           // 本段圈数
+  filled: number;            // 已填圈数，可为小数，0..circles
+  lastCircle: number | null; // 本段最后一圈代表的数量；与每圈相同（整除）为 null
+}
+```
+
+4. Replace everything from `/** 1、2、3、5 乘以 10 的整数次方中，使圈数不超过 10 的最小值。 */` through the end of `subtaskCircles`（即 `circleUnit`、`segment`、`dailyCircles`、`subtaskCircles` 四个函数）with:
+
+```ts
+// 1、2、3、5 乘以 10 的整数次方中，使圈数不超过 10 的最小值。
+function niceUnit(target: number): number {
+  let unit = 1;
+  while (Math.ceil(target / unit) > MAX_DAILY_CIRCLES) unit = nextUnit(unit);
+  return unit;
+}
+
+function circleCount(targets: number[], unit: number): number {
+  return targets.reduce((sum: number, target: number): number => sum + Math.ceil(target / unit), 0);
+}
+
+// 同时整除各目标、总圈数不超过 limit 的最小每圈数，即能做到的最多圈数；总圈数不足 5 且每圈不是 1 时不用整除，返回 null。
+// 从 limit 圈往下试，每次只做几次取余，目标再大也不慢（不按约数枚举，那样大目标要算上亿次）。
+function evenUnit(targets: number[], limit: number): number | null {
+  const total = targets.reduce((sum: number, target: number): number => sum + target, 0);
+  for (let circles = Math.min(limit, total); circles >= 1; circles--) {
+    if (total % circles !== 0) continue;
+    const unit = total / circles;
+    if (targets.every((target: number): boolean => target % unit === 0)) {
+      return circles >= MIN_EVEN_CIRCLES || unit === 1 ? unit : null;
+    }
+  }
+  return null;
+}
+
+/** 每圈代表的数量：能平均分成 5～10 圈时取圈数最多的分法，否则为 1、2、3、5 乘以 10 的整数次方中够用的最小值。 */
+export function circleUnit(target: number): number {
+  assertPositiveInteger(target, 'target');
+  return evenUnit([target], MAX_DAILY_CIRCLES) ?? niceUnit(target);
+}
+
+function segment(target: number, actual: number | null, unit: number): CircleSegment {
+  const circles = Math.ceil(target / unit);
+  const lastStart = (circles - 1) * unit;
+  const lastCircle = target - lastStart === unit ? null : target - lastStart;
+  const done = actual === null ? 0 : Math.min(actual, target);
+  let filled = circles;
+  if (done < target) filled = done <= lastStart ? done / unit : circles - 1 + (done - lastStart) / (target - lastStart);
+  return { circles, filled, lastCircle };
+}
+
+export function dailyCircles(target: number, actual: number | null): DailyCircles {
+  const unit = circleUnit(target);
+  const overflow = actual === null ? 0 : Math.max(0, actual - target);
+  return { unit, segments: [segment(target, actual, unit)], overflow };
+}
+
+/** 子任务按各自目标分段：优先用同时整除各子项的每圈数；做不到时放大每圈数量直到放得下，每个子项至少一圈。 */
+export function subtaskCircles(targets: number[], actuals: (number | null)[]): DailyCircles {
+  if (targets.length === 0 || targets.length !== actuals.length) {
+    throw new Error('Subtask targets and actuals must align');
+  }
+  targets.forEach((target: number): void => assertPositiveInteger(target, 'subtask target'));
+  const total = targets.reduce((sum: number, target: number): number => sum + target, 0);
+  const limit = Math.max(MAX_DAILY_CIRCLES, targets.length);
+  let unit = evenUnit(targets, limit);
+  if (unit === null) {
+    unit = niceUnit(total);
+    while (circleCount(targets, unit) > limit) unit = nextUnit(unit);
+  }
+  const shared = unit;
+  const segments = targets.map((target: number, index: number): CircleSegment => segment(target, actuals[index], shared));
+  const recorded = actuals.some((actual: number | null): boolean => actual !== null);
+  const done = actuals.reduce((sum: number, actual: number | null): number => sum + (actual ?? 0), 0);
+  return { unit: shared, segments, overflow: recorded ? Math.max(0, done - total) : 0 };
+}
+```
+
+（`DailyCircles` 接口里 `unit` 的注释改为 `// 每圈代表的数量；不整除时每段最后一圈见 lastCircle`。`sequentialCircles`、`longGoalCircles` 不动。）
+
+- [ ] **Step 4: 运行，确认通过**
+
+Run: `node --import ./tests/register-ets.mjs --test tests/count-circles.test.mjs`
+Expected: PASS，9 项。
+
 - [ ] **收尾 1：快速检查**
 
 Run: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Quick`
@@ -432,8 +627,8 @@ Expected: `check.ps1 passed`。
 - [ ] **收尾 2：提交**
 
 ```bash
-git add entry/src/main/ets/application/SerialDatabase.ts entry/src/main/ets/application/SqlPort.ts tests/serial-database.test.mjs entry/src/main/ets/domain/Stats.ts entry/src/main/ets/application/StatsService.ts tests/daily-rules.test.mjs tests/stats-service.test.mjs entry/src/main/ets/application/DatabaseSetup.ts entry/src/main/ets/infrastructure/RdbDatabase.ets tests/database-setup.test.mjs
-git commit -m "数据层补充：数据库调用统一排队、保存后累计、界面测试用独立的测试库"
+git add entry/src/main/ets/application/SerialDatabase.ts entry/src/main/ets/application/SqlPort.ts tests/serial-database.test.mjs entry/src/main/ets/domain/Stats.ts entry/src/main/ets/application/StatsService.ts tests/daily-rules.test.mjs tests/stats-service.test.mjs entry/src/main/ets/application/DatabaseSetup.ts entry/src/main/ets/infrastructure/RdbDatabase.ets tests/database-setup.test.mjs entry/src/main/ets/domain/CountCircles.ts tests/count-circles.test.mjs
+git commit -m "数据层与规则补充：数据库调用统一排队、保存后累计、界面测试用独立的测试库、记数圈整除优先"
 ```
 
 ---
@@ -609,11 +804,13 @@ with
 Run: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Quick`
 Expected: `check.ps1 passed`，类型检查一行写着 `(domain, application, presentation)`。
 
-#### 2.2 今日页的页头与日课卡片
+#### 2.2 今日页的页头与台账行
 
 **Files:**
 - Create: `entry/src/main/ets/presentation/TodayView.ts`
 - Test: `tests/presentation-today.test.mjs`
+
+示例数据与设计稿 `today.html`、`today-cases.html` 一致。
 
 - [ ] **Step 1: 写失败的测试**
 
@@ -622,33 +819,38 @@ Create `tests/presentation-today.test.mjs`:
 ```js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { taskCard, targetRecord, todayHeader } from '../entry/src/main/ets/presentation/TodayView.ts';
+import { circleParts, taskRow, targetRecord, todayHeader } from '../entry/src/main/ets/presentation/TodayView.ts';
+import { dailyCircles } from '../entry/src/main/ets/domain/CountCircles.ts';
 
 const task = (changes = {}) => ({
-  taskId: 't1', name: '念佛', kind: 'COUNT', unit: '声', archived: false, target: 500, subtasks: [],
+  taskId: 't1', name: '念佛', kind: 'COUNT', unit: '声', archived: false, target: 3000, subtasks: [],
   mode: null, actual: null, status: 'NOT_RECORDED', version: null, sequence: null, ...changes,
 });
-const morningEvening = (morning, evening) => [
-  { key: 'a', name: '早课', target: 200, actual: morning },
-  { key: 'b', name: '晚课', target: 300, actual: evening },
+const parts = (morning, evening, targets = [21, 28]) => [
+  { key: 'a', name: '早课', target: targets[0], actual: morning },
+  { key: 'b', name: '晚课', target: targets[1], actual: evening },
 ];
+const dabei = (changes = {}) => task({ name: '大悲咒', unit: '遍', target: 49, subtasks: parts(null, null), ...changes });
 const view = (summary, tasks = [task()]) => ({ date: '2026-11-06', tasks, freeDays: [], summary });
 const at = (day, hour, minute) => ({ year: 2026, month: 11, day, hour, minute });
-const ten = fill => Array.from({ length: 10 }, (_, i) => Math.max(0, Math.min(1, Math.round((fill - i) * 100) / 100)));
+const fills = (count, filled) => Array.from({ length: count }, (_, i) => Math.max(0, Math.min(1, Math.round((filled - i) * 100) / 100)));
+const bold = text => ({ text, strong: true });
+const plain = text => ({ text, strong: false });
 
 test('the header shows the date, the overview line and the lotus state', () => {
-  const header = todayHeader(view({ recorded: 2, total: 4, reached: 1, targeted: 3 }), at(6, 10, 5));
-  assert.deepEqual(header, {
+  assert.deepEqual(todayHeader(view({ recorded: 4, total: 6, reached: 1, targeted: 5 }), at(6, 21, 36)), {
     title: '今日日课', dateText: '11月6日 周五', hint: null,
-    summaryLine: '已记录 2/4 · 达标 1/3', lotus: 'PARTIAL', lotusLabel: '今天已有记录',
+    summaryLine: '已记录 4/6 · 达标 1/5',
+    summaryParts: [plain('已记录 '), bold('4/6'), plain(' · 达标 '), bold('1/5')],
+    lotus: 'PARTIAL', lotusLabel: '今天已有记录',
   });
   assert.equal(todayHeader(view({ recorded: 0, total: 2, reached: 0, targeted: 1 }), at(6, 10, 5)).lotus, 'EMPTY');
   const full = todayHeader(view({ recorded: 2, total: 3, reached: 2, targeted: 2 }), at(6, 10, 5));
   assert.deepEqual([full.lotus, full.lotusLabel], ['FULL', '今天有目标的日课全部达标']);
   const untargeted = todayHeader(view({ recorded: 1, total: 1, reached: 0, targeted: 0 }), at(6, 10, 5));
-  assert.deepEqual([untargeted.summaryLine, untargeted.lotus], ['已记录 1/1', 'PARTIAL']);
+  assert.deepEqual([untargeted.summaryLine, untargeted.summaryParts, untargeted.lotus], ['已记录 1/1', [plain('已记录 '), bold('1/1')], 'PARTIAL']);
   const empty = todayHeader(view({ recorded: 0, total: 0, reached: 0, targeted: 0 }, []), at(6, 10, 5));
-  assert.deepEqual([empty.summaryLine, empty.lotus, empty.lotusLabel], [null, null, null]);
+  assert.deepEqual([empty.summaryLine, empty.summaryParts, empty.lotus, empty.lotusLabel], [null, [], null, null]);
 });
 
 test('before the day start the header says the time still counts for the previous day', () => {
@@ -656,63 +858,97 @@ test('before the day start the header says the time still counts for the previou
   assert.equal(todayHeader(view({ recorded: 0, total: 1, reached: 0, targeted: 1 }), at(7, 0, 5)).hint, '凌晨 0:05 · 仍记为 11月6日');
 });
 
-test('an unrecorded task with a goal offers recording the goal', () => {
-  assert.deepEqual(taskCard(task()), {
-    taskId: 't1', name: '念佛', plate: '每圈 50 · 目标 500 声',
-    circles: { segments: [{ startIndex: 0, fills: ten(0) }], overflowText: null, gold: false },
-    valueText: '未记录', detailText: null, primaryLabel: '按目标记录 500 声', primaryAction: 'RECORD_TARGET',
-    accessibilityText: '进度 0 圈，共 10 圈，未记录，目标 500 声',
+test('an unrecorded row with a goal offers recording the goal', () => {
+  assert.deepEqual(taskRow(task()), {
+    taskId: 't1', name: '念佛', valueText: '未记录', valueSuffix: null, valueTone: 'MUTED',
+    circles: { segments: [{ startIndex: 0, fills: fills(10, 0) }], overflowText: null, gold: false },
+    note: '每圈 300 声', primaryLabel: '按目标记录 3,000 声', primaryAction: 'RECORD_TARGET',
+    accessibilityText: '念佛，进度 0 圈，共 10 圈，未记录，目标 3,000 声',
   });
 });
 
-test('a recorded task reads its progress as one sentence', () => {
-  const card = taskCard(task({ mode: 'DIRECT', actual: 320, status: 'RECORDED', version: { id: 'r', revision: 1 } }));
-  assert.deepEqual(card.circles.segments, [{ startIndex: 0, fills: ten(6.4) }]);
-  assert.deepEqual([card.valueText, card.primaryLabel, card.primaryAction], ['320 声', '修改', 'OPEN_PANEL']);
-  assert.equal(card.accessibilityText, '进度 6 圈半，共 10 圈，320 声，目标 500 声');
-  const small = taskCard(task({ mode: 'DIRECT', actual: 10, status: 'RECORDED' }));
-  assert.equal(small.accessibilityText, '进度不到 1 圈，共 10 圈，10 声，目标 500 声');
+test('a recorded row has no button and reads its progress as one sentence', () => {
+  const row = taskRow(task({ mode: 'DIRECT', actual: 1800, status: 'RECORDED', version: { id: 'r', revision: 1 } }));
+  assert.deepEqual(row.circles.segments, [{ startIndex: 0, fills: fills(10, 6) }]);
+  assert.deepEqual([row.valueText, row.valueSuffix, row.valueTone], ['1,800', '/ 3,000 声', 'NORMAL']);
+  assert.deepEqual([row.primaryLabel, row.primaryAction], [null, null]);
+  assert.equal(row.accessibilityText, '念佛，进度 6 圈，共 10 圈，1,800 声，目标 3,000 声');
+  const half = taskRow(task({ target: 500, mode: 'DIRECT', actual: 320, status: 'RECORDED' }));
+  assert.equal(half.accessibilityText, '念佛，进度 6 圈半，共 10 圈，320 声，目标 500 声');
+  const small = taskRow(task({ target: 500, mode: 'DIRECT', actual: 10, status: 'RECORDED' }));
+  assert.equal(small.accessibilityText, '念佛，进度不到 1 圈，共 10 圈，10 声，目标 500 声');
 });
 
-test('going over the goal fills every circle in gold and marks the excess without adding circles', () => {
-  const card = taskCard(task({ mode: 'DIRECT', actual: 700, status: 'REACHED' }));
-  assert.deepEqual(card.circles, { segments: [{ startIndex: 0, fills: ten(10) }], overflowText: '超 200', gold: true });
-  assert.equal(card.valueText, '700 声 · 已达标');
-  assert.equal(card.accessibilityText, '进度 10 圈，共 10 圈，700 声，目标 500 声，超 200 声');
+test('reaching the goal turns the value and the circles gold', () => {
+  const row = taskRow(task({ name: '往生咒', unit: '遍', target: 108, mode: 'DIRECT', actual: 108, status: 'REACHED' }));
+  assert.deepEqual(row.circles, { segments: [{ startIndex: 0, fills: fills(9, 9) }], overflowText: null, gold: true });
+  assert.deepEqual([row.valueText, row.valueSuffix, row.valueTone, row.note], ['108 遍 · 已达标', null, 'GOLD', '每圈 12 遍']);
+  assert.equal(row.accessibilityText, '往生咒，进度 9 圈，共 9 圈，108 遍，已达标');
 });
 
-test('a task without a goal draws no circles', () => {
-  const recorded = taskCard(task({ target: null, mode: 'DIRECT', actual: 320, status: 'RECORDED' }));
-  assert.deepEqual([recorded.plate, recorded.circles, recorded.valueText, recorded.primaryLabel], [null, null, '320 声', '修改']);
-  assert.equal(recorded.accessibilityText, '320 声，未设目标');
-  const fresh = taskCard(task({ target: null }));
-  assert.deepEqual([fresh.primaryLabel, fresh.primaryAction, fresh.accessibilityText], ['记录', 'OPEN_PANEL', '未记录，未设目标']);
+test('going over the goal marks the excess without adding circles', () => {
+  const row = taskRow(task({ mode: 'DIRECT', actual: 3400, status: 'REACHED' }));
+  assert.deepEqual(row.circles, { segments: [{ startIndex: 0, fills: fills(10, 10) }], overflowText: '超 400', gold: true });
+  assert.deepEqual([row.valueText, row.note], ['3,400 声 · 已达标', '每圈 300 声 · 记了超过目标']);
+  assert.equal(row.accessibilityText, '念佛，进度 10 圈，共 10 圈，3,400 声，目标 3,000 声，超 400 声');
 });
 
-test('subtask circles are split by each part\'s goal', () => {
-  const card = taskCard(task({ subtasks: morningEvening(200, null), mode: 'SUBTASK', actual: 200, status: 'RECORDED' }));
-  assert.deepEqual(card.circles.segments, [{ startIndex: 0, fills: [1, 1, 1, 1] }, { startIndex: 4, fills: [0, 0, 0, 0, 0, 0] }]);
-  assert.equal(card.detailText, '早课 200 · 晚课 未填');
-  assert.equal(card.accessibilityText, '进度 4 圈，共 10 圈，200 声，目标 500 声');
-  const direct = taskCard(task({ subtasks: morningEvening(null, null), mode: 'DIRECT', actual: 450, status: 'RECORDED' }));
-  assert.deepEqual([direct.circles.segments.length, direct.detailText], [1, '直接填总量']);
-  assert.equal(taskCard(task({ subtasks: morningEvening(null, null) })).detailText, null);
+test('a goal that does not divide evenly names the last circle', () => {
+  const row = taskRow(task({ name: '准提咒', unit: '遍', target: 13, mode: 'DIRECT', actual: 7, status: 'RECORDED' }));
+  assert.deepEqual(row.circles.segments, [{ startIndex: 0, fills: [1, 1, 1, 0.5, 0, 0, 0] }]);
+  assert.equal(row.note, '每圈 2 遍 · 末圈 1 遍');
+  assert.equal(row.accessibilityText, '准提咒，进度 3 圈半，共 7 圈，7 遍，目标 13 遍');
+  assert.deepEqual(circleParts(dailyCircles(13, null), '遍'), ['每圈 2 遍', '末圈 1 遍']);
+  assert.deepEqual(circleParts(dailyCircles(49, null), '遍'), ['每圈 7 遍']);
 });
 
-test('large goals keep ten circles and group the numbers', () => {
-  const card = taskCard(task({ target: 30000 }));
-  assert.equal(card.plate, '每圈 3,000 · 目标 30,000 声');
-  assert.equal(card.primaryLabel, '按目标记录 30,000 声');
+test('a row without a goal draws no circles', () => {
+  const recorded = taskRow(task({ name: '拜佛', unit: '拜', target: null, mode: 'DIRECT', actual: 108, status: 'RECORDED' }));
+  assert.deepEqual([recorded.valueText, recorded.valueSuffix, recorded.circles, recorded.note, recorded.primaryLabel],
+    ['108', '拜', null, '未设目标', null]);
+  assert.equal(recorded.accessibilityText, '拜佛，108 拜，未设目标');
+  const fresh = taskRow(task({ name: '拜佛', unit: '拜', target: null }));
+  assert.deepEqual([fresh.valueTone, fresh.primaryLabel, fresh.primaryAction, fresh.accessibilityText],
+    ['MUTED', '记录', 'OPEN_PANEL', '拜佛，未记录，未设目标']);
 });
 
-test('sequential cards are not part of this plan', () => {
-  assert.throws(() => taskCard(task({ kind: 'SEQUENTIAL' })), /Sequential/);
+test('subtask circles are split by each part\'s goal and the note lists the parts', () => {
+  const row = taskRow(dabei({ subtasks: parts(21, null), mode: 'SUBTASK', actual: 21, status: 'RECORDED' }));
+  assert.deepEqual(row.circles.segments, [{ startIndex: 0, fills: [1, 1, 1] }, { startIndex: 3, fills: [0, 0, 0, 0] }]);
+  assert.deepEqual([row.valueText, row.valueSuffix], ['21', '/ 49 遍']);
+  assert.equal(row.note, '早课 21 · 晚课 未填 · 每圈 7 遍');
+  assert.equal(row.accessibilityText, '大悲咒，进度 3 圈，共 7 圈，21 遍，目标 49 遍');
+  const direct = taskRow(dabei({ mode: 'DIRECT', actual: 35, status: 'RECORDED' }));
+  assert.deepEqual([direct.circles.segments.length, direct.note], [1, '直接填总量 · 每圈 7 遍']);
+  const fresh = taskRow(dabei());
+  assert.deepEqual([fresh.note, fresh.primaryLabel], ['每圈 7 遍', '按目标记录 49 遍']);
+});
+
+test('recording only the morning part fills the morning segment and leaves the evening one empty (AC-37)', () => {
+  const row = taskRow(task({ target: 500, subtasks: parts(200, null, [200, 300]), mode: 'SUBTASK', actual: 200, status: 'RECORDED' }));
+  assert.deepEqual(row.circles.segments, [{ startIndex: 0, fills: [1, 1, 1, 1] }, { startIndex: 4, fills: [0, 0, 0, 0, 0, 0] }]);
+  assert.equal(row.note, '早课 200 · 晚课 未填 · 每圈 50 声');
+});
+
+test('split circles that cannot divide evenly do not name a last circle', () => {
+  const row = taskRow(task({ unit: '遍', target: 14, subtasks: parts(7, null, [7, 7]), mode: 'SUBTASK', actual: 7, status: 'RECORDED' }));
+  assert.deepEqual(row.circles.segments, [{ startIndex: 0, fills: [1, 1, 1, 1] }, { startIndex: 4, fills: [0, 0, 0, 0] }]);
+  assert.equal(row.note, '早课 7 · 晚课 未填 · 每圈 2 遍');
+});
+
+test('large goals group the numbers', () => {
+  const row = taskRow(task({ target: 30000 }));
+  assert.deepEqual([row.note, row.primaryLabel], ['每圈 3,000 声', '按目标记录 30,000 声']);
+});
+
+test('sequential rows are not part of this plan', () => {
+  assert.throws(() => taskRow(task({ kind: 'SEQUENTIAL' })), /Sequential/);
 });
 
 test('recording the goal sets the total, or every part to its own goal', () => {
-  assert.deepEqual(targetRecord(task()), { mode: 'DIRECT', quantity: 500, values: [] });
-  assert.deepEqual(targetRecord(task({ subtasks: morningEvening(null, null) })), {
-    mode: 'SUBTASK', quantity: 500, values: [{ key: 'a', quantity: 200 }, { key: 'b', quantity: 300 }],
+  assert.deepEqual(targetRecord(task()), { mode: 'DIRECT', quantity: 3000, values: [] });
+  assert.deepEqual(targetRecord(dabei()), {
+    mode: 'SUBTASK', quantity: 49, values: [{ key: 'a', quantity: 21 }, { key: 'b', quantity: 28 }],
   });
   assert.throws(() => targetRecord(task({ target: null })), /goal/);
 });
@@ -729,8 +965,8 @@ Create `entry/src/main/ets/presentation/TodayView.ts`:
 
 ```ts
 /**
- * 今日页的显示模型：页头（日期、日界提示、概览、三档莲花）与每张日课卡片（名牌、记数圈、数值、主按钮、读屏整句）。
- * 记数圈换算用 domain/CountCircles，页面只按这里的结果绘制。
+ * 今日页的显示模型：页头（日期、日界提示、概览、三档莲花）与记数台账的每一行
+ * （名称、当日数值、记数圈、小字说明、主按钮、读屏整句）。记数圈换算用 domain/CountCircles，页面只按这里的结果绘制。
  */
 import type { DayTask, DayView, SubtaskLine } from '../application/DayQueryService';
 import type { SubtaskValue } from '../application/DailyRecordService';
@@ -749,11 +985,18 @@ export interface ClockReading {
 
 export type LotusState = 'EMPTY' | 'PARTIAL' | 'FULL';
 
+/** 一段文字；strong 为真时加粗（概览里的数字）。 */
+export interface TextPart {
+  text: string;
+  strong: boolean;
+}
+
 export interface TodayHeader {
   title: string;
   dateText: string;
   hint: string | null;          // 尚未到日界时间时提示仍记为前一天
-  summaryLine: string | null;   // 没有日课时为 null
+  summaryLine: string | null;   // 概览整句，读屏用；没有日课时为 null
+  summaryParts: TextPart[];     // 同一句拆成段，数字加粗
   lotus: LotusState | null;
   lotusLabel: string | null;    // 莲花的读屏文字
 }
@@ -763,27 +1006,29 @@ export interface CircleRow {
   fills: number[];    // 每圈填充比例 0..1，保留两位小数
 }
 
-export interface CardCircles {
+export interface RowCircles {
   segments: CircleRow[];
-  overflowText: string | null; // “超 200”
+  overflowText: string | null; // “超 400”
   gold: boolean;               // 已达标时已填的圈用金色
 }
 
-export type CardAction = 'RECORD_TARGET' | 'OPEN_PANEL';
+export type RowAction = 'RECORD_TARGET' | 'OPEN_PANEL';
+export type ValueTone = 'NORMAL' | 'MUTED' | 'GOLD';
 
-export interface CardModel {
+export interface TaskRowModel {
   taskId: string;
   name: string;
-  plate: string | null;        // “每圈 50 · 目标 500 声”；没有目标为 null
-  circles: CardCircles | null; // 没有目标不画圈
-  valueText: string;
-  detailText: string | null;   // 子项分值或“直接填总量”
-  primaryLabel: string;
-  primaryAction: CardAction;
-  accessibilityText: string;
+  valueText: string;           // “1,800”“108 遍 · 已达标”“未记录”
+  valueSuffix: string | null;  // 小字：“/ 3,000 声”；没有目标时为单位
+  valueTone: ValueTone;        // 未记录为次要灰，已达标为金色
+  circles: RowCircles | null;  // 没有目标不画圈
+  note: string;                // 行下方小字：分项、每圈多少、末圈、超过目标，或“未设目标”
+  primaryLabel: string | null; // 只在未记录的行；已记录的行尾是箭头，点整行修改
+  primaryAction: RowAction | null;
+  accessibilityText: string;   // 整行的读屏文字：日课名加一句完整进度
 }
 
-/** 卡片上“按目标记录”要写入的内容：数量写 quantity，有子任务时写 values。 */
+/** 行上“按目标记录”要写入的内容：数量写 quantity，有子任务时写 values。 */
 export interface TargetRecord {
   mode: 'DIRECT' | 'SUBTASK';
   quantity: number;
@@ -792,6 +1037,11 @@ export interface TargetRecord {
 
 function pad2(value: number): string {
   return String(value).padStart(2, '0');
+}
+
+function textPart(text: string, strong: boolean): TextPart {
+  const part: TextPart = { text: text, strong: strong };
+  return part;
 }
 
 function lotusOf(recorded: number, reached: number, targeted: number): LotusState {
@@ -809,17 +1059,20 @@ export function todayHeader(view: DayView, now: ClockReading): TodayHeader {
   const calendar = practiceDate({ year: now.year, month: now.month, day: now.day, hour: now.hour }, 0);
   const hint = calendar === view.date ? null : `凌晨 ${now.hour}:${pad2(now.minute)} · 仍记为 ${monthDay(view.date)}`;
   const summary = view.summary;
-  let summaryLine: string | null = null;
+  let summaryParts: TextPart[] = [];
   let lotus: LotusState | null = null;
   if (view.tasks.length > 0) {
-    summaryLine = summary.targeted > 0
-      ? `已记录 ${summary.recorded}/${summary.total} · 达标 ${summary.reached}/${summary.targeted}`
-      : `已记录 ${summary.recorded}/${summary.total}`;
+    summaryParts = [textPart('已记录 ', false), textPart(`${summary.recorded}/${summary.total}`, true)];
+    if (summary.targeted > 0) {
+      summaryParts.push(textPart(' · 达标 ', false), textPart(`${summary.reached}/${summary.targeted}`, true));
+    }
     lotus = lotusOf(summary.recorded, summary.reached, summary.targeted);
   }
   const header: TodayHeader = {
     title: '今日日课', dateText: `${monthDay(view.date)} ${weekday(view.date)}`, hint: hint,
-    summaryLine: summaryLine, lotus: lotus, lotusLabel: lotus === null ? null : LOTUS_LABELS.get(lotus) as string,
+    summaryLine: summaryParts.length === 0 ? null : summaryParts.map((part: TextPart): string => part.text).join(''),
+    summaryParts: summaryParts,
+    lotus: lotus, lotusLabel: lotus === null ? null : LOTUS_LABELS.get(lotus) as string,
   };
   return header;
 }
@@ -846,6 +1099,14 @@ function rowsOf(circles: DailyCircles): CircleRow[] {
   return rows;
 }
 
+/** 记数圈的说明：“每圈 7 遍”；不分段且不整除时再加“末圈 1 遍”。新建日课的目标提示也用它。 */
+export function circleParts(circles: DailyCircles, unit: string): string[] {
+  const parts: string[] = [`每圈 ${amount(circles.unit, unit)}`.trim()];
+  const last = circles.segments.length === 1 ? circles.segments[0].lastCircle : null;
+  if (last !== null) parts.push(`末圈 ${amount(last, unit)}`.trim());
+  return parts;
+}
+
 // 带前导空格，拼成“进度 6 圈半”“进度不到 1 圈”。
 function circleWords(filled: number): string {
   if (filled === Math.floor(filled)) return ` ${filled} 圈`;
@@ -855,60 +1116,79 @@ function circleWords(filled: number): string {
 
 function spoken(task: DayTask, circles: DailyCircles | null): string {
   const value = task.actual === null ? '未记录' : amount(task.actual, task.unit);
-  if (task.target === null || circles === null) return `${value}，未设目标`;
+  if (task.target === null || circles === null) return `${task.name}，${value}，未设目标`;
   let total = 0;
   let filled = 0;
   circles.segments.forEach((segment: CircleSegment): void => {
     total += segment.circles;
     filled += segment.filled;
   });
-  const excess = circles.overflow > 0 ? `，超 ${amount(circles.overflow, task.unit)}` : '';
-  return `进度${circleWords(Math.round(filled * 100) / 100)}，共 ${total} 圈，${value}，目标 ${amount(task.target, task.unit)}${excess}`;
+  let ending = `目标 ${amount(task.target, task.unit)}`;
+  if (circles.overflow > 0) ending = `${ending}，超 ${amount(circles.overflow, task.unit)}`;
+  else if (task.status === 'REACHED') ending = '已达标';
+  return `${task.name}，进度${circleWords(Math.round(filled * 100) / 100)}，共 ${total} 圈，${value}，${ending}`;
 }
 
-function detailOf(task: DayTask): string | null {
-  if (task.subtasks.length === 0 || task.mode === null) return null;
-  if (task.mode === 'DIRECT') return '直接填总量';
-  return task.subtasks.map((line: SubtaskLine): string => `${line.name} ${line.actual === null ? '未填' : grouped(line.actual)}`).join(' · ');
+function noteOf(task: DayTask, circles: DailyCircles | null): string {
+  if (circles === null) return '未设目标';
+  const parts: string[] = [];
+  if (task.subtasks.length > 0 && task.mode === 'DIRECT') parts.push('直接填总量');
+  if (task.subtasks.length > 0 && task.mode === 'SUBTASK') {
+    task.subtasks.forEach((line: SubtaskLine): void => {
+      parts.push(`${line.name} ${line.actual === null ? '未填' : grouped(line.actual)}`);
+    });
+  }
+  circleParts(circles, task.unit).forEach((part: string): void => {
+    parts.push(part);
+  });
+  if (circles.overflow > 0) parts.push('记了超过目标');
+  return parts.join(' · ');
 }
 
-export function taskCard(task: DayTask): CardModel {
-  if (task.kind === 'SEQUENTIAL') throw new Error('Sequential task cards arrive in plan C2');
+export function taskRow(task: DayTask): TaskRowModel {
+  if (task.kind === 'SEQUENTIAL') throw new Error('Sequential task rows arrive in plan C2');
   const target = task.target;
   const circles = target === null ? null : circlesOf(task, target);
   const reached = task.status === 'REACHED';
   let valueText = '未记录';
-  if (task.actual !== null) valueText = reached ? `${amount(task.actual, task.unit)} · 已达标` : amount(task.actual, task.unit);
-  let primaryLabel = '记录';
-  let primaryAction: CardAction = 'OPEN_PANEL';
-  if (task.actual !== null) {
-    primaryLabel = '修改';
-  } else if (target !== null) {
-    primaryLabel = `按目标记录 ${amount(target, task.unit)}`;
-    primaryAction = 'RECORD_TARGET';
+  let valueSuffix: string | null = null;
+  let valueTone: ValueTone = 'MUTED';
+  let primaryLabel: string | null = null;
+  let primaryAction: RowAction | null = null;
+  if (task.actual === null) {
+    primaryLabel = target === null ? '记录' : `按目标记录 ${amount(target, task.unit)}`;
+    primaryAction = target === null ? 'OPEN_PANEL' : 'RECORD_TARGET';
+  } else if (reached) {
+    valueText = `${amount(task.actual, task.unit)} · 已达标`;
+    valueTone = 'GOLD';
+  } else {
+    valueText = grouped(task.actual);
+    valueSuffix = target === null ? task.unit : `/ ${amount(target, task.unit)}`;
+    valueTone = 'NORMAL';
   }
-  let cardCircles: CardCircles | null = null;
+  let rowCircles: RowCircles | null = null;
   if (circles !== null) {
-    const built: CardCircles = {
+    const built: RowCircles = {
       segments: rowsOf(circles), overflowText: circles.overflow > 0 ? `超 ${grouped(circles.overflow)}` : null, gold: reached,
     };
-    cardCircles = built;
+    rowCircles = built;
   }
-  const card: CardModel = {
+  const row: TaskRowModel = {
     taskId: task.taskId,
     name: task.name,
-    plate: circles === null || target === null ? null : `每圈 ${grouped(circles.unit)} · 目标 ${amount(target, task.unit)}`,
-    circles: cardCircles,
     valueText: valueText,
-    detailText: detailOf(task),
+    valueSuffix: valueSuffix,
+    valueTone: valueTone,
+    circles: rowCircles,
+    note: noteOf(task, circles),
     primaryLabel: primaryLabel,
     primaryAction: primaryAction,
     accessibilityText: spoken(task, circles),
   };
-  return card;
+  return row;
 }
 
-/** 卡片主按钮“按目标记录”：没有子任务写目标总量，有子任务把各子项填为各自目标。 */
+/** 行上的“按目标记录”：没有子任务写目标总量，有子任务把各子项填为各自目标。 */
 export function targetRecord(task: DayTask): TargetRecord {
   const target = task.target;
   if (target === null) throw new Error('Recording the goal needs a daily goal');
@@ -924,7 +1204,7 @@ export function targetRecord(task: DayTask): TargetRecord {
 - [ ] **Step 4: 运行，确认通过**
 
 Run: `node --import ./tests/register-ets.mjs --test tests/presentation-today.test.mjs`
-Expected: PASS，10 项。
+Expected: PASS，14 项。
 
 #### 2.3 记录面板的文案与输入
 
@@ -940,8 +1220,8 @@ Create `tests/presentation-record-panel.test.mjs`:
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  afterSaveText, clearLabel, panelPrefill, panelTitle, parseQuantity, quantitySaveAction, subtaskSaveAction, subtaskSum,
-  subtaskValues, switchWarning, targetShortcut
+  afterSaveText, clearLabel, panelPrefill, panelTitle, parseQuantity, previousText, quantitySaveAction, subtaskSaveAction,
+  subtaskSum, subtaskValues, SWITCH_PENDING_HINT, switchWarning, targetShortcut
 } from '../entry/src/main/ets/presentation/RecordPanel.ts';
 
 const today = '2026-11-06';
@@ -973,7 +1253,18 @@ test('the save button states the result, today or the chosen day', () => {
   assert.deepEqual(quantitySaveAction(today, today, parseQuantity(''), '声'), { label: '填写数量后保存', enabled: false });
   assert.equal(clearLabel(today, today), '删除今日记录');
   assert.equal(clearLabel('2026-11-04', today), '删除11月4日的记录');
-  assert.equal(targetShortcut(500), '按目标 500');
+  assert.equal(targetShortcut(3000), '按目标 3,000');
+  assert.equal(previousText(task({ mode: 'DIRECT', actual: 1800 })), '原为 1,800 声');
+  assert.equal(previousText(task()), null);
+});
+
+test('a panel opened before the day turned keeps its day and says so once today has moved on', () => {
+  const opened = '2026-11-06';
+  const now = '2026-11-07';
+  assert.equal(panelTitle(opened), '11月6日 · 当天累计总量');
+  assert.deepEqual(quantitySaveAction(opened, now, parseQuantity('700'), '声'), { label: '将11月6日设为 700 声', enabled: true });
+  assert.equal(clearLabel(opened, now), '删除11月6日的记录');
+  assert.equal(switchWarning('SUBTASK', 'DIRECT', opened, now), '切换会替换这天已填的分项');
 });
 
 test('the total after saving replaces the day\'s saved amount', () => {
@@ -997,6 +1288,7 @@ test('switching away from what the day already holds warns first', () => {
   assert.equal(switchWarning('SUBTASK', 'DIRECT', '2026-11-04', today), '切换会替换这天已填的分项');
   assert.equal(switchWarning(null, 'DIRECT', today, today), null);
   assert.equal(switchWarning('SUBTASK', 'SUBTASK', today, today), null);
+  assert.equal(SWITCH_PENDING_HINT, '先选“取消”或“切换”');
 });
 
 test('the panel opens prefilled with what the day already holds', () => {
@@ -1056,6 +1348,8 @@ export interface PanelPrefill {
 }
 
 const WAITING_LABEL: string = '填写数量后保存';
+/** 切换提示条出现期间，保存按钮下方的说明。 */
+export const SWITCH_PENDING_HINT: string = '先选“取消”或“切换”';
 
 function dayName(date: LocalDate, today: LocalDate): string {
   return date === today ? '今日' : monthDay(date);
@@ -1095,6 +1389,11 @@ export function clearLabel(date: LocalDate, today: LocalDate): string {
 
 export function targetShortcut(target: number): string {
   return `按目标 ${grouped(target)}`;
+}
+
+/** “按目标”旁的小字：这天已有记录时写原来的量。 */
+export function previousText(task: DayTask): string | null {
+  return task.actual === null ? null : `原为 ${amount(task.actual, task.unit)}`;
 }
 
 /** savedDay 为这天已保存的量（没有记录为 null），newDay 为保存后这天的量（保存后不再有记录为 null）。 */
@@ -1159,7 +1458,7 @@ export function panelPrefill(task: DayTask): PanelPrefill {
 - [ ] **Step 4: 运行，确认通过**
 
 Run: `node --import ./tests/register-ets.mjs --test tests/presentation-record-panel.test.mjs`
-Expected: PASS，7 项。
+Expected: PASS，8 项。
 
 #### 2.4 错误提示
 
@@ -1174,7 +1473,7 @@ Create `tests/presentation-errors.test.mjs`:
 ```js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { errorMessage } from '../entry/src/main/ets/presentation/Errors.ts';
+import { errorMessage, retryable } from '../entry/src/main/ets/presentation/Errors.ts';
 import { RuleViolation } from '../entry/src/main/ets/domain/DailyRecord.ts';
 
 const rule = code => new RuleViolation(code, 'internal message');
@@ -1190,8 +1489,13 @@ test('task errors name the field problem, including a start date in the future',
   assert.equal(errorMessage(rule('FUTURE_DATE'), 'TASK'), '开始日期不能晚于今天');
 });
 
+test('only failures that are not a rule refusal offer a retry', () => {
+  assert.equal(retryable(new Error('disk I/O error')), true);
+  assert.equal(retryable(rule('STALE_RECORD')), false);
+});
+
 test('unexpected failures fall back to a safe general message', () => {
-  assert.equal(errorMessage(rule('SOMETHING_NEW'), 'RECORD'), '没有保存成功，原记录未改动。请重试');
+  assert.equal(errorMessage(rule('SOMETHING_NEW'), 'RECORD'), '没有保存成功，原记录未改动');
   assert.equal(errorMessage(new Error('disk I/O error'), 'TASK'), '没有保存成功，日课没有建立。请重试');
   assert.equal(errorMessage(new Error('disk I/O error'), 'LOAD'), '没有读取成功，记录没有改动。请重试');
   assert.equal(errorMessage(rule('STALE_RECORD'), 'LOAD'), '没有读取成功，记录没有改动。请重试');
@@ -1211,6 +1515,7 @@ Create `entry/src/main/ets/presentation/Errors.ts`:
 /**
  * 错误对应的提示：写明问题、原记录是否受影响和下一步（产品“状态与无障碍”）。
  * 只收录 C1 的界面能触发的错误码；其余错误一律给出不会误导的通用提示。
+ * 记录面板的通用失败旁边有“重试”按钮（设计稿 sheet-error），所以 RECORD 的通用提示不再写“请重试”。
  */
 import { RuleViolation } from '../domain/DailyRecord';
 
@@ -1239,7 +1544,7 @@ const TASK_MESSAGES: Map<string, string> = new Map<string, string>([
 ]);
 
 const FALLBACKS: Map<ErrorContext, string> = new Map<ErrorContext, string>([
-  ['RECORD', '没有保存成功，原记录未改动。请重试'],
+  ['RECORD', '没有保存成功，原记录未改动'],
   ['TASK', '没有保存成功，日课没有建立。请重试'],
   ['LOAD', '没有读取成功，记录没有改动。请重试'],
 ]);
@@ -1250,12 +1555,17 @@ export function errorMessage(error: Error, context: ErrorContext): string {
   const messages = context === 'RECORD' ? RECORD_MESSAGES : TASK_MESSAGES;
   return messages.get((error as RuleViolation).code) ?? fallback;
 }
+
+/** 规则拒绝（如记录刚在别处更新过）重试也一样，不提供“重试”；其余失败（如读写出错）可以原样再试一次。 */
+export function retryable(error: Error): boolean {
+  return !(error instanceof RuleViolation);
+}
 ```
 
 - [ ] **Step 4: 运行，确认通过**
 
 Run: `node --import ./tests/register-ets.mjs --test tests/presentation-errors.test.mjs`
-Expected: PASS，3 项。
+Expected: PASS，4 项。
 
 #### 2.5 新建日课表单
 
@@ -1271,7 +1581,7 @@ Create `tests/presentation-task-form.test.mjs`:
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  UNIT_CHOICES, buildNewTask, duplicateNameHint, startDateText, subtaskSumHint, taskErrorField
+  UNIT_CHOICES, buildNewTask, duplicateNameHint, startDateText, subtaskSumHint, targetHint, taskErrorField
 } from '../entry/src/main/ets/presentation/TaskForm.ts';
 import { errorMessage } from '../entry/src/main/ets/presentation/Errors.ts';
 import { openServices } from './support/fixture.mjs';
@@ -1319,6 +1629,17 @@ test('the subtask line checks the sum against the daily goal as the user types',
   assert.equal(subtaskSumHint('500', rows(['早课', '200'], ['晚课', '300'])), '子项合计 500，与每日目标一致');
   assert.equal(subtaskSumHint('', rows(['早课', '200'])), '设子任务须先填每日目标');
   assert.equal(subtaskSumHint('500', rows(['', ''])), null);
+});
+
+test('the daily goal line shows how the goal turns into circles', () => {
+  assert.equal(targetHint('49', '遍', []), '7 圈，每圈 7 遍');
+  assert.equal(targetHint('13', '遍', []), '7 圈，每圈 2 遍，末圈 1 遍');
+  assert.equal(targetHint('30000', '声', []), '10 圈，每圈 3,000 声');
+  assert.equal(targetHint('49', '遍', rows(['早课', '21'], ['晚课', '28'])), '7 圈，每圈 7 遍');
+  assert.equal(targetHint('14', '遍', rows(['早课', '7'], ['晚课', '7'])), '8 圈，每圈 2 遍');
+  assert.equal(targetHint('49', '遍', rows(['早课', '21'], ['晚课', '21'])), '7 圈，每圈 7 遍', 'parts that do not add up yet use the daily goal');
+  assert.equal(targetHint('49', '', []), '7 圈，每圈 7');
+  for (const empty of ['', '0', 'abc']) assert.equal(targetHint(empty, '遍', []), null, empty);
 });
 
 test('a duplicate name is allowed but pointed out', () => {
@@ -1369,10 +1690,12 @@ Create `entry/src/main/ets/presentation/TaskForm.ts`:
  * 服务报出的错误由 taskErrorField 归到对应字段就地显示。
  */
 import type { NewTask, SubtaskInput } from '../application/TaskService';
+import { dailyCircles, subtaskCircles, type CircleSegment, type DailyCircles } from '../domain/CountCircles';
 import { RuleViolation } from '../domain/DailyRecord';
 import type { LocalDate } from '../domain/LocalDate';
 import type { TaskDefinition } from '../domain/TaskRules';
 import { grouped, monthDay } from './Format';
+import { circleParts } from './TodayView';
 
 export const UNIT_CHOICES: string[] = ['声', '遍', '部', '次'];
 
@@ -1477,6 +1800,25 @@ export function subtaskSumHint(dailyTarget: string, rows: SubtaskRow[]): string 
   return `子项合计 ${grouped(sum)}，与每日目标一致`;
 }
 
+/** 每日目标下方的实时提示：“7 圈，每圈 7 遍”。子项已填齐且合计等于目标时按分段换算；目标空或不是正整数为 null。 */
+export function targetHint(dailyTarget: string, unit: string, rows: SubtaskRow[]): string | null {
+  const target = parseOptional(dailyTarget);
+  if (target === null || target === undefined || target === 0) return null;
+  const parts: number[] = [];
+  let partsValid = true;
+  for (const row of filledRows(rows)) {
+    const value = parseOptional(row.target);
+    if (value === null || value === undefined || value === 0) partsValid = false;
+    else parts.push(value);
+  }
+  const sum = parts.reduce((total: number, value: number): number => total + value, 0);
+  const circles: DailyCircles = partsValid && parts.length > 0 && sum === target
+    ? subtaskCircles(parts, parts.map((): number | null => null))
+    : dailyCircles(target, null);
+  const count = circles.segments.reduce((total: number, segment: CircleSegment): number => total + segment.circles, 0);
+  return [`${count} 圈`].concat(circleParts(circles, unit.trim())).join('，');
+}
+
 /** 同名允许但提示。 */
 export function duplicateNameHint(name: string, existing: string[]): string | null {
   const trimmed = name.trim();
@@ -1505,7 +1847,7 @@ export function taskErrorField(error: Error, hasSubtasks: boolean): TaskField | 
 - [ ] **Step 4: 运行，确认通过**
 
 Run: `node --import ./tests/register-ets.mjs --test tests/presentation-task-form.test.mjs`
-Expected: PASS，7 项。
+Expected: PASS，8 项。
 
 - [ ] **收尾 1：快速检查**
 
@@ -1516,7 +1858,7 @@ Expected: `check.ps1 passed`。
 
 ```bash
 git add tests/layering.test.mjs scripts/check.ps1 entry/src/main/ets/presentation/Format.ts tests/presentation-format.test.mjs entry/src/main/ets/presentation/TodayView.ts tests/presentation-today.test.mjs entry/src/main/ets/presentation/RecordPanel.ts tests/presentation-record-panel.test.mjs entry/src/main/ets/presentation/Errors.ts tests/presentation-errors.test.mjs entry/src/main/ets/presentation/TaskForm.ts tests/presentation-task-form.test.mjs
-git commit -m "新增 presentation 层：分层守护、显示格式、今日卡片、记录面板、错误提示与新建日课表单"
+git commit -m "新增 presentation 层：分层守护、显示格式、今日台账行、记录面板、错误提示与新建日课表单"
 ```
 
 ---
@@ -1524,16 +1866,18 @@ git commit -m "新增 presentation 层：分层守护、显示格式、今日卡
 ### Task 3: 色值与字体子集
 
 **Files:**
-- Modify: `entry/src/main/resources/base/element/color.json`、`README.md`
+- Modify: `entry/src/main/resources/base/element/color.json`、`entry/src/main/module.json5`、`entry/src/main/ets/pages/Index.ets`、`README.md`
 - Create: `entry/src/main/resources/dark/element/color.json`、`品牌/subset_font.py`、`品牌/字体子集.txt`（生成）、`entry/src/main/resources/rawfile/fonts/LXGWWenKai-Subset.ttf`（生成）、`entry/src/main/resources/rawfile/fonts/OFL.txt`（复制）
-- Test: `tests/font-coverage.test.mjs`
+- Test: `tests/font-coverage.test.mjs`、`tests/design-colors.test.mjs`
+
+色值的唯一来源是 `docs/design/design.css`；应用的 `color.json` 是它的副本，名称把 `-` 换成 `_`，由测试保证两者一致。
 
 - [ ] **Step 1: 写失败的测试**
 
 Create `tests/font-coverage.test.mjs`:
 
 ```js
-// 界面文案用到的每个字都必须在字体子集里；改了文案后运行 python 品牌/subset_font.py 重新生成。
+// 界面文案用到的每个字都必须在字体子集里，且子集字体真有这个字的字形；改了文案后运行 python 品牌/subset_font.py 重新生成。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -1542,6 +1886,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const SOURCES = ['entry/src/main/ets/presentation', 'entry/src/main/ets/pages'];
+const FONT = join(root, 'entry/src/main/resources/rawfile/fonts/LXGWWenKai-Subset.ttf');
+const MANIFEST = join(root, '品牌/字体子集.txt');
 
 function files(dir) {
   const out = [];
@@ -1553,8 +1899,62 @@ function files(dir) {
   return out;
 }
 
+// 读 TrueType 字体的 cmap，返回有字形的码位（只认 Windows Unicode 的格式 4 与格式 12）。表缺失或不是 TrueType 时断言失败。
+function mappedCodePoints(buffer) {
+  const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  const version = view.getUint32(0);
+  assert.ok(version === 0x00010000 || version === 0x4f54544f, 'not a TrueType/OpenType font');
+  const tables = new Map();
+  for (let i = 0; i < view.getUint16(4); i++) {
+    const at = 12 + i * 16;
+    tables.set(String.fromCharCode(...buffer.subarray(at, at + 4)), view.getUint32(at + 8));
+  }
+  for (const tag of ['cmap', 'maxp', 'glyf', 'loca']) assert.ok(tables.has(tag), `font has no ${tag} table`);
+  const numGlyphs = view.getUint16(tables.get('maxp') + 4);
+  const cmap = tables.get('cmap');
+  const points = new Set();
+  const add = (codePoint, glyph) => { if (glyph !== 0 && glyph < numGlyphs) points.add(codePoint); };
+  for (let i = 0; i < view.getUint16(cmap + 2); i++) {
+    const platform = view.getUint16(cmap + 4 + i * 8);
+    const encoding = view.getUint16(cmap + 6 + i * 8);
+    const sub = cmap + view.getUint32(cmap + 8 + i * 8);
+    if (platform !== 3 || (encoding !== 1 && encoding !== 10)) continue;
+    const format = view.getUint16(sub);
+    if (format === 4) {
+      const segX2 = view.getUint16(sub + 6);
+      const ends = sub + 14;
+      const starts = ends + segX2 + 2;
+      const deltas = starts + segX2;
+      const offsets = deltas + segX2;
+      for (let s = 0; s < segX2; s += 2) {
+        const start = view.getUint16(starts + s);
+        const end = view.getUint16(ends + s);
+        const delta = view.getInt16(deltas + s);
+        const rangeOffset = view.getUint16(offsets + s);
+        for (let codePoint = start; codePoint <= end && codePoint !== 0xffff; codePoint++) {
+          if (rangeOffset === 0) {
+            add(codePoint, (codePoint + delta) & 0xffff);
+          } else {
+            const glyph = view.getUint16(offsets + s + rangeOffset + (codePoint - start) * 2);
+            add(codePoint, glyph === 0 ? 0 : (glyph + delta) & 0xffff);
+          }
+        }
+      }
+    } else if (format === 12) {
+      for (let g = 0; g < view.getUint32(sub + 12); g++) {
+        const at = sub + 16 + g * 12;
+        const start = view.getUint32(at);
+        const end = view.getUint32(at + 4);
+        const first = view.getUint32(at + 8);
+        for (let codePoint = start; codePoint <= end; codePoint++) add(codePoint, first + codePoint - start);
+      }
+    }
+  }
+  return points;
+}
+
 test('every character the interface shows is in the bundled font subset', () => {
-  const manifest = new Set(readFileSync(join(root, '品牌/字体子集.txt'), 'utf8').replace(/\r?\n/g, ''));
+  const manifest = new Set(readFileSync(MANIFEST, 'utf8').replace(/\r?\n/g, ''));
   const missing = new Set();
   for (const dir of SOURCES) {
     for (const file of files(join(root, dir))) {
@@ -1562,15 +1962,65 @@ test('every character the interface shows is in the bundled font subset', () => 
     }
   }
   assert.deepEqual([...missing], [], 'run: python 品牌/subset_font.py');
-  assert.ok(existsSync(join(root, 'entry/src/main/resources/rawfile/fonts/LXGWWenKai-Subset.ttf')));
   assert.ok(existsSync(join(root, 'entry/src/main/resources/rawfile/fonts/OFL.txt')));
+});
+
+test('the subset font has a glyph for every listed character', () => {
+  const mapped = mappedCodePoints(readFileSync(FONT));
+  const listed = [...readFileSync(MANIFEST, 'utf8').replace(/\r?\n/g, '')];
+  assert.ok(listed.length > 7000, 'the list should hold GB2312 and the interface text');
+  assert.deepEqual(listed.filter(ch => !mapped.has(ch.codePointAt(0))), [], 'run: python 品牌/subset_font.py');
+});
+```
+
+（解析函数已对照 fontTools 核对：对字体原件 `LXGWWenKai-Regular.ttf` 两者都得出 46,926 个有字形的码位。）
+
+Create `tests/design-colors.test.mjs`:
+
+```js
+// 色值只在 docs/design/design.css 定义；应用资源 color.json 是它的副本，浅色与深色须逐项一致（名称里的 - 换成 _）。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const read = path => readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8');
+const css = read('docs/design/design.css');
+
+// 设计稿的颜色写作 #RRGGBB 或 rgba()；ArkUI 资源写作 #RRGGBB 或 #AARRGGBB。
+function arkColor(value) {
+  if (value.startsWith('#')) return value.toUpperCase();
+  const [r, g, b, a] = value.slice(5, -1).split(',').map(part => Number(part.trim()));
+  const hex = n => n.toString(16).padStart(2, '0').toUpperCase();
+  return `#${hex(Math.round(a * 255))}${hex(r)}${hex(g)}${hex(b)}`;
+}
+
+function designTokens(selector) {
+  const start = css.indexOf(`${selector} {`);
+  assert.ok(start >= 0, selector);
+  const block = css.slice(start, css.indexOf('}', start));
+  const tokens = {};
+  for (const [, name, value] of block.matchAll(/--([a-z-]+):\s*(#[0-9A-Fa-f]{6}|rgba\([^)]*\))/g)) tokens[name.replace(/-/g, '_')] = arkColor(value);
+  return tokens;
+}
+
+function appColors(path) {
+  const colors = {};
+  for (const { name, value } of JSON.parse(read(path)).color) colors[name] = value.toUpperCase();
+  return colors;
+}
+
+test('the app colors are the design tokens, in light and in dark', () => {
+  assert.equal(arkColor('rgba(43, 42, 39, .38)'), '#612B2A27');
+  assert.deepEqual(appColors('entry/src/main/resources/base/element/color.json'), designTokens(':root'));
+  assert.deepEqual(appColors('entry/src/main/resources/dark/element/color.json'), designTokens(':root[data-theme="dark"]'));
 });
 ```
 
 - [ ] **Step 2: 运行，确认失败**
 
-Run: `node --test tests/font-coverage.test.mjs`
-Expected: FAIL，`品牌/字体子集.txt` 不存在。
+Run: `node --test tests/font-coverage.test.mjs tests/design-colors.test.mjs`
+Expected: FAIL：`品牌/字体子集.txt` 不存在；`color.json` 只有 `page_background`，深色文件不存在。
 
 - [ ] **Step 3: 写生成脚本并生成**
 
@@ -1582,10 +2032,12 @@ Create `品牌/subset_font.py`:
 用法：python 品牌/subset_font.py
 收字：GB2312 全部字符（含 6763 个汉字与符号）+ ASCII 可打印字符 + presentation/ 与 pages/ 源码里出现的全部非 ASCII 字符。
 输出：entry/src/main/resources/rawfile/fonts/LXGWWenKai-Subset.ttf、同目录的 OFL.txt，以及收字清单 品牌/字体子集.txt。
-界面文案改动后重新运行；tests/font-coverage.test.mjs 检查清单覆盖了界面用字。
+字体原件缺任何一个要收的字时报错退出、不写文件（fontTools 会静默跳过缺字）。
+界面文案改动后重新运行；tests/font-coverage.test.mjs 检查清单覆盖了界面用字、子集字体里每个字都有字形。
 """
 import os
 import shutil
+import sys
 
 from fontTools import subset
 
@@ -1628,6 +2080,10 @@ def main():
     options.name_IDs = ["*"]
     options.notdef_outline = True
     font = subset.load_font(SOURCE_FONT, options)
+    missing = [ch for ch in text if ord(ch) not in font.getBestCmap()]
+    if missing:
+        print("字体原件缺这些字，请改用其他写法：" + "".join(missing), file=sys.stderr)
+        sys.exit(1)
     subsetter = subset.Subsetter(options)
     subsetter.populate(text=text)
     subsetter.subset(font)
@@ -1645,7 +2101,7 @@ if __name__ == "__main__":
 ```
 
 Run: `python 品牌/subset_font.py`
-Expected: 打印字符数（约 7500）与体积（几 MB），生成三个文件。字体原件不在库里时按 README“品牌资源”先下载。
+Expected: 打印字符数（约 7500）与体积（几 MB），生成三个文件。字体原件不在库里时按 README“品牌资源”先下载。（2026-11-06 核对：字体原件覆盖 GB2312 的全部 7,445 个字符。）
 
 - [ ] **Step 4: 色值**
 
@@ -1654,17 +2110,22 @@ Replace `entry/src/main/resources/base/element/color.json` with:
 ```json
 {
   "color": [
-    { "name": "page_background", "value": "#F3EEE2" },
-    { "name": "card_background", "value": "#FBF8F1" },
+    { "name": "paper", "value": "#F3EEE2" },
+    { "name": "surface", "value": "#FBF8F1" },
     { "name": "ink", "value": "#2E5A4C" },
     { "name": "on_ink", "value": "#F5F1E8" },
+    { "name": "ink_soft", "value": "#DCE6DF" },
     { "name": "sage", "value": "#8BA597" },
-    { "name": "gold", "value": "#B08A3E" },
-    { "name": "text_primary", "value": "#2B2A27" },
-    { "name": "text_secondary", "value": "#6F6A60" },
-    { "name": "divider", "value": "#E2DCCD" },
+    { "name": "gold_fill", "value": "#A07C30" },
+    { "name": "gold_text", "value": "#7E5F1E" },
+    { "name": "text", "value": "#2B2A27" },
+    { "name": "muted", "value": "#6F6A60" },
+    { "name": "rule", "value": "#E2DCCD" },
+    { "name": "control", "value": "#8F8774" },
     { "name": "danger", "value": "#A2412F" },
-    { "name": "notice_background", "value": "#EFE6CF" }
+    { "name": "notice", "value": "#EFE6CF" },
+    { "name": "knob", "value": "#FFFFFF" },
+    { "name": "scrim", "value": "#612B2A27" }
   ]
 }
 ```
@@ -1674,20 +2135,41 @@ Create `entry/src/main/resources/dark/element/color.json`:
 ```json
 {
   "color": [
-    { "name": "page_background", "value": "#131716" },
-    { "name": "card_background", "value": "#1C2220" },
+    { "name": "paper", "value": "#131716" },
+    { "name": "surface", "value": "#1C2220" },
     { "name": "ink", "value": "#7FB39E" },
     { "name": "on_ink", "value": "#10221B" },
+    { "name": "ink_soft", "value": "#24352E" },
     { "name": "sage", "value": "#6E8A7D" },
-    { "name": "gold", "value": "#D2AE5E" },
-    { "name": "text_primary", "value": "#E9E4D8" },
-    { "name": "text_secondary", "value": "#A7A196" },
-    { "name": "divider", "value": "#2C3431" },
+    { "name": "gold_fill", "value": "#D2AE5E" },
+    { "name": "gold_text", "value": "#D2AE5E" },
+    { "name": "text", "value": "#E9E4D8" },
+    { "name": "muted", "value": "#A7A196" },
+    { "name": "rule", "value": "#2C3431" },
+    { "name": "control", "value": "#66736D" },
     { "name": "danger", "value": "#E08A76" },
-    { "name": "notice_background", "value": "#2B2A20" }
+    { "name": "notice", "value": "#2B2A20" },
+    { "name": "knob", "value": "#D9D4C8" },
+    { "name": "scrim", "value": "#8C000000" }
   ]
 }
 ```
+
+原来的 `page_background` 改名为 `paper`，引用处一并改：
+
+In `entry/src/main/module.json5` replace
+
+```json5
+      "startWindowBackground": "$color:page_background",
+```
+
+with
+
+```json5
+      "startWindowBackground": "$color:paper",
+```
+
+In `entry/src/main/ets/pages/Index.ets` replace `$r('app.color.page_background')` with `$r('app.color.paper')`（Task 4 会整体替换这个文件，这里只保证本 Task 提交时能编译）。
 
 - [ ] **Step 5: README**
 
@@ -1704,26 +2186,29 @@ python 品牌/subset_font.py
 
 - [ ] **Step 6: 运行，确认通过**
 
-Run: `node --test tests/font-coverage.test.mjs`
-Expected: PASS。
+Run: `node --test tests/font-coverage.test.mjs tests/design-colors.test.mjs`
+Expected: PASS，3 项。
+
+Run: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1`
+Expected: `check.ps1 passed`（含编译：资源改名后 `Index.ets` 与 `module.json5` 仍能解析）。
 
 - [ ] **Step 7: 提交**
 
 ```bash
-git add 品牌/subset_font.py 品牌/字体子集.txt entry/src/main/resources/rawfile/fonts entry/src/main/resources/base/element/color.json entry/src/main/resources/dark/element/color.json tests/font-coverage.test.mjs README.md
-git commit -m "新增浅色与深色色值、霞鹜文楷子集与生成脚本，测试守护界面用字都在子集里"
+git add 品牌/subset_font.py 品牌/字体子集.txt entry/src/main/resources/rawfile/fonts entry/src/main/resources/base/element/color.json entry/src/main/resources/dark/element/color.json entry/src/main/module.json5 entry/src/main/ets/pages/Index.ets tests/font-coverage.test.mjs tests/design-colors.test.mjs README.md
+git commit -m "新增与设计稿一致的浅色与深色色值、霞鹜文楷子集与生成脚本，测试守护界面用字与色值"
 ```
 
 ---
 
 ### Task 4: 应用外壳与今日页
 
-只有平台代码，电脑上不可测；以编译通过为准，界面在 Task 6 的设备测试与真机检查中验证。三部分写完后一起编译、提交。新建日课页在 Task 5 加入，在那之前点“新建日课”只会打开空白页。
+除 4.3 Step 2 的两处文案外都是平台代码，电脑上不可测；以编译通过为准，界面在 Task 6 的设备测试与真机检查中验证。三部分写完后一起编译、提交。新建日课页在 Task 5 加入，在那之前点“新建日课”只会打开空白页。
 
 #### 4.1 启动装配与应用外壳
 
 **Files:**
-- Create: `entry/src/main/ets/infrastructure/SystemClock.ets`、`Feedback.ets`、`AppServices.ets`，`entry/src/main/ets/pages/Theme.ets`
+- Create: `entry/src/main/ets/infrastructure/SystemClock.ets`、`Feedback.ets`、`AppServices.ets`，`entry/src/main/ets/pages/Theme.ets`、`Icon.ets`
 - Modify: `entry/src/main/ets/entryability/EntryAbility.ets`、`entry/src/main/ets/pages/Index.ets`、`entry/src/main/module.json5`
 
 - [ ] **Step 1: 平台适配**
@@ -1891,24 +2376,96 @@ with
     "requestPermissions": [{ "name": "ohos.permission.VIBRATE" }],
 ```
 
-- [ ] **Step 3: 主题常量与首页外壳**
+- [ ] **Step 3: 尺寸常量、图标与首页外壳**
 
 Create `entry/src/main/ets/pages/Theme.ets`:
 
 ```ts
-/** 页面标题与日课名用的字体（霞鹜文楷子集，ADR-025），由首页注册。 */
-export const FONT_TITLE: string = 'NianjiWenKai';
-/** 可点区域的最小边长（vp）。 */
-export const MIN_TOUCH: number = 48;
-/** 页面左右留白（vp）。 */
-export const GUTTER: number = 16;
+/**
+ * 界面尺寸、字号与圆角，取自 docs/design/design.css（色值在 resources 的 color.json，由 tests/design-colors 核对）。
+ * 字号九级里 C1 用到八级；文楷只给标题与名称三级（FS_NAME、FS_SECTION、FS_TITLE）。
+ */
+export const FONT_KAI: string = 'NianjiWenKai'; // 霞鹜文楷子集（ADR-025），由首页注册
+
+export const FS_META: number = 12;
+export const FS_NOTE: number = 13;
+export const FS_BODY: number = 15;
+export const FS_VALUE: number = 17;
+export const FS_NAME: number = 18;
+export const FS_SECTION: number = 22;
+export const FS_TITLE: number = 30;
+export const FS_INPUT: number = 36;
+
+export const RADIUS_FIELD: number = 12;
+export const RADIUS_SHEET: number = 24;
+export const RADIUS_PILL: number = 999;
+
+export const GUTTER: number = 20;          // 页面左右留白
+export const MIN_TOUCH: number = 48;       // 可点区域的最小边长
+export const BUTTON_HEIGHT: number = 36;   // 按钮看上去的高度，可点区域用 TOUCH_REGION 外扩到 48
+export const WIDE_BUTTON_HEIGHT: number = 52;
+export const FIELD_HEIGHT: number = 48;
+export const CIRCLE: number = 16;          // 今日与面板的记数圈直径
+export const CIRCLE_GAP: number = 6;
+export const TABBAR_HEIGHT: number = 80;
+
+/** 36 高的按钮把可点区域上下各外扩 6，达到 48。 */
+export const TOUCH_REGION: Rectangle = { x: 0, y: -6, width: '100%', height: MIN_TOUCH };
+```
+
+Create `entry/src/main/ets/pages/Icon.ets`:
+
+```ts
+/**
+ * 设计稿的线条图标：24 的视口、1.7 线宽、圆头圆角。只用绝对坐标命令（M、L、A、Z）。
+ * Path 命令的单位是 px，视口与线宽也写 px，整体再缩放到 size（vp），各密度下比例一致。
+ */
+export const ICON_PLUS: string = 'M12 5 L12 19 M5 12 L19 12';
+export const ICON_CHEVRON: string = 'M9 6 L15 12 L9 18';
+export const ICON_CLOSE: string = 'M6 6 L18 18 M18 6 L6 18';
+export const ICON_BACK: string = 'M15 5 L8 12 L15 19';
+export const ICON_EXPAND: string = 'M6 9 L12 15 L18 9';
+export const ICON_COLLAPSE: string = 'M6 15 L12 9 L18 15';
+export const ICON_ALERT: string = 'M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 M12 7 L12 13 M12 16.5 L12 17';
+export const ICON_TODAY: string = 'M5.4 8 A2.6 2.6 0 1 0 10.6 8 A2.6 2.6 0 1 0 5.4 8 '
+  + 'M13.4 8 A2.6 2.6 0 1 0 18.6 8 A2.6 2.6 0 1 0 13.4 8 '
+  + 'M5.4 16 A2.6 2.6 0 1 0 10.6 16 A2.6 2.6 0 1 0 5.4 16 '
+  + 'M13.4 16 A2.6 2.6 0 1 0 18.6 16 A2.6 2.6 0 1 0 13.4 16';
+export const ICON_HISTORY: string = 'M7 5 L17 5 A3 3 0 0 1 20 8 L20 17 A3 3 0 0 1 17 20 L7 20 A3 3 0 0 1 4 17 L4 8 A3 3 0 0 1 7 5 Z '
+  + 'M4 10 L20 10 M9 3 L9 7 M15 3 L15 7';
+export const ICON_STATS: string = 'M5 19 L5 11 M12 19 L12 5 M19 19 L19 13';
+
+/** 装饰性图标，读屏不读；可点的图标由外层按钮给出读屏文字。 */
+@ComponentV2
+export struct Icon {
+  @Require @Param path: string;
+  @Param size: number = 24;
+  @Param color: ResourceColor = $r('app.color.ink');
+
+  build() {
+    Shape() {
+      Path()
+        .commands(this.path)
+        .fill(Color.Transparent)
+        .stroke(this.color)
+        .strokeWidth('1.7px')
+        .strokeLineCap(LineCapStyle.Round)
+        .strokeLineJoin(LineJoinStyle.Round)
+    }
+    .viewPort({ x: '0px', y: '0px', width: '24px', height: '24px' })
+    .width(this.size)
+    .height(this.size)
+    .accessibilityLevel('no')
+  }
+}
 ```
 
 Replace `entry/src/main/ets/pages/Index.ets` with:
 
 ```ts
 import { appServices } from '../infrastructure/AppServices';
-import { FONT_TITLE, GUTTER } from './Theme';
+import { Icon, ICON_HISTORY, ICON_STATS, ICON_TODAY } from './Icon';
+import { FONT_KAI, FS_BODY, FS_META, FS_SECTION, GUTTER, TABBAR_HEIGHT } from './Theme';
 import { TodayPage } from './today/TodayPage';
 
 const TASK_CREATE: string = 'task-create';
@@ -1918,10 +2475,11 @@ const TASK_CREATE: string = 'task-create';
 struct Index {
   @Local ready: boolean = false;
   @Local failed: boolean = false;
+  @Local tab: number = 0;
   private stack: NavPathStack = new NavPathStack();
 
   aboutToAppear(): void {
-    this.getUIContext().getFont().registerFont({ familyName: FONT_TITLE, familySrc: $rawfile('fonts/LXGWWenKai-Subset.ttf') });
+    this.getUIContext().getFont().registerFont({ familyName: FONT_KAI, familySrc: $rawfile('fonts/LXGWWenKai-Subset.ttf') });
     appServices().then((): void => {
       this.ready = true;
     }).catch((): void => {
@@ -1934,43 +2492,66 @@ struct Index {
   destinations(name: string): void {
   }
 
+  // 标签栏：三个标签平均分布，选中为墨绿。
+  @Builder
+  tabItem(label: string, icon: string, index: number): void {
+    Column({ space: 3 }) {
+      Icon({ path: icon, color: this.tab === index ? $r('app.color.ink') : $r('app.color.muted') })
+      Text(label)
+        .fontSize(FS_META)
+        .fontColor(this.tab === index ? $r('app.color.ink') : $r('app.color.muted'))
+        .fontWeight(this.tab === index ? FontWeight.Medium : FontWeight.Normal)
+    }
+    .width('100%')
+    .height(TABBAR_HEIGHT)
+    .padding({ top: 9 })
+    .backgroundColor($r('app.color.surface'))
+    .border({ width: { top: 1 }, color: $r('app.color.rule') })
+  }
+
   @Builder
   placeholder(text: string): void {
     Column() {
-      Text(text).fontSize(15).fontColor($r('app.color.text_secondary'))
+      Text(text).fontSize(FS_BODY).fontColor($r('app.color.muted'))
     }
-    .width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor($r('app.color.page_background'))
+    .width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor($r('app.color.paper'))
   }
 
   build() {
     if (this.failed) {
       Column({ space: 12 }) {
-        Text('念迹没有打开数据').fontFamily(FONT_TITLE).fontSize(22).fontColor($r('app.color.text_primary'))
+        Text('念迹没有打开数据').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text'))
         Text('已有记录没有改动。请关闭念迹后重新打开；仍打不开时请勿清除应用数据，先联系开发者。')
-          .fontSize(15).fontColor($r('app.color.text_secondary'))
+          .fontSize(FS_BODY).fontColor($r('app.color.muted'))
       }
+      .alignItems(HorizontalAlign.Start)
       .padding(GUTTER).width('100%').height('100%').justifyContent(FlexAlign.Center)
-      .backgroundColor($r('app.color.page_background'))
+      .backgroundColor($r('app.color.paper'))
     } else if (!this.ready) {
-      Column().width('100%').height('100%').backgroundColor($r('app.color.page_background'))
+      Column().width('100%').height('100%').backgroundColor($r('app.color.paper'))
     } else {
       Navigation(this.stack) {
-        Tabs({ barPosition: BarPosition.End }) {
+        Tabs({ barPosition: BarPosition.End, index: this.tab }) {
           TabContent() {
             TodayPage({ stack: this.stack, createRoute: TASK_CREATE })
-          }.tabBar('今日')
+          }.tabBar(this.tabItem('今日', ICON_TODAY, 0))
           TabContent() {
             this.placeholder('历史页还在制作中')
-          }.tabBar('历史')
+          }.tabBar(this.tabItem('历史', ICON_HISTORY, 1))
           TabContent() {
             this.placeholder('统计页还在制作中')
-          }.tabBar('统计')
+          }.tabBar(this.tabItem('统计', ICON_STATS, 2))
         }
-        .barBackgroundColor($r('app.color.card_background'))
+        .barHeight(TABBAR_HEIGHT)
+        .barBackgroundColor($r('app.color.surface'))
+        .onChange((index: number): void => {
+          this.tab = index;
+        })
       }
       .navDestination(this.destinations)
       .hideTitleBar(true)
       .mode(NavigationMode.Stack)
+      .backgroundColor($r('app.color.paper'))
     }
   }
 }
@@ -1979,7 +2560,9 @@ struct Index {
 #### 4.2 今日页
 
 **Files:**
-- Create: `entry/src/main/ets/pages/today/LotusMark.ets`、`CountCirclesView.ets`、`TaskCard.ets`、`TodayPage.ets`
+- Create: `entry/src/main/ets/pages/today/LotusMark.ets`、`CountCirclesView.ets`、`TaskRow.ets`、`TodayPage.ets`
+
+按设计稿 `today.html`（台账）、`today-cases.html`（各种圈）、`today-menu.html`（＋菜单）、`today-empty.html`（空状态）实现。
 
 - [ ] **Step 1: 三档莲花**
 
@@ -1988,32 +2571,34 @@ Create `entry/src/main/ets/pages/today/LotusMark.ets`:
 ```ts
 import type { LotusState } from '../../presentation/TodayView';
 
-// 标志的三片莲瓣（品牌/念迹-logo.svg，坐标系 1024），两侧花瓣已按 ±40° 绕 (512, 600) 旋转。
+// 标志的三片莲瓣（品牌/念迹-logo.svg，坐标系 1024，单位 px），两侧花瓣已按 ±40° 绕 (512, 600) 旋转。
 const PETALS: string[] = [
   'M306.3 354.9 C397.9 382.4 566.8 420.3 512.0 600.0 C325.5 622.8 317.5 449.9 306.3 354.9 Z',
   'M717.7 354.9 C706.5 449.9 698.5 622.8 512.0 600.0 C457.2 420.3 626.1 382.4 717.7 354.9 Z',
   'M512 180 C564.5 285.0 669.5 465.6 512 600 C354.5 465.6 459.5 285.0 512 180 Z',
 ];
 
-/** 今日概览的三档莲花：未记录为空心描边，部分记录为墨绿，有目标的日课全部达标为金色。 */
+/** 三档莲花：未记录为空心描边（控件灰），部分记录为墨绿，有目标的日课全部达标为金色。 */
 @ComponentV2
 export struct LotusMark {
   @Param state: LotusState = 'EMPTY';
   @Param label: string = '';
+  @Param size: number = 26;
 
   build() {
     Shape() {
       ForEach(PETALS, (petal: string): void => {
         Path()
           .commands(petal)
-          .fill(this.state === 'EMPTY' ? Color.Transparent : (this.state === 'FULL' ? $r('app.color.gold') : $r('app.color.ink')))
-          .stroke(this.state === 'EMPTY' ? $r('app.color.sage') : Color.Transparent)
-          .strokeWidth(28)
+          .fill(this.state === 'EMPTY' ? Color.Transparent
+            : (this.state === 'FULL' ? $r('app.color.gold_fill') : $r('app.color.ink')))
+          .stroke(this.state === 'EMPTY' ? $r('app.color.control') : Color.Transparent)
+          .strokeWidth('22px')
       }, (petal: string, index: number): string => `${index}`)
     }
-    .viewPort({ x: 290, y: 170, width: 444, height: 460 })
-    .width(28)
-    .height(29)
+    .viewPort({ x: '290px', y: '170px', width: '444px', height: '460px' })
+    .width(this.size)
+    .height(this.size * 460 / 444)
     .accessibilityText(this.label)
   }
 }
@@ -2024,47 +2609,106 @@ export struct LotusMark {
 Create `entry/src/main/ets/pages/today/CountCirclesView.ets`:
 
 ```ts
-import type { CardCircles, CircleRow } from '../../presentation/TodayView';
+import { LengthMetrics } from '@kit.ArkUI';
+import type { CircleRow, RowCircles } from '../../presentation/TodayView';
+import { CIRCLE, CIRCLE_GAP, FS_NOTE } from '../Theme';
 
-const CIRCLE: number = 18;
-const EMPTY: CardCircles = { segments: [], overflowText: null, gold: false };
+const EMPTY: RowCircles = { segments: [], overflowText: null, gold: false };
+
+/** 一个圈：fill 可变，高度随它带动画变化；分段与序号在建出时定下。 */
+@ObservedV2
+class Dot {
+  readonly key: string;
+  readonly order: number;      // 在整组里的序号，填充动画按它错开
+  readonly gapBefore: boolean; // 子任务新一段的第一圈，前面多留一段空隙
+  readonly target: number;     // 建出时应有的填充；从空开始的圈出现后再填到这里
+  @Trace fill: number;
+
+  constructor(key: string, order: number, gapBefore: boolean, target: number, startEmpty: boolean) {
+    this.key = key;
+    this.order = order;
+    this.gapBefore = gapBefore;
+    this.target = target;
+    this.fill = startEmpty ? 0 : target;
+  }
+}
 
 /**
- * 一组记数圈：每圈按填充比例自下而上填实；段与段之间留空隙。animate 为真时依次填实（约 0.3 秒）。
- * 读屏文字由卡片整句给出，这里不逐圈朗读。
+ * 一组记数圈：每圈按填充比例自下而上填实（硬边，不是渐变）；段与段之间多留空隙；超出目标在末尾标“超 N”。
+ * 圈的分段不变时保留节点、只改各圈的 fill，高度变化带动画（animate 为真时依次填实，约 0.3 秒）；
+ * 分段变了（如子任务改为直接填总量）整组重建：animate 为真时新圈从空出现，出现后（onAppear）再填到应有的值，同样依次填实。
+ * 读屏不逐圈朗读，整句由外层的台账行给出。
  */
 @ComponentV2
 export struct CountCirclesView {
-  @Param circles: CardCircles = EMPTY;
+  @Param circles: RowCircles = EMPTY;
   @Param animate: boolean = false;
+  @Local dots: Dot[] = [];
+  private layout: string = '';
+  private generation: number = 0;
+
+  aboutToAppear(): void {
+    this.sync();
+  }
+
+  @Monitor('circles')
+  onCircles(): void {
+    this.sync();
+  }
+
+  private sync(): void {
+    const layout = this.circles.segments.map((segment: CircleRow): string => `${segment.fills.length}`).join('+');
+    if (layout === this.layout) {
+      let i = 0;
+      this.circles.segments.forEach((segment: CircleRow): void => {
+        segment.fills.forEach((fill: number): void => {
+          this.dots[i].fill = fill;
+          i++;
+        });
+      });
+      return;
+    }
+    this.layout = layout;
+    this.generation++;
+    const dots: Dot[] = [];
+    this.circles.segments.forEach((segment: CircleRow, segmentIndex: number): void => {
+      segment.fills.forEach((fill: number, index: number): void => {
+        const order = segment.startIndex + index;
+        dots.push(new Dot(`${this.generation}-${order}`, order, segmentIndex > 0 && index === 0, fill, this.animate));
+      });
+    });
+    this.dots = dots;
+  }
 
   build() {
-    Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
-      ForEach(this.circles.segments, (segment: CircleRow, segmentIndex: number): void => {
-        Row({ space: 4 }) {
-          ForEach(segment.fills, (fill: number, index: number): void => {
-            Stack({ alignContent: Alignment.Bottom }) {
-              Column()
-                .width('100%')
-                .height(`${Math.round(fill * 100)}%`)
-                .backgroundColor(this.circles.gold ? $r('app.color.gold') : $r('app.color.ink'))
-                .animation({
-                  duration: this.animate ? 90 : 0,
-                  delay: this.animate ? (segment.startIndex + index) * 25 : 0,
-                  curve: Curve.EaseOut,
-                })
-            }
-            .width(CIRCLE)
-            .height(CIRCLE)
-            .borderRadius(CIRCLE / 2)
-            .clip(true)
-            .border({ width: 1.5, color: this.circles.gold ? $r('app.color.gold') : $r('app.color.ink') })
-          }, (fill: number, index: number): string => `${segmentIndex}-${index}`)
+    Flex({
+      wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center,
+      space: { main: LengthMetrics.vp(CIRCLE_GAP), cross: LengthMetrics.vp(CIRCLE_GAP) },
+    }) {
+      ForEach(this.dots, (dot: Dot): void => {
+        Stack({ alignContent: Alignment.Bottom }) {
+          Column()
+            .width('100%')
+            .height(`${Math.round(dot.fill * 100)}%`)
+            .backgroundColor(this.circles.gold ? $r('app.color.gold_fill') : $r('app.color.ink'))
+            .animation({
+              duration: this.animate ? 90 : 0,
+              delay: this.animate ? dot.order * 25 : 0,
+              curve: Curve.EaseOut,
+            })
         }
-        .margin({ right: 10, bottom: 4 })
-      }, (segment: CircleRow, segmentIndex: number): string => `${segmentIndex}`)
+        .width(CIRCLE)
+        .height(CIRCLE)
+        .borderRadius(CIRCLE / 2)
+        .clip(true)
+        .border({ width: 1.5, color: this.circles.gold ? $r('app.color.gold_fill') : $r('app.color.ink') })
+        .margin({ left: dot.gapBefore ? CIRCLE_GAP * 2 : 0 })
+        .onAppear((): void => {
+          dot.fill = dot.target;
+        })
+      }, (dot: Dot): string => dot.key)
       if (this.circles.overflowText !== null) {
-        Text(this.circles.overflowText).fontSize(14).fontColor($r('app.color.gold')).margin({ bottom: 4 })
+        Text(this.circles.overflowText).fontSize(FS_NOTE).fontColor($r('app.color.gold_text')).margin({ left: 4 })
       }
     }
     .accessibilityLevel('no-hide-descendants')
@@ -2072,63 +2716,99 @@ export struct CountCirclesView {
 }
 ```
 
-- [ ] **Step 3: 日课卡片**
+ForEach 的子项读的是 `dot.fill`（`@Trace`），不是建出时传进来的值：同一 key 的圈保留时，fill 的变化仍会更新高度，记数圈因此能从旧值动画到新值。分段变了时节点是新建的，没有旧高度可插值，所以保存触发的重建让新圈从空出现、`onAppear` 后再填（`onAppear` 只在节点建出时触发一次，之后的 fill 由 `sync` 更新）。
 
-Create `entry/src/main/ets/pages/today/TaskCard.ets`:
+- [ ] **Step 3: 台账行**
+
+Create `entry/src/main/ets/pages/today/TaskRow.ets`:
 
 ```ts
-import type { CardModel } from '../../presentation/TodayView';
-import { FONT_TITLE, MIN_TOUCH } from '../Theme';
+import type { TaskRowModel } from '../../presentation/TodayView';
+import { Icon, ICON_CHEVRON } from '../Icon';
+import { BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, RADIUS_PILL, TOUCH_REGION } from '../Theme';
 import { CountCirclesView } from './CountCirclesView';
 
-/** 一项日课：左名称、右“每圈 N · 目标 M”，下方记数圈、当日数值、说明与主按钮（右手侧）。点卡片其他位置打开记录面板。 */
+/**
+ * 记数台账的一行：左名称、右当日数值；中间记数圈；下方小字说明，行尾为主按钮（未记录）或灰色箭头（已记录）。
+ * 除主按钮外整行是一个读屏焦点，读整句；点整行打开记录面板。主按钮叠在右下角，单独可点、单独可读。
+ */
 @ComponentV2
-export struct TaskCard {
-  @Require @Param card: CardModel;
+export struct TaskRow {
+  @Require @Param row: TaskRowModel;
+  @Param rowId: string = '';
   @Param animate: boolean = false;
   @Param busy: boolean = false;
   @Event onPrimary: () => void = (): void => {};
   @Event onOpen: () => void = (): void => {};
+  @Local buttonWidth: number = 0;
+
+  private valueColor(): ResourceColor {
+    if (this.row.valueTone === 'GOLD') return $r('app.color.gold_text');
+    if (this.row.valueTone === 'MUTED') return $r('app.color.muted');
+    return $r('app.color.text');
+  }
 
   build() {
-    Column({ space: 10 }) {
-      Row({ space: 8 }) {
-        Text(this.card.name)
-          .fontFamily(FONT_TITLE).fontSize(20).fontColor($r('app.color.text_primary')).maxLines(2).layoutWeight(1)
-        if (this.card.plate !== null) {
-          Text(this.card.plate).fontSize(13).fontColor($r('app.color.text_secondary'))
+    Stack({ alignContent: Alignment.BottomEnd }) {
+      Column() {
+        Row({ space: 12 }) {
+          Text(this.row.name)
+            .fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text')).maxLines(2).layoutWeight(1)
+          Row({ space: 4 }) {
+            Text(this.row.valueText)
+              .fontSize(FS_VALUE)
+              .fontWeight(this.row.valueTone === 'MUTED' ? FontWeight.Normal : FontWeight.Medium)
+              .fontColor(this.valueColor())
+            if (this.row.valueSuffix !== null) {
+              Text(this.row.valueSuffix).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+            }
+          }
+          .alignItems(VerticalAlign.Bottom)
         }
-      }
-      .width('100%')
-      if (this.card.circles !== null) {
-        CountCirclesView({ circles: this.card.circles, animate: this.animate })
-          .accessibilityText(this.card.accessibilityText)
-      }
-      Row({ space: 12 }) {
-        Column({ space: 2 }) {
-          Text(this.card.valueText).fontSize(17).fontColor($r('app.color.text_primary'))
-          if (this.card.detailText !== null) {
-            Text(this.card.detailText).fontSize(13).fontColor($r('app.color.text_secondary'))
+        .width('100%')
+        .alignItems(VerticalAlign.Bottom)
+        if (this.row.circles !== null) {
+          CountCirclesView({ circles: this.row.circles, animate: this.animate }).margin({ top: 9 })
+        }
+        Row({ space: 12 }) {
+          Text(this.row.note).fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
+          if (this.row.primaryLabel === null) {
+            Icon({ path: ICON_CHEVRON, size: 20, color: $r('app.color.muted') })
           }
         }
-        .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
-        Button(this.card.primaryLabel)
-          .height(MIN_TOUCH)
-          .fontSize(15)
-          .fontColor(this.card.primaryAction === 'RECORD_TARGET' ? $r('app.color.on_ink') : $r('app.color.ink'))
-          .backgroundColor(this.card.primaryAction === 'RECORD_TARGET' ? $r('app.color.ink') : Color.Transparent)
-          .border({ width: this.card.primaryAction === 'RECORD_TARGET' ? 0 : 1, color: $r('app.color.ink') })
+        .width('100%')
+        .constraintSize({ minHeight: BUTTON_HEIGHT })
+        .margin({ top: 8 })
+        .padding({ right: this.row.primaryLabel === null ? 0 : this.buttonWidth + 12 })
+      }
+      .id(this.rowId)
+      .width('100%')
+      .padding({ top: 14, bottom: 12 })
+      .accessibilityGroup(true)
+      .accessibilityText(this.row.accessibilityText)
+      .onClick((): void => this.onOpen())
+
+      if (this.row.primaryLabel !== null) {
+        Button(this.row.primaryLabel)
+          .type(ButtonType.Capsule)
+          .height(BUTTON_HEIGHT)
+          .padding({ left: 14, right: 14 })
+          .borderRadius(RADIUS_PILL)
+          .fontSize(FS_BODY)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.on_ink'))
+          .backgroundColor($r('app.color.ink'))
+          .responseRegion(TOUCH_REGION)
+          .margin({ bottom: 12 })
           .enabled(!this.busy)
+          .onAreaChange((oldArea: Area, newArea: Area): void => {
+            this.buttonWidth = Number(newArea.width);
+          })
           .onClick((): void => this.onPrimary())
       }
-      .width('100%')
     }
-    .padding(16)
     .width('100%')
-    .borderRadius(16)
-    .backgroundColor($r('app.color.card_background'))
-    .onClick((): void => this.onOpen())
+    .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
   }
 }
 ```
@@ -2144,13 +2824,20 @@ import { appServices, appSignals, AppSignals } from '../../infrastructure/AppSer
 import { motionReduced, saveVibration } from '../../infrastructure/Feedback';
 import { clockReading } from '../../infrastructure/SystemClock';
 import { errorMessage } from '../../presentation/Errors';
-import { CardModel, targetRecord, taskCard, todayHeader, TodayHeader } from '../../presentation/TodayView';
-import { FONT_TITLE, GUTTER, MIN_TOUCH } from '../Theme';
+import { targetRecord, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader } from '../../presentation/TodayView';
+import { Icon, ICON_PLUS } from '../Icon';
+import {
+  FONT_KAI, FS_BODY, FS_NOTE, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL, WIDE_BUTTON_HEIGHT
+} from '../Theme';
 import { LotusMark } from './LotusMark';
 import { RecordSheet } from './RecordSheet';
-import { TaskCard } from './TaskCard';
+import { TaskRow } from './TaskRow';
 
-/** 今日页：页头、日课卡片、浮动“＋”。保存成功后重读当天视图，刚保存的那张卡片的记数圈依次填实并轻微震动。 */
+/**
+ * 今日页：页头（标题、日期、日界提示，右上角“＋”）、概览与莲花、记数台账。
+ * 保存成功后重读当天视图，刚保存的那一行的记数圈依次填实并轻微震动。
+ * 记录面板打开时固定日课与日期（sheetDate）；回到前台跨过日界时面板仍写原来那天，按钮随 today 写出日期。
+ */
 @ComponentV2
 export struct TodayPage {
   @Param stack: NavPathStack = new NavPathStack();
@@ -2158,13 +2845,16 @@ export struct TodayPage {
   @Local signals: AppSignals = appSignals;
   @Local view: DayView | null = null;
   @Local header: TodayHeader | null = null;
-  @Local cards: CardModel[] = [];
+  @Local rows: TaskRowModel[] = [];
   @Local loadError: string | null = null;
   @Local busy: boolean = false;
   @Local animateTaskId: string = '';
+  @Local menuShown: boolean = false;
   @Local sheetShown: boolean = false;
   @Local sheetTask: DayTask | null = null;
+  @Local sheetDate: string = '';
   @Local sheetTotal: number = 0;
+  @Local sheetSession: number = 0; // 每打开一次面板加 1；迟到的保存结果据此认出不是当前面板
 
   aboutToAppear(): void {
     this.reload();
@@ -2181,7 +2871,7 @@ export struct TodayPage {
       const view = await services.days.dayView(await services.settings.today());
       this.view = view;
       this.header = todayHeader(view, clockReading());
-      this.cards = view.tasks.map((task: DayTask): CardModel => taskCard(task));
+      this.rows = view.tasks.map((task: DayTask): TaskRowModel => taskRow(task));
       this.loadError = null;
     } catch (error) {
       this.loadError = errorMessage(error as Error, 'LOAD');
@@ -2214,12 +2904,14 @@ export struct TodayPage {
     }
   }
 
-  private async openSheet(task: DayTask): Promise<void> {
+  private async openSheet(task: DayTask, date: string): Promise<void> {
     this.busy = true;
     try {
       const services = await appServices();
       this.sheetTotal = await services.stats.savedTotal(task.taskId);
       this.sheetTask = task;
+      this.sheetDate = date;
+      this.sheetSession++;
       this.sheetShown = true;
     } catch (error) {
       this.toast(errorMessage(error as Error, 'LOAD'));
@@ -2228,23 +2920,66 @@ export struct TodayPage {
     }
   }
 
-  private primary(index: number): void {
-    const view = this.view;
-    if (view === null || this.busy) return;
-    if (this.cards[index].primaryAction === 'RECORD_TARGET') this.recordTarget(view.tasks[index], view.date);
-    else this.openSheet(view.tasks[index]);
+  // 一直停在前台跨过日界时，页面上仍是前一天：发起新记录或打开面板前核对当前修习日，
+  // 变了就换到新的一天并提示，不把新记录写进前一天。已打开的面板不受影响（它记的是打开时那天）。
+  private async stillToday(view: DayView): Promise<boolean> {
+    const services = await appServices();
+    if (await services.settings.today() === view.date) return true;
+    await this.reload();
+    this.toast('已到新的一天，今日页已更新，请再点一次');
+    return false;
   }
 
-  private open(index: number): void {
+  private async primary(index: number): Promise<void> {
     const view = this.view;
     if (view === null || this.busy) return;
-    this.openSheet(view.tasks[index]);
+    const task = view.tasks[index];
+    const action = this.rows[index].primaryAction;
+    if (!(await this.stillToday(view))) return;
+    if (action === 'RECORD_TARGET') await this.recordTarget(task, view.date);
+    else await this.openSheet(task, view.date);
+  }
+
+  private async open(index: number): Promise<void> {
+    const view = this.view;
+    if (view === null || this.busy) return;
+    const task = view.tasks[index];
+    if (!(await this.stillToday(view))) return;
+    await this.openSheet(task, view.date);
+  }
+
+  // 保存进行中用户可能关掉面板、又打开另一项；迟到的结果只重读页面，不关掉后来打开的面板。
+  private sheetDone(saved: boolean, session: number, taskId: string): void {
+    if (session === this.sheetSession) this.sheetShown = false;
+    if (saved) this.saved(taskId);
   }
 
   private createTask(): void {
-    this.stack.pushPathByName(this.createRoute, null, (info: PopInfo): void => {
+    this.menuShown = false;
+    // 第二个参数是传给目的页的参数（类型 Object），新建页不需要，传空字符串。
+    this.stack.pushPathByName(this.createRoute, '', (info: PopInfo): void => {
       this.reload();
     });
+  }
+
+  // “＋”菜单。C1 只有新建普通日课；C2 改说明为“普通日课、顺序通读或固定品”，C3 加“自由选品”。
+  @Builder
+  addMenu(): void {
+    Column() {
+      Column({ space: 2 }) {
+        Text('新建日课').fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
+        Text('普通日课').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+      }
+      .width(220)
+      .constraintSize({ minHeight: 56 })
+      .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+      .alignItems(HorizontalAlign.Start)
+      .justifyContent(FlexAlign.Center)
+      .onClick((): void => this.createTask())
+    }
+    .padding({ top: 6, bottom: 6 })
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(RADIUS_FIELD)
   }
 
   @Builder
@@ -2252,98 +2987,144 @@ export struct TodayPage {
     if (this.sheetTask !== null && this.view !== null) {
       RecordSheet({
         task: this.sheetTask,
-        date: this.view.date,
+        date: this.sheetDate,
         today: this.view.date,
         savedTotal: this.sheetTotal,
-        onDone: (saved: boolean): void => {
-          const taskId = this.sheetTask === null ? '' : this.sheetTask.taskId;
-          this.sheetShown = false;
-          if (saved) this.saved(taskId);
-        },
+        session: this.sheetSession,
+        onDone: (saved: boolean, session: number, taskId: string): void => this.sheetDone(saved, session, taskId),
       })
     }
   }
 
   @Builder
+  pageHead(): void {
+    Row() {
+      Column({ space: 2 }) {
+        Text(this.header === null ? '今日日课' : this.header.title)
+          .fontFamily(FONT_KAI).fontSize(FS_TITLE).fontColor($r('app.color.text'))
+        if (this.header !== null) {
+          Text(this.header.dateText).fontSize(FS_BODY).fontColor($r('app.color.muted'))
+          if (this.header.hint !== null) {
+            Text(this.header.hint).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+          }
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      // 设置齿轮随设置页在 C5 加入，放在“＋”右侧。
+      Button({ type: ButtonType.Circle }) {
+        Icon({ path: ICON_PLUS })
+      }
+      .id('today-add')
+      .width(MIN_TOUCH)
+      .height(MIN_TOUCH)
+      .margin({ top: -6, right: -12 })
+      .backgroundColor(Color.Transparent)
+      .accessibilityText('新建')
+      .onClick((): void => {
+        this.menuShown = true;
+      })
+      .bindMenu(this.menuShown, this.addMenu(), {
+        onDisappear: (): void => {
+          this.menuShown = false;
+        },
+      })
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Top)
+    .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 12 })
+  }
+
+  @Builder
   emptyToday(): void {
-    Column({ space: 16 }) {
-      Text('还没有日课。先建一项，做完功课后回来记下实际完成量。')
-        .fontSize(15).fontColor($r('app.color.text_secondary'))
+    Column() {
+      LotusMark({ state: 'EMPTY', label: '今天还没有记录', size: 64 })
+      Text('还没有日课。先建一项，每天做完功课后回来，记下实际完成的数量。')
+        .fontSize(FS_VALUE).lineHeight(FS_VALUE * 1.7).fontColor($r('app.color.text'))
+        .margin({ top: 20, bottom: 28 })
       Button('创建第一项日课')
-        .height(MIN_TOUCH).fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
+        .width('100%')
+        .height(WIDE_BUTTON_HEIGHT)
+        .borderRadius(RADIUS_PILL)
+        .fontSize(FS_VALUE)
+        .fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.on_ink'))
+        .backgroundColor($r('app.color.ink'))
         .onClick((): void => this.createTask())
     }
     .alignItems(HorizontalAlign.Start)
-    .padding({ top: 24 })
+    .padding({ left: 28, right: 28, top: 72 })
   }
 
   build() {
-    Stack({ alignContent: Alignment.BottomEnd }) {
-      Scroll() {
-        Column({ space: 12 }) {
-          if (this.header !== null) {
-            Column({ space: 4 }) {
-              Text(this.header.title).fontFamily(FONT_TITLE).fontSize(28).fontColor($r('app.color.text_primary'))
-              Text(this.header.dateText).fontSize(15).fontColor($r('app.color.text_secondary'))
-              if (this.header.hint !== null) {
-                Text(this.header.hint).fontSize(13).fontColor($r('app.color.text_secondary'))
-              }
-              if (this.header.summaryLine !== null && this.header.lotus !== null) {
-                Row({ space: 8 }) {
-                  LotusMark({ state: this.header.lotus, label: this.header.lotusLabel ?? '' })
-                  Text(this.header.summaryLine).fontSize(15).fontColor($r('app.color.text_primary'))
-                }
-                .margin({ top: 4 })
-              }
+    Scroll() {
+      Column() {
+        this.pageHead()
+        if (this.header !== null && this.header.lotus !== null && this.header.summaryLine !== null) {
+          Row({ space: 10 }) {
+            LotusMark({ state: this.header.lotus, label: this.header.lotusLabel ?? '' })
+            Row() {
+              ForEach(this.header.summaryParts, (part: TextPart): void => {
+                Text(part.text)
+                  .fontSize(FS_BODY)
+                  .fontColor($r('app.color.text'))
+                  .fontWeight(part.strong ? FontWeight.Medium : FontWeight.Normal)
+              }, (part: TextPart, index: number): string => `${index}-${part.text}`)
             }
-            .alignItems(HorizontalAlign.Start)
-            .width('100%')
+            .accessibilityGroup(true)
+            .accessibilityText(this.header.summaryLine)
           }
-          if (this.loadError !== null) {
-            Column({ space: 8 }) {
-              Text(this.loadError).fontSize(15).fontColor($r('app.color.danger'))
-              Button('重试').height(MIN_TOUCH).onClick((): void => {
+          .width('100%')
+          .padding({ left: GUTTER, right: GUTTER, bottom: 14 })
+        }
+        if (this.loadError !== null) {
+          Column({ space: 8 }) {
+            Text(this.loadError).fontSize(FS_BODY).fontColor($r('app.color.danger'))
+            Button('重试')
+              .height(MIN_TOUCH)
+              .fontColor($r('app.color.ink'))
+              .backgroundColor(Color.Transparent)
+              .onClick((): void => {
                 this.reload();
               })
-            }
-            .alignItems(HorizontalAlign.Start)
-          } else if (this.view !== null && this.view.tasks.length === 0) {
-            this.emptyToday()
-          } else {
-            ForEach(this.cards, (card: CardModel, index: number): void => {
-              TaskCard({
-                card: this.cards[index],
-                animate: this.cards[index].taskId === this.animateTaskId,
-                busy: this.busy,
-                onPrimary: (): void => this.primary(index),
-                onOpen: (): void => this.open(index),
-              })
-            }, (card: CardModel): string => card.taskId)
           }
+          .alignItems(HorizontalAlign.Start)
+          .padding({ left: GUTTER, right: GUTTER })
+        } else if (this.view !== null && this.view.tasks.length === 0) {
+          this.emptyToday()
+        } else {
+          Column() {
+            ForEach(this.rows, (row: TaskRowModel, index: number): void => {
+              TaskRow({
+                row: this.rows[index],
+                rowId: `today-row-${index}`,
+                animate: this.rows[index].taskId === this.animateTaskId,
+                busy: this.busy,
+                onPrimary: (): void => {
+                  this.primary(index);
+                },
+                onOpen: (): void => {
+                  this.open(index);
+                },
+              })
+            }, (row: TaskRowModel): string => row.taskId)
+          }
+          .margin({ left: GUTTER, right: GUTTER })
+          .border({ width: { top: 1 }, color: $r('app.color.rule') })
         }
-        .padding({ left: GUTTER, right: GUTTER, top: GUTTER, bottom: 96 })
       }
-      .width('100%')
-      .height('100%')
-      .align(Alignment.Top)
-
-      Button('＋')
-        .id('today-add')
-        .type(ButtonType.Circle)
-        .width(56)
-        .height(56)
-        .fontSize(28)
-        .fontColor($r('app.color.on_ink'))
-        .backgroundColor($r('app.color.ink'))
-        .margin(GUTTER)
-        .bindMenu([{ value: '新建日课', action: (): void => this.createTask() }])
+      .padding({ bottom: 24 })
     }
     .width('100%')
     .height('100%')
-    .backgroundColor($r('app.color.page_background'))
+    .align(Alignment.Top)
+    .backgroundColor($r('app.color.paper'))
     .bindSheet(this.sheetShown, this.sheetContent(), {
-      height: SheetSize.MEDIUM,
+      height: SheetSize.FIT_CONTENT,
       dragBar: true,
+      showClose: false,
+      backgroundColor: $r('app.color.surface'),
+      maskColor: $r('app.color.scrim'),
       onDisappear: (): void => {
         this.sheetShown = false;
         this.sheetTask = null;
@@ -2353,12 +3134,18 @@ export struct TodayPage {
 }
 ```
 
-ForEach 的子组件参数写 `this.cards[index]` 而不是回调里的 `card`：同一 key 的卡片保留时，参数仍随 `this.cards` 更新，记数圈因此能从旧值动画到新值。
+ForEach 的子组件参数写 `this.rows[index]` 而不是回调里的 `row`：同一 key 的行保留时，参数仍随 `this.rows` 更新。行的顺序在 C1 只会在末尾追加（新建日课），不会删除或重排，`index` 不会错位；C5 加入归档与调整顺序时改为按 `taskId` 查找。
+
+半屏面板用 ArkUI 自带的顶部圆角与拖动条，真机检查时与设计稿（圆角 `RADIUS_SHEET`）对照，不一致再在 `SheetOptions` 里调。
 
 #### 4.3 记录面板
 
 **Files:**
 - Create: `entry/src/main/ets/pages/today/RecordSheet.ets`
+- Modify: `entry/src/main/ets/presentation/RecordPanel.ts`、`tests/presentation-record-panel.test.mjs`（Step 2）
+- 重新生成：`品牌/字体子集.txt`、`entry/src/main/resources/rawfile/fonts/LXGWWenKai-Subset.ttf`（收尾 1）
+
+按设计稿 `sheet-quantity.html`、`sheet-subtask.html`、`sheet-error.html` 实现。
 
 - [ ] **Step 1: 实现**
 
@@ -2368,16 +3155,25 @@ Create `entry/src/main/ets/pages/today/RecordSheet.ets`:
 import type { DayTask, SubtaskLine } from '../../application/DayQueryService';
 import type { RecordTarget } from '../../application/DailyRecordService';
 import { appServices } from '../../infrastructure/AppServices';
-import { errorMessage } from '../../presentation/Errors';
+import { errorMessage, retryable } from '../../presentation/Errors';
 import {
-  afterSaveText, clearLabel, EntryMode, panelPrefill, panelTitle, parseQuantity, quantitySaveAction, SaveAction,
-  subtaskSaveAction, subtaskSum, subtaskValues, switchWarning, targetShortcut
+  afterSaveText, clearLabel, EntryMode, panelPrefill, panelTitle, parseQuantity, partTarget, previousText,
+  quantitySaveAction, SaveAction, subtaskSaveAction, subtaskSum, subtaskTotalParts, subtaskValues,
+  SWITCH_PENDING_HINT, switchWarning, targetShortcut
 } from '../../presentation/RecordPanel';
-import { FONT_TITLE, MIN_TOUCH } from '../Theme';
+import type { TextPart } from '../../presentation/TodayView';
+import { Icon, ICON_ALERT, ICON_CLOSE } from '../Icon';
+import {
+  BUTTON_HEIGHT, FIELD_HEIGHT, FONT_KAI, FS_BODY, FS_INPUT, FS_NAME, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
+  RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
+} from '../Theme';
+
+type Write = 'SAVE' | 'DELETE';
 
 /**
  * 数量与子任务的记录面板（底部半屏，只有一层）。写的是当天总量（SET），按钮直接写结果。
- * 删除放在远离拇指的左上；保存为底部通栏。保存或删除成功后由今日页关闭面板并重读。
+ * 删除在左上、远离拇指；保存为底部通栏。保存或删除成功后由今日页关闭面板并重读。
+ * date 是打开面板时的那天，之后不变；today 是当前的修习日，跨过日界会变，按钮随之写出日期而不是“今日”。
  */
 @ComponentV2
 export struct RecordSheet {
@@ -2385,13 +3181,17 @@ export struct RecordSheet {
   @Require @Param date: string;
   @Require @Param today: string;
   @Require @Param savedTotal: number;
-  @Event onDone: (saved: boolean) => void = (saved: boolean): void => {};
+  @Require @Param session: number; // 今日页给这次打开的编号，随结果交回，迟到的结果不会关掉后来的面板
+  @Event onDone: (saved: boolean, session: number, taskId: string) => void =
+    (saved: boolean, session: number, taskId: string): void => {};
   @Local mode: EntryMode = 'DIRECT';
   @Local quantityText: string = '';
   @Local subtaskTexts: string[] = [];
   @Local pendingMode: EntryMode | null = null;
   @Local busy: boolean = false;
-  @Local error: string | null = null;
+  @Local failure: string | null = null;
+  @Local canRetry: boolean = false;
+  private lastWrite: Write = 'SAVE';
 
   aboutToAppear(): void {
     const prefill = panelPrefill(this.task);
@@ -2412,6 +3212,10 @@ export struct RecordSheet {
     return quantitySaveAction(this.date, this.today, parseQuantity(this.quantityText), this.task.unit);
   }
 
+  private canSave(): boolean {
+    return this.saveAction().enabled && !this.busy && this.pendingMode === null;
+  }
+
   private newDayTotal(): number | null {
     const total = this.mode === 'SUBTASK' ? subtaskSum(this.subtaskTexts).total : (parseQuantity(this.quantityText).value ?? 0);
     return total > 0 ? total : null;
@@ -2423,22 +3227,24 @@ export struct RecordSheet {
     else this.pendingMode = mode;
   }
 
-  private async run(write: () => Promise<void>): Promise<void> {
+  private async run(kind: Write, write: () => Promise<void>): Promise<void> {
     if (this.busy) return;
     this.busy = true;
-    this.error = null;
+    this.failure = null;
+    this.lastWrite = kind;
     try {
       await write();
-      this.onDone(true);
+      this.onDone(true, this.session, this.task.taskId);
     } catch (error) {
-      this.error = errorMessage(error as Error, 'RECORD');
+      this.failure = errorMessage(error as Error, 'RECORD');
+      this.canRetry = retryable(error as Error);
     } finally {
       this.busy = false;
     }
   }
 
   private save(): void {
-    this.run(async (): Promise<void> => {
+    this.run('SAVE', async (): Promise<void> => {
       const services = await appServices();
       if (this.mode === 'SUBTASK') {
         await services.records.replaceDailySubtasks(this.target(), subtaskValues(this.task.subtasks, this.subtaskTexts));
@@ -2449,148 +3255,321 @@ export struct RecordSheet {
   }
 
   private remove(): void {
-    this.run(async (): Promise<void> => {
+    this.run('DELETE', async (): Promise<void> => {
       const services = await appServices();
       await services.records.deleteDailyRecord(this.target());
     });
   }
 
+  private retry(): void {
+    if (this.lastWrite === 'DELETE') this.remove();
+    else this.save();
+  }
+
   @Builder
-  modeButton(label: string, mode: EntryMode, id: string): void {
-    Button(label)
+  modeItem(label: string, mode: EntryMode, id: string): void {
+    Text(label)
       .id(id)
       .layoutWeight(1)
-      .height(MIN_TOUCH)
-      .fontColor(this.mode === mode ? $r('app.color.on_ink') : $r('app.color.ink'))
+      .height(42)
+      .textAlign(TextAlign.Center)
+      .borderRadius(RADIUS_PILL)
+      .fontSize(FS_BODY)
+      .fontWeight(this.mode === mode ? FontWeight.Medium : FontWeight.Normal)
+      .fontColor(this.mode === mode ? $r('app.color.on_ink') : $r('app.color.muted'))
       .backgroundColor(this.mode === mode ? $r('app.color.ink') : Color.Transparent)
-      .border({ width: 1, color: $r('app.color.ink') })
+      .accessibilityText(this.mode === mode ? `${label}，已选中` : label)
       .onClick((): void => this.requestMode(mode))
   }
 
+  @Builder
+  chip(label: string, id: string, action: () => void): void {
+    Button(label)
+      .id(id)
+      .type(ButtonType.Capsule)
+      .height(BUTTON_HEIGHT)
+      .padding({ left: 14, right: 14 })
+      .fontSize(FS_BODY)
+      .fontColor($r('app.color.text'))
+      .backgroundColor($r('app.color.surface'))
+      .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_PILL })
+      .responseRegion(TOUCH_REGION)
+      .onClick(action)
+  }
+
+  @Builder
+  directInput(): void {
+    Row() {
+      TextInput({ text: this.quantityText, placeholder: '当天累计总量' })
+        .id('record-input')
+        .type(InputType.Number)
+        .defaultFocus(true)
+        .fontSize(FS_INPUT)
+        .fontWeight(FontWeight.Medium)
+        .placeholderFont({ size: FS_VALUE })
+        .backgroundColor(Color.Transparent)
+        .padding(0)
+        .layoutWeight(1)
+        .height('100%')
+        .onChange((value: string): void => {
+          this.quantityText = value;
+        })
+      Text(this.task.unit).fontSize(FS_VALUE).fontColor($r('app.color.muted')).margin({ left: 8 })
+    }
+    .height(72)
+    .padding({ left: 18, right: 18 })
+    .borderRadius(RADIUS_FIELD)
+    .backgroundColor($r('app.color.paper'))
+    .border({ width: 1.5, color: $r('app.color.ink'), radius: RADIUS_FIELD })
+    if (parseQuantity(this.quantityText).error !== null) {
+      Text(parseQuantity(this.quantityText).error ?? '').fontSize(FS_NOTE).fontColor($r('app.color.danger')).margin({ top: 6 })
+    }
+    Row({ space: 12 }) {
+      if (this.task.target !== null) {
+        this.chip(targetShortcut(this.task.target), 'record-target', (): void => {
+          this.quantityText = String(this.task.target);
+        })
+      }
+      if (previousText(this.task) !== null) {
+        Text(previousText(this.task) ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+      }
+    }
+    .margin({ top: 12 })
+  }
+
+  @Builder
+  subtaskInputs(): void {
+    ForEach(this.task.subtasks, (line: SubtaskLine, index: number): void => {
+      Row({ space: 12 }) {
+        Text(line.name).fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text')).layoutWeight(1)
+        Text(partTarget(line.target)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+        TextInput({ text: this.subtaskTexts[index], placeholder: '未填' })
+          .id(`record-subtask-${index}`)
+          .type(InputType.Number)
+          .width(104)
+          .height(FIELD_HEIGHT)
+          .textAlign(TextAlign.End)
+          .fontSize(FS_VALUE)
+          .fontWeight(FontWeight.Medium)
+          .borderRadius(RADIUS_FIELD)
+          .backgroundColor($r('app.color.paper'))
+          .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+          .onChange((value: string): void => {
+            const texts = this.subtaskTexts.slice();
+            texts[index] = value;
+            this.subtaskTexts = texts;
+          })
+      }
+      .width('100%')
+      .padding({ top: 10, bottom: 10 })
+      .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
+    }, (line: SubtaskLine): string => line.key)
+    Row() {
+      Row() {
+        ForEach(subtaskTotalParts(subtaskSum(this.subtaskTexts), this.task.unit), (part: TextPart): void => {
+          Text(part.text)
+            .fontSize(FS_BODY)
+            .fontColor($r('app.color.text'))
+            .fontWeight(part.strong ? FontWeight.Medium : FontWeight.Normal)
+        }, (part: TextPart, index: number): string => `${index}-${part.text}`)
+      }
+      .layoutWeight(1)
+      this.chip('全部按目标', 'record-all-target', (): void => {
+        this.subtaskTexts = this.task.subtasks.map((line: SubtaskLine): string => String(line.target));
+      })
+    }
+    .width('100%')
+    .margin({ top: 12 })
+    if (subtaskSum(this.subtaskTexts).error !== null) {
+      Text(subtaskSum(this.subtaskTexts).error ?? '').fontSize(FS_NOTE).fontColor($r('app.color.danger')).margin({ top: 6 })
+    }
+  }
+
   build() {
-    Scroll() {
-      Column({ space: 12 }) {
+    Column() {
+      Row() {
+        if (this.task.actual !== null) {
+          Button(clearLabel(this.date, this.today))
+            .id('record-delete')
+            .height(BUTTON_HEIGHT)
+            .padding({ left: 6, right: 6 })
+            .fontSize(FS_BODY)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.danger'))
+            .backgroundColor(Color.Transparent)
+            .responseRegion(TOUCH_REGION)
+            .enabled(!this.busy && this.pendingMode === null)
+            .onClick((): void => this.remove())
+        }
+        Blank()
+        Button({ type: ButtonType.Circle }) {
+          Icon({ path: ICON_CLOSE, color: $r('app.color.text') })
+        }
+        .id('record-close')
+        .width(MIN_TOUCH)
+        .height(MIN_TOUCH)
+        .margin({ right: -12 })
+        .backgroundColor(Color.Transparent)
+        .accessibilityText('关闭')
+        .onClick((): void => this.onDone(false, this.session, this.task.taskId))
+      }
+      .width('100%')
+      .constraintSize({ minHeight: MIN_TOUCH })
+
+      Text(panelTitle(this.date)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+      Text(this.task.name)
+        .fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ top: 2, bottom: 14 })
+
+      if (this.task.subtasks.length > 0) {
         Row() {
-          if (this.task.actual !== null) {
-            Button(clearLabel(this.date, this.today))
-              .id('record-delete')
-              .height(MIN_TOUCH)
-              .fontColor($r('app.color.danger'))
+          this.modeItem('分项填写', 'SUBTASK', 'record-mode-subtask')
+          this.modeItem('直接填总量', 'DIRECT', 'record-mode-direct')
+        }
+        .width('100%')
+        .padding(3)
+        .borderRadius(RADIUS_PILL)
+        .backgroundColor($r('app.color.paper'))
+        .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_PILL })
+        if (this.pendingMode !== null) {
+          Row({ space: 10 }) {
+            Text(switchWarning(this.task.mode, this.pendingMode, this.date, this.today) ?? '')
+              .fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
+            Button('取消')
+              .height(BUTTON_HEIGHT)
+              .padding({ left: 8, right: 8 })
+              .fontSize(FS_BODY)
+              .fontColor($r('app.color.ink'))
               .backgroundColor(Color.Transparent)
-              .enabled(!this.busy)
-              .onClick((): void => this.remove())
+              .responseRegion(TOUCH_REGION)
+              .onClick((): void => {
+                this.pendingMode = null;
+              })
+            Button('切换')
+              .id('record-mode-confirm')
+              .type(ButtonType.Capsule)
+              .height(BUTTON_HEIGHT)
+              .padding({ left: 14, right: 14 })
+              .fontSize(FS_BODY)
+              .fontColor($r('app.color.text'))
+              .backgroundColor(Color.Transparent)
+              .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_PILL })
+              .responseRegion(TOUCH_REGION)
+              .onClick((): void => {
+                this.mode = this.pendingMode as EntryMode;
+                this.pendingMode = null;
+              })
+          }
+          .width('100%')
+          .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+          .margin({ top: 12, bottom: 4 })
+          .borderRadius(RADIUS_FIELD)
+          .backgroundColor($r('app.color.notice'))
+        }
+      }
+
+      // 切换提示出现期间，输入区压暗且不可操作，先选“取消”或“切换”。
+      Column() {
+        if (this.mode === 'DIRECT') {
+          this.directInput()
+        } else {
+          this.subtaskInputs()
+        }
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .margin({ top: this.task.subtasks.length > 0 ? 12 : 0 })
+      .opacity(this.pendingMode === null ? 1 : 0.6)
+      .enabled(this.pendingMode === null)
+
+      if (this.failure !== null) {
+        Row({ space: 10 }) {
+          Icon({ path: ICON_ALERT, size: 20, color: $r('app.color.text') })
+          Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
+          if (this.canRetry) {
+            Button('重试')
+              .id('record-retry')
+              .height(BUTTON_HEIGHT)
+              .padding({ left: 8, right: 8 })
+              .fontSize(FS_BODY)
+              .fontColor($r('app.color.ink'))
+              .backgroundColor(Color.Transparent)
+              .responseRegion(TOUCH_REGION)
+              .onClick((): void => this.retry())
           }
         }
         .width('100%')
-        .justifyContent(FlexAlign.Start)
-        Text(panelTitle(this.date)).fontSize(14).fontColor($r('app.color.text_secondary'))
-        Text(this.task.name).fontFamily(FONT_TITLE).fontSize(22).fontColor($r('app.color.text_primary'))
-        if (this.task.subtasks.length > 0) {
-          Row({ space: 8 }) {
-            this.modeButton('分项填写', 'SUBTASK', 'record-mode-subtask')
-            this.modeButton('直接填总量', 'DIRECT', 'record-mode-direct')
-          }
-          .width('100%')
-          if (this.pendingMode !== null) {
-            Row({ space: 8 }) {
-              Text(switchWarning(this.task.mode, this.pendingMode, this.date, this.today) ?? '')
-                .fontSize(14).fontColor($r('app.color.text_primary')).layoutWeight(1)
-              Button('取消').height(MIN_TOUCH).backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
-                .onClick((): void => {
-                  this.pendingMode = null;
-                })
-              Button('切换').id('record-mode-confirm').height(MIN_TOUCH).backgroundColor($r('app.color.ink'))
-                .fontColor($r('app.color.on_ink'))
-                .onClick((): void => {
-                  this.mode = this.pendingMode as EntryMode;
-                  this.pendingMode = null;
-                })
-            }
-            .padding(12)
-            .borderRadius(12)
-            .backgroundColor($r('app.color.notice_background'))
-            .width('100%')
-          }
-        }
-        if (this.mode === 'DIRECT') {
-          TextInput({ text: this.quantityText, placeholder: '当天累计总量' })
-            .id('record-input')
-            .type(InputType.Number)
-            .fontSize(32)
-            .height(64)
-            .onChange((value: string): void => {
-              this.quantityText = value;
-            })
-          if (parseQuantity(this.quantityText).error !== null) {
-            Text(parseQuantity(this.quantityText).error ?? '').fontSize(13).fontColor($r('app.color.danger'))
-          }
-          if (this.task.target !== null) {
-            Button(targetShortcut(this.task.target))
-              .id('record-target')
-              .height(MIN_TOUCH)
-              .backgroundColor(Color.Transparent)
-              .fontColor($r('app.color.ink'))
-              .border({ width: 1, color: $r('app.color.ink') })
-              .onClick((): void => {
-                this.quantityText = String(this.task.target);
-              })
-          }
-        } else {
-          ForEach(this.task.subtasks, (line: SubtaskLine, index: number): void => {
-            Row({ space: 8 }) {
-              Text(line.name).fontFamily(FONT_TITLE).fontSize(17).fontColor($r('app.color.text_primary')).layoutWeight(1)
-              Text(`目标 ${line.target}`).fontSize(13).fontColor($r('app.color.text_secondary'))
-              TextInput({ text: this.subtaskTexts[index] })
-                .id(`record-subtask-${index}`)
-                .type(InputType.Number)
-                .width(120)
-                .height(MIN_TOUCH)
-                .onChange((value: string): void => {
-                  const texts = this.subtaskTexts.slice();
-                  texts[index] = value;
-                  this.subtaskTexts = texts;
-                })
-            }
-            .width('100%')
-          }, (line: SubtaskLine): string => line.key)
-          Row({ space: 8 }) {
-            Text(`合计 ${subtaskSum(this.subtaskTexts).total} ${this.task.unit}`)
-              .fontSize(15).fontColor($r('app.color.text_primary')).layoutWeight(1)
-            Button('全部按目标')
-              .id('record-all-target')
-              .height(MIN_TOUCH)
-              .backgroundColor(Color.Transparent)
-              .fontColor($r('app.color.ink'))
-              .border({ width: 1, color: $r('app.color.ink') })
-              .onClick((): void => {
-                this.subtaskTexts = this.task.subtasks.map((line: SubtaskLine): string => String(line.target));
-              })
-          }
-          .width('100%')
-          if (subtaskSum(this.subtaskTexts).error !== null) {
-            Text(subtaskSum(this.subtaskTexts).error ?? '').fontSize(13).fontColor($r('app.color.danger'))
-          }
-        }
-        if (this.error !== null) {
-          Text(this.error).fontSize(14).fontColor($r('app.color.danger'))
-        }
-        Text(afterSaveText(this.savedTotal, this.task.actual, this.newDayTotal(), this.task.unit))
-          .fontSize(13).fontColor($r('app.color.text_secondary'))
-        Button(this.saveAction().label)
-          .id('record-save')
-          .width('100%')
-          .height(52)
-          .fontColor($r('app.color.on_ink'))
-          .backgroundColor($r('app.color.ink'))
-          .enabled(this.saveAction().enabled && !this.busy)
-          .onClick((): void => this.save())
+        .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+        .margin({ top: 14 })
+        .borderRadius(RADIUS_FIELD)
+        .backgroundColor($r('app.color.notice'))
       }
-      .alignItems(HorizontalAlign.Start)
-      .padding(16)
+
+      Button(this.saveAction().label)
+        .id('record-save')
+        .width('100%')
+        .height(WIDE_BUTTON_HEIGHT)
+        .margin({ top: 16 })
+        .borderRadius(RADIUS_PILL)
+        .fontSize(FS_VALUE)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.canSave() ? $r('app.color.on_ink') : $r('app.color.muted'))
+        .backgroundColor(this.canSave() ? $r('app.color.ink') : $r('app.color.rule'))
+        .enabled(this.canSave())
+        .onClick((): void => this.save())
+      Text(this.pendingMode === null
+        ? afterSaveText(this.savedTotal, this.task.actual, this.newDayTotal(), this.task.unit)
+        : SWITCH_PENDING_HINT)
+        .width('100%')
+        .textAlign(TextAlign.Center)
+        .fontSize(FS_NOTE)
+        .fontColor($r('app.color.muted'))
+        .margin({ top: 10 })
     }
+    .alignItems(HorizontalAlign.Start)
+    .padding({ left: GUTTER, right: GUTTER, bottom: 28 })
   }
 }
 ```
+
+（`subtaskTotalParts`、`partTarget` 在本 Task 的 Step 2 加进 presentation 层。）
+
+- [ ] **Step 2: 面板用到的两处文案进 presentation 层**
+
+子项行的“目标 21”与合计行的“合计 **21** 遍”（数字加粗）由 presentation 给出，页面不拼字。先写失败的测试：
+
+In `tests/presentation-record-panel.test.mjs`, add `partTarget, subtaskTotalParts` to the import from `RecordPanel.ts`, and append:
+
+```js
+test('subtask lines show each part\'s goal and the running total with the number in bold', () => {
+  assert.equal(partTarget(1200), '目标 1,200');
+  assert.deepEqual(subtaskTotalParts(subtaskSum(['21', '']), '遍'), [
+    { text: '合计 ', strong: false }, { text: '21', strong: true }, { text: ' 遍', strong: false },
+  ]);
+});
+```
+
+Run: `node --import ./tests/register-ets.mjs --test tests/presentation-record-panel.test.mjs`
+Expected: FAIL，`partTarget` 未导出。
+
+In `entry/src/main/ets/presentation/RecordPanel.ts` add `import type { TextPart } from './TodayView';` after the `./Format` import, and append:
+
+```ts
+/** 子项行右侧的“目标 21”。 */
+export function partTarget(target: number): string {
+  return `目标 ${grouped(target)}`;
+}
+
+/** 子项下方的合计行“合计 21 遍”，数字加粗。 */
+export function subtaskTotalParts(sum: SubtaskSum, unit: string): TextPart[] {
+  const parts: TextPart[] = [
+    { text: '合计 ', strong: false }, { text: grouped(sum.total), strong: true }, { text: ` ${unit}`, strong: false },
+  ];
+  return parts;
+}
+```
+
+Run: `node --import ./tests/register-ets.mjs --test tests/presentation-record-panel.test.mjs`
+Expected: PASS，9 项。
 
 - [ ] **收尾 1：编译**
 
@@ -2602,17 +3581,20 @@ Expected: `check.ps1 passed`。ArkTS 报错时按“执行约定”做最小修�
 - [ ] **收尾 2：提交**
 
 ```bash
-git add entry/src/main/ets/infrastructure entry/src/main/ets/entryability/EntryAbility.ets entry/src/main/ets/pages entry/src/main/module.json5 品牌/字体子集.txt entry/src/main/resources/rawfile/fonts
-git commit -m "新增应用外壳与今日页：启动装配、三个标签、字体注册、日课卡片与记数圈、数量与子任务记录面板"
+git add entry/src/main/ets/infrastructure entry/src/main/ets/entryability/EntryAbility.ets entry/src/main/ets/pages entry/src/main/ets/presentation/RecordPanel.ts tests/presentation-record-panel.test.mjs entry/src/main/module.json5 品牌/字体子集.txt entry/src/main/resources/rawfile/fonts
+git commit -m "新增应用外壳与今日页：启动装配、带图标的三个标签、字体注册、记数台账与记数圈、数量与子任务记录面板"
 ```
 
 ---
 
 ### Task 5: 新建普通日课
 
+按设计稿 `task-new.html` 实现（不含顶部的类型切换，见“取舍”）。
+
 **Files:**
 - Create: `entry/src/main/ets/pages/task/TaskCreatePage.ets`
 - Modify: `entry/src/main/ets/pages/Index.ets`
+- 重新生成：`品牌/字体子集.txt`、`entry/src/main/resources/rawfile/fonts/LXGWWenKai-Subset.ttf`（Step 3）
 
 - [ ] **Step 1: 实现**
 
@@ -2624,12 +3606,31 @@ import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
 import { localDate } from '../../presentation/Format';
 import {
-  buildNewTask, duplicateNameHint, FieldError, startDateText, SubtaskRow, subtaskSumHint, TaskField, TaskForm,
+  buildNewTask, duplicateNameHint, FieldError, startDateText, SubtaskRow, subtaskSumHint, targetHint, TaskField, TaskForm,
   taskErrorField, UNIT_CHOICES
 } from '../../presentation/TaskForm';
-import { GUTTER, MIN_TOUCH } from '../Theme';
+import { Icon, ICON_BACK, ICON_CLOSE, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
+import {
+  BUTTON_HEIGHT, FIELD_HEIGHT, FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD,
+  RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
+} from '../Theme';
 
-/** 新建普通日课（整页）。低频的长期目标、子任务、使用前累计与开始日期收在“更多设置”。字段错误就地提示。 */
+/** 页面上的一行子项；id 只用作列表的 key，删除中间一行时其余行的输入不串位。 */
+@ObservedV2
+class FormRow implements SubtaskRow {
+  readonly id: number;
+  @Trace name: string = '';
+  @Trace target: string = '';
+
+  constructor(id: number) {
+    this.id = id;
+  }
+}
+
+/**
+ * 新建普通日课（整页，保存为底部通栏）。名称、单位、每日目标在上；长期目标、子任务、使用前累计与开始日期收在“更多设置”。
+ * 每日目标下方实时显示圈数，子项逐行核对合计；字段错误就地提示。
+ */
 @ComponentV2
 export struct TaskCreatePage {
   @Param stack: NavPathStack = new NavPathStack();
@@ -2637,15 +3638,17 @@ export struct TaskCreatePage {
   @Local names: string[] = [];
   @Local name: string = '';
   @Local unit: string = '';
+  @Local customUnit: boolean = false;
   @Local dailyTarget: string = '';
   @Local longGoal: string = '';
   @Local baseline: string = '';
   @Local activeFrom: string = '';
-  @Local subtasks: SubtaskRow[] = [];
+  @Local rows: FormRow[] = [];
   @Local more: boolean = false;
   @Local errors: FieldError[] = [];
   @Local failure: string | null = null;
   @Local busy: boolean = false;
+  private nextRowId: number = 0;
 
   aboutToAppear(): void {
     this.load();
@@ -2665,7 +3668,7 @@ export struct TaskCreatePage {
   private form(): TaskForm {
     const form: TaskForm = {
       name: this.name, unit: this.unit, dailyTarget: this.dailyTarget, longGoal: this.longGoal, baseline: this.baseline,
-      activeFrom: this.activeFrom, subtasks: this.subtasks,
+      activeFrom: this.activeFrom, subtasks: this.rows,
     };
     return form;
   }
@@ -2675,11 +3678,12 @@ export struct TaskCreatePage {
     return found === undefined ? null : found.message;
   }
 
-  private setRow(index: number, name: string | null, target: string | null): void {
-    const rows = this.subtasks.slice();
-    const row: SubtaskRow = { name: name ?? rows[index].name, target: target ?? rows[index].target };
-    rows[index] = row;
-    this.subtasks = rows;
+  private addRow(): void {
+    this.rows = this.rows.concat([new FormRow(this.nextRowId++)]);
+  }
+
+  private removeRow(row: FormRow): void {
+    this.rows = this.rows.filter((other: FormRow): boolean => other.id !== row.id);
   }
 
   private pickStartDate(): void {
@@ -2697,11 +3701,13 @@ export struct TaskCreatePage {
 
   private async save(): Promise<void> {
     if (this.busy) return;
-    const form = this.form();
-    const result = buildNewTask(form);
+    const result = buildNewTask(this.form());
     this.errors = result.errors;
     this.failure = null;
-    if (result.task === null) return;
+    if (result.task === null) {
+      if (result.errors.some((error: FieldError): boolean => error.field !== 'dailyTarget')) this.more = true;
+      return;
+    }
     this.busy = true;
     try {
       const services = await appServices();
@@ -2724,162 +3730,281 @@ export struct TaskCreatePage {
 
   @Builder
   label(text: string): void {
-    Text(text).fontSize(14).fontColor($r('app.color.text_secondary'))
+    Text(text).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 6 })
   }
 
   @Builder
-  fieldNote(text: string | null, warning: boolean): void {
+  note(text: string | null, tone: 'HELP' | 'INK' | 'ERROR'): void {
     if (text !== null) {
-      Text(text).fontSize(13).fontColor(warning ? $r('app.color.danger') : $r('app.color.text_secondary'))
+      Text(text)
+        .fontSize(FS_NOTE)
+        .fontColor(tone === 'ERROR' ? $r('app.color.danger') : (tone === 'INK' ? $r('app.color.ink') : $r('app.color.muted')))
+        .margin({ top: 6 })
     }
+  }
+
+  // 输入框外观：面板底色、控件灰边框、12 圆角；suffix 为框内右侧的单位。
+  @Builder
+  field(id: string, text: string, placeholder: string, numeric: boolean, suffix: string, change: (value: string) => void): void {
+    Row() {
+      TextInput({ text: text, placeholder: placeholder })
+        .id(id)
+        .type(numeric ? InputType.Number : InputType.Normal)
+        .fontSize(FS_VALUE)
+        .backgroundColor(Color.Transparent)
+        .padding(0)
+        .layoutWeight(1)
+        .height('100%')
+        .onChange(change)
+      if (suffix !== '') {
+        Text(suffix).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ left: 8 })
+      }
+    }
+    .height(FIELD_HEIGHT)
+    .padding({ left: 14, right: 14 })
+    .backgroundColor($r('app.color.surface'))
+    .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+  }
+
+  @Builder
+  unitChip(label: string, id: string, selected: boolean, action: () => void): void {
+    Button(label)
+      .id(id)
+      .type(ButtonType.Capsule)
+      .height(BUTTON_HEIGHT)
+      .padding({ left: 14, right: 14 })
+      .fontSize(FS_BODY)
+      .fontWeight(selected ? FontWeight.Medium : FontWeight.Normal)
+      .fontColor(selected ? $r('app.color.ink') : $r('app.color.text'))
+      .backgroundColor(selected ? $r('app.color.ink_soft') : $r('app.color.surface'))
+      .border({ width: 1, color: selected ? $r('app.color.ink') : $r('app.color.control'), radius: RADIUS_PILL })
+      .responseRegion(TOUCH_REGION)
+      .accessibilityText(selected ? `${label}，已选中` : label)
+      .onClick(action)
+  }
+
+  @Builder
+  moreSettings(): void {
+    Column() {
+      this.label('子任务（各子项目标之和须等于每日目标）')
+      ForEach(this.rows, (row: FormRow, index: number): void => {
+        Row({ space: 8 }) {
+          Column() {
+            this.field(`subtask-name-${index}`, row.name, '子项名称', false, '', (value: string): void => {
+              row.name = value;
+            })
+          }
+          .layoutWeight(1)
+          Column() {
+            this.field(`subtask-target-${index}`, row.target, '目标', true, '', (value: string): void => {
+              row.target = value;
+            })
+          }
+          .width(96)
+          Button({ type: ButtonType.Circle }) {
+            Icon({ path: ICON_CLOSE, color: $r('app.color.muted') })
+          }
+          .width(MIN_TOUCH)
+          .height(MIN_TOUCH)
+          .backgroundColor(Color.Transparent)
+          .accessibilityText('删除这项')
+          .onClick((): void => this.removeRow(row))
+        }
+        .width('100%')
+        .margin({ bottom: 8 })
+      }, (row: FormRow): string => `${row.id}`)
+      this.note(subtaskSumHint(this.dailyTarget, this.rows), 'HELP')
+      this.note(this.errorFor('subtasks'), 'ERROR')
+      Button('＋ 添加子项')
+        .id('subtask-add')
+        .height(BUTTON_HEIGHT)
+        .padding({ left: 0, right: 8 })
+        .fontSize(FS_BODY)
+        .fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.ink'))
+        .backgroundColor(Color.Transparent)
+        .responseRegion(TOUCH_REGION)
+        .onClick((): void => this.addRow())
+    }
+    .alignItems(HorizontalAlign.Start)
+    .margin({ bottom: 16 })
+
+    Row({ space: 12 }) {
+      Column() {
+        this.label('长期目标（选填）')
+        this.field('task-long-goal', this.longGoal, '如 10,000', true, this.unit, (value: string): void => {
+          this.longGoal = value;
+        })
+        this.note(this.errorFor('longGoal'), 'ERROR')
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      Column() {
+        this.label('使用前累计')
+        this.field('task-baseline', this.baseline, '0', true, this.unit, (value: string): void => {
+          this.baseline = value;
+        })
+        this.note(this.errorFor('baseline'), 'ERROR')
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+    }
+    .alignItems(VerticalAlign.Top)
+    .margin({ bottom: 16 })
+
+    Column() {
+      this.label('开始日期')
+      Row() {
+        Text(this.activeFrom === '' ? '' : startDateText(this.activeFrom, this.today))
+          .fontSize(FS_VALUE).fontColor($r('app.color.text'))
+      }
+      .id('task-start')
+      .width('100%')
+      .height(FIELD_HEIGHT)
+      .padding({ left: 14, right: 14 })
+      .backgroundColor($r('app.color.surface'))
+      .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+      .onClick((): void => this.pickStartDate())
+      this.note('可以提前，用于补记建日课之前的日子', 'HELP')
+      this.note(this.errorFor('activeFrom'), 'ERROR')
+    }
+    .alignItems(HorizontalAlign.Start)
+    .margin({ bottom: 16 })
   }
 
   build() {
     NavDestination() {
       Column() {
+        Row({ space: 4 }) {
+          Button({ type: ButtonType.Circle }) {
+            Icon({ path: ICON_BACK, color: $r('app.color.ink') })
+          }
+          .width(MIN_TOUCH)
+          .height(MIN_TOUCH)
+          .backgroundColor(Color.Transparent)
+          .accessibilityText('返回')
+          .onClick((): void => {
+            this.stack.pop();
+          })
+          Text('新建日课').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
+        }
+        .width('100%')
+        .padding({ left: 12, right: 12, top: 4, bottom: 8 })
+
         Scroll() {
-          Column({ space: 12 }) {
-            this.label('名称')
-            TextInput({ text: this.name, placeholder: '如：念佛' })
-              .id('task-name')
-              .height(MIN_TOUCH)
-              .onChange((value: string): void => {
+          Column() {
+            Column() {
+              this.label('名称')
+              this.field('task-name', this.name, '如：念佛', false, '', (value: string): void => {
                 this.name = value;
               })
-            this.fieldNote(this.errorFor('name'), true)
-            this.fieldNote(duplicateNameHint(this.name, this.names), false)
+              this.note(this.errorFor('name'), 'ERROR')
+              this.note(duplicateNameHint(this.name, this.names), 'HELP')
+            }
+            .alignItems(HorizontalAlign.Start)
+            .margin({ bottom: 16 })
 
-            this.label('单位')
-            Row({ space: 8 }) {
-              ForEach(UNIT_CHOICES, (choice: string): void => {
-                Button(choice)
-                  .height(MIN_TOUCH)
-                  .fontColor(this.unit === choice ? $r('app.color.on_ink') : $r('app.color.ink'))
-                  .backgroundColor(this.unit === choice ? $r('app.color.ink') : Color.Transparent)
-                  .border({ width: 1, color: $r('app.color.ink') })
-                  .onClick((): void => {
+            Column() {
+              this.label('单位')
+              Flex({ wrap: FlexWrap.Wrap }) {
+                ForEach(UNIT_CHOICES, (choice: string, index: number): void => {
+                  this.unitChip(choice, `task-unit-${index}`, !this.customUnit && this.unit === choice, (): void => {
+                    this.customUnit = false;
                     this.unit = choice;
                   })
-              }, (choice: string): string => choice)
+                }, (choice: string): string => choice)
+                this.unitChip('自填', 'task-unit-custom', this.customUnit, (): void => {
+                  this.customUnit = true;
+                  this.unit = '';
+                })
+              }
+              .margin({ bottom: 8 })
+              if (this.customUnit) {
+                this.field('task-unit', this.unit, '填写单位', false, '', (value: string): void => {
+                  this.unit = value;
+                })
+              }
+              this.note(this.errorFor('unit'), 'ERROR')
             }
-            TextInput({ text: this.unit, placeholder: '或自填单位' })
-              .id('task-unit')
-              .height(MIN_TOUCH)
-              .onChange((value: string): void => {
-                this.unit = value;
-              })
-            this.fieldNote(this.errorFor('unit'), true)
+            .alignItems(HorizontalAlign.Start)
+            .margin({ bottom: 16 })
 
-            this.label('每日目标（选填）')
-            TextInput({ text: this.dailyTarget, placeholder: '不填则不设目标' })
-              .id('task-target')
-              .type(InputType.Number)
-              .height(MIN_TOUCH)
-              .onChange((value: string): void => {
+            Column() {
+              this.label('每日目标（选填）')
+              this.field('task-target', this.dailyTarget, '不填则不设目标', true, this.unit, (value: string): void => {
                 this.dailyTarget = value;
               })
-            this.fieldNote(this.errorFor('dailyTarget'), true)
+              this.note(targetHint(this.dailyTarget, this.unit, this.rows), 'INK')
+              this.note(this.errorFor('dailyTarget'), 'ERROR')
+            }
+            .alignItems(HorizontalAlign.Start)
+            .margin({ bottom: 16 })
 
-            Button(this.more ? '收起更多设置' : '更多设置')
-              .id('task-more')
-              .height(MIN_TOUCH)
-              .backgroundColor(Color.Transparent)
-              .fontColor($r('app.color.ink'))
-              .onClick((): void => {
-                this.more = !this.more;
-              })
+            Row() {
+              Column({ space: 2 }) {
+                Text('更多设置').fontSize(FS_BODY).fontColor($r('app.color.text'))
+                Text('长期目标、子任务、使用前累计、开始日期').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+              }
+              .alignItems(HorizontalAlign.Start)
+              .layoutWeight(1)
+              Icon({ path: this.more ? ICON_COLLAPSE : ICON_EXPAND, size: 18, color: $r('app.color.text') })
+            }
+            .id('task-more')
+            .width('100%')
+            .constraintSize({ minHeight: 56 })
+            .margin({ top: 4, bottom: 14 })
+            .border({ width: { top: 1, bottom: 1 }, color: $r('app.color.rule') })
+            .accessibilityGroup(true)
+            .accessibilityText(this.more ? '更多设置，已展开' : '更多设置，已收起')
+            .onClick((): void => {
+              this.more = !this.more;
+            })
 
             if (this.more) {
-              this.label('长期目标（选填）')
-              TextInput({ text: this.longGoal })
-                .id('task-long-goal')
-                .type(InputType.Number)
-                .height(MIN_TOUCH)
-                .onChange((value: string): void => {
-                  this.longGoal = value;
-                })
-              this.fieldNote(this.errorFor('longGoal'), true)
-
-              this.label('子任务（选填，各子项目标之和须等于每日目标）')
-              ForEach(this.subtasks, (row: SubtaskRow, index: number): void => {
-                Row({ space: 8 }) {
-                  TextInput({ text: row.name, placeholder: '子项名称' })
-                    .id(`subtask-name-${index}`)
-                    .layoutWeight(1)
-                    .height(MIN_TOUCH)
-                    .onChange((value: string): void => this.setRow(index, value, null))
-                  TextInput({ text: row.target, placeholder: '目标' })
-                    .id(`subtask-target-${index}`)
-                    .type(InputType.Number)
-                    .width(110)
-                    .height(MIN_TOUCH)
-                    .onChange((value: string): void => this.setRow(index, null, value))
-                }
-                .width('100%')
-              }, (row: SubtaskRow, index: number): string => `${index}`)
-              Button('添加子项')
-                .id('subtask-add')
-                .height(MIN_TOUCH)
-                .backgroundColor(Color.Transparent)
-                .fontColor($r('app.color.ink'))
-                .onClick((): void => {
-                  const row: SubtaskRow = { name: '', target: '' };
-                  this.subtasks = this.subtasks.concat([row]);
-                })
-              this.fieldNote(subtaskSumHint(this.dailyTarget, this.subtasks), false)
-              this.fieldNote(this.errorFor('subtasks'), true)
-
-              this.label('使用前累计（开始日期之前已有的数量）')
-              TextInput({ text: this.baseline, placeholder: '0' })
-                .id('task-baseline')
-                .type(InputType.Number)
-                .height(MIN_TOUCH)
-                .onChange((value: string): void => {
-                  this.baseline = value;
-                })
-              this.fieldNote(this.errorFor('baseline'), true)
-
-              this.label('开始日期')
-              Button(this.activeFrom === '' ? '' : startDateText(this.activeFrom, this.today))
-                .id('task-start')
-                .height(MIN_TOUCH)
-                .backgroundColor(Color.Transparent)
-                .fontColor($r('app.color.ink'))
-                .border({ width: 1, color: $r('app.color.ink') })
-                .onClick((): void => this.pickStartDate())
-              this.fieldNote('可以提前，用于补记建日课之前的日子', false)
-              this.fieldNote(this.errorFor('activeFrom'), true)
+              this.moreSettings()
             }
           }
           .alignItems(HorizontalAlign.Start)
-          .padding(GUTTER)
+          .padding({ left: GUTTER, right: GUTTER, top: 4, bottom: 16 })
         }
+        .id('task-form')
         .layoutWeight(1)
         .align(Alignment.Top)
 
-        if (this.failure !== null) {
-          Text(this.failure).fontSize(14).fontColor($r('app.color.danger')).padding({ left: GUTTER, right: GUTTER })
+        Column() {
+          if (this.failure !== null) {
+            Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).margin({ bottom: 8 })
+          }
+          Button('保存')
+            .id('task-save')
+            .width('100%')
+            .height(WIDE_BUTTON_HEIGHT)
+            .borderRadius(RADIUS_PILL)
+            .fontSize(FS_VALUE)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.on_ink'))
+            .backgroundColor($r('app.color.ink'))
+            .enabled(!this.busy && this.today !== '')
+            .onClick((): void => {
+              this.save();
+            })
         }
-        Button('保存')
-          .id('task-save')
-          .width('100%')
-          .height(52)
-          .margin(GUTTER)
-          .fontColor($r('app.color.on_ink'))
-          .backgroundColor($r('app.color.ink'))
-          .enabled(!this.busy && this.today !== '')
-          .onClick((): void => {
-            this.save();
-          })
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 28 })
+        .backgroundColor($r('app.color.paper'))
+        .border({ width: { top: 1 }, color: $r('app.color.rule') })
       }
       .width('100%')
       .height('100%')
     }
-    .title('新建日课')
-    .backgroundColor($r('app.color.page_background'))
+    .hideTitleBar(true)
+    .backgroundColor($r('app.color.paper'))
   }
 }
 ```
+
+`field` 的 `change` 参数是箭头函数，`@Builder` 按值传参；若 ArkTS 编译不接受函数类型的 `@Builder` 参数，把 `field` 拆成每个输入框各写一遍（只改结构，不改外观与行为），并在汇报中列出。
 
 - [ ] **Step 2: 首页加入新建日课页**
 
@@ -2927,7 +4052,7 @@ Expected: `check.ps1 passed`。ArkTS 报错时按“执行约定”做最小修�
 
 ```bash
 git add entry/src/main/ets/pages/task/TaskCreatePage.ets entry/src/main/ets/pages/Index.ets 品牌/字体子集.txt entry/src/main/resources/rawfile/fonts
-git commit -m "新增新建普通日课页：名称、单位、每日目标，更多设置里的长期目标、子任务、使用前累计与开始日期"
+git commit -m "新增新建普通日课页：名称、单位、每日目标与圈数提示，更多设置里的子任务、长期目标、使用前累计与开始日期"
 ```
 
 ---
@@ -2949,6 +4074,7 @@ import { SerialDatabase } from '../../../main/ets/application/SerialDatabase';
 and append inside `describe('ServicesOnArkData', ...)`, after the last `it(...)`:
 
 ```ts
+    // 服务在事务前先读设置，同时发出时谁先进事务不确定：并发阶段只断言都成功，保存后的结果之后依次读出。
     it('callsMadeTogetherAllSucceedThroughTheQueue', 0, async (): Promise<void> => {
       const serial = new SerialDatabase(await open());
       const ids = new UuidGenerator();
@@ -2962,13 +4088,17 @@ and append inside `describe('ServicesOnArkData', ...)`, after the last `it(...)`
         days.dayView('2026-11-05').then((): string => 'view'),
         records.setDailyQuantity(recordTarget(taskId, null), 500).then((): string => 'saved'),
         stats.overview().then((): string => 'stats'),
-        stats.savedTotal(taskId).then((total: number): string => `total ${total}`),
+        stats.savedTotal(taskId).then((): string => 'total'),
       ]);
-      expect(results.join(',')).assertEqual('view,saved,stats,total 500');
+      expect(results.join(',')).assertEqual('view,saved,stats,total');
+      expect(await stats.savedTotal(taskId)).assertEqual(500);
+      expect((await days.dayView('2026-11-05')).tasks[0].actual).assertEqual(500);
     });
 ```
 
 - [ ] **Step 2: 界面冒烟测试**
+
+两个用例走用户的真实操作。行内文字用 `ON.text` 找；台账行与新建页的控件用 `id` 找，表单里的控件先 `scrollSearch` 滚到可见再点。
 
 Create `entry/src/ohosTest/ets/test/TodayUi.test.ets`:
 
@@ -2977,31 +4107,42 @@ import { beforeAll, describe, expect, it } from '@ohos/hypium';
 import { abilityDelegatorRegistry, Component, Driver, ON } from '@kit.TestKit';
 import { application, common, Want } from '@kit.AbilityKit';
 import { relationalStore } from '@kit.ArkData';
+import { fileIo } from '@kit.CoreFileKit';
+import { KeyCode } from '@kit.InputKit';
 import { UITEST_DATABASE_PARAM } from '../../../main/ets/application/DatabaseSetup';
 
 // 启动正式应用，但用独立的测试库（只接受 nianji-uitest 开头的名字），正式记录不受影响。
+// 测试库只在应用冷启动（EntryAbility.onCreate）时选定；scripts/device-test.ps1 先 install -r，应用进程是新起的。
+// 启动后先确认测试库文件确由应用建出，否则说明应用用的不是测试库，所有用例在任何操作之前中止。
 const UITEST_DB: string = 'nianji-uitest.db';
 const WAIT_MS: number = 5000;
+let usingTestDatabase: boolean = false;
 
-async function find(driver: Driver, text: string): Promise<Component> {
-  const found = await driver.waitForComponent(ON.text(text), WAIT_MS);
+function requireTestDatabase(): void {
+  if (!usingTestDatabase) throw new Error('The app is not on the UI test database; stopping before any write');
+}
+
+async function byId(driver: Driver, id: string): Promise<Component> {
+  const found = await driver.waitForComponent(ON.id(id), WAIT_MS);
+  expect(found === null || found === undefined).assertFalse();
+  return found;
+}
+
+// 新建页的表单在 Scroll 里，“更多设置”展开后的控件可能在屏幕外：先滚到可见。
+async function formField(driver: Driver, id: string): Promise<Component> {
+  const form = await byId(driver, 'task-form');
+  const found = await form.scrollSearch(ON.id(id));
   expect(found === null || found === undefined).assertFalse();
   return found;
 }
 
 async function tapText(driver: Driver, text: string): Promise<void> {
-  await (await find(driver, text)).click();
-}
-
-async function tapId(driver: Driver, id: string): Promise<void> {
-  const found = await driver.waitForComponent(ON.id(id), WAIT_MS);
+  const found = await driver.waitForComponent(ON.text(text), WAIT_MS);
   expect(found === null || found === undefined).assertFalse();
   await found.click();
 }
 
-async function typeInto(driver: Driver, id: string, text: string): Promise<void> {
-  const found = await driver.waitForComponent(ON.id(id), WAIT_MS);
-  expect(found === null || found === undefined).assertFalse();
+async function type(found: Component, text: string): Promise<void> {
   await found.clearText();
   await found.inputText(text);
 }
@@ -3011,55 +4152,82 @@ async function shows(driver: Driver, text: string): Promise<boolean> {
   return found !== null && found !== undefined;
 }
 
+// 输入后收起键盘，免得底部的保存按钮被挡住。用回车键：输入框按回车默认结束输入、收起键盘，
+// 键盘没弹出时也不会离开当前页（返回键会退回上一页；输入法的 hideSoftKeyboard 只给系统应用用）。
+// 按完确认 stayId 仍在，不在就让用例失败。
+async function closeKeyboard(driver: Driver, stayId: string): Promise<void> {
+  await driver.triggerKey(KeyCode.KEYCODE_ENTER);
+  await byId(driver, stayId);
+}
+
 export default function todayUiTests(context: common.UIAbilityContext): void {
   describe('TodayUi', (): void => {
     beforeAll(async (): Promise<void> => {
       const entryContext = await application.createModuleContext(context, 'entry');
+      const file = `${entryContext.databaseDir}/rdb/${UITEST_DB}`;
       await relationalStore.deleteRdbStore(entryContext, UITEST_DB);
+      if (fileIo.accessSync(file)) return;
       const parameters: Record<string, Object> = {};
       parameters[UITEST_DATABASE_PARAM] = UITEST_DB;
       const want: Want = { bundleName: 'com.app.nianji', moduleName: 'entry', abilityName: 'EntryAbility', parameters: parameters };
       await abilityDelegatorRegistry.getAbilityDelegator().startAbility(want);
+      // 页头出现说明服务已启动、数据库已打开。
+      await Driver.create().waitForComponent(ON.text('今日日课'), WAIT_MS);
+      usingTestDatabase = fileIo.accessSync(file);
     });
 
     it('quantityTaskIsCreatedRecordedChangedAndCleared', 0, async (): Promise<void> => {
+      requireTestDatabase();
       const driver = Driver.create();
       await tapText(driver, '创建第一项日课');
-      await typeInto(driver, 'task-name', '界面测试念佛');
-      await typeInto(driver, 'task-unit', '声');
-      await typeInto(driver, 'task-target', '500');
-      await tapId(driver, 'task-save');
+      await type(await formField(driver, 'task-name'), '界面测试念佛');
+      await closeKeyboard(driver, 'task-save');
+      await (await formField(driver, 'task-unit-0')).click();
+      await type(await formField(driver, 'task-target'), '500');
+      await closeKeyboard(driver, 'task-save');
+      expect(await shows(driver, '10 圈，每圈 50 声')).assertTrue();
+      await (await byId(driver, 'task-save')).click();
       await tapText(driver, '按目标记录 500 声');
       expect(await shows(driver, '500 声 · 已达标')).assertTrue();
-      expect(await shows(driver, '已记录 1/1 · 达标 1/1')).assertTrue();
-      await tapText(driver, '修改');
-      await typeInto(driver, 'record-input', '700');
+      await (await byId(driver, 'today-row-0')).click();
+      await type(await byId(driver, 'record-input'), '700');
       await tapText(driver, '将今日设为 700 声');
       expect(await shows(driver, '超 200')).assertTrue();
-      await tapText(driver, '修改');
-      await tapId(driver, 'record-delete');
+      expect(await shows(driver, '每圈 50 声 · 记了超过目标')).assertTrue();
+      await (await byId(driver, 'today-row-0')).click();
+      await (await byId(driver, 'record-delete')).click();
       expect(await shows(driver, '按目标记录 500 声')).assertTrue();
     });
 
-    it('subtaskTaskRecordsEachPartByItsGoal', 0, async (): Promise<void> => {
+    // AC-37 的界面路径：只记早课时晚课为“未填”；再用“全部按目标”记满。圈的分段由 presentation-today 守护。
+    it('subtaskTaskRecordsOnePartThenEveryPartByItsGoal', 0, async (): Promise<void> => {
+      requireTestDatabase();
       const driver = Driver.create();
-      await tapId(driver, 'today-add');
+      await (await byId(driver, 'today-add')).click();
       await tapText(driver, '新建日课');
-      await typeInto(driver, 'task-name', '界面测试分项');
-      await typeInto(driver, 'task-unit', '声');
-      await typeInto(driver, 'task-target', '450');
-      await tapId(driver, 'task-more');
-      await tapId(driver, 'subtask-add');
-      await tapId(driver, 'subtask-add');
-      await typeInto(driver, 'subtask-name-0', '早课');
-      await typeInto(driver, 'subtask-target-0', '150');
-      await typeInto(driver, 'subtask-name-1', '晚课');
-      await typeInto(driver, 'subtask-target-1', '300');
+      await type(await formField(driver, 'task-name'), '界面测试分项');
+      await closeKeyboard(driver, 'task-save');
+      await (await formField(driver, 'task-unit-0')).click();
+      await type(await formField(driver, 'task-target'), '450');
+      await closeKeyboard(driver, 'task-save');
+      await (await formField(driver, 'task-more')).click();
+      await (await formField(driver, 'subtask-add')).click();
+      await (await formField(driver, 'subtask-add')).click();
+      await type(await formField(driver, 'subtask-name-0'), '早课');
+      await type(await formField(driver, 'subtask-target-0'), '150');
+      await type(await formField(driver, 'subtask-name-1'), '晚课');
+      await type(await formField(driver, 'subtask-target-1'), '300');
+      await closeKeyboard(driver, 'task-save');
       expect(await shows(driver, '子项合计 450，与每日目标一致')).assertTrue();
-      await tapId(driver, 'task-save');
-      await tapText(driver, '按目标记录 450 声');
-      expect(await shows(driver, '早课 150 · 晚课 300')).assertTrue();
-      expect(await shows(driver, '已记录 1/2 · 达标 1/2')).assertTrue();
+      await (await byId(driver, 'task-save')).click();
+      await (await byId(driver, 'today-row-1')).click();
+      await type(await byId(driver, 'record-subtask-0'), '150');
+      await tapText(driver, '将今日设为 150 声');
+      expect(await shows(driver, '早课 150 · 晚课 未填 · 每圈 50 声')).assertTrue();
+      await (await byId(driver, 'today-row-1')).click();
+      await (await byId(driver, 'record-all-target')).click();
+      await tapText(driver, '将今日设为 450 声');
+      expect(await shows(driver, '450 声 · 已达标')).assertTrue();
     });
   });
 }
@@ -3089,25 +4257,35 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1 -Task 'oh
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/device-test.ps1 -Target <设备标识>
 ```
 
-Expected: `device tests passed`，20 项全过。界面测试失败时先看 `entry/build/device-test-output.txt` 与设备截图（`hdc -t <设备标识> shell snapshot_display -f /data/local/tmp/s.jpeg` 后 `hdc file recv`），定位是定位控件的方式还是页面行为的问题；不放宽断言。
+Expected: `device tests passed`，20 项全过。界面测试失败时先看 `entry/build/device-test-output.txt` 与设备截图（`hdc -t <设备标识> shell snapshot_display -f /data/local/tmp/s.jpeg` 后 `hdc file recv`），定位是找控件的方式还是页面行为的问题；不放宽断言。已知可能需要调整的找法（只改找法，不改断言内容）：
+
+- 台账行设了读屏分组（`accessibilityGroup`）。若 UiTest 因此找不到行内的文字（如“500 声 · 已达标”），改为找 `today-row-<序号>`，断言它可读到的文字包含同一个值（如包含“500 声 · 已达标”）。UiTest 读不到分组的文字时停下来报告用户，不自行换别的断言。
+- `TaskRow` 的 `id` 设在可点的内层 `Column` 上；点它就打开面板。
+- 测试库确认：`databaseDir/rdb/<库名>` 的路径已于 2026-11-06 在测试机上核对（`entry_test` 模块的库在 `/data/app/el2/100/database/com.app.nianji/entry_test/rdb/`）。
 
 - [ ] **Step 4: 真机检查（主会话执行，结果写进汇报，不入库）**
 
-装好正式包（`hdc -t <设备标识> install -r entry/build/default/outputs/default/entry-default-signed.hap`）后在测试机上逐项看并记录通过／失败：
+装好正式包（`hdc -t <设备标识> install -r entry/build/default/outputs/default/entry-default-signed.hap`）后在测试机上逐项看，并记录通过或失败。对照 `docs/design/` 的设计稿（浅色、深色各看一遍）：
 
-1. 页面标题与日课名是霞鹜文楷；日课名里放一个 GB2312 以外的字（如“𬱖”）时，该字改用系统字体显示而不是方框。
-2. 深色模式（系统设置切换）下底色、卡片、记数圈、金色与按钮文字都看得清。
-3. 保存后记数圈依次填实约 0.3 秒、手机轻微震动；打开系统“减少动效”后直接显示结果，仍震动。
-4. 三档莲花的形状与颜色；已达标时金色记数圈。
-5. 记录面板是半屏、只有一层；删除在左上，保存是底部通栏；子任务切换前出现提示条，取消后保持原样。
-6. 安装包体积（`entry-default-signed.hap` 的大小）。
-7. 临时诊断（不提交）：去掉 `SerialDatabase`，在设备上同时发出两个 `dayView`，记录 ArkData 是等待还是报错，然后恢复。
+1. **字体**：页面标题与日课名是霞鹜文楷。日课名里放一个 GB2312 以外的字（如“𬱖”）时，该字改用系统字体显示，不是方框。
+2. **深色模式**（系统设置切换）：底色、台账分隔线、记数圈、金色与按钮文字都看得清。
+3. **图标与莲花**：“＋”、箭头、关闭、标签栏三个图标和莲花的大小、线宽与设计稿一致（检查 px 视口在本机密度下没有缩放错位）。
+4. **记数圈动画**：保存后记数圈依次填实，约 0.3 秒，手机轻微震动。依次走一遍“空 → 记一部分 → 记满 → 删除”，每一步圈的填充都正确，没有停在旧值。子任务在“分项填写”和“直接填总量”之间切换保存（圈的分段变了），新圈同样依次填实。打开系统“减少动效”后直接显示结果，仍然震动。
+5. **台账**：已记录的行没有按钮，行尾是灰色箭头；点整行打开面板。未记录的行点按钮直接记录，点按钮以外的地方打开面板。主按钮不压住左侧的小字。
+6. **三档莲花**：形状与颜色正确；达标时数值和圈是金色。
+7. **记录面板**：半屏、只有一层；打开数量面板后键盘直接弹出，面板在键盘上方，保存按钮不被遮挡。删除在左上，关闭在右上，保存是底部通栏。不能保存时按钮是灰底。子任务切换前出现提示条，输入区压暗、保存不可点；选“取消”后保持原样。
+8. **保存失败**：临时让保存抛错，面板出现提示与“重试”，原记录没有改动。
+9. **跨日**：打开面板但不保存，把系统时间调到日界之后，再回到前台。预期：面板仍在，标题仍是原来那天，按钮改为“将11月6日设为 …”；保存后今日页显示新的一天。再试一次不切后台：停在今日页把时间调过日界，直接点“按目标记录”。预期提示“已到新的一天”，今日页换到新的一天，前一天的记录没有改动。看完把时间调回。
+10. **保存中关闭**：临时让保存延迟约 3 秒，保存 A 后立刻关闭面板并打开 B。A 保存完成后，B 的面板仍开着，已填的内容还在；A 的行已更新。看完去掉延迟。
+11. **读屏**（打开系统读屏）：台账行整行读一句，句首是日课名，圈不逐个读；未记录行的主按钮可以单独聚焦；“＋”读作“新建”，关闭按钮读作“关闭”。
+12. **安装包体积**：记录 `entry-default-signed.hap` 的大小。
+13. **临时诊断（不提交）**：去掉 `SerialDatabase`，在设备上同时发出两个 `dayView`，记录 ArkData 是等待还是报错，然后恢复。
 
 - [ ] **Step 5: 提交**
 
 ```bash
 git add entry/src/ohosTest scripts/device-test.ps1
-git commit -m "新增设备用例：排队的数据库在 ArkData 上并发调用都成功，今日页数量与子任务的界面冒烟"
+git commit -m "新增设备用例：排队的数据库在 ArkData 上并发调用都成功；今日页数量与子任务的界面冒烟，先确认用的是测试库"
 ```
 
 ---
@@ -3122,14 +4300,14 @@ git commit -m "新增设备用例：排队的数据库在 ArkData 上并发调�
 1. “当前代码形态”的首句 `HarmonyOS 工程已建立（`entry/` 单模块），尚无业务页面。` 改为 `HarmonyOS 工程已建立（`entry/` 单模块），已有今日页与新建日课页（计划 C1）。`；表格在 `application/` 行之后加一行：
 
 ```markdown
-| `entry/src/main/ets/presentation/` | 显示文案与界面判断：今日页页头与卡片、记录面板、新建日课表单、错误提示、显示格式 |
+| `entry/src/main/ets/presentation/` | 显示文案与界面判断：今日页页头与台账行、记录面板、新建日课表单、错误提示、显示格式 |
 ```
 
 `infrastructure/` 行改为 `ArkData 实现 `RdbDatabase`、系统 UUID 与时钟、震动与减少动效、启动装配 `AppServices``；“`domain/` 与 `application/` 写成不依赖平台模块的 `.ts`”一句里的“`domain/` 与 `application/`”改为“`domain/`、`application/` 与 `presentation/`”，后文“这两层”改为“这三层”。
 
 2. 规范入口表“统计查询”一行的入口改为 `StatsService.overview`、`savedTotal`，说明末尾加 `；`savedTotal` 为一项数量日课已保存的累计，记录面板用 `totalAfterSave` 换算保存后累计`。
 
-3. “事务与幂等”中 `数据库同一时刻只允许一个事务（含上述只读的短事务），调用方须串行：` 改为 `数据库同一时刻只允许一个事务（含上述只读的短事务），应用经 `SerialDatabase` 统一排队（ADR-024）：`；并在 ADR-024 理由后补上 Task 6 Step 4 第 7 项实测的设备行为（“设备上同时发出时第二个 ……”）。
+3. “事务与幂等”中 `数据库同一时刻只允许一个事务（含上述只读的短事务），调用方须串行：` 改为 `数据库同一时刻只允许一个事务（含上述只读的短事务），应用经 `SerialDatabase` 统一排队（ADR-024）：`；并在 ADR-024 理由后补上 Task 6 Step 4 第 13 项实测的设备行为（“设备上同时发出时第二个 ……”）。
 
 4. 模块地图：“数据库端口与初始化”一行加 `application/SerialDatabase.ts`；“统计查询”一行加 `domain/Stats.ts` `totalAfterSave`、`savedTotal`；把“页面、备份 | — | 未实现”改为两行：
 
@@ -3139,17 +4317,23 @@ git commit -m "新增设备用例：排队的数据库在 ArkData 上并发调�
 | 备份 | — | 未实现 |
 ```
 
-5. 平台待核验第 7 项按 Task 6 Step 4 第 1、6 项的结果改写：已验证的写明设备与系统版本，未验证的保留为待核验。
+5. 平台待核验第 7 项按 Task 6 Step 4 第 1、12 项的结果改写：已验证的写明设备与系统版本，未验证的保留为待核验。
+
+6. “界面展示规则”的“记数圈换算”一条，括号里的“每圈代表多少”改为“每圈代表多少（整除优先，不整除时末圈只代表余数）”。并在该节末尾追加一条：
+
+```markdown
+- **外观**：色值、字号、尺寸与组件以 `docs/design/design.css` 为准。应用资源 `color.json` 是它的副本（名称 `-` 换成 `_`），由 `tests/design-colors.test.mjs` 核对一致；字号与尺寸在 `pages/Theme.ets`。改色先改设计稿再同步资源。
+```
 
 - [ ] **Step 2: 质量与验收**
 
-1. “测试复用生产代码”段末追加：`界面的显示文案与判断由 `presentation/` 的电脑端测试守护；设备界面冒烟测试 `entry/src/ohosTest/ets/test/TodayUi.test.ets` 启动正式应用、经启动参数改用独立的测试库，走用户的真实操作（新建日课、按目标记录、修改、删除、子任务按目标）。`
-2. AC-04 守护的“切换前提示：待实现（界面）”改为“切换前提示：`presentation-record-panel`；界面：真机检查”。AC-23 守护的“界面：待实现”改为“界面执行中禁用按钮：真机检查”。AC-37“显示：待实现”改为“显示：`presentation-today`、设备 `TodayUi.test.ets`”。AC-36 守护加 `presentation-today`。AC-42 守护改为“读屏整句：`presentation-today`；读屏朗读：待实现（C6）”。
+1. “测试复用生产代码”段末追加：`界面的显示文案与判断由 `presentation/` 的电脑端测试守护；设备界面冒烟测试 `entry/src/ohosTest/ets/test/TodayUi.test.ets` 启动正式应用、经启动参数改用独立的测试库，走用户的真实操作（新建日课、按目标记录、点整行修改、删除、子任务只记一项、全部按目标）；启动后先确认应用建出了测试库，否则在任何操作前中止。`
+2. AC-04 守护的“切换前提示：待实现（界面）”改为“切换前提示：`presentation-record-panel`；界面：真机检查”。AC-23 守护的“界面：待实现”改为“界面执行中禁用按钮：真机检查”。AC-36 守护的“`count-circles`（仍是旧规则，C1 改为整除优先）”（AC-36 的用例与预期已随计划修订更新，只改守护列）改为“换算：`count-circles`；“每圈 N · 末圈 N”与“超 N”的显示：`presentation-today`”。AC-37“显示：待实现”改为“显示：`presentation-today`；界面路径（只记早课后晚课为“未填”）：设备 `TodayUi.test.ets`；圈的填充：真机检查”。AC-42 守护改为“读屏整句：`presentation-today`；朗读：真机检查（C1），字号放大与全面验收待实现（C6）”。
 
 - [ ] **Step 3: 工作清单**
 
 1. “现状”段末句 `界面与交互设计已定稿，尚无页面与备份。` 改为 `今日页、数量与子任务记录面板、新建普通日课已实现并在电脑与设备上测试（C1）；尚无历史、统计、编辑、设置页与备份。`
-2. 删除 C1 那一条；C2～C6 保持。把 Task 6 Step 4 中失败或待调的项（如莲花或金色的观感、字体回落）各写成一条未关闭事项。
+2. 删除 C1 那一条（含其中“记数圈仍是旧规则”“保存后累计”“数据库并发”三项，均已在 C1 解决）；C2～C6 保持，C2 一条补上“今日页顺序通读用 `dailyCircles(今日目标品数, 当天品数)` 画圈”。把 Task 6 Step 4 中失败或待调的项（如莲花或金色的观感、字体回落、面板圆角）各写成一条未关闭事项。
 
 - [ ] **Step 4: 文档检查**
 
@@ -3160,5 +4344,5 @@ Expected: PASS。
 
 ```bash
 git add docs/technical-design.md docs/quality.md docs/work.md
-git commit -m "文档同步计划 C1：presentation 层、数据库排队、今日页与新建日课"
+git commit -m "文档同步计划 C1：presentation 层、数据库排队、记数圈整除优先、今日页与新建日课"
 ```
