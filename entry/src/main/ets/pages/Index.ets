@@ -2,6 +2,7 @@ import { appServices } from '../infrastructure/AppServices';
 import { Icon, ICON_HISTORY, ICON_STATS, ICON_TODAY } from './Icon';
 import { FONT_KAI, FS_BODY, FS_META, FS_SECTION, GUTTER, TABBAR_HEIGHT } from './Theme';
 import { TodayPage } from './today/TodayPage';
+import { TaskCreatePage } from './task/TaskCreatePage';
 
 const TASK_CREATE: string = 'task-create';
 
@@ -22,9 +23,11 @@ struct Index {
     });
   }
 
-  // 新建日课页在 Task 5 加入；在那之前这里没有目的页。
   @Builder
   destinations(name: string): void {
+    if (name === TASK_CREATE) {
+      TaskCreatePage({ stack: this.stack })
+    }
   }
 
   // 标签栏：三个标签平均分布，选中为墨绿。
