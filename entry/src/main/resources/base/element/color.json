@@ -1,1 +1,20 @@
-{ "color": [{ "name": "page_background", "value": "#F3EEE2" }] }
+{
+  "color": [
+    { "name": "paper", "value": "#F3EEE2" },
+    { "name": "surface", "value": "#FBF8F1" },
+    { "name": "ink", "value": "#2E5A4C" },
+    { "name": "on_ink", "value": "#F5F1E8" },
+    { "name": "ink_soft", "value": "#DCE6DF" },
+    { "name": "sage", "value": "#8BA597" },
+    { "name": "gold_fill", "value": "#A07C30" },
+    { "name": "gold_text", "value": "#7E5F1E" },
+    { "name": "text", "value": "#2B2A27" },
+    { "name": "muted", "value": "#6F6A60" },
+    { "name": "rule", "value": "#E2DCCD" },
+    { "name": "control", "value": "#8F8774" },
+    { "name": "danger", "value": "#A2412F" },
+    { "name": "notice", "value": "#EFE6CF" },
+    { "name": "knob", "value": "#FFFFFF" },
+    { "name": "scrim", "value": "#612B2A27" }
+  ]
+}

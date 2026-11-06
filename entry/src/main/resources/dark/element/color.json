@@ -1,0 +1,20 @@
+{
+  "color": [
+    { "name": "paper", "value": "#131716" },
+    { "name": "surface", "value": "#1C2220" },
+    { "name": "ink", "value": "#7FB39E" },
+    { "name": "on_ink", "value": "#10221B" },
+    { "name": "ink_soft", "value": "#24352E" },
+    { "name": "sage", "value": "#6E8A7D" },
+    { "name": "gold_fill", "value": "#D2AE5E" },
+    { "name": "gold_text", "value": "#D2AE5E" },
+    { "name": "text", "value": "#E9E4D8" },
+    { "name": "muted", "value": "#A7A196" },
+    { "name": "rule", "value": "#2C3431" },
+    { "name": "control", "value": "#66736D" },
+    { "name": "danger", "value": "#E08A76" },
+    { "name": "notice", "value": "#2B2A20" },
+    { "name": "knob", "value": "#D9D4C8" },
+    { "name": "scrim", "value": "#8C000000" }
+  ]
+}
