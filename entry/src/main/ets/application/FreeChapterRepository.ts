@@ -77,3 +77,10 @@ export async function freeDayScripturesOn(sql: SqlExecutor, date: LocalDate): Pr
     [date]);
   return rows.map((row: SqlRow): string => String(row['scripture_id']));
 }
+
+/** from 到 to（含）之间有自由选品的日期，升序、不重复。 */
+export async function freeDayDatesBetween(sql: SqlExecutor, from: LocalDate, to: LocalDate): Promise<LocalDate[]> {
+  const rows = await sql.query(
+    'SELECT DISTINCT local_date FROM free_chapter_day WHERE local_date BETWEEN ? AND ? ORDER BY local_date', [from, to]);
+  return rows.map((row: SqlRow): LocalDate => String(row['local_date']));
+}

@@ -185,3 +185,10 @@ export async function subtaskDetails(sql: SqlExecutor, recordId: string): Promis
     return detail;
   });
 }
+
+/** from 到 to（含）之间有日记录的日期，升序、不重复。 */
+export async function recordDatesBetween(sql: SqlExecutor, from: LocalDate, to: LocalDate): Promise<LocalDate[]> {
+  const rows = await sql.query(
+    'SELECT DISTINCT local_date FROM daily_record WHERE local_date BETWEEN ? AND ? ORDER BY local_date', [from, to]);
+  return rows.map((row: SqlRow): LocalDate => String(row['local_date']));
+}

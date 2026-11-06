@@ -8,8 +8,10 @@ import { dayStatus, goalOn, type DayStatus, type GoalVersion, type SubtaskPlan }
 import { isValidLocalDate, type LocalDate } from '../domain/LocalDate';
 import type { AnchorConflict, DayProjection } from '../domain/Sequential';
 import { todaySummary, type TaskDay, type TodaySummary } from '../domain/Stats';
-import { findRecord, subtaskDetails, type SubtaskDetail } from './DailyRecordRepository';
-import { findFreeDay, freeDayScripturesOn, type StoredFreeDay, type StoredFreeItem } from './FreeChapterRepository';
+import { findRecord, recordDatesBetween, subtaskDetails, type SubtaskDetail } from './DailyRecordRepository';
+import {
+  findFreeDay, freeDayDatesBetween, freeDayScripturesOn, type StoredFreeDay, type StoredFreeItem
+} from './FreeChapterRepository';
 import type { RowVersion } from './RowVersion';
 import type { ChapterRecord } from './ScriptureRepository';
 import { requireScripture } from './ScriptureService';
@@ -225,6 +227,18 @@ export class DayQueryService {
       }));
       const view: DayView = { date: date, tasks: tasks, freeDays: await freeDayLines(tx, date), summary: summary };
       return view;
+    });
+  }
+
+  /** from 到 to（含）之间有任何日课记录或自由选品的日期，升序、不重复；历史页的日期条用。两处来源在同一短事务里读。 */
+  async recordedDates(from: LocalDate, to: LocalDate): Promise<LocalDate[]> {
+    if (!isValidLocalDate(from) || !isValidLocalDate(to)) throw new RuleViolation('INVALID_DATE', `Invalid date range: ${from}..${to}`);
+    if (from > to) throw new RuleViolation('INVALID_RANGE', 'The range must not end before it starts');
+    return this.db.transaction(async (tx): Promise<LocalDate[]> => {
+      const dates = new Set<string>();
+      for (const date of await recordDatesBetween(tx, from, to)) dates.add(date);
+      for (const date of await freeDayDatesBetween(tx, from, to)) dates.add(date);
+      return Array.from(dates).sort();
     });
   }
 }

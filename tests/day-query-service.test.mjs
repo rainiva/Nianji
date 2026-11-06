@@ -127,3 +127,19 @@ test('a day lists its free-chapter records, which do not count toward the day\'s
   assert.deepEqual((await days.dayView(D)).freeDays.map(day => day.title), ['金刚经']);
   await assert.rejects(days.dayView('2026-13-01'), violation('INVALID_DATE'));
 });
+
+test('recorded dates cover day records and free-chapter days in a range', async () => {
+  const services = await openServices();
+  const { days, freeDays, records } = services;
+  const chant = await create(services, countDef());
+  const lotus = await scripture(services, '法华经', '品', lotusTitles);
+  await records.setDailyQuantity(at(chant, '2026-11-01'), 1);
+  await records.setDailyQuantity(at(chant, '2026-11-03'), 1);
+  await freeDays.replaceFreeChapterDay({ scriptureId: lotus.id, date: '2026-11-03', expected: null }, [{ chapterId: lotus.chapters[0], repeatCount: 1 }]);
+  await freeDays.replaceFreeChapterDay({ scriptureId: lotus.id, date: '2026-11-04', expected: null }, [{ chapterId: lotus.chapters[0], repeatCount: 1 }]);
+  assert.deepEqual(await days.recordedDates('2026-11-02', D), ['2026-11-03', '2026-11-04']);
+  assert.deepEqual(await days.recordedDates('2026-11-01', '2026-11-01'), ['2026-11-01']);
+  assert.deepEqual(await days.recordedDates('2026-10-01', '2026-10-31'), []);
+  await assert.rejects(days.recordedDates(D, '2026-11-01'), violation('INVALID_RANGE'));
+  await assert.rejects(days.recordedDates('2026-02-30', D), violation('INVALID_DATE'));
+});
