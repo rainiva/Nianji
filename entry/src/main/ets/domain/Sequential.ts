@@ -191,6 +191,24 @@ export function chapterVisitCounts(chapterCount: number, projected: SequentialPr
   return counts;
 }
 
+/** 完成的一部：第几部（连同使用前的部数一起数）与读完最后一段的那天。 */
+export interface BookCompletion {
+  book: number;
+  date: LocalDate;
+}
+
+/** 本应用记录期间每完成一部的日期，按部序；一天读完多部时同一天列多条。 */
+export function bookCompletions(projected: SequentialProjection): BookCompletion[] {
+  const completions: BookCompletion[] = [];
+  for (const day of projected.days) {
+    for (let book = day.booksAfterDay - day.booksCompletedOnDay + 1; book <= day.booksAfterDay; book++) {
+      const completion: BookCompletion = { book: book, date: day.date };
+      completions.push(completion);
+    }
+  }
+  return completions;
+}
+
 /** 某日已保存的确认起始段与当前推定不一致。 */
 export interface AnchorConflict {
   date: LocalDate;

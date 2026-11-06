@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  projectSequential, compareHistory, chapterVisitCounts, findAnchorConflicts
+  projectSequential, compareHistory, chapterVisitCounts, findAnchorConflicts, bookCompletions
 } from '../entry/src/main/ets/domain/Sequential.ts';
 
 const vectors = JSON.parse(readFileSync(new URL('./fixtures/engine-vectors.json', import.meta.url), 'utf8'));
@@ -89,4 +89,14 @@ test('invalid input is rejected', () => {
   assert.throws(() => projectSequential(8, zero, [{ date: '2026-11-05', quantity: 0 }]));
   assert.throws(() => projectSequential(0, zero, []));
   assert.throws(() => compareHistory(8, { baseline: zero, days: [] }, { baseline: zero, days: [] }, '2026/11/04'));
+});
+
+test('each completed book is dated by the day its last chapter was read', () => {
+  const projection = projectSequential(8, { completedBooks: 2, progressChapters: 6 }, [
+    { date: '2026-11-01', quantity: 4 }, { date: '2026-11-02', quantity: 3 }, { date: '2026-11-03', quantity: 16 },
+  ]);
+  assert.deepEqual(bookCompletions(projection), [
+    { book: 3, date: '2026-11-01' }, { book: 4, date: '2026-11-03' }, { book: 5, date: '2026-11-03' },
+  ]);
+  assert.deepEqual(bookCompletions(projectSequential(8, { completedBooks: 0, progressChapters: 0 }, [])), []);
 });
