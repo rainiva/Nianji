@@ -9,7 +9,7 @@ HarmonyOS 工程已建立（`entry/` 单模块），尚无业务页面。业务�
 | 位置 | 内容 |
 |---|---|
 | `entry/src/main/ets/domain/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径、记数圈换算、建表语句 |
-| `entry/src/main/ets/application/` | 端口 `SqlPort`、`IdGenerator`、`Clock` 与初始化 `prepareDatabase`；用例服务 `SettingsService`、`ScriptureService`、`TaskService`、`DailyRecordService`、`FreeChapterService`、`SequenceService` 及其仓储；只读查询 `DayQueryService`（只经数据库端口执行 SQL） |
+| `entry/src/main/ets/application/` | 端口 `SqlPort`、`IdGenerator`、`Clock` 与初始化 `prepareDatabase`；用例服务 `SettingsService`、`ScriptureService`、`TaskService`、`DailyRecordService`、`FreeChapterService`、`SequenceService` 及其仓储；只读查询 `DayQueryService`、`StatsService`（只经数据库端口执行 SQL） |
 | `entry/src/main/ets/infrastructure/` | ArkData 实现 `RdbDatabase`、系统 UUID |
 | `tests/` | 在电脑上直接运行 `domain/` 与 `application/` 的测试；`tests/fixtures/engine-vectors.json` 是黄金样例 |
 
@@ -42,7 +42,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 | 单手操作方式 | `SettingsService.setOneHandMode` | 跟随握姿时由 `GripSideAdapter` 提供左右侧，见[单手操作与握姿](#单手操作与握姿) |
 | 备份与恢复 | `BackupService.export` / `restore` | 见[备份与恢复](#备份与恢复) |
 | 今日与历史某日 | `DayQueryService.dayView`、`recordedDates` | 只读，现算，整份在一个短事务里读完；今日页即“今天”这一天，与历史页共用同一个查询；子项按当日配置顺序，有记录的子项名称取保存时的快照；顺序任务列出锚点冲突的日期，供页面“查看哪几天”；记录面板的预填也取自这里 |
-| 统计查询 | `StatsService` | 只读，现算 |
+| 统计查询 | `StatsService.overview` | 只读，现算（已保存的记录），整份在一个短事务里读完 |
 
 每个用例负责前置校验、事务边界、幂等、错误映射，并调用 `domain/` 的同一组规则函数；规则函数在 `domain/`，见[模块地图](#模块地图)。
 
@@ -109,10 +109,11 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 | 顺序完整部数、当前进度、下一段 | 仅该顺序任务的基线与日记录，`projectSequential`；公式要点：部数 = B + ⌊(P + 累计段数) / 段数⌋ |
 | 数量累计（含固定品）、长期目标进度 | `countTotal`：基线 + 各日实际量 |
 | 当日状态 | `dayStatus(实际量, 当日目标)`；子任务模式实际量为 `dayActual` |
-| 记录天数、达标天数 | `practiceDayStats`，口径见[产品统计](product.md#p-09-统计) |
+| 记录天数、达标天数 | `practiceDayStats`，口径见[产品统计](product.md#p-09-统计)；只判定有日记录或自由选品的日子 |
 | 自由品次 | `free_chapter_item.repeat_count` 求和，按经或按品分组 |
 | 顺序中某段被经过次数 | `chapterVisitCounts`，不含基线 |
-| 某段全来源次数 | 三种来源分项相加并标注来源，只作参考，不反算部数 |
+| 某段全来源次数 | 三种来源分项相加并标注来源，都只计本应用记录的次数、不含使用前累计；只作参考，不反算部数 |
+| 各部完成日期 | `bookCompletions`：读完最后一段的那天；部序连同使用前的部数一起数 |
 
 - 普门品这类单篇以“部”为单位的数量任务，其“部”属于该任务，不与顺序完整部数合并。
 - 不同单位或不同任务的数值不相加成“总功课数”。
@@ -280,7 +281,8 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 自由选品 | `application/FreeChapterService.ts` `replaceFreeChapterDay`、`deleteFreeChapterDay`、`getFreeChapterDay` | 已实现 |
 | 顺序记录与顺序基线 | `domain/TaskRules.ts` `checkSequentialBaseline`；`application/SequenceService.ts` `previewDay`、`previewBaseline`、`confirmEdit` | 已实现 |
 | 今日与历史某日 | `application/DayQueryService.ts` `dayView`、`recordedDates`；顺序历史读取：`application/SequenceService.ts` 导出的 `readSequence` | 已实现 |
-| 统计服务、页面、备份 | — | 未实现 |
+| 统计查询 | `domain/Sequential.ts` `bookCompletions`；`application/StatsService.ts` `overview` | 已实现 |
+| 页面、备份 | — | 未实现 |
 
 ## 关键不变量
 
