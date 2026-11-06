@@ -3,7 +3,7 @@
  * 各自当日目标与记录、顺序任务的推定品目与当前进度，以及当天的自由选品。今日页就是“今天”这一天，与历史页共用。
  * 全部由记录现算，不存储；写入一律经各自的记录服务。
  */
-import { dayActual, isEffectiveOn, RuleViolation, type TaskKind } from '../domain/DailyRecord';
+import { dayActual, isArchivedBy, isEffectiveOn, RuleViolation, type TaskKind } from '../domain/DailyRecord';
 import { dayStatus, goalOn, type DayStatus, type GoalVersion, type SubtaskPlan } from '../domain/Goals';
 import { isValidLocalDate, type LocalDate } from '../domain/LocalDate';
 import type { AnchorConflict, DayProjection } from '../domain/Sequential';
@@ -16,6 +16,7 @@ import type { RowVersion } from './RowVersion';
 import type { ChapterRecord } from './ScriptureRepository';
 import { requireScripture } from './ScriptureService';
 import { readSequence, type SequenceSnapshot } from './SequenceService';
+import type { SettingsService } from './SettingsService';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
 import { allTasks, goalVersions, type TaskRecord } from './TaskRepository';
 import { windowOf } from './TaskService';
@@ -56,7 +57,7 @@ export interface DayTask {
   name: string;
   kind: TaskKind;
   unit: string;                 // 数量任务的单位；顺序任务取经典的分段单位
-  archived: boolean;            // 任务已设归档日；所查这天仍在生效区间内，归档日可能还没到
+  archived: boolean;            // 今天起已不再出现（归档日不晚于今天）；历史页标“已归档”
   target: number | null;        // 当日生效的目标
   subtasks: SubtaskLine[];      // 当日配置的子项，按配置顺序；没有子任务为空
   mode: RecordMode | null;      // 当天记录的方式；未记录为 null
@@ -133,7 +134,7 @@ function sequenceView(sequence: SequenceSnapshot, date: LocalDate): SequenceStat
   return state;
 }
 
-async function dayTask(sql: SqlExecutor, task: TaskRecord, date: LocalDate): Promise<DayTask> {
+async function dayTask(sql: SqlExecutor, task: TaskRecord, date: LocalDate, today: LocalDate): Promise<DayTask> {
   const goal = goalOn(await goalVersions(sql, task.id), date);
   const target = goal === null ? null : goal.dailyTarget;
   const record = await findRecord(sql, task.id, date);
@@ -157,7 +158,7 @@ async function dayTask(sql: SqlExecutor, task: TaskRecord, date: LocalDate): Pro
     name: task.definition.name,
     kind: task.definition.kind,
     unit: unit,
-    archived: task.archivedFrom !== null,
+    archived: isArchivedBy(windowOf(task), today),
     target: target,
     subtasks: subtaskLines(goal, details),
     mode: record === null ? null : record.entry.mode,
@@ -202,9 +203,11 @@ async function freeDayLines(sql: SqlExecutor, date: LocalDate): Promise<FreeDayL
 // 数据库同一时刻只允许一个事务（见 SqlPort）；页面须串行发出 dayView、recordedDates 与顺序预览等调用。
 export class DayQueryService {
   private readonly db: SqlDatabase;
+  private readonly settings: SettingsService;
 
-  constructor(db: SqlDatabase) {
+  constructor(db: SqlDatabase, settings: SettingsService) {
     this.db = db;
+    this.settings = settings;
   }
 
   /**
@@ -213,10 +216,11 @@ export class DayQueryService {
    */
   async dayView(date: LocalDate): Promise<DayView> {
     if (!isValidLocalDate(date)) throw new RuleViolation('INVALID_DATE', `Invalid date: ${date}`);
+    const today = await this.settings.today();
     return this.db.transaction(async (tx): Promise<DayView> => {
       const tasks: DayTask[] = [];
       for (const task of await allTasks(tx)) {
-        if (isEffectiveOn(windowOf(task), date)) tasks.push(await dayTask(tx, task, date));
+        if (isEffectiveOn(windowOf(task), date)) tasks.push(await dayTask(tx, task, date, today));
       }
       const summary = todaySummary(tasks.map((task: DayTask): TaskDay => {
         const day: TaskDay = { target: task.target, actual: task.actual };

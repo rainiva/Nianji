@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  checkRecordDate, isEffectiveOn, normalizeEntry, dayActual, normalizeFreeDay, checkNotFutureDate, sameEntry, sameFreeItems
+  checkRecordDate, isEffectiveOn, isArchivedBy, normalizeEntry, dayActual, normalizeFreeDay, checkNotFutureDate, sameEntry, sameFreeItems
 } from '../entry/src/main/ets/domain/DailyRecord.ts';
 import { validateGoalVersion, goalOn, dayStatus, goalChangeEffects, rebaseGoalVersions } from '../entry/src/main/ets/domain/Goals.ts';
 import { countTotal, practiceDayStats, todaySummary } from '../entry/src/main/ets/domain/Stats.ts';
@@ -49,6 +49,14 @@ test('a task is effective from its start date until but not including its archiv
   assert.equal(isEffectiveOn(window, '2026-11-03'), true);
   assert.equal(isEffectiveOn(window, '2026-11-04'), false);
   assert.equal(isEffectiveOn({ ...window, archivedFrom: null }, '2030-01-01'), true);
+});
+
+test('a task is archived as of today only when its archive date has arrived', () => {
+  const window = { kind: 'COUNT', activeFrom: '2026-11-01', archivedFrom: '2026-11-04' };
+  assert.equal(isArchivedBy(window, '2026-11-03'), false);
+  assert.equal(isArchivedBy(window, '2026-11-04'), true);
+  assert.equal(isArchivedBy(window, '2026-11-05'), true);
+  assert.equal(isArchivedBy({ kind: 'COUNT', activeFrom: '2026-11-01', archivedFrom: null }, '2026-11-05'), false);
 });
 
 test('record dates must be real, not future, and inside the task window', () => {

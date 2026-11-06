@@ -157,3 +157,11 @@ test('recorded dates cover day records and free-chapter days in a range', async 
   await assert.rejects(days.recordedDates(D, '2026-11-01'), violation('INVALID_RANGE'));
   await assert.rejects(days.recordedDates('2026-02-30', D), violation('INVALID_DATE'));
 });
+
+test('a task archived from a later day is not marked archived yet', async () => {
+  const services = await openServices();
+  const id = await create(services, countDef());
+  await services.tasks.archiveTask(id, '2026-11-10');
+  const [task] = (await services.days.dayView(D)).tasks;
+  assert.equal(task.archived, false);
+});

@@ -63,7 +63,7 @@ export async function openServices(local) {
     records: new DailyRecordService(db, ids, clock, settings),
     freeDays: new FreeChapterService(db, ids, clock, settings),
     sequences: new SequenceService(db, ids, clock, settings),
-    days: new DayQueryService(db),
+    days: new DayQueryService(db, settings),
     stats: new StatsService(db, settings),
   };
 }

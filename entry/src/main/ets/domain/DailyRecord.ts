@@ -38,6 +38,11 @@ export function isEffectiveOn(task: TaskWindow, date: LocalDate): boolean {
   return task.activeFrom <= date && (task.archivedFrom === null || date < task.archivedFrom);
 }
 
+/** 今天起已不再出现：设了归档日且归档日不晚于今天。归档日在以后的日课今天仍出现，不算已归档。 */
+export function isArchivedBy(task: TaskWindow, today: LocalDate): boolean {
+  return task.archivedFrom !== null && task.archivedFrom <= today;
+}
+
 /** 记录日期须是真实日期，且在 [activeFrom, archivedFrom) 内、不晚于今天（修习日）。 */
 export function checkRecordDate(task: TaskWindow, date: LocalDate, today: LocalDate): void {
   checkNotFutureDate(date, today);

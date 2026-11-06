@@ -282,7 +282,7 @@ export default function servicesTests(context: common.UIAbilityContext): void {
       const records = new DailyRecordService(opened, ids, clock, settings);
       const freeDays = new FreeChapterService(opened, ids, clock, settings);
       const sequences = new SequenceService(opened, ids, clock, settings);
-      const days = new DayQueryService(opened);
+      const days = new DayQueryService(opened, settings);
       const chant = await tasks.createTask(newTask(definition('COUNT', 0), '2026-11-01', 500, null));
       const reading = await tasks.createTask(newTask(definition('SEQUENTIAL', 0), '2026-11-01', null, scriptureSpec(8)));
       const scriptureId = (await tasks.getTask(reading)).task.definition.scriptureId as string;

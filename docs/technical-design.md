@@ -98,7 +98,7 @@ pages/（ArkUI 页面与弹层）→ application/（用例服务）→ domain/�
 - **目标版本**：创建任务时在开始日期建首个版本。改目标默认次日生效，可确认从今天生效；同一生效日重复修改即覆盖该日版本，更晚、尚未生效的版本以这次修改为准删除（`goalChangeEffects`）。生效日及以后的已有记录须能按新配置保存（`normalizeEntry`），否则整笔拒绝并返回 `RECORDS_INCOMPATIBLE`，由用户换生效日或先改那天的记录；通常只有今天可能已有记录，日界改晚后原先那天会落在“明天”。子项以稳定键跨版本关联，新子项由服务分配键。旧日期按 `goalOn` 取当日版本，记录的子项键与名称都取自记录日生效的版本。历史显示子项名称用记录里的名称快照 `title_snapshot`：当天内容最后一次改变时写入；内容相同的重复保存不刷新快照，所以同日改名后只要不改数量，仍显示原名。
 - **基线**：数量任务记开始前的累计量；顺序任务记已完成部数 B 与当前轮已读段数 P（0 ≤ P < 段数）。修改有历史的顺序基线，走与历史更正相同的预览确认。
 - **开始日期**：可提前；可推后到第一条记录当天为止；不晚于今天。调整时同一事务内调整目标版本（`rebaseGoalVersions`）：提前时首个版本随之提前；推后时新开始日期当天生效的版本移到新开始日期，更早的版本不再适用于任何日期而删除，之后再提前也不恢复。规则函数 `checkActiveFromChange`。
-- **归档**：归档日当天起不出现。归档日不早于开始日期、晚于最后一条记录（`checkArchiveDate`）；可取消归档；归档区间内不产生“未记录”。
+- **归档**：归档日当天起不出现（`isEffectiveOn`）；归档日不晚于今天的才算已归档（`isArchivedBy`），归档日在以后的今天仍出现。归档日不早于开始日期、晚于最后一条记录（`checkArchiveDate`）；可取消归档；归档区间内不产生“未记录”。
 - **删除**：仅无日记录的任务可删（`checkTaskDeletable`），连同其目标版本一并删除；其余只能归档。
 - **经典锁定**：被任务或自由选品引用后，段数、顺序、分段单位不可改，`structure_version` 不变；只允许改显示名称。未被引用时修改段数或分段单位，`structure_version` 加1，保留的段沿用原 id。
 
@@ -266,7 +266,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 修习日与日界 | `domain/LocalDate.ts` `practiceDate`、`isValidLocalDate` | 已实现 |
 | 顺序投影与历史影响 | `domain/Sequential.ts` `projectSequential`、`compareHistory`、`findAnchorConflicts`、`chapterVisitCounts` | 已实现 |
 | 目标版本与当日状态 | `domain/Goals.ts` `validateGoalVersion`、`goalOn`、`dayStatus` | 已实现 |
-| 日记录与自由选品校验 | `domain/DailyRecord.ts` `checkNotFutureDate`、`checkRecordDate`、`normalizeEntry`、`dayActual`、`normalizeFreeDay`、`sameEntry`、`sameFreeItems` | 已实现 |
+| 日记录与自由选品校验 | `domain/DailyRecord.ts` `checkNotFutureDate`、`isEffectiveOn`、`isArchivedBy`、`checkRecordDate`、`normalizeEntry`、`dayActual`、`normalizeFreeDay`、`sameEntry`、`sameFreeItems` | 已实现 |
 | 任务生命周期规则 | `domain/TaskRules.ts` `checkArchiveDate`、`checkActiveFromChange`、`checkTaskDeletable` | 已实现 |
 | 累计、天数口径与今日概览 | `domain/Stats.ts` `countTotal`、`practiceDayStats`、`todaySummary` | 已实现 |
 | 记数圈换算 | `domain/CountCircles.ts` `circleUnit`、`dailyCircles`、`subtaskCircles`、`sequentialCircles`、`longGoalCircles` | 已实现 |

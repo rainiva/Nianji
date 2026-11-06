@@ -3,7 +3,7 @@
  * 以及每部经各段按顺序、固定、自由三种来源的次数。全部由记录现算，不存储、不缓存。
  * 各段三种来源都只计本应用记录的次数，不含使用前累计；只作参考，不能折算成完整部数。
  */
-import { dayActual, isEffectiveOn, type TaskKind } from '../domain/DailyRecord';
+import { dayActual, isArchivedBy, isEffectiveOn, type TaskKind } from '../domain/DailyRecord';
 import { goalOn, type GoalVersion } from '../domain/Goals';
 import type { LocalDate } from '../domain/LocalDate';
 import { bookCompletions, chapterVisitCounts, type BookCompletion } from '../domain/Sequential';
@@ -133,7 +133,7 @@ function actualsOf(item: LoadedTask): number[] {
 async function taskStats(sql: SqlExecutor, item: LoadedTask, sources: Map<string, SourceCounts>, today: LocalDate): Promise<TaskStats> {
   const task = item.task;
   const definition = task.definition;
-  const archived = task.archivedFrom !== null && task.archivedFrom <= today;
+  const archived = isArchivedBy(windowOf(task), today);
   if (definition.kind === 'SEQUENTIAL') {
     const snapshot = await readSequence(sql, task);
     const chapters: ChapterRecord[] = snapshot.scripture.chapters;

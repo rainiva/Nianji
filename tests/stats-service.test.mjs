@@ -126,3 +126,18 @@ test('subtask days, a later archive date and a record left on "tomorrow" are all
   assert.deepEqual({ recorded: view.recordedDays, reached: view.reachedDays }, { recorded: 1, reached: 1 });
   assert.deepEqual(view.tasks.map(task => [task.name, task.total, task.archived]), [['念佛', 500, false], ['拜佛', 0, false]]);
 });
+
+test('an archived task with a goal no longer holds back later days, and a free day before any task counts as recorded', async () => {
+  const services = await openServices();
+  const { freeDays, records, stats, tasks } = services;
+  const chant = await create(services, countDef(), '2026-11-01', goal(500));
+  const bow = await create(services, countDef({ name: '拜佛', unit: '拜' }), '2026-11-01', goal(100));
+  const lotus = await scripture(services, '法华经', '品', lotusTitles);
+  await records.setDailyQuantity(at(chant, '2026-11-01'), 500);
+  await records.setDailyQuantity(at(bow, '2026-11-01'), 100);
+  await tasks.archiveTask(bow, '2026-11-02');
+  await records.setDailyQuantity(at(chant, '2026-11-03'), 500);
+  await freeDays.replaceFreeChapterDay({ scriptureId: lotus.id, date: '2026-10-30', expected: null }, [{ chapterId: lotus.chapters[0], repeatCount: 1 }]);
+  const view = await stats.overview();
+  assert.deepEqual({ recorded: view.recordedDays, reached: view.reachedDays }, { recorded: 3, reached: 2 });
+});
