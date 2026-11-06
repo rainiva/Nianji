@@ -2420,7 +2420,7 @@ Create `entry/src/main/ets/pages/Icon.ets`:
 ```ts
 /**
  * 设计稿的线条图标：24 的视口、1.7 线宽、圆头圆角。只用绝对坐标命令（M、L、A、Z）。
- * Path 命令的单位是 px，视口与线宽也写 px，整体再缩放到 size（vp），各密度下比例一致。
+ * Path 命令的单位是 px，视口与线宽也写 px，整体再缩放到 iconSize（vp），各密度下比例一致。
  */
 export const ICON_PLUS: string = 'M12 5 L12 19 M5 12 L19 12';
 export const ICON_CHEVRON: string = 'M9 6 L15 12 L9 18';
@@ -2441,7 +2441,7 @@ export const ICON_STATS: string = 'M5 19 L5 11 M12 19 L12 5 M19 19 L19 13';
 @ComponentV2
 export struct Icon {
   @Require @Param path: string;
-  @Param size: number = 24;
+  @Param iconSize: number = 24; // 不能叫 size：与组件内置的 size 属性方法撞名，编译报错
   @Param color: ResourceColor = $r('app.color.ink');
 
   build() {
@@ -2455,8 +2455,8 @@ export struct Icon {
         .strokeLineJoin(LineJoinStyle.Round)
     }
     .viewPort({ x: '0px', y: '0px', width: '24px', height: '24px' })
-    .width(this.size)
-    .height(this.size)
+    .width(this.iconSize)
+    .height(this.iconSize)
     .accessibilityLevel('no')
   }
 }
@@ -2585,7 +2585,7 @@ const PETALS: string[] = [
 export struct LotusMark {
   @Param state: LotusState = 'EMPTY';
   @Param label: string = '';
-  @Param size: number = 26;
+  @Param markSize: number = 26; // 不能叫 size，同 Icon
 
   build() {
     Shape() {
@@ -2599,8 +2599,8 @@ export struct LotusMark {
       }, (petal: string, index: number): string => `${index}`)
     }
     .viewPort({ x: '290px', y: '170px', width: '444px', height: '460px' })
-    .width(this.size)
-    .height(this.size * 460 / 444)
+    .width(this.markSize)
+    .height(this.markSize * 460 / 444)
     .accessibilityText(this.label)
   }
 }
@@ -2775,7 +2775,7 @@ export struct TaskRow {
         Row({ space: 12 }) {
           Text(this.row.note).fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
           if (this.row.primaryLabel === null) {
-            Icon({ path: ICON_CHEVRON, size: 20, color: $r('app.color.muted') })
+            Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') })
           }
         }
         .width('100%')
@@ -3040,7 +3040,7 @@ export struct TodayPage {
   @Builder
   emptyToday(): void {
     Column() {
-      LotusMark({ state: 'EMPTY', label: '今天还没有记录', size: 64 })
+      LotusMark({ state: 'EMPTY', label: '今天还没有记录', markSize: 64 })
       Text('还没有日课。先建一项，每天做完功课后回来，记下实际完成的数量。')
         .fontSize(FS_VALUE).lineHeight(FS_VALUE * 1.7).fontColor($r('app.color.text'))
         .margin({ top: 20, bottom: 28 })
@@ -3485,7 +3485,7 @@ export struct RecordSheet {
 
       if (this.failure !== null) {
         Row({ space: 10 }) {
-          Icon({ path: ICON_ALERT, size: 20, color: $r('app.color.text') })
+          Icon({ path: ICON_ALERT, iconSize: 20, color: $r('app.color.text') })
           Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
           if (this.canRetry) {
             Button('重试')
@@ -3949,7 +3949,7 @@ export struct TaskCreatePage {
               }
               .alignItems(HorizontalAlign.Start)
               .layoutWeight(1)
-              Icon({ path: this.more ? ICON_COLLAPSE : ICON_EXPAND, size: 18, color: $r('app.color.text') })
+              Icon({ path: this.more ? ICON_COLLAPSE : ICON_EXPAND, iconSize: 18, color: $r('app.color.text') })
             }
             .id('task-more')
             .width('100%')

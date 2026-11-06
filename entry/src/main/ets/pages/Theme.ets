@@ -1,0 +1,30 @@
+/**
+ * 界面尺寸、字号与圆角，取自 docs/design/design.css（色值在 resources 的 color.json，由 tests/design-colors 核对）。
+ * 字号九级里 C1 用到八级；文楷只给标题与名称三级（FS_NAME、FS_SECTION、FS_TITLE）。
+ */
+export const FONT_KAI: string = 'NianjiWenKai'; // 霞鹜文楷子集（ADR-025），由首页注册
+
+export const FS_META: number = 12;
+export const FS_NOTE: number = 13;
+export const FS_BODY: number = 15;
+export const FS_VALUE: number = 17;
+export const FS_NAME: number = 18;
+export const FS_SECTION: number = 22;
+export const FS_TITLE: number = 30;
+export const FS_INPUT: number = 36;
+
+export const RADIUS_FIELD: number = 12;
+export const RADIUS_SHEET: number = 24;
+export const RADIUS_PILL: number = 999;
+
+export const GUTTER: number = 20;          // 页面左右留白
+export const MIN_TOUCH: number = 48;       // 可点区域的最小边长
+export const BUTTON_HEIGHT: number = 36;   // 按钮看上去的高度，可点区域用 TOUCH_REGION 外扩到 48
+export const WIDE_BUTTON_HEIGHT: number = 52;
+export const FIELD_HEIGHT: number = 48;
+export const CIRCLE: number = 16;          // 今日与面板的记数圈直径
+export const CIRCLE_GAP: number = 6;
+export const TABBAR_HEIGHT: number = 80;
+
+/** 36 高的按钮把可点区域上下各外扩 6，达到 48。 */
+export const TOUCH_REGION: Rectangle = { x: 0, y: -6, width: '100%', height: MIN_TOUCH };

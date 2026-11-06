@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  afterSaveText, clearLabel, panelPrefill, panelTitle, parseQuantity, previousText, quantitySaveAction, subtaskSaveAction,
-  subtaskSum, subtaskValues, SWITCH_PENDING_HINT, switchWarning, targetShortcut
+  afterSaveText, clearLabel, panelPrefill, panelTitle, parseQuantity, partTarget, previousText, quantitySaveAction, subtaskSaveAction,
+  subtaskSum, subtaskTotalParts, subtaskValues, SWITCH_PENDING_HINT, switchWarning, targetShortcut
 } from '../entry/src/main/ets/presentation/RecordPanel.ts';
 
 const today = '2026-11-06';
@@ -82,4 +82,11 @@ test('the panel opens prefilled with what the day already holds', () => {
   assert.deepEqual(panelPrefill(task({ subtasks: lines(null, null), mode: 'DIRECT', actual: 450 })), {
     mode: 'DIRECT', quantityText: '450', subtaskTexts: ['', ''],
   });
+});
+
+test('subtask lines show each part\'s goal and the running total with the number in bold', () => {
+  assert.equal(partTarget(1200), '目标 1,200');
+  assert.deepEqual(subtaskTotalParts(subtaskSum(['21', '']), '遍'), [
+    { text: '合计 ', strong: false }, { text: '21', strong: true }, { text: ' 遍', strong: false },
+  ]);
 });

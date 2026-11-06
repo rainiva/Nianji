@@ -7,6 +7,7 @@ import type { SubtaskValue } from '../application/DailyRecordService';
 import type { LocalDate } from '../domain/LocalDate';
 import { totalAfterSave } from '../domain/Stats';
 import { amount, grouped, monthDay } from './Format';
+import type { TextPart } from './TodayView';
 
 export type EntryMode = 'DIRECT' | 'SUBTASK';
 
@@ -136,4 +137,17 @@ export function panelPrefill(task: DayTask): PanelPrefill {
     subtaskTexts: task.subtasks.map((line: SubtaskLine): string => line.actual === null ? '' : String(line.actual)),
   };
   return prefill;
+}
+
+/** 子项行右侧的“目标 21”。 */
+export function partTarget(target: number): string {
+  return `目标 ${grouped(target)}`;
+}
+
+/** 子项下方的合计行“合计 21 遍”，数字加粗。 */
+export function subtaskTotalParts(sum: SubtaskSum, unit: string): TextPart[] {
+  const parts: TextPart[] = [
+    { text: '合计 ', strong: false }, { text: grouped(sum.total), strong: true }, { text: ` ${unit}`, strong: false },
+  ];
+  return parts;
 }

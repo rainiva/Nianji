@@ -1,0 +1,377 @@
+import type { DayTask, SubtaskLine } from '../../application/DayQueryService';
+import type { RecordTarget } from '../../application/DailyRecordService';
+import { appServices } from '../../infrastructure/AppServices';
+import { errorMessage, retryable } from '../../presentation/Errors';
+import {
+  afterSaveText, clearLabel, EntryMode, panelPrefill, panelTitle, parseQuantity, partTarget, previousText,
+  quantitySaveAction, SaveAction, subtaskSaveAction, subtaskSum, subtaskTotalParts, subtaskValues,
+  SWITCH_PENDING_HINT, switchWarning, targetShortcut
+} from '../../presentation/RecordPanel';
+import type { TextPart } from '../../presentation/TodayView';
+import { Icon, ICON_ALERT, ICON_CLOSE } from '../Icon';
+import {
+  BUTTON_HEIGHT, FIELD_HEIGHT, FONT_KAI, FS_BODY, FS_INPUT, FS_NAME, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
+  RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
+} from '../Theme';
+
+type Write = 'SAVE' | 'DELETE';
+
+/**
+ * 数量与子任务的记录面板（底部半屏，只有一层）。写的是当天总量（SET），按钮直接写结果。
+ * 删除在左上、远离拇指；保存为底部通栏。保存或删除成功后由今日页关闭面板并重读。
+ * date 是打开面板时的那天，之后不变；today 是当前的修习日，跨过日界会变，按钮随之写出日期而不是“今日”。
+ */
+@ComponentV2
+export struct RecordSheet {
+  @Require @Param task: DayTask;
+  @Require @Param date: string;
+  @Require @Param today: string;
+  @Require @Param savedTotal: number;
+  @Require @Param session: number; // 今日页给这次打开的编号，随结果交回，迟到的结果不会关掉后来的面板
+  @Event onDone: (saved: boolean, session: number, taskId: string) => void =
+    (saved: boolean, session: number, taskId: string): void => {};
+  @Local mode: EntryMode = 'DIRECT';
+  @Local quantityText: string = '';
+  @Local subtaskTexts: string[] = [];
+  @Local pendingMode: EntryMode | null = null;
+  @Local busy: boolean = false;
+  @Local failure: string | null = null;
+  @Local canRetry: boolean = false;
+  private lastWrite: Write = 'SAVE';
+
+  aboutToAppear(): void {
+    const prefill = panelPrefill(this.task);
+    this.mode = prefill.mode;
+    this.quantityText = prefill.quantityText;
+    this.subtaskTexts = prefill.subtaskTexts;
+  }
+
+  private target(): RecordTarget {
+    const target: RecordTarget = { taskId: this.task.taskId, date: this.date, expected: this.task.version };
+    return target;
+  }
+
+  private saveAction(): SaveAction {
+    if (this.mode === 'SUBTASK') {
+      return subtaskSaveAction(this.date, this.today, subtaskSum(this.subtaskTexts), this.task.unit, this.task.actual !== null);
+    }
+    return quantitySaveAction(this.date, this.today, parseQuantity(this.quantityText), this.task.unit);
+  }
+
+  private canSave(): boolean {
+    return this.saveAction().enabled && !this.busy && this.pendingMode === null;
+  }
+
+  private newDayTotal(): number | null {
+    const total = this.mode === 'SUBTASK' ? subtaskSum(this.subtaskTexts).total : (parseQuantity(this.quantityText).value ?? 0);
+    return total > 0 ? total : null;
+  }
+
+  private requestMode(mode: EntryMode): void {
+    if (mode === this.mode) return;
+    if (switchWarning(this.task.mode, mode, this.date, this.today) === null) this.mode = mode;
+    else this.pendingMode = mode;
+  }
+
+  private async run(kind: Write, write: () => Promise<void>): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.failure = null;
+    this.lastWrite = kind;
+    try {
+      await write();
+      this.onDone(true, this.session, this.task.taskId);
+    } catch (error) {
+      this.failure = errorMessage(error as Error, 'RECORD');
+      this.canRetry = retryable(error as Error);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private save(): void {
+    this.run('SAVE', async (): Promise<void> => {
+      const services = await appServices();
+      if (this.mode === 'SUBTASK') {
+        await services.records.replaceDailySubtasks(this.target(), subtaskValues(this.task.subtasks, this.subtaskTexts));
+      } else {
+        await services.records.setDailyQuantity(this.target(), parseQuantity(this.quantityText).value as number);
+      }
+    });
+  }
+
+  private remove(): void {
+    this.run('DELETE', async (): Promise<void> => {
+      const services = await appServices();
+      await services.records.deleteDailyRecord(this.target());
+    });
+  }
+
+  private retry(): void {
+    if (this.lastWrite === 'DELETE') this.remove();
+    else this.save();
+  }
+
+  @Builder
+  modeItem(label: string, mode: EntryMode, id: string): void {
+    Text(label)
+      .id(id)
+      .layoutWeight(1)
+      .height(42)
+      .textAlign(TextAlign.Center)
+      .borderRadius(RADIUS_PILL)
+      .fontSize(FS_BODY)
+      .fontWeight(this.mode === mode ? FontWeight.Medium : FontWeight.Normal)
+      .fontColor(this.mode === mode ? $r('app.color.on_ink') : $r('app.color.muted'))
+      .backgroundColor(this.mode === mode ? $r('app.color.ink') : Color.Transparent)
+      .accessibilityText(this.mode === mode ? `${label}，已选中` : label)
+      .onClick((): void => this.requestMode(mode))
+  }
+
+  @Builder
+  chip(label: string, id: string, action: () => void): void {
+    Button(label)
+      .id(id)
+      .type(ButtonType.Capsule)
+      .height(BUTTON_HEIGHT)
+      .padding({ left: 14, right: 14 })
+      .fontSize(FS_BODY)
+      .fontColor($r('app.color.text'))
+      .backgroundColor($r('app.color.surface'))
+      .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_PILL })
+      .responseRegion(TOUCH_REGION)
+      .onClick(action)
+  }
+
+  @Builder
+  directInput(): void {
+    Row() {
+      TextInput({ text: this.quantityText, placeholder: '当天累计总量' })
+        .id('record-input')
+        .type(InputType.Number)
+        .defaultFocus(true)
+        .fontSize(FS_INPUT)
+        .fontWeight(FontWeight.Medium)
+        .placeholderFont({ size: FS_VALUE })
+        .backgroundColor(Color.Transparent)
+        .padding(0)
+        .layoutWeight(1)
+        .height('100%')
+        .onChange((value: string): void => {
+          this.quantityText = value;
+        })
+      Text(this.task.unit).fontSize(FS_VALUE).fontColor($r('app.color.muted')).margin({ left: 8 })
+    }
+    .height(72)
+    .padding({ left: 18, right: 18 })
+    .borderRadius(RADIUS_FIELD)
+    .backgroundColor($r('app.color.paper'))
+    .border({ width: 1.5, color: $r('app.color.ink'), radius: RADIUS_FIELD })
+    if (parseQuantity(this.quantityText).error !== null) {
+      Text(parseQuantity(this.quantityText).error ?? '').fontSize(FS_NOTE).fontColor($r('app.color.danger')).margin({ top: 6 })
+    }
+    Row({ space: 12 }) {
+      if (this.task.target !== null) {
+        this.chip(targetShortcut(this.task.target), 'record-target', (): void => {
+          this.quantityText = String(this.task.target);
+        })
+      }
+      if (previousText(this.task) !== null) {
+        Text(previousText(this.task) ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+      }
+    }
+    .margin({ top: 12 })
+  }
+
+  @Builder
+  subtaskInputs(): void {
+    ForEach(this.task.subtasks, (line: SubtaskLine, index: number): void => {
+      Row({ space: 12 }) {
+        Text(line.name).fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text')).layoutWeight(1)
+        Text(partTarget(line.target)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+        TextInput({ text: this.subtaskTexts[index], placeholder: '未填' })
+          .id(`record-subtask-${index}`)
+          .type(InputType.Number)
+          .width(104)
+          .height(FIELD_HEIGHT)
+          .textAlign(TextAlign.End)
+          .fontSize(FS_VALUE)
+          .fontWeight(FontWeight.Medium)
+          .borderRadius(RADIUS_FIELD)
+          .backgroundColor($r('app.color.paper'))
+          .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+          .onChange((value: string): void => {
+            const texts = this.subtaskTexts.slice();
+            texts[index] = value;
+            this.subtaskTexts = texts;
+          })
+      }
+      .width('100%')
+      .padding({ top: 10, bottom: 10 })
+      .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
+    }, (line: SubtaskLine): string => line.key)
+    Row() {
+      Row() {
+        ForEach(subtaskTotalParts(subtaskSum(this.subtaskTexts), this.task.unit), (part: TextPart): void => {
+          Text(part.text)
+            .fontSize(FS_BODY)
+            .fontColor($r('app.color.text'))
+            .fontWeight(part.strong ? FontWeight.Medium : FontWeight.Normal)
+        }, (part: TextPart, index: number): string => `${index}-${part.text}`)
+      }
+      .layoutWeight(1)
+      this.chip('全部按目标', 'record-all-target', (): void => {
+        this.subtaskTexts = this.task.subtasks.map((line: SubtaskLine): string => String(line.target));
+      })
+    }
+    .width('100%')
+    .margin({ top: 12 })
+    if (subtaskSum(this.subtaskTexts).error !== null) {
+      Text(subtaskSum(this.subtaskTexts).error ?? '').fontSize(FS_NOTE).fontColor($r('app.color.danger')).margin({ top: 6 })
+    }
+  }
+
+  build() {
+    Column() {
+      Row() {
+        if (this.task.actual !== null) {
+          Button(clearLabel(this.date, this.today))
+            .id('record-delete')
+            .height(BUTTON_HEIGHT)
+            .padding({ left: 6, right: 6 })
+            .fontSize(FS_BODY)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.danger'))
+            .backgroundColor(Color.Transparent)
+            .responseRegion(TOUCH_REGION)
+            .enabled(!this.busy && this.pendingMode === null)
+            .onClick((): void => this.remove())
+        }
+        Blank()
+        Button({ type: ButtonType.Circle }) {
+          Icon({ path: ICON_CLOSE, color: $r('app.color.text') })
+        }
+        .id('record-close')
+        .width(MIN_TOUCH)
+        .height(MIN_TOUCH)
+        .margin({ right: -12 })
+        .backgroundColor(Color.Transparent)
+        .accessibilityText('关闭')
+        .onClick((): void => this.onDone(false, this.session, this.task.taskId))
+      }
+      .width('100%')
+      .constraintSize({ minHeight: MIN_TOUCH })
+
+      Text(panelTitle(this.date)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+      Text(this.task.name)
+        .fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ top: 2, bottom: 14 })
+
+      if (this.task.subtasks.length > 0) {
+        Row() {
+          this.modeItem('分项填写', 'SUBTASK', 'record-mode-subtask')
+          this.modeItem('直接填总量', 'DIRECT', 'record-mode-direct')
+        }
+        .width('100%')
+        .padding(3)
+        .borderRadius(RADIUS_PILL)
+        .backgroundColor($r('app.color.paper'))
+        .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_PILL })
+        if (this.pendingMode !== null) {
+          Row({ space: 10 }) {
+            Text(switchWarning(this.task.mode, this.pendingMode, this.date, this.today) ?? '')
+              .fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
+            Button('取消')
+              .height(BUTTON_HEIGHT)
+              .padding({ left: 8, right: 8 })
+              .fontSize(FS_BODY)
+              .fontColor($r('app.color.ink'))
+              .backgroundColor(Color.Transparent)
+              .responseRegion(TOUCH_REGION)
+              .onClick((): void => {
+                this.pendingMode = null;
+              })
+            Button('切换')
+              .id('record-mode-confirm')
+              .type(ButtonType.Capsule)
+              .height(BUTTON_HEIGHT)
+              .padding({ left: 14, right: 14 })
+              .fontSize(FS_BODY)
+              .fontColor($r('app.color.text'))
+              .backgroundColor(Color.Transparent)
+              .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_PILL })
+              .responseRegion(TOUCH_REGION)
+              .onClick((): void => {
+                this.mode = this.pendingMode as EntryMode;
+                this.pendingMode = null;
+              })
+          }
+          .width('100%')
+          .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+          .margin({ top: 12, bottom: 4 })
+          .borderRadius(RADIUS_FIELD)
+          .backgroundColor($r('app.color.notice'))
+        }
+      }
+
+      // 切换提示出现期间，输入区压暗且不可操作，先选“取消”或“切换”。
+      Column() {
+        if (this.mode === 'DIRECT') {
+          this.directInput()
+        } else {
+          this.subtaskInputs()
+        }
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .margin({ top: this.task.subtasks.length > 0 ? 12 : 0 })
+      .opacity(this.pendingMode === null ? 1 : 0.6)
+      .enabled(this.pendingMode === null)
+
+      if (this.failure !== null) {
+        Row({ space: 10 }) {
+          Icon({ path: ICON_ALERT, iconSize: 20, color: $r('app.color.text') })
+          Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
+          if (this.canRetry) {
+            Button('重试')
+              .id('record-retry')
+              .height(BUTTON_HEIGHT)
+              .padding({ left: 8, right: 8 })
+              .fontSize(FS_BODY)
+              .fontColor($r('app.color.ink'))
+              .backgroundColor(Color.Transparent)
+              .responseRegion(TOUCH_REGION)
+              .onClick((): void => this.retry())
+          }
+        }
+        .width('100%')
+        .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+        .margin({ top: 14 })
+        .borderRadius(RADIUS_FIELD)
+        .backgroundColor($r('app.color.notice'))
+      }
+
+      Button(this.saveAction().label)
+        .id('record-save')
+        .width('100%')
+        .height(WIDE_BUTTON_HEIGHT)
+        .margin({ top: 16 })
+        .borderRadius(RADIUS_PILL)
+        .fontSize(FS_VALUE)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.canSave() ? $r('app.color.on_ink') : $r('app.color.muted'))
+        .backgroundColor(this.canSave() ? $r('app.color.ink') : $r('app.color.rule'))
+        .enabled(this.canSave())
+        .onClick((): void => this.save())
+      Text(this.pendingMode === null
+        ? afterSaveText(this.savedTotal, this.task.actual, this.newDayTotal(), this.task.unit)
+        : SWITCH_PENDING_HINT)
+        .width('100%')
+        .textAlign(TextAlign.Center)
+        .fontSize(FS_NOTE)
+        .fontColor($r('app.color.muted'))
+        .margin({ top: 10 })
+    }
+    .alignItems(HorizontalAlign.Start)
+    .padding({ left: GUTTER, right: GUTTER, bottom: 28 })
+  }
+}
