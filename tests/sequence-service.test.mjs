@@ -254,3 +254,34 @@ test('day and baseline edits outdate each other, and a failed baseline confirmat
   assert.deepEqual(await sequenceRows(db, id), [row('2026-11-01', 2, 1)]);
   assert.equal(await revisionOf(db, id), 2);
 });
+
+test('fixed chapters, free chapters and other tasks never move a sequential task', async () => {
+  const services = await openServices();
+  const { db, freeDays, records, scriptures, sequences, tasks } = services;
+  const scriptureId = await lotus(services);
+  const chapters = (await scriptures.getScripture(scriptureId)).scripture.chapters.map(chapter => chapter.id);
+  const first = await sequentialTask(services, { scriptureId });
+  const second = await sequentialTask(services, { scriptureId });
+  const fixed = await tasks.createTask({
+    definition: sequentialDef({ kind: 'COUNT', name: '普门品', unit: '次', scriptureId, fixedChapterId: chapters[2] }),
+    activeFrom: '2026-11-01', goal: { dailyTarget: 1, subtasks: [] }, newScripture: null,
+  });
+  await record(services, first, '2026-11-01', 4);
+  await record(services, second, '2026-11-01', 4);
+  await records.setDailyQuantity({ taskId: fixed, date: '2026-11-01', expected: null }, 30);
+  await freeDays.replaceFreeChapterDay(
+    { scriptureId, date: '2026-11-01', expected: null }, chapters.map(chapterId => ({ chapterId, repeatCount: 1 })));
+  assert.deepEqual(await sequenceRows(db, first), [row('2026-11-01', 4, 1)]);
+  assert.deepEqual(await sequenceRows(db, second), [row('2026-11-01', 4, 1)]);
+  assert.deepEqual([await revisionOf(db, first), await revisionOf(db, second)], [1, 1]);
+
+  await record(services, first, '2026-11-02', 4);
+  const progress = async id => {
+    const { before } = (await sequences.previewDay(id, '2026-11-03', 1)).impact;
+    return { books: before.totalBooks, progress: before.progressChapters, next: before.nextChapter };
+  };
+  assert.deepEqual(await progress(first), { books: 1, progress: 0, next: 1 });
+  assert.deepEqual(await progress(second), { books: 0, progress: 4, next: 5 });
+  assert.deepEqual(await sequenceRows(db, second), [row('2026-11-01', 4, 1)]);
+  assert.equal(await revisionOf(db, second), 1);
+});
