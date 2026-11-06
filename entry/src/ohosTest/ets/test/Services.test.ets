@@ -15,6 +15,7 @@ import { FreeChapterService } from '../../../main/ets/application/FreeChapterSer
 import type { FreeDayTarget, FreeItemInput } from '../../../main/ets/application/FreeChapterService';
 import type { RowVersion } from '../../../main/ets/application/RowVersion';
 import { SequenceService } from '../../../main/ets/application/SequenceService';
+import { DayQueryService } from '../../../main/ets/application/DayQueryService';
 import { RuleViolation } from '../../../main/ets/domain/DailyRecord';
 import type { TaskKind } from '../../../main/ets/domain/DailyRecord';
 import type { LocalClock } from '../../../main/ets/domain/LocalDate';
@@ -269,6 +270,39 @@ export default function servicesTests(context: common.UIAbilityContext): void {
       const stale = await violationCode((): Promise<void> => sequences.confirmEdit(competing, true));
       expect(stale).assertEqual('STALE_PREVIEW');
       expect(await rowsText(opened, sql, columns)).assertEqual('2026-11-01/2/1/1;2026-11-02/3/3/2;2026-11-03/6/6/2');
+    });
+
+    it('dayViewCombinesTasksRecordsAndFreeDays', 0, async (): Promise<void> => {
+      const opened = await open();
+      const ids = new UuidGenerator();
+      const settings = new SettingsService(opened, clock);
+      const tasks = new TaskService(opened, ids, clock, settings);
+      const scriptures = new ScriptureService(opened, ids, clock);
+      const records = new DailyRecordService(opened, ids, clock, settings);
+      const freeDays = new FreeChapterService(opened, ids, clock, settings);
+      const sequences = new SequenceService(opened, ids, clock, settings);
+      const days = new DayQueryService(opened);
+      const chant = await tasks.createTask(newTask(definition('COUNT', 0), '2026-11-01', 500, null));
+      const reading = await tasks.createTask(newTask(definition('SEQUENTIAL', 0), '2026-11-01', null, scriptureSpec(8)));
+      const scriptureId = (await tasks.getTask(reading)).task.definition.scriptureId as string;
+      const chapters = (await scriptures.getScripture(scriptureId)).scripture.chapters;
+
+      await records.setDailyQuantity(recordTarget(chant, null), 700);
+      await sequences.confirmEdit(await sequences.previewDay(reading, '2026-11-05', 3), false);
+      const items: FreeItemInput[] = [{ chapterId: chapters[5].id, repeatCount: 2 }];
+      await freeDays.replaceFreeChapterDay(freeTarget(scriptureId, null), items);
+      const earlier: FreeDayTarget = { scriptureId: scriptureId, date: '2026-11-04', expected: null };
+      await freeDays.replaceFreeChapterDay(earlier, items);
+
+      const view = await days.dayView('2026-11-05');
+      expect(view.tasks.map((task): string => `${task.name}/${task.status}/${task.actual}`).join(';'))
+        .assertEqual('念佛/REACHED/700;法华经/RECORDED/3');
+      const sequence = view.tasks[1].sequence;
+      expect(sequence === null ? '' : `${sequence.nextChapter}/${sequence.nextChapterTitle}/${sequence.conflicts.length}`)
+        .assertEqual('4/第4品/0');
+      expect(view.freeDays.map((day): string => `${day.instances}/${day.items[0].title}`).join(';')).assertEqual('2/第6品');
+      expect(`${view.summary.recorded}/${view.summary.total}/${view.summary.reached}/${view.summary.targeted}`).assertEqual('2/2/1/1');
+      expect((await days.recordedDates('2026-11-01', '2026-11-05')).join(',')).assertEqual('2026-11-04,2026-11-05');
     });
   });
 }
