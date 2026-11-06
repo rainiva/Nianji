@@ -14,6 +14,7 @@ import type { RecordTarget, SubtaskValue } from '../../../main/ets/application/D
 import { FreeChapterService } from '../../../main/ets/application/FreeChapterService';
 import type { FreeDayTarget, FreeItemInput } from '../../../main/ets/application/FreeChapterService';
 import type { RowVersion } from '../../../main/ets/application/RowVersion';
+import { SequenceService } from '../../../main/ets/application/SequenceService';
 import { RuleViolation } from '../../../main/ets/domain/DailyRecord';
 import type { TaskKind } from '../../../main/ets/domain/DailyRecord';
 import type { LocalClock } from '../../../main/ets/domain/LocalDate';
@@ -238,6 +239,36 @@ export default function servicesTests(context: common.UIAbilityContext): void {
       await freeDays.replaceFreeChapterDay(freeTarget(scriptureId, latest === null ? null : latest.version), cleared);
       expect(await rowsText(opened, itemSql, ['ordinal', 'repeat_count'])).assertEqual('');
       expect(await rowsText(opened, 'SELECT id FROM free_chapter_day', ['id'])).assertEqual('');
+    });
+
+    it('sequenceEditsArePreviewedThenConfirmed', 0, async (): Promise<void> => {
+      const opened = await open();
+      const ids = new UuidGenerator();
+      const settings = new SettingsService(opened, clock);
+      const tasks = new TaskService(opened, ids, clock, settings);
+      const sequences = new SequenceService(opened, ids, clock, settings);
+      const id = await tasks.createTask(newTask(definition('SEQUENTIAL', 0), '2026-11-01', null, scriptureSpec(8)));
+      const sql = 'SELECT local_date, actual_quantity, seq_confirmed_start_ordinal, row_revision FROM daily_record ORDER BY local_date';
+      const columns: string[] = ['local_date', 'actual_quantity', 'seq_confirmed_start_ordinal', 'row_revision'];
+
+      await sequences.confirmEdit(await sequences.previewDay(id, '2026-11-02', 3), false);
+      const second = await sequences.previewDay(id, '2026-11-03', 6);
+      await sequences.confirmEdit(second, false);
+      expect(second.impact.after.totalBooks).assertEqual(1);
+      expect(second.impact.after.nextChapter).assertEqual(2);
+      expect(await rowsText(opened, sql, columns)).assertEqual('2026-11-02/3/1/1;2026-11-03/6/4/1');
+
+      const backfill = await sequences.previewDay(id, '2026-11-01', 2);
+      const competing = await sequences.previewDay(id, '2026-11-01', 5);
+      expect(backfill.impact.requiresReaffirmation).assertTrue();
+      const refused = await violationCode((): Promise<void> => sequences.confirmEdit(backfill, false));
+      expect(refused).assertEqual('REAFFIRMATION_REQUIRED');
+      await sequences.confirmEdit(backfill, true);
+      expect(await rowsText(opened, sql, columns)).assertEqual('2026-11-01/2/1/1;2026-11-02/3/3/2;2026-11-03/6/6/2');
+
+      const stale = await violationCode((): Promise<void> => sequences.confirmEdit(competing, true));
+      expect(stale).assertEqual('STALE_PREVIEW');
+      expect(await rowsText(opened, sql, columns)).assertEqual('2026-11-01/2/1/1;2026-11-02/3/3/2;2026-11-03/6/6/2');
     });
   });
 }
