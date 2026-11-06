@@ -191,14 +191,18 @@ export function chapterVisitCounts(chapterCount: number, projected: SequentialPr
   return counts;
 }
 
+/** 某日已保存的确认起始段与当前推定不一致。 */
+export interface AnchorConflict {
+  date: LocalDate;
+  confirmedStart: number;
+  projectedStart: number;
+}
+
 /** 已保存的确认起始段与当前投影是否矛盾。 */
-export function findAnchorConflicts(
-  projected: SequentialProjection,
-  rawDays: SequentialDay[]
-): { date: LocalDate; confirmedStart: number; projectedStart: number }[] {
+export function findAnchorConflicts(projected: SequentialProjection, rawDays: SequentialDay[]): AnchorConflict[] {
   const starts = new Map<string, number>();
   for (const day of projected.days) starts.set(day.date, day.startChapter);
-  const conflicts: { date: LocalDate; confirmedStart: number; projectedStart: number }[] = [];
+  const conflicts: AnchorConflict[] = [];
   for (const day of rawDays) {
     if (day.confirmedStart === undefined) continue;
     const computed = starts.get(day.date);

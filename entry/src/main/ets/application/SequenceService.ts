@@ -9,7 +9,7 @@ import { checkRecordDate, normalizeEntry, RuleViolation, type DailyEntry } from 
 import { isValidLocalDate, type LocalDate } from '../domain/LocalDate';
 import {
   compareHistory, findAnchorConflicts, projectSequential,
-  type Baseline, type HistoryImpact, type SequentialDay, type SequentialHistory
+  type AnchorConflict, type Baseline, type HistoryImpact, type SequentialDay, type SequentialHistory, type SequentialProjection
 } from '../domain/Sequential';
 import { checkSequentialBaseline } from '../domain/TaskRules';
 import type { Clock } from './Clock';
@@ -17,6 +17,7 @@ import {
   deleteSequentialRecord, insertSequentialRecord, sequentialDays, updateSequentialRecord, type StoredSequentialDay
 } from './DailyRecordRepository';
 import type { IdGenerator } from './Ids';
+import type { ScriptureRecord } from './ScriptureRepository';
 import { requireScripture } from './ScriptureService';
 import type { SettingsService } from './SettingsService';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
@@ -36,6 +37,35 @@ export interface SequencePreview {
   edit: SequenceEdit;
   recordRevision: number;
   impact: HistoryImpact;
+}
+
+/** 某顺序任务从库里还原的顺序历史、当前推定与锚点冲突；写入与查询共用。 */
+export interface SequenceSnapshot {
+  scripture: ScriptureRecord;
+  stored: StoredSequentialDay[];
+  history: SequentialHistory;
+  projection: SequentialProjection;
+  conflicts: AnchorConflict[]; // 非空表示记录前后对不上，顺序修改会被拒绝
+}
+
+/** 读取顺序任务的顺序历史；锚点冲突只列出，不报错，由调用方决定如何处理。 */
+export async function readSequence(sql: SqlExecutor, task: TaskRecord): Promise<SequenceSnapshot> {
+  const scripture = await requireScripture(sql, task.definition.scriptureId as string);
+  const stored = await sequentialDays(sql, task.id);
+  const baseline: Baseline = { completedBooks: task.definition.baselineBooks, progressChapters: task.definition.baselineProgress };
+  const days = stored.map((day: StoredSequentialDay): SequentialDay => {
+    const history: SequentialDay = { date: day.date, quantity: day.quantity, confirmedStart: day.confirmedStart };
+    return history;
+  });
+  const projection = projectSequential(scripture.chapters.length, baseline, days);
+  const snapshot: SequenceSnapshot = {
+    scripture: scripture,
+    stored: stored,
+    history: { baseline: baseline, days: days },
+    projection: projection,
+    conflicts: findAnchorConflicts(projection, days),
+  };
+  return snapshot;
 }
 
 // 当前顺序历史。
@@ -64,19 +94,13 @@ async function requireSequentialTask(sql: SqlExecutor, taskId: string): Promise<
 // 读取当前顺序历史；已存锚点与当前推定不一致说明数据需要核查，禁止在其上继续做顺序修改。
 async function loadCurrent(sql: SqlExecutor, taskId: string): Promise<Current> {
   const task = await requireSequentialTask(sql, taskId);
-  const scripture = await requireScripture(sql, task.definition.scriptureId as string);
-  const stored = await sequentialDays(sql, task.id);
-  const baseline: Baseline = { completedBooks: task.definition.baselineBooks, progressChapters: task.definition.baselineProgress };
-  const days = stored.map((day: StoredSequentialDay): SequentialDay => {
-    const history: SequentialDay = { date: day.date, quantity: day.quantity, confirmedStart: day.confirmedStart };
-    return history;
-  });
-  const history: SequentialHistory = { baseline: baseline, days: days };
-  const chapterCount = scripture.chapters.length;
-  if (findAnchorConflicts(projectSequential(chapterCount, baseline, days), days).length > 0) {
+  const sequence = await readSequence(sql, task);
+  if (sequence.conflicts.length > 0) {
     throw new RuleViolation('ANCHOR_CONFLICT', 'Saved chapter starts no longer match the sequence; check the records or restore a backup');
   }
-  const current: Current = { task: task, chapterCount: chapterCount, stored: stored, history: history };
+  const current: Current = {
+    task: task, chapterCount: sequence.scripture.chapters.length, stored: sequence.stored, history: sequence.history,
+  };
   return current;
 }
 
