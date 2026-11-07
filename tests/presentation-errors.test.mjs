@@ -32,3 +32,34 @@ test('unexpected failures fall back to a safe general message', () => {
   assert.equal(errorMessage(new Error('disk I/O error'), 'LOAD'), '没有读取成功，记录没有改动。请重试');
   assert.equal(errorMessage(rule('STALE_RECORD'), 'LOAD'), '没有读取成功，记录没有改动。请重试');
 });
+
+test('scripture and sequence errors say what to do', () => {
+  const v = code => new RuleViolation(code, code);
+  assert.equal(errorMessage(v('STALE_PREVIEW'), 'RECORD'), '这条记录刚在别处更新过，请重新查看影响');
+  assert.equal(errorMessage(v('ANCHOR_CONFLICT'), 'RECORD'), '这部经的顺序记录前后对不上，暂时不能修改');
+  assert.equal(errorMessage(v('SCRIPTURE_LOCKED'), 'SCRIPTURE'), '这部经已有记录引用，段数与分段单位不能再改，只能改名称');
+  assert.equal(errorMessage(v('EMPTY_TITLE'), 'SCRIPTURE'), '请填写名称');
+  assert.equal(errorMessage(v('MISSING_SCRIPTURE'), 'TASK'), '请选择经典');
+});
+
+test('every added sequence and scripture message is selected by context', () => {
+  const cases = [
+    ['RECORD', 'REAFFIRMATION_REQUIRED', '这次修改会改变之后的品目，请先查看影响'],
+    ['TASK', 'INCOMPLETE_FIXED_CHAPTER', '请选择经典与品'],
+    ['TASK', 'BASELINE_PROGRESS_OUT_OF_RANGE', '这一轮已读的须少于总段数'],
+    ['TASK', 'SCRIPTURE_NOT_FOUND', '这部经典已不存在，请重新选择'],
+    ['TASK', 'CHAPTER_NOT_FOUND', '这一品已不存在，请重新选择'],
+    ['SCRIPTURE', 'EMPTY_UNIT', '请填写分段单位'],
+    ['SCRIPTURE', 'INVALID_CHAPTER_COUNT', '段数须是 1 到 1,000 之间的整数'],
+    ['SCRIPTURE', 'EMPTY_CHAPTER_TITLE', '段名不能为空'],
+  ];
+  for (const [context, code, message] of cases) assert.equal(errorMessage(rule(code), context), message, code);
+  assert.equal(errorMessage(rule('EMPTY_UNIT'), 'TASK'), '请填写单位');
+});
+
+test('scripture failures use their own safe fallback', () => {
+  const fallback = '没有保存成功，经典没有改动。请重试';
+  assert.equal(errorMessage(new Error('disk'), 'SCRIPTURE'), fallback);
+  assert.equal(errorMessage(rule('UNKNOWN_CODE'), 'SCRIPTURE'), fallback);
+  assert.equal(errorMessage(rule('STALE_PREVIEW'), 'SCRIPTURE'), fallback);
+});

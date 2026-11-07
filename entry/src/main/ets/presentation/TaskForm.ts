@@ -1,5 +1,5 @@
 /**
- * 新建普通日课表单：把输入的文字解析成 TaskService.createTask 的参数，并给出实时提示（子项合计、同名）。
+ * 新建普通日课、顺序通读与固定品表单：把输入的文字解析成 TaskService.createTask 的参数，并给出实时提示（子项合计、同名）。
  * 这里解析文字并就地提示每日目标上限；名称、单位、目标与子项合计、开始日期等完整业务规则由服务判定，
  * 服务报出的错误由 taskErrorField 归到对应字段就地显示。
  */
@@ -9,10 +9,29 @@ import { RuleViolation } from '../domain/DailyRecord';
 import type { LocalDate } from '../domain/LocalDate';
 import type { TaskDefinition } from '../domain/TaskRules';
 import { MAX_DAILY_QUANTITY } from '../domain/Sequential';
-import { grouped, monthDay } from './Format';
+import { amount, grouped, monthDay } from './Format';
 import { circleParts } from './TodayView';
 
 export const UNIT_CHOICES: string[] = ['声', '遍', '部', '次'];
+
+export const FIXED_DEFAULTS: FixedDefaults = { unit: '遍', dailyTarget: '1' };
+
+export interface FixedDefaults {
+  unit: string;
+  dailyTarget: string;
+}
+
+export interface SequenceForm {
+  name: string;
+  scriptureId: string | null;
+  chapterCount: number; // 所选经典的段数；未选时为 0
+  segmentUnit: string;  // 所选经典的分段单位
+  dailyTarget: string;
+  longGoal: string;
+  baselineBooks: string;
+  baselineProgress: string;
+  activeFrom: LocalDate;
+}
 
 export interface SubtaskRow {
   name: string;
@@ -29,7 +48,7 @@ export interface TaskForm {
   subtasks: SubtaskRow[];
 }
 
-export type TaskField = 'name' | 'unit' | 'dailyTarget' | 'longGoal' | 'baseline' | 'activeFrom' | 'subtasks';
+export type TaskField = 'name' | 'unit' | 'dailyTarget' | 'longGoal' | 'baseline' | 'activeFrom' | 'subtasks' | 'scripture';
 
 export interface FieldError {
   field: TaskField;
@@ -102,6 +121,54 @@ export function buildNewTask(form: TaskForm): FormResult {
   return result;
 }
 
+export function buildSequenceTask(form: SequenceForm): FormResult {
+  if (form.scriptureId === null) return failedForm('scripture', '请选择经典');
+  const errors: FieldError[] = [];
+  const dailyTarget = parseOptional(form.dailyTarget);
+  if (dailyTarget === undefined) errors.push(fieldError('dailyTarget', NOT_WHOLE));
+  else if (dailyTarget !== null && dailyTarget > MAX_DAILY_QUANTITY) {
+    errors.push(fieldError('dailyTarget', `每日目标不能超过 ${grouped(MAX_DAILY_QUANTITY)}`));
+  }
+  const longGoal = parseOptional(form.longGoal);
+  if (longGoal === undefined) errors.push(fieldError('longGoal', NOT_WHOLE));
+  const books = parseOptional(form.baselineBooks);
+  const progress = parseOptional(form.baselineProgress);
+  if (books === undefined || progress === undefined) errors.push(fieldError('baseline', NOT_WHOLE));
+  else if (progress !== null && progress >= form.chapterCount) {
+    errors.push(fieldError('baseline', `这一轮已读的须少于 ${amount(form.chapterCount, form.segmentUnit)}`));
+  }
+  if (errors.length > 0) {
+    const failed: FormResult = { task: null, errors: errors };
+    return failed;
+  }
+  const definition: TaskDefinition = {
+    kind: 'SEQUENTIAL', name: form.name, unit: null, scriptureId: form.scriptureId, fixedChapterId: null,
+    baselineQuantity: 0, baselineBooks: books ?? 0, baselineProgress: progress ?? 0, longGoal: longGoal ?? null,
+  };
+  const task: NewTask = {
+    definition: definition, activeFrom: form.activeFrom,
+    goal: { dailyTarget: dailyTarget ?? null, subtasks: [] }, newScripture: null,
+  };
+  const result: FormResult = { task: task, errors: [] };
+  return result;
+}
+
+/** 固定品与普通日课字段相同，只是多绑定经与品。 */
+export function buildFixedTask(form: TaskForm, scriptureId: string | null, chapterId: string | null): FormResult {
+  if (scriptureId === null || chapterId === null) return failedForm('scripture', '请选择经典与品');
+  const result = buildNewTask(form);
+  if (result.task !== null) {
+    result.task.definition.scriptureId = scriptureId;
+    result.task.definition.fixedChapterId = chapterId;
+  }
+  return result;
+}
+
+function failedForm(field: TaskField, message: string): FormResult {
+  const failed: FormResult = { task: null, errors: [fieldError(field, message)] };
+  return failed;
+}
+
 /** 子项逐行实时核对：“子项合计 450，还差 50”。没有填子项为 null。 */
 export function subtaskSumHint(dailyTarget: string, rows: SubtaskRow[]): string | null {
   const filled = filledRows(rows);
@@ -157,6 +224,9 @@ export function taskErrorField(error: Error, hasSubtasks: boolean): TaskField | 
   if (code === 'INVALID_GOAL') return hasSubtasks ? 'subtasks' : 'dailyTarget';
   if (code === 'INVALID_LONG_GOAL') return 'longGoal';
   if (code === 'INVALID_BASELINE') return 'baseline';
+  if (code === 'MISSING_SCRIPTURE' || code === 'INCOMPLETE_FIXED_CHAPTER'
+    || code === 'SCRIPTURE_NOT_FOUND' || code === 'CHAPTER_NOT_FOUND') return 'scripture';
+  if (code === 'BASELINE_PROGRESS_OUT_OF_RANGE') return 'baseline';
   if (code === 'FUTURE_DATE' || code === 'INVALID_DATE') return 'activeFrom';
   return null;
 }

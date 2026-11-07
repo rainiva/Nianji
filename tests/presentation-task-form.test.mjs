@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  UNIT_CHOICES, buildNewTask, duplicateNameHint, startDateText, subtaskSumHint, targetHint, taskErrorField
+  FIXED_DEFAULTS, UNIT_CHOICES, buildFixedTask, buildNewTask, buildSequenceTask, duplicateNameHint, startDateText, subtaskSumHint, targetHint, taskErrorField
 } from '../entry/src/main/ets/presentation/TaskForm.ts';
+import { RuleViolation } from '../entry/src/main/ets/domain/DailyRecord.ts';
 import { errorMessage } from '../entry/src/main/ets/presentation/Errors.ts';
 import { openServices } from './support/fixture.mjs';
 
@@ -102,4 +103,67 @@ test('the service decides the business rules and its errors land on the right fi
     assert.notEqual(errorMessage(error, 'TASK'), '没有保存成功，日课没有建立。请重试', field);
   }
   assert.equal(taskErrorField(new Error('disk'), false), null);
+});
+
+const sequenceForm = (changes = {}) => ({
+  name: '法华经', scriptureId: 's1', chapterCount: 28, dailyTarget: '2', longGoal: '', baselineBooks: '', baselineProgress: '',
+  segmentUnit: '品', activeFrom: '2026-11-07', ...changes,
+});
+
+test('a sequential form becomes a sequential task on its scripture', () => {
+  assert.deepEqual(buildSequenceTask(sequenceForm({ longGoal: '10', baselineBooks: '5', baselineProgress: '7' })), {
+    task: {
+      definition: { kind: 'SEQUENTIAL', name: '法华经', unit: null, scriptureId: 's1', fixedChapterId: null,
+        baselineQuantity: 0, baselineBooks: 5, baselineProgress: 7, longGoal: 10 },
+      activeFrom: '2026-11-07', goal: { dailyTarget: 2, subtasks: [] }, newScripture: null,
+    },
+    errors: [],
+  });
+});
+
+test('a sequential form needs a scripture and a progress inside the round', () => {
+  assert.deepEqual(buildSequenceTask(sequenceForm({ scriptureId: null })).errors, [{ field: 'scripture', message: '请选择经典' }]);
+  assert.deepEqual(buildSequenceTask(sequenceForm({ baselineProgress: '28' })).errors,
+    [{ field: 'baseline', message: '这一轮已读的须少于 28 品' }]);
+});
+
+test('a fixed-chapter form defaults to one a day and keeps the chapter', () => {
+  assert.deepEqual(FIXED_DEFAULTS, { unit: '遍', dailyTarget: '1' });
+  const result = buildFixedTask(form({ name: '普门品', unit: '遍', dailyTarget: '1' }), 's1', 'c25');
+  assert.deepEqual([result.task.definition.scriptureId, result.task.definition.fixedChapterId, result.task.goal.dailyTarget],
+    ['s1', 'c25', 1]);
+  assert.deepEqual(buildFixedTask(form(), null, null).errors, [{ field: 'scripture', message: '请选择经典与品' }]);
+});
+
+test('sequence fields parse optional whole numbers and point out invalid input', () => {
+  const empty = buildSequenceTask(sequenceForm({ dailyTarget: '' })).task;
+  assert.deepEqual([empty.goal.dailyTarget, empty.definition.longGoal, empty.definition.baselineBooks, empty.definition.baselineProgress],
+    [null, null, 0, 0]);
+  for (const [changes, errors] of [
+    [{ dailyTarget: 'abc' }, [{ field: 'dailyTarget', message: '请填写整数' }]],
+    [{ dailyTarget: '1000001' }, [{ field: 'dailyTarget', message: '每日目标不能超过 1,000,000' }]],
+    [{ longGoal: '1.5' }, [{ field: 'longGoal', message: '请填写整数' }]],
+    [{ baselineBooks: '-1' }, [{ field: 'baseline', message: '请填写整数' }]],
+    [{ baselineProgress: '1.5' }, [{ field: 'baseline', message: '请填写整数' }]],
+  ]) assert.deepEqual(buildSequenceTask(sequenceForm(changes)), { task: null, errors });
+  assert.equal(buildSequenceTask(sequenceForm({ dailyTarget: '1000000', baselineProgress: '27' })).task.goal.dailyTarget, 1000000);
+});
+
+test('fixed forms require both bindings and preserve ordinary field errors', () => {
+  for (const [scriptureId, chapterId] of [['s1', null], [null, 'c25']]) {
+    assert.deepEqual(buildFixedTask(form(), scriptureId, chapterId), {
+      task: null, errors: [{ field: 'scripture', message: '请选择经典与品' }],
+    });
+  }
+  assert.deepEqual(buildFixedTask(form({ dailyTarget: 'abc' }), 's1', 'c25'), {
+    task: null, errors: [{ field: 'dailyTarget', message: '请填写整数' }],
+  });
+});
+
+test('scripture and sequence service errors land on the associated field', () => {
+  for (const code of ['MISSING_SCRIPTURE', 'INCOMPLETE_FIXED_CHAPTER', 'SCRIPTURE_NOT_FOUND', 'CHAPTER_NOT_FOUND']) {
+    assert.equal(taskErrorField(new RuleViolation(code, code), false), 'scripture', code);
+    assert.equal(taskErrorField(new RuleViolation(code, code), true), 'scripture', code);
+  }
+  assert.equal(taskErrorField(new RuleViolation('BASELINE_PROGRESS_OUT_OF_RANGE', 'range'), false), 'baseline');
 });
