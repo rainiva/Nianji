@@ -117,11 +117,43 @@ test('the selected day reads as month, day and weekday, marked when it is today'
   assert.equal(dayTitle(T, T), '11月7日 周六 · 今天');
 });
 
-test('history rows offer back-filling and name the goal of that day', () => {
+test('unrecorded history rows show muted back-filling text with no secondary note', () => {
   const row = historyRow(task());
-  assert.deepEqual([row.primaryLabel, row.primaryAction, row.archivedTag], ['补记', 'OPEN_PANEL', null]);
-  assert.equal(row.note.startsWith('当日目标 3,000 声'), true);
+  assert.deepEqual(row, {
+    taskId: 't1', name: '念佛', nameNote: null, archivedTag: null,
+    valueText: '补记', valueTone: 'MUTED', note: null,
+    accessibilityText: '念佛，进度 0 圈，共 10 圈，未记录，目标 3,000 声',
+  });
+});
+
+test('compact history values keep gold reached text and combine actual, goal and unit', () => {
+  const reached = historyRow(task({ actual: 3200, status: 'REACHED' }));
+  assert.deepEqual([reached.valueText, reached.valueTone, reached.note], ['3,200 声 · 已达标', 'GOLD', null]);
+  const partial = historyRow(task({ actual: 80, target: 108, unit: '拜', status: 'RECORDED' }));
+  assert.deepEqual([partial.valueText, partial.valueTone, partial.note], ['80 / 108 拜', 'NORMAL', null]);
+  const untargeted = historyRow(task({ actual: 3, target: null, unit: '遍', status: 'RECORDED' }));
+  assert.deepEqual([untargeted.valueText, untargeted.valueTone, untargeted.note], ['3 遍', 'NORMAL', null]);
+  assert.equal(historyRow(task({ actual: 0, target: 108, status: 'RECORDED' })).valueText, '0 / 108 声');
+});
+
+test('sequential history rows preserve reading detail and name note without a goal prefix', () => {
+  const sequence = {
+    totalBooks: 1, progressChapters: 0, chapterCount: 3, nextChapter: 1, nextChapterTitle: '甲品',
+    day: { startChapter: 3, quantity: 1, booksCompletedOnDay: 1 },
+  };
+  const row = historyRow(task({ kind: 'SEQUENTIAL', unit: '品', actual: 1, target: 1, status: 'REACHED', sequence }));
+  assert.equal(row.valueText, '1 品 · 已达标');
+  assert.equal(row.nameNote, '第 2 部 · 0/3 品');
+  assert.equal(row.note, '第3品 · 下次第1品 甲品 · 读完一部');
+  assert.equal(historyRow(task({ kind: 'SEQUENTIAL', unit: '品', sequence: { ...sequence, day: null } })).note, '下次第1品 甲品');
+});
+
+test('history accessibility keeps progress and target information and appends archived state', () => {
   const archived = historyRow(task({ archived: true, actual: 3, status: 'RECORDED', target: null }));
-  assert.deepEqual([archived.archivedTag, archived.accessibilityText.endsWith('，已归档')], ['已归档', true]);
-  assert.equal(historyRow(task({ actual: 3200, status: 'REACHED' })).primaryLabel, null);
+  assert.equal(archived.archivedTag, '已归档');
+  assert.equal(archived.accessibilityText, '念佛，3 声，未设目标，已归档');
+  const reached = historyRow(task({ actual: 3000, status: 'REACHED', archived: true }));
+  assert.match(reached.accessibilityText, /进度 10 圈，共 10 圈，3,000 声，已达标/);
+  assert.match(reached.accessibilityText, /目标 3,000 声/);
+  assert.ok(reached.accessibilityText.endsWith('，已归档'));
 });

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=390">
-<title>历史 · 整月与没有日课的日子</title>
+<title>历史 · 整月</title>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="design.css">
 <style>
@@ -29,6 +29,13 @@
 .history-body { position: absolute; left: 0; right: 0; bottom: 84px; top: 108px; display: flex; flex-direction: column; }
 .monthgrid { flex-shrink: 0; }
 .page-content { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 24px; }
+
+.ledger .row { min-height: 48px; padding: 12px 0; }
+.ledger .name-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.ledger .name-note, .ledger .tag { font: 400 var(--fs-note) var(--sans); color: var(--muted); }
+.ledger .tag { border: 0; padding: 0; margin: 0; }
+.ledger .note { display: block; margin-top: 6px; }
+.ledger .val { white-space: normal; text-align: right; }
 </style>
 </head><body>
 <div class="status"><span>21:41</span><span>5G 86%</span></div>
@@ -36,8 +43,16 @@
 <div class="history-body">
   <div class="monthgrid" aria-label="10月，墨色为有记录"><span class="wd">一</span><span class="wd">二</span><span class="wd">三</span><span class="wd">四</span><span class="wd">五</span><span class="wd">六</span><span class="wd">日</span><span></span><span></span><span></span><span class="none"><b>1</b></span><span class="none"><b>2</b></span><span class="none"><b>3</b></span><span class="none"><b>4</b></span><span class="none"><b>5</b></span><span class="none"><b>6</b></span><span class="none"><b>7</b></span><span class="none"><b>8</b></span><span class="none"><b>9</b></span><span class="none"><b>10</b></span><span class="none"><b>11</b></span><span class="none"><b>12</b></span><span class="none"><b>13</b></span><span class="none"><b>14</b></span><span class="none"><b>15</b></span><span class="none"><b>16</b></span><span class="none"><b>17</b></span><span class="none"><b>18</b></span><span class="none"><b>19</b></span><span class="sel"><b>20</b></span><span class="none"><b>21</b></span><span class="none"><b>22</b></span><span class="none"><b>23</b></span><span class="none"><b>24</b></span><span><b>25</b></span><span><b>26</b></span><span><b>27</b></span><span><b>28</b></span><span><b>29</b></span><span><b>30</b></span><span><b>31</b></span><span></span></div>
   <main class="page-content">
-    <div class="day"><h2>10月20日 周二</h2></div>
-    <p class="nothing">这一天还没有日课。</p>
+    <div class="day"><h2>10月20日 周二</h2><p class="overview">已记录 6/7 · 达标 4/6</p></div>
+<div class="ledger">
+<div class="row" role="group" aria-label="念佛，3,200 声 · 已达标，目标 3,000 声"><div class="top"><span class="name">念佛</span><span class="val gold">3,200 声 · 已达标</span></div></div>
+<div class="row" role="group" aria-label="法华经，4 品 · 已达标，目标 2 品"><div class="top"><span class="name-line"><span class="name">法华经</span><span class="name-note">第 6 部 · 4/28 品</span></span><span class="val gold">4 品 · 已达标</span></div><span class="note">第1～4品 · 下次第5品</span></div>
+<div class="row" role="group" aria-label="大悲咒，补记，未记录，目标 49 遍"><div class="top"><span class="name">大悲咒</span><span class="val none">补记</span></div></div>
+<div class="row" role="group" aria-label="往生咒，108 遍 · 已达标，目标 108 遍"><div class="top"><span class="name">往生咒</span><span class="val gold">108 遍 · 已达标</span></div></div>
+<div class="row" role="group" aria-label="普门品，1 遍 · 已达标，目标 1 遍"><div class="top"><span class="name">普门品</span><span class="val gold">1 遍 · 已达标</span></div></div>
+<div class="row" role="group" aria-label="拜佛，80 / 108 拜，目标 108 拜"><div class="top"><span class="name">拜佛</span><span class="val ">80 / 108 拜</span></div></div>
+<div class="row" role="group" aria-label="绕佛，3 圈，未设目标，已归档"><div class="top"><span class="name-line"><span class="name">绕佛</span><span class="tag">已归档</span></span><span class="val ">3 圈</span></div></div>
+</div>
     <section class="free"><h3>这一天的自由选品</h3><p class="summary-line">法华经 · 4 品次 · 第2品 ×1 · 第16品 ×2 · 第25品 ×1</p><span class="btn text">＋ 补记自由选品</span></section>
   </main>
 </div>

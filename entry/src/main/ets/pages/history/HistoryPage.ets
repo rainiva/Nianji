@@ -10,7 +10,7 @@ import { daySummary } from '../../presentation/TodayView';
 import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH } from '../Theme';
-import { TaskRow } from '../today/TaskRow';
+import { HistoryRow } from './HistoryRow';
 import { DateStrip } from './DateStrip';
 
 /** 历史只负责选择日期与展示投影；三种记录仍由共用宿主走规范用例。 */
@@ -166,9 +166,8 @@ export struct HistoryPage {
       } else {
         Column() {
           ForEach(this.rows, (row: HistoryRowModel, index: number): void => {
-            TaskRow({
-              row: this.rows[index], rowId: `history-row-${index}`, busy: this.busy,
-              onPrimary: (): void => this.openTask(index),
+            HistoryRow({
+              row: this.rows[index], rowId: `history-row-${index}`,
               onOpen: (): void => this.openTask(index),
             })
           }, (row: HistoryRowModel): string => row.taskId)

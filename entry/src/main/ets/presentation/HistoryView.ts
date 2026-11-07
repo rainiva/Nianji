@@ -1,8 +1,8 @@
-/** 历史页：周日期条、整月网格、选中日期的标题，以及历史日课行（在今日行模型上改“补记”“已归档”“当日目标”）。 */
+/** 历史页：周日期条、整月网格、选中日期的标题与紧凑日课行。 */
 import type { DayTask, DayView } from '../application/DayQueryService';
 import { addDays, type LocalDate } from '../domain/LocalDate';
 import { amount, monthDay, weekday } from './Format';
-import { taskRow, type TaskRowModel } from './TodayView';
+import { taskRow, type ValueTone } from './TodayView';
 import { LatestRead } from './LatestRead';
 
 export type DayState = 'RECORDED' | 'EMPTY' | 'FUTURE' | 'FUTURE_RECORDED';
@@ -31,8 +31,15 @@ export interface MonthGrid {
   weeks: (DayCell | null)[][];
 }
 
-export interface HistoryRowModel extends TaskRowModel {
+export interface HistoryRowModel {
+  taskId: string;
+  name: string;
+  nameNote: string | null;
   archivedTag: string | null;
+  valueText: string;
+  valueTone: ValueTone;
+  note: string | null;
+  accessibilityText: string;
 }
 
 const WEEKDAY_NAMES: string[] = ['一', '二', '三', '四', '五', '六', '日'];
@@ -194,14 +201,17 @@ export class HistoryRead {
 
 export function historyRow(task: DayTask): HistoryRowModel {
   const row = taskRow(task);
-  const goal = task.target === null ? null : `当日目标 ${amount(task.target, task.unit)}`;
+  const value = task.actual === null ? '补记'
+    : row.valueSuffix === null ? row.valueText : `${row.valueText} ${row.valueSuffix}`;
+  // 达标时今日读屏句可能省略目标；历史仍须交代当日生效的目标。
+  const goal = task.target === null ? null : `目标 ${amount(task.target, task.unit)}`;
+  const spoken = goal !== null && !row.accessibilityText.includes(goal)
+    ? `${row.accessibilityText}，${goal}` : row.accessibilityText;
   const model: HistoryRowModel = {
-    taskId: row.taskId, name: row.name, nameNote: row.nameNote, valueText: row.valueText, valueSuffix: row.valueSuffix,
-    valueTone: row.valueTone, circles: row.circles,
-    note: goal === null ? row.note : `${goal} · ${row.note}`,
-    primaryLabel: task.actual === null ? '补记' : null,
-    primaryAction: task.actual === null ? 'OPEN_PANEL' : null,
-    accessibilityText: task.archived ? `${row.accessibilityText}，已归档` : row.accessibilityText,
+    taskId: row.taskId, name: row.name, nameNote: row.nameNote, valueText: value,
+    valueTone: row.valueTone,
+    note: task.kind === 'SEQUENTIAL' ? row.note : null,
+    accessibilityText: task.archived ? `${spoken}，已归档` : spoken,
     archivedTag: task.archived ? '已归档' : null,
   };
   return model;

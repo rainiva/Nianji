@@ -208,8 +208,8 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       await history(driver);
       await selectDay(driver, day.yesterday, day.today);
       const row = await taskRow(driver, 'history-row-', '历史补记测试');
-      // 主按钮是行的兄弟节点；昨天只有本套建的普通日课，此时“补记”应可见。
-      expect(await shows(driver, '补记')).assertTrue();
+      // 补记是行内文字；点击整行进入原来的记录面板。
+      expect((await row.getText()).includes('补记')).assertTrue();
       await openPanel(driver, await row.getId());
       await type(await byId(driver, 'record-input'), '80');
       await closeKeyboard(driver, 'record-save');
@@ -316,8 +316,8 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       await gone(driver, ON.id('history-free-0'));
       await selectDay(driver, day.today, day.today);
       await taskRow(driver, 'history-row-', name);
-      // 历史行的小字前面有“当日目标 2 品 · ”，按包含匹配。
-      const finished = await driver.waitForComponent(ON.text(`第3品 · 下次第1品 ${name}甲品 · 读完一部`, MatchPattern.CONTAINS), 5000);
+      // 顺序行的小字只保留品目、下次位置与完成部数。
+      const finished = await driver.waitForComponent(ON.text(`第3品 · 下次第1品 ${name}甲品 · 读完一部`), 5000);
       expect(finished !== null && finished !== undefined).assertTrue();
     });
 
