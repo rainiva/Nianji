@@ -76,7 +76,7 @@ export struct SequenceSheet {
       this.renderedAction = state.action;
       this.renderedReading = state.reading;
       this.renderedImpact = state.impact;
-    });
+    }, (date: string, scriptureId: string): void => {});
     window.getLastWindow(this.getUIContext().getHostContext() as Context).then((win: window.Window): void => {
       if (!this.alive) return;
       this.appWindow = win;

@@ -4,6 +4,9 @@ import type { FreeDayView, FreeItemInput } from '../application/FreeChapterServi
 import type { LocalDate } from '../domain/LocalDate';
 import type { SaveAction } from './RecordPanel';
 
+/** 仅在自由面板自动补读成功后显示；其他记录面板仍使用各自的恢复方式。 */
+export const FREE_STALE_RECORD: string = '这一天的自由选品刚在别处改过，已重新读取，请核对后再保存';
+
 export interface ScriptureChoice {
   id: string;
   title: string;

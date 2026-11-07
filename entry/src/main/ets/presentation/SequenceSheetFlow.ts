@@ -62,17 +62,20 @@ export class SequenceSheetFlow {
   private services: SequenceSheetServices;
   private onDone: (saved: boolean, session: number, taskId: string) => void;
   private onChange: (state: SequenceSheetState) => void;
+  private onSwitchToFree: (date: string, scriptureId: string) => void;
 
   constructor(
     context: SequenceSheetContext,
     services: SequenceSheetServices,
     onDone: (saved: boolean, session: number, taskId: string) => void,
-    onChange: (state: SequenceSheetState) => void
+    onChange: (state: SequenceSheetState) => void,
+    onSwitchToFree: (date: string, scriptureId: string) => void
   ) {
     this.context = context;
     this.services = services;
     this.onDone = onDone;
     this.onChange = onChange;
+    this.onSwitchToFree = onSwitchToFree;
   }
 
   // 每次发布新对象供 ArkUI @Local 接收；纯展示层不依赖平台装饰器。
@@ -113,6 +116,14 @@ export class SequenceSheetFlow {
     this.alive = false;
     this.invalidate();
     this.onDone(false, this.context.session, this.context.task.taskId);
+  }
+
+  /** 切换只带回日期与经典；丢弃顺序草稿和迟到读取，不提交锁定的预览。 */
+  switchToFree(): void {
+    const scriptureId = this.context.task.scriptureId;
+    if (!this.alive || this.busy || this.view !== 'IMPACT' || !this.impact()?.needsReaffirmation || scriptureId === null) return;
+    this.dispose();
+    this.onSwitchToFree(this.context.date, scriptureId);
   }
 
   private value(): number | null {

@@ -23,13 +23,14 @@ function sheet(overrides = {}) {
   const confirms = [];
   const done = [];
   const states = [];
+  const switches = [];
   const services = { sequences: { previewDay: async (_id, _date, value) => preview(value),
     confirmEdit: async (value, reaffirm) => { confirms.push([value, reaffirm]); }, ...overrides },
     days: { dayView: async () => ({ tasks: [{ taskId: 't', sequence: { conflicts: [
       { date: D, confirmedStart: 1, projectedStart: 2 },
     ] } }] }) } };
   const instance = new SequenceSheetFlow({
-    task: { taskId: 't', name: '经', unit: '品', actual: 2, target: 2 },
+    task: { taskId: 't', name: '经', unit: '品', actual: 2, target: 2, scriptureId: 'scripture' },
     date: D, today: D, titles: ['第1品', '第2品'], scriptureTitle: '经', session: 7,
   }, {
     previewDay: (...args) => services.sequences.previewDay(...args),
@@ -37,10 +38,25 @@ function sheet(overrides = {}) {
     dayView: (...args) => services.days.dayView(...args),
     schedule: (callback, delay) => { assert.equal(delay, 300); timers.set(++nextTimer, callback); return nextTimer; },
     cancel: id => timers.delete(id),
-  }, (...args) => done.push(args), state => states.push(state));
-  return { instance, confirms, done, services, timers, states,
+  }, (...args) => done.push(args), state => states.push(state), (...args) => switches.push(args));
+  return { instance, confirms, done, services, timers, states, switches,
     flush: async () => { const pending = [...timers.values()]; timers.clear(); pending.forEach(fn => fn()); await tick(); } };
 }
+
+test('switch to free is offered only for reaffirmation impact, writes nothing and drops late reads', async () => {
+  const s = sheet(); s.instance.switchToFree(); assert.deepEqual(s.switches, []);
+  s.instance.snapshot = preview(3, false, true); s.instance.view = 'IMPACT';
+  s.instance.switchToFree(); assert.deepEqual(s.switches, []);
+  const pending = deferred(); s.services.sequences.previewDay = () => pending.promise;
+  s.instance.quantityText = '3'; s.instance.previewCurrent();
+  s.instance.snapshot = preview(3, true); s.instance.view = 'IMPACT';
+  s.instance.switchToFree(); const published = s.states.length;
+  assert.deepEqual(s.switches, [[D, 'scripture']]); assert.deepEqual(s.confirms, []);
+  assert.deepEqual(s.done, []);
+  pending.resolve(preview(9)); await tick();
+  assert.equal(s.states.length, published);
+  s.instance.switchToFree(); assert.equal(s.switches.length, 1);
+});
 
 test('publishes replacement states for input, pending saves and asynchronous results', async () => {
   const pending = deferred();
@@ -243,7 +259,7 @@ test('three chapters and two recorded days: deleting the first preserves the lat
     previewDay: (...args) => services.sequences.previewDay(...args),
     confirmEdit: async (...args) => { writes.push(args); await services.sequences.confirmEdit(...args); },
     dayView: date => services.days.dayView(date), schedule: () => 1, cancel: () => {},
-  }, () => {}, () => {});
+  }, () => {}, () => {}, () => {});
   flow.changeQuantity('0'); await flow.save(); await flow.remove();
   assert.equal(flow.state.view, 'IMPACT');
   const later = flow.state.snapshot.impact.changedDays.find(day => day.date === '2026-11-02');
