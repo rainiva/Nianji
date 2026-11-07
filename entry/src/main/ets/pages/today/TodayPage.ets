@@ -1,24 +1,23 @@
-import type { DayTask, DayView } from '../../application/DayQueryService';
+import type { DayTask, DayView, FreeDayLine } from '../../application/DayQueryService';
 import type { RecordTarget } from '../../application/DailyRecordService';
-import type { ChapterRecord } from '../../application/ScriptureRepository';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { motionReduced, saveVibration } from '../../infrastructure/Feedback';
 import { clockReading } from '../../infrastructure/SystemClock';
 import { errorMessage } from '../../presentation/Errors';
+import { freeSummaryLine } from '../../presentation/FreePanel';
 import { targetRecord, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader } from '../../presentation/TodayView';
 import { Icon, ICON_PLUS } from '../Icon';
 import {
-  FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL, WIDE_BUTTON_HEIGHT
+  FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import { LotusMark } from './LotusMark';
-import { RecordSheet } from './RecordSheet';
-import { SequenceSheet } from './SequenceSheet';
+import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { TaskRow } from './TaskRow';
 
 /**
  * 今日页：页头（标题、日期、日界提示，右上角“＋”）、概览与莲花、记数台账。
  * 保存成功后重读当天视图，刚保存的那一行的记数圈依次填实并轻微震动。
- * 记录面板打开时固定日课与日期（sheetDate）；回到前台跨过日界时面板仍写原来那天，按钮随 today 写出日期。
+ * 记录请求固定打开时的日课与日期；宿主中的面板不随前台跨日重读改变写入日期。
  */
 @ComponentV2
 export struct TodayPage {
@@ -32,13 +31,8 @@ export struct TodayPage {
   @Local busy: boolean = false;
   @Local animateTaskId: string = '';
   @Local menuShown: boolean = false;
-  @Local sheetShown: boolean = false;
-  @Local sheetTask: DayTask | null = null;
-  @Local sheetDate: string = '';
-  @Local sheetTotal: number = 0;
-  @Local sheetTitles: string[] = [];
-  @Local sheetScriptureTitle: string = '';
-  @Local sheetSession: number = 0; // 每打开一次面板加 1；迟到的保存结果据此认出不是当前面板
+  @Local sheetRequest: SheetRequest | null = null;
+  private requestId: number = 0;
 
   aboutToAppear(): void {
     this.reload();
@@ -66,8 +60,8 @@ export struct TodayPage {
     this.getUIContext().getPromptAction().showToast({ message: message });
   }
 
-  private async saved(taskId: string): Promise<void> {
-    this.animateTaskId = motionReduced() ? '' : taskId;
+  private async saved(taskId: string | null): Promise<void> {
+    this.animateTaskId = motionReduced() ? '' : (taskId ?? '');
     saveVibration();
     await this.reload();
   }
@@ -88,24 +82,13 @@ export struct TodayPage {
     }
   }
 
-  private async openSheet(task: DayTask, date: string): Promise<void> {
+  private openSheet(task: DayTask, date: string): void {
     this.busy = true;
-    try {
-      const services = await appServices();
-      if (task.kind === 'SEQUENTIAL') {
-        const scripture = await services.scriptures.getScripture(task.scriptureId as string);
-        this.sheetTitles = scripture.scripture.chapters.map((chapter: ChapterRecord): string => chapter.title);
-        this.sheetScriptureTitle = scripture.scripture.title;
-      } else this.sheetTotal = await services.stats.savedTotal(task.taskId);
-      this.sheetTask = task;
-      this.sheetDate = date;
-      this.sheetSession++;
-      this.sheetShown = true;
-    } catch (error) {
-      this.toast(errorMessage(error as Error, 'LOAD'));
-    } finally {
-      this.busy = false;
-    }
+    const request: SheetRequest = {
+      id: ++this.requestId, kind: 'TASK', date: date, task: task, scriptureId: null,
+      dayScriptureIds: this.view === null ? [] : this.view.freeDays.map((line: FreeDayLine): string => line.scriptureId),
+    };
+    this.sheetRequest = request;
   }
 
   // 一直停在前台跨过日界时，页面上仍是前一天：发起新记录或打开面板前核对当前修习日，
@@ -125,7 +108,7 @@ export struct TodayPage {
     const action = this.rows[index].primaryAction;
     if (!(await this.stillToday(view))) return;
     if (action === 'RECORD_TARGET') await this.recordTarget(task, view.date);
-    else await this.openSheet(task, view.date);
+    else this.openSheet(task, view.date);
   }
 
   private async open(index: number): Promise<void> {
@@ -133,13 +116,20 @@ export struct TodayPage {
     if (view === null || this.busy) return;
     const task = view.tasks[index];
     if (!(await this.stillToday(view))) return;
-    await this.openSheet(task, view.date);
+    this.openSheet(task, view.date);
   }
 
-  // 保存进行中用户可能关掉面板、又打开另一项；迟到的结果只重读页面，不关掉后来打开的面板。
-  private sheetDone(saved: boolean, session: number, taskId: string): void {
-    if (session === this.sheetSession) this.sheetShown = false;
-    if (saved) this.saved(taskId);
+  private async openFree(scriptureId: string | null): Promise<void> {
+    this.menuShown = false;
+    const view = this.view;
+    if (view === null || this.busy) return;
+    if (!(await this.stillToday(view))) return;
+    this.busy = true;
+    const request: SheetRequest = {
+      id: ++this.requestId, kind: 'FREE', date: view.date, task: null, scriptureId: scriptureId,
+      dayScriptureIds: view.freeDays.map((line: FreeDayLine): string => line.scriptureId),
+    };
+    this.sheetRequest = request;
   }
 
   private createTask(): void {
@@ -150,10 +140,20 @@ export struct TodayPage {
     });
   }
 
-  // 菜单只导航到统一的新建入口。
+  // 记录从统一宿主打开，建日课仍导航到统一的新建入口。
   @Builder
   addMenu(): void {
     Column() {
+      Column({ space: 2 }) {
+        Text('自由选品').fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
+        Text('临时诵读的品目，各填次数').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+      }
+      .id('today-add-free')
+      .constraintSize({ minHeight: 56 })
+      .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+      .alignItems(HorizontalAlign.Start)
+      .justifyContent(FlexAlign.Center)
+      .onClick((): void => { this.openFree(null); })
       Column({ space: 2 }) {
         Text('新建日课').fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
         Text('普通日课、顺序通读或固定品').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
@@ -165,32 +165,6 @@ export struct TodayPage {
       .onClick((): void => this.createTask())
     }
     .padding({ top: 6, bottom: 6 })
-  }
-
-  @Builder
-  sheetContent(): void {
-    if (this.sheetTask !== null && this.view !== null) {
-      if (this.sheetTask.kind === 'SEQUENTIAL') {
-        SequenceSheet({
-          task: this.sheetTask,
-          date: this.sheetDate,
-          today: this.view.date,
-          titles: this.sheetTitles,
-          scriptureTitle: this.sheetScriptureTitle,
-          session: this.sheetSession,
-          onDone: (saved: boolean, session: number, taskId: string): void => this.sheetDone(saved, session, taskId),
-        })
-      } else {
-        RecordSheet({
-          task: this.sheetTask,
-          date: this.sheetDate,
-          today: this.view.date,
-          savedTotal: this.sheetTotal,
-          session: this.sheetSession,
-          onDone: (saved: boolean, session: number, taskId: string): void => this.sheetDone(saved, session, taskId),
-        })
-      }
-    }
   }
 
   @Builder
@@ -259,7 +233,8 @@ export struct TodayPage {
     .padding({ left: 28, right: 28, top: 72 })
   }
 
-  build() {
+  @Builder
+  pageContent(): void {
     Column() {
       this.pageHead()
       if (this.header !== null && this.header.lotus !== null && this.header.summaryLine !== null) {
@@ -317,6 +292,18 @@ export struct TodayPage {
             .margin({ left: GUTTER, right: GUTTER })
             .border({ width: { top: 1 }, color: $r('app.color.rule') })
           }
+          // 独立于日课/空态分支：仅有自由选品的日子也显示小结。
+          if (this.loadError === null && this.view !== null && this.view.freeDays.length > 0) {
+            Column({ space: 8 }) {
+              Text('今天的自由选品').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text'))
+              ForEach(this.view.freeDays, (line: FreeDayLine, index: number): void => {
+                Text(freeSummaryLine(line)).id(`today-free-${index}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
+                  .width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 10, bottom: 10 })
+                  .onClick((): void => { this.openFree(line.scriptureId); })
+              }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
+            }.width('100%').alignItems(HorizontalAlign.Start)
+              .padding({ left: GUTTER, right: GUTTER, top: 24 })
+          }
         }
         .width('100%')
         .padding({ bottom: 24 })
@@ -330,18 +317,17 @@ export struct TodayPage {
     .height('100%')
     .expandSafeArea([SafeAreaType.KEYBOARD])
     .backgroundColor($r('app.color.paper'))
-    .bindSheet(this.sheetShown, this.sheetContent(), {
-      height: SheetSize.FIT_CONTENT,
-      dragBar: true,
-      showClose: false,
-      // 系统避让只抬到输入框露出为止，保存按钮仍被挡；两种面板各自按键盘高度留白。
-      keyboardAvoidMode: SheetKeyboardAvoidMode.NONE,
-      backgroundColor: $r('app.color.surface'),
-      maskColor: $r('app.color.scrim'),
-      onDisappear: (): void => {
-        this.sheetShown = false;
-        this.sheetTask = null;
-      },
-    })
+  }
+
+  build() {
+    DaySheetHost({
+      request: this.sheetRequest,
+      stack: this.stack,
+      today: this.view === null ? '' : this.view.date,
+      onSaved: (taskId: string | null): void => { this.saved(taskId); },
+      onBusyChange: (busy: boolean): void => { this.busy = busy; },
+    }) {
+      this.pageContent()
+    }
   }
 }

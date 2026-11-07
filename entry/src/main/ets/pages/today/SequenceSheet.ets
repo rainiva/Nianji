@@ -25,6 +25,8 @@ export struct SequenceSheet {
   @Require @Param session: number;
   @Event onDone: (saved: boolean, session: number, taskId: string) => void =
     (saved: boolean, session: number, taskId: string): void => {};
+  @Event onSwitchToFree: (date: string, scriptureId: string, session: number) => void =
+    (date: string, scriptureId: string, session: number): void => {};
   @Local view: SheetView = 'EDIT';
   @Local quantityText: string = '';
   @Local conflicts: string[] = [];
@@ -76,7 +78,7 @@ export struct SequenceSheet {
       this.renderedAction = state.action;
       this.renderedReading = state.reading;
       this.renderedImpact = state.impact;
-    }, (date: string, scriptureId: string): void => {});
+    }, (date: string, scriptureId: string): void => this.onSwitchToFree(date, scriptureId, this.session));
     window.getLastWindow(this.getUIContext().getHostContext() as Context).then((win: window.Window): void => {
       if (!this.alive) return;
       this.appWindow = win;
@@ -259,6 +261,11 @@ export struct SequenceSheet {
           .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink')).borderRadius(RADIUS_PILL)
           .enabled(!this.busy).onClick((): void => this.back())
       }.width('100%').margin({ top: 18 })
+      if (this.view === 'IMPACT' && this.impact()?.needsReaffirmation) {
+        Button('改用自由选品记录').id('impact-free').width('100%').height(MIN_TOUCH).fontSize(FS_BODY)
+          .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent).enabled(!this.busy)
+          .onClick((): void => { this.flow?.switchToFree(); })
+      }
     }
   }
 

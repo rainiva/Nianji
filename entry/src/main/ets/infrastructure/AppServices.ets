@@ -2,6 +2,7 @@ import type { common } from '@kit.AbilityKit';
 import { DailyRecordService } from '../application/DailyRecordService';
 import { prepareDatabase } from '../application/DatabaseSetup';
 import { DayQueryService } from '../application/DayQueryService';
+import { FreeChapterService } from '../application/FreeChapterService';
 import { ScriptureService } from '../application/ScriptureService';
 import { SequenceService } from '../application/SequenceService';
 import { SerialDatabase } from '../application/SerialDatabase';
@@ -19,6 +20,7 @@ export class AppServices {
   readonly tasks: TaskService;
   readonly scriptures: ScriptureService;
   readonly sequences: SequenceService;
+  readonly freeDays: FreeChapterService;
   readonly records: DailyRecordService;
   readonly days: DayQueryService;
   readonly stats: StatsService;
@@ -30,6 +32,7 @@ export class AppServices {
     this.tasks = new TaskService(db, ids, clock, this.settings);
     this.scriptures = new ScriptureService(db, ids, clock);
     this.sequences = new SequenceService(db, ids, clock, this.settings);
+    this.freeDays = new FreeChapterService(db, ids, clock, this.settings);
     this.records = new DailyRecordService(db, ids, clock, this.settings);
     this.days = new DayQueryService(db, this.settings);
     this.stats = new StatsService(db, this.settings);
