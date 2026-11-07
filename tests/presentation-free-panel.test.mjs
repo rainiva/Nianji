@@ -49,6 +49,13 @@ test('the button saves the day, deletes it when everything is cleared, or waits 
   assert.deepEqual(freeSaveAction(D, D, 0, false), { label: '选择品目后保存', enabled: false, danger: false });
 });
 
+test('future saves require an existing record, including when chapters are selected', () => {
+  assert.equal(freeSaveAction('2026-11-07', D, 1, false).enabled, false);
+  assert.equal(freeSaveAction('2026-11-07', D, 0, false).enabled, false);
+  assert.equal(freeSaveAction('2026-11-07', D, 1, true).enabled, true);
+  assert.equal(freeSaveAction('2026-11-07', D, 0, true).danger, true);
+});
+
 test('the day summary names the scripture, the total and each chapter', () => {
   const line = { scriptureId: 's', title: '法华经', segmentUnit: '品', version: { id: 'f', revision: 1 }, instances: 4, items: [
     { chapterId: 'c2', ordinal: 2, title: '方便品', repeatCount: 1 }, { chapterId: 'c16', ordinal: 16, title: '如来寿量品', repeatCount: 2 },

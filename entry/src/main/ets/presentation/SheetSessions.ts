@@ -12,6 +12,21 @@ export interface SheetRequest {
   dayScriptureIds: string[];
 }
 
+export interface SheetCloseDecision {
+  open: SheetRequest | null;
+  create: SheetRequest | null;
+}
+
+/** 新建返回只能重开原日期；取消或宿主已离场时不分配新请求。 */
+export function reopenAfterCreate(origin: SheetRequest, result: Object | undefined | null, alive: boolean): SheetRequest | null {
+  if (!alive || typeof result !== 'string' || result === '') return null;
+  const request: SheetRequest = {
+    id: origin.id + 1, kind: 'FREE', date: origin.date, task: null,
+    scriptureId: result, dayScriptureIds: origin.dayScriptureIds,
+  };
+  return request;
+}
+
 /** 唯一会话编号同时守护异步读取、保存回调与系统关闭回调。 */
 export class SheetSessions {
   private serial: number = 0;
@@ -46,5 +61,16 @@ export class SheetSessions {
     const next = this.pending;
     this.pending = null;
     return next;
+  }
+
+  /** 清理先于导航；新打开请求优先于旧面板的新建意图。 */
+  finishClose(session: number, alive: boolean, createSession: number | null, origin: SheetRequest | null,
+    cleanup: () => void): SheetCloseDecision | null {
+    if (!alive || this.current !== session) return null;
+    const pending = this.disappear(session, cleanup);
+    const decision: SheetCloseDecision = {
+      open: pending, create: pending === null && createSession === session ? origin : null,
+    };
+    return decision;
   }
 }

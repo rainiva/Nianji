@@ -3,6 +3,7 @@ import type { DayTask, DayView } from '../application/DayQueryService';
 import { addDays, type LocalDate } from '../domain/LocalDate';
 import { amount, monthDay, weekday } from './Format';
 import { taskRow, type TaskRowModel } from './TodayView';
+import { LatestRead } from './LatestRead';
 
 export type DayState = 'RECORDED' | 'EMPTY' | 'FUTURE' | 'FUTURE_RECORDED';
 
@@ -76,18 +77,37 @@ export function weekStrip(selected: LocalDate, today: LocalDate, recordedDates: 
   return strip;
 }
 
-export function shiftWeek(selected: LocalDate, weeks: number, today: LocalDate): LocalDate {
-  const moved = addDays(selected, weeks * 7);
-  return moved > today ? today : moved;
+export function maxNavigableDate(today: LocalDate, recordedDates: LocalDate[]): LocalDate {
+  return recordedDates.reduce((latest: string, date: string): string => date > latest ? date : latest, today);
 }
 
-/** 先定位目标月再截断日数，避免 31 日直接加月溢出；导航不进入今天之后。 */
-export function shiftMonth(selected: LocalDate, months: number, today: LocalDate): LocalDate {
+/** 未来空格不可选；保留原来的日数/星期意图，再落到最近的可选日（同距取较早日）。 */
+function allowedDate(moved: LocalDate, today: LocalDate, recordedDates: LocalDate[]): LocalDate {
+  const max = maxNavigableDate(today, recordedDates);
+  const target = moved > max ? max : moved;
+  if (target <= today || recordedDates.includes(target)) return target;
+  let nearest = today;
+  for (const date of recordedDates) {
+    if (date <= today) continue;
+    const distance = Math.abs(Date.parse(date) - Date.parse(target));
+    const best = Math.abs(Date.parse(nearest) - Date.parse(target));
+    if (distance < best || (distance === best && date < nearest)) nearest = date;
+  }
+  return nearest;
+}
+
+export function shiftWeek(selected: LocalDate, weeks: number, today: LocalDate, recordedDates: LocalDate[] = []): LocalDate {
+  const moved = addDays(selected, weeks * 7);
+  return allowedDate(moved, today, recordedDates);
+}
+
+/** 先定位目标月再截断日数，避免 31 日直接加月溢出；未来只落到已有记录日。 */
+export function shiftMonth(selected: LocalDate, months: number, today: LocalDate, recordedDates: LocalDate[] = []): LocalDate {
   const p = parts(selected);
   const last = new Date(Date.UTC(p[0], p[1] + months, 0));
   const moved = new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth(), Math.min(p[2], last.getUTCDate())))
     .toISOString().slice(0, 10);
-  return moved > today ? today : moved;
+  return allowedDate(moved, today, recordedDates);
 }
 
 export function monthGrid(selected: LocalDate, today: LocalDate, recordedDates: LocalDate[]): MonthGrid {
@@ -146,11 +166,10 @@ export interface HistoryReadResult {
 
 /** 查询编号在任何 await 前递增；同一天的刷新也不能接受旧结果或旧错误。 */
 export class HistoryRead {
-  private request: number = 0;
+  private latest: LatestRead<HistoryReadResult> = new LatestRead<HistoryReadResult>();
 
   async read(selected: LocalDate, expanded: boolean, connect: () => Promise<HistoryReadPort>): Promise<HistoryReadResult | null> {
-    const request = ++this.request;
-    try {
+    return this.latest.read(async (current: () => boolean): Promise<HistoryReadResult | null> => {
       const port = await connect();
       const today = await port.today();
       const date = selected === '' ? today : selected;
@@ -163,16 +182,13 @@ export class HistoryRead {
         });
         range = { from: days[0].date, to: days[days.length - 1].date };
       }
-      const recordedDates = await port.recordedDates(range.from, range.to);
-      if (request !== this.request) return null;
+      // 同时发现可见范围之外的未来旧记录，才有依据允许跨周/月前进。
+      const recordedDates = await port.recordedDates(range.from < today ? range.from : today, '9999-12-31');
+      if (!current()) return null;
       const view = await port.dayView(date);
-      if (request !== this.request) return null;
       const result: HistoryReadResult = { date: date, today: today, recordedDates: recordedDates, view: view };
       return result;
-    } catch (error) {
-      if (request !== this.request) return null;
-      throw error;
-    }
+    });
   }
 }
 

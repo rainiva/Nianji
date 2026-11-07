@@ -5,6 +5,38 @@ import { FREE_STALE_RECORD } from '../entry/src/main/ets/presentation/FreePanel.
 import { RuleViolation } from '../entry/src/main/ets/domain/DailyRecord.ts';
 
 const D = '2026-11-07';
+
+test('future sheets offer only recorded scriptures and allow versioned edits and deletion', async () => {
+  const s = sheet({}, { date: '2026-11-08', initialScriptureId: 'b' });
+  await s.flow.start();
+  assert.deepEqual(s.flow.state.scriptures.map(s => s.id), ['a']);
+  await s.flow.selectScripture('b');
+  assert.equal(s.flow.state.scriptureId, 'a');
+  s.flow.toggle('a1'); await s.flow.primary();
+  assert.deepEqual(s.writes[0][1], { scriptureId: 'a', date: '2026-11-08', expected: day().version });
+  s.flow.toggle('a1'); s.flow.toggle('a2');
+  await s.flow.primary(); await s.flow.confirmDelete();
+  assert.equal(s.writes[1][0], 'delete');
+});
+
+test('a vanished future record cannot become a new save after initial read or stale reread', async () => {
+  for (const stale of [false, true]) {
+    const s = sheet({}, { date: '2026-11-08' });
+    if (!stale) s.services.getFreeChapterDay = async () => null;
+    await s.flow.start();
+    if (stale) {
+      s.services.replaceFreeChapterDay = async () => { throw new RuleViolation('STALE_RECORD', 'gone'); };
+      s.services.getFreeChapterDay = async () => null;
+      await s.flow.primary();
+    }
+    assert.equal(s.flow.state.action.enabled, false);
+    assert.match(s.flow.state.failure, /已有记录.*不存在|记录.*删除/);
+    s.flow.toggle('a1'); await s.flow.primary();
+    assert.equal(s.flow.state.action.enabled, false);
+    assert.match(s.flow.state.failure, /已有记录.*不存在|记录.*删除/);
+    assert.deepEqual(s.writes, []);
+  }
+});
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
 const book = id => ({ id, title: id, segmentUnit: '品', chapters: [1, 2].map(n => ({ id: `${id}${n}`, ordinal: n, title: `第${n}品` })) });
 const day = (id = 'a', revision = 1) => ({ version: { id: 'row', revision }, items: [{ chapterId: `${id}2`, repeatCount: 3 }] });

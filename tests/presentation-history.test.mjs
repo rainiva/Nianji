@@ -32,6 +32,18 @@ test('moving a week keeps the weekday but never passes today', () => {
   assert.equal(shiftWeek('2026-11-01', 1, T), T);
 });
 
+test('navigation reaches recorded future days across weeks, months and years without selecting empty future days', () => {
+  for (const [today, recorded] of [
+    ['2026-11-08', '2026-11-09'], ['2027-01-31', '2027-02-01'], ['2026-12-31', '2027-01-01'],
+  ]) {
+    assert.equal(shiftWeek(today, 1, today, [recorded]), recorded);
+    assert.equal(history.shiftMonth(today, 1, today, [recorded]), recorded);
+    assert.equal(history.maxNavigableDate(today, [recorded]), recorded);
+  }
+  assert.equal(shiftWeek('2026-11-09', -1, '2026-11-07', ['2026-11-09']), '2026-11-02');
+  assert.equal(history.shiftMonth('2027-02-01', 0, '2027-01-31', []), '2027-01-31');
+});
+
 test('moving a month preserves the day, clamping month ends and today', () => {
   assert.equal(typeof history.shiftMonth, 'function');
   for (const [selected, months, today, expected] of [
@@ -65,8 +77,9 @@ test('history header owns mode-specific arrows and month navigation stays expand
   const shift = page.slice(page.indexOf('  private shift('), page.indexOf('  private openTask('));
   assert.match(shift, /this\.expanded[\s\S]*shiftMonth\([\s\S]*shiftWeek\(/);
   assert.doesNotMatch(shift, /this\.select\(|this\.expanded\s*=/);
-  assert.match(page, /this\.selected\.slice\(0, 7\) < this\.today\.slice\(0, 7\)/);
+  assert.match(page, /maxNavigableDate\(this.today, this.recordedDates\)/);
   assert.match(strip, /PanGesture\([\s\S]*!this\.expanded[\s\S]*this\.onShift\(/);
+  assert.match(strip, /maxNavigableDate\(this.today, this.recordedDates\)/);
 });
 
 test('month cells omit weekdays and day states use the requested ink and control colors without dots', () => {

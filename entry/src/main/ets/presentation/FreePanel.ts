@@ -9,6 +9,7 @@ export const FREE_EMPTY_LIBRARY: string = '还没有经典。先新建一部，�
 
 /** 仅在自由面板自动补读成功后显示；其他记录面板仍使用各自的恢复方式。 */
 export const FREE_STALE_RECORD: string = '这一天的自由选品刚在别处改过，已重新读取，请核对后再保存';
+export const FREE_FUTURE_MISSING: string = '这一天的已有记录已不存在，未来日期只能修改已有记录';
 
 export interface ScriptureChoice {
   id: string;
@@ -72,6 +73,7 @@ export function prefillCounts(day: FreeDayView | null): Map<string, number> {
 }
 
 export function freeSaveAction(date: LocalDate, today: LocalDate, selected: number, hasRecord: boolean): SaveAction {
+  if (date > today && !hasRecord) return { label: '仅可修改已有记录', enabled: false, danger: false };
   let action: SaveAction = { label: '选择品目后保存', enabled: false, danger: false };
   if (selected > 0) action = { label: '保存这天的自由选品', enabled: true, danger: false };
   else if (hasRecord) action = { label: '删除这天的自由记录', enabled: true, danger: true };

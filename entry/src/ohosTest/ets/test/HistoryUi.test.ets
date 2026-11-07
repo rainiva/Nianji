@@ -1,24 +1,28 @@
-import { beforeAll, describe, expect, it } from '@ohos/hypium';
+import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
 import { common } from '@kit.AbilityKit';
 import { Component, Driver, MatchPattern, ON, On } from '@kit.TestKit';
-import { localDate, monthDay } from '../../../main/ets/presentation/Format';
+import { monthDay } from '../../../main/ets/presentation/Format';
+import { startDateText } from '../../../main/ets/presentation/TaskForm';
+import { historyDates, HistoryDates } from './HistoryDates';
 import {
   backToToday, byId, closeKeyboard, createUiScripture, formField, initializeUiDatabase,
   openPanel, requireTestDatabase, shows, tapText, type
 } from './UiHelpers';
 
-interface HistoryDates {
-  today: string;
-  yesterday: string;
+let practiceToday: string = '';
+
+async function readPracticeDates(driver: Driver, expected: string = ''): Promise<HistoryDates> {
+  const title = await scrolledTo(driver, 'history-day-title');
+  return historyDates(await (await byId(driver, 'history-month-title')).getText(), await title.getText(), expected);
 }
 
-function dates(): HistoryDates {
-  const now = new Date();
-  const previous = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  return {
-    today: localDate(now.getFullYear(), now.getMonth() + 1, now.getDate()),
-    yesterday: localDate(previous.getFullYear(), previous.getMonth() + 1, previous.getDate()),
-  };
+async function dates(driver: Driver): Promise<HistoryDates> {
+  await history(driver);
+  // 首次进入历史默认选中应用修习日；后续回到同一日核对“今天”，跨日必须明确失败。
+  if (practiceToday !== '') await selectDayRaw(driver, practiceToday, practiceToday);
+  const day = await readPracticeDates(driver, practiceToday);
+  practiceToday = day.today;
+  return day;
 }
 
 async function gone(driver: Driver, selector: On): Promise<void> {
@@ -37,6 +41,12 @@ async function history(driver: Driver): Promise<void> {
 }
 
 async function selectDay(driver: Driver, date: string, today: string): Promise<void> {
+  await selectDayRaw(driver, today, today);
+  await readPracticeDates(driver, today);
+  if (date !== today) await selectDayRaw(driver, date, today);
+}
+
+async function selectDayRaw(driver: Driver, date: string, today: string): Promise<void> {
   const id = `history-day-${date}`;
   const cell = await driver.waitForComponent(ON.id(id), 300);
   // 仅在今天/昨天间切换；周一的昨天在上一周，跨月/年仍按完整日期找格子。
@@ -45,7 +55,7 @@ async function selectDay(driver: Driver, date: string, today: string): Promise<v
   }
   await (await byId(driver, id)).click();
   // 日期格的文字只有日数，“已选中”只在读屏文字里；以下方日期标题换成这一天为准。
-  const title = await driver.waitForComponent(ON.text(monthDay(date), MatchPattern.CONTAINS), 5000);
+  const title = await driver.waitForComponent(ON.id('history-day-title').text(monthDay(date), MatchPattern.STARTS_WITH), 5000);
   if (title === null || title === undefined) throw new Error(`The page did not switch to ${date}`);
   await gone(driver, ON.text('正在读取…'));
 }
@@ -76,7 +86,7 @@ async function openTask(driver: Driver, name: string): Promise<void> {
 async function newTask(driver: Driver): Promise<void> {
   await backToToday(driver);
   await (await byId(driver, 'today-add')).click();
-  await tapText(driver, '新建日课');
+  await (await byId(driver, 'today-add-task')).click();
 }
 
 /**
@@ -91,6 +101,7 @@ async function pickYesterday(driver: Driver, day: HistoryDates): Promise<void> {
   await (await formField(driver, 'task-more')).click();
   // scrollSearch 只把开始日期滚进视野几个像素（被底部保存栏挡住），点中心会点偏：先把表单滚到底。
   await (await byId(driver, 'task-form')).scrollToBottom();
+  if (!(await shows(driver, startDateText(day.today, day.today)))) throw new Error('应用修习日发生变化：新建表单不再从预期今天开始');
   await (await formField(driver, 'task-start')).click();
   const picker = await driver.waitForComponent(ON.type('DatePicker'), 5000);
   if (picker === null || picker === undefined) throw new Error('System DatePicker not exposed to Driver');
@@ -129,7 +140,7 @@ async function prepareSequence(driver: Driver, day: HistoryDates, name: string):
   await newTask(driver);
   await (await formField(driver, 'task-kind-sequence')).click();
   await (await formField(driver, 'task-scripture')).click();
-  await createUiScripture(driver, name);
+  await createUiScripture(driver, name, name);
   await type(await formField(driver, 'task-target'), '2');
   await closeKeyboard(driver, 'task-save');
   await pickYesterday(driver, day);
@@ -154,7 +165,7 @@ async function previewOldEdit(driver: Driver, name: string): Promise<void> {
   expect(await (await byId(driver, 'sequence-input')).getText()).assertEqual('1');
   await (await byId(driver, 'sequence-save')).click();
   await byId(driver, 'impact-back');
-  expect(await shows(driver, '第3品 丙品 → 第2品 乙品')).assertTrue();
+  expect(await shows(driver, `第3品 ${name}丙品 → 第2品 ${name}乙品`)).assertTrue();
   expect(await shows(driver, '只有这些日子确实是按新的顺序读的，才确认。如果并非按顺序读，请返回修改。')).assertTrue();
   expect(await (await byId(driver, 'impact-confirm')).getText()).assertEqual('确认调整记录');
 }
@@ -177,11 +188,14 @@ async function newestFreeChoice(driver: Driver): Promise<Component> {
 export default function historyUiTests(context: common.UIAbilityContext): void {
   describe('HistoryUi', (): void => {
     beforeAll(async (): Promise<void> => { await initializeUiDatabase(context); });
+    afterEach(async (): Promise<void> => {
+      if (practiceToday !== '') await dates(Driver.create());
+    });
 
     it('historyBackfillsYesterdayAndMarksTheDay', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
-      const day = dates();
+      const day = await dates(driver);
       await history(driver);
       await newTask(driver);
       await type(await formField(driver, 'task-name'), '历史补记测试');
@@ -209,7 +223,7 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
     it('freeChaptersAreSavedFromTodayAndClearedFromHistory', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
-      const day = dates();
+      const day = await dates(driver);
       await history(driver);
       await newTask(driver);
       await (await formField(driver, 'task-kind-sequence')).click();
@@ -258,7 +272,7 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
     it('editingAnOldSequentialDayAsksToReaffirmAndCanSwitchToFree', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
-      const day = dates();
+      const day = await dates(driver);
       const name = '历史顺序返回测试';
       await history(driver);
       await prepareSequence(driver, day, name);
@@ -267,30 +281,50 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       expect(await (await byId(driver, 'sequence-input')).getText()).assertEqual('1');
       await (await byId(driver, 'sequence-save')).click();
       await byId(driver, 'impact-free');
-      expect(await shows(driver, '第3品 丙品 → 第2品 乙品')).assertTrue();
+      expect(await shows(driver, `第3品 ${name}丙品 → 第2品 ${name}乙品`)).assertTrue();
       await (await byId(driver, 'impact-free')).click();
       await byId(driver, 'free-save');
       expect(await shows(driver, monthDay(day.yesterday))).assertTrue();
-      // 读屏文字（“已选中”）在设备上的测试框架里读不到；以面板列出这部 3 品经的品目为准。
-      await byId(driver, 'free-chapter-3');
+      // 每部经的品名由经名派生，选错同样三品的经也会失败。
+      // 网格只显示序号；选中后的明细才显示品名，逐项核对并最终只保留第一品。
+      await (await byId(driver, 'free-chapter-1')).click();
+      expect(await shows(driver, `第1品 ${name}甲品`)).assertTrue();
+      await (await byId(driver, 'free-chapter-2')).click();
+      expect(await shows(driver, `第2品 ${name}乙品`)).assertTrue();
+      await (await byId(driver, 'free-chapter-2')).click();
+      await (await byId(driver, 'free-chapter-3')).click();
+      expect(await shows(driver, `第3品 ${name}丙品`)).assertTrue();
+      await (await byId(driver, 'free-chapter-3')).click();
       expect(await driver.findComponent(ON.id('free-chapter-4')) === null).assertTrue();
-      await (await byId(driver, 'record-close')).click();
-      await gone(driver, ON.id('record-close'));
+      await saveSheet(driver, 'free-save');
+      await selectDay(driver, day.yesterday, day.today);
+      expect((await (await scrolledTo(driver, 'history-day-title')).getText()).startsWith(monthDay(day.yesterday))).assertTrue();
+      const freeLine = await scrolledTo(driver, 'history-free-0');
+      expect((await freeLine.getText()).startsWith(`${name} · `)).assertTrue();
+      expect(await freeLine.getText()).assertEqual(`${name} · 1 品次 · 第1品 ×1`);
       await openTask(driver, name);
       expect(await (await byId(driver, 'sequence-input')).getText()).assertEqual('2');
       await (await byId(driver, 'record-close')).click();
       await gone(driver, ON.id('record-close'));
+      // 清理自由记录，避免快捷项的最近使用顺序影响后续用例。
+      await scrolledTo(driver, 'history-free-0');
+      await openPanel(driver, 'history-free-0');
+      await (await byId(driver, 'free-chapter-1')).click();
+      await (await byId(driver, 'free-save')).click();
+      await saveSheet(driver, 'record-delete-confirm');
+      await scrolledTo(driver, 'history-free-add');
+      await gone(driver, ON.id('history-free-0'));
       await selectDay(driver, day.today, day.today);
       await taskRow(driver, 'history-row-', name);
       // 历史行的小字前面有“当日目标 2 品 · ”，按包含匹配。
-      const finished = await driver.waitForComponent(ON.text('第3品 · 下次第1品 甲品 · 读完一部', MatchPattern.CONTAINS), 5000);
+      const finished = await driver.waitForComponent(ON.text(`第3品 · 下次第1品 ${name}甲品 · 读完一部`, MatchPattern.CONTAINS), 5000);
       expect(finished !== null && finished !== undefined).assertTrue();
     });
 
     it('confirmingTheImpactRewritesLaterStarts', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
-      const day = dates();
+      const day = await dates(driver);
       const name = '历史顺序确认测试';
       await history(driver);
       // 独立准备，上一条失败不会使本条变成没有后续记录的普通保存。
@@ -304,11 +338,11 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       await selectDay(driver, day.today, day.today);
       const row = await taskRow(driver, 'history-row-', name);
       const note = await driver.waitForComponent(
-        ON.text('第2品 · 下次第3品 丙品', MatchPattern.CONTAINS), 5000);
+        ON.text(`第2品 · 下次第3品 ${name}丙品`, MatchPattern.CONTAINS), 5000);
       expect(note !== null && note !== undefined).assertTrue();
       await openTask(driver, name);
       expect(await (await byId(driver, 'sequence-input')).getText()).assertEqual('1');
-      expect(await shows(driver, '第2品 乙品')).assertTrue();
+      expect(await shows(driver, `第2品 ${name}乙品`)).assertTrue();
       await (await byId(driver, 'record-close')).click();
       await gone(driver, ON.id('record-close'));
     });

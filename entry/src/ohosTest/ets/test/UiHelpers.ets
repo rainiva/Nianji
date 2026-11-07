@@ -120,7 +120,7 @@ export async function backToToday(driver: Driver): Promise<void> {
 }
 
 // 每个调用方各自建经，不依赖别条用例；选择页负责保存后的自动选中或展开。
-export async function createUiScripture(driver: Driver, title: string = '界面测试经'): Promise<void> {
+export async function createUiScripture(driver: Driver, title: string = '界面测试经', chapterPrefix: string = ''): Promise<void> {
   await (await formField(driver, 'scripture-new', 'scripture-list')).click();
   await type(await formField(driver, 'scripture-title', 'scripture-form'), title);
   await closeKeyboard(driver, 'scripture-save');
@@ -128,12 +128,12 @@ export async function createUiScripture(driver: Driver, title: string = '界面�
   await type(await formField(driver, 'scripture-count', 'scripture-form'), '3');
   await closeKeyboard(driver, 'scripture-save');
   // inputText 多行粘贴可能丢换行，逐项输入并标记品名已手工编辑。
-  await type(await formField(driver, 'chapter-title-0', 'scripture-form'), '甲品');
+  await type(await formField(driver, 'chapter-title-0', 'scripture-form'), `${chapterPrefix}甲品`);
   await closeKeyboard(driver, 'scripture-save');
-  await type(await formField(driver, 'chapter-title-1', 'scripture-form'), '乙品');
+  await type(await formField(driver, 'chapter-title-1', 'scripture-form'), `${chapterPrefix}乙品`);
   await closeKeyboard(driver, 'scripture-save');
-  await type(await formField(driver, 'chapter-title-2', 'scripture-form'), '丙品');
+  await type(await formField(driver, 'chapter-title-2', 'scripture-form'), `${chapterPrefix}丙品`);
   await closeKeyboard(driver, 'scripture-save');
-  expect(await (await formField(driver, 'chapter-title-1', 'scripture-form')).getText()).assertEqual('乙品');
+  expect(await (await formField(driver, 'chapter-title-1', 'scripture-form')).getText()).assertEqual(`${chapterPrefix}乙品`);
   await (await byId(driver, 'scripture-save')).click();
 }

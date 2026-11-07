@@ -1,4 +1,4 @@
-import { DayCell, dayCellText, monthGrid, weekRange, weekStrip } from '../../presentation/HistoryView';
+import { DayCell, dayCellText, maxNavigableDate, monthGrid, weekRange, weekStrip } from '../../presentation/HistoryView';
 import { FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD } from '../Theme';
 
 /** 独立日期格使 V2 的选中态与记录状态随 @Param 刷新，不把状态传入带参数的构建器。 */
@@ -48,7 +48,8 @@ export struct DateStrip {
   @Event onShift: (weeks: number) => void = (weeks: number): void => {};
 
   private nextEnabled(): boolean {
-    return this.selected !== '' && this.today !== '' && weekRange(this.selected).from < weekRange(this.today).from;
+    return this.selected !== '' && this.today !== ''
+      && weekRange(this.selected).from < weekRange(maxNavigableDate(this.today, this.recordedDates)).from;
   }
 
   build() {

@@ -198,7 +198,8 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 - **影响预览**的内容全部来自 `compareHistory` 的结果，页面不自行计算品目或部数。
 - **矢量图形**：设备上 `Path` 的三次曲线命令（C）不随 `Shape.viewPort` 缩放，按原始像素绘制（2026-11-07 在 MIA-AL00 实测；直线与圆弧正常缩放）。含曲线的图形（莲花）按实际像素预缩放路径（`scalePathCommands`），视口与像素一比一；线条图标只用 M、L、A、Z。同一设备上还发现：`Shape` 内出现 `if` 分支时整个图形失去视口缩放；起初为空、之后才填入命令的 `Path` 不会重新测量，须写明尺寸。所以分层图标始终绘制全部图层，每层写明 24px。守护：`tests/icon-commands.test.mjs`。
 - **键盘避让**：整个应用设为压缩页面（`KeyboardAvoidMode.RESIZE`），页面不被整体上推到状态栏下；今日页只被记录面板盖住，不需要让位，设 `expandSafeArea([SafeAreaType.KEYBOARD])` 不参与压缩（否则列表会滚走一截、关面板后不复位）。记录面板关闭自带避让，按键盘高度在底部留白，整块面板露在键盘上方。
-- **面板宿主**：数量、顺序、自由选品三种面板只经 `pages/record/DaySheetHost` 打开（今日页与历史页共用）；页面发打开请求（`SheetRequest`，带打开那一刻的日期），宿主负责会话编号与“关一个开一个”（`presentation/SheetSessions`），旧面板关闭的回调不会关掉新面板。自由选品面板的流程在 `FreeSheetFlow`；经典快捷项按 `FreeChapterService.scripturesByRecentUse` 排序。今日页与历史页从其他标签切回时重读，每次读取带编号，只接受最新一次。
+- **面板宿主**：数量、顺序、自由选品三种面板只经 `pages/record/DaySheetHost` 打开（今日页与历史页共用）；页面发打开请求（`SheetRequest`，带打开那一刻的日期），宿主负责绑定与导航，关闭后打开、新建与返回重开的决策由 `presentation/SheetSessions` 持有，旧面板关闭的回调不会关掉新面板。自由选品面板的流程在 `FreeSheetFlow`；经典快捷项按 `FreeChapterService.scripturesByRecentUse` 排序，未来已有记录日只提供当天已有自由记录的经典，补读发现记录消失后禁存并说明原因。今日页与历史页从其他标签切回时重读，共用 `presentation/LatestRead` 的请求编号守卫，只接受最新一次结果与错误；连接服务和读取修习日也计入本次请求。
+- **历史导航**：日期查询同时包含可见周/月与今天以后的已有记录，以今天和最晚记录日中较晚者为前进上限。未来空格仍禁用；换周/月保留星期或日数意图后落到最近的可选日，未来已有记录日只更正已有记录。
 - **顺序记录面板**：会话状态、异步请求与影响确认由纯展示层 `SequenceSheetFlow` 持有，`SequenceSheet` 只绑定状态和渲染。品数每变一次就经 `SequenceService.previewDay` 取推定结果（只读事务，经 `SerialDatabase` 排队），页面不推算品目；改动品数立即作废旧预览，确认时只用与当前输入一致的那份（`previewFits`）。只改当天且之后没有日子时直接保存；之后日期的起始品、完成部数或完成日期会变时先在面板内显示影响（`showsBookChange`、`impactView`）。`ANCHOR_CONFLICT` 不带日期，面板重读当天视图列出冲突。
 - **滚动条**：所有可滚动容器（Scroll、List、Grid、WaterFlow）一律隐藏滚动条（`scrollBar(BarState.Off)`），由 `tests/scrollbars.test.mjs` 守护。
 - **底部标签栏**：栏高不含系统手势条安全区，图标与文字贴近栏底，避免文字下方与安全区连成一大段空白。

@@ -5,7 +5,7 @@ import { motionReduced, saveVibration } from '../../infrastructure/Feedback';
 import { clockReading } from '../../infrastructure/SystemClock';
 import { errorMessage } from '../../presentation/Errors';
 import { freeSummaryLine } from '../../presentation/FreePanel';
-import { targetRecord, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader } from '../../presentation/TodayView';
+import { targetRecord, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader, TodayRead, TodayReadPort } from '../../presentation/TodayView';
 import { Icon, ICON_PLUS } from '../Icon';
 import {
   FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT
@@ -34,6 +34,7 @@ export struct TodayPage {
   @Local menuShown: boolean = false;
   @Local sheetRequest: SheetRequest | null = null;
   private requestId: number = 0;
+  private reader: TodayRead = new TodayRead();
 
   aboutToAppear(): void {
     this.reload();
@@ -51,8 +52,15 @@ export struct TodayPage {
 
   private async reload(): Promise<void> {
     try {
-      const services = await appServices();
-      const view = await services.days.dayView(await services.settings.today());
+      const view = await this.reader.read(async (): Promise<TodayReadPort> => {
+        const services = await appServices();
+        const port: TodayReadPort = {
+          today: (): Promise<string> => services.settings.today(),
+          dayView: (date: string): Promise<DayView> => services.days.dayView(date),
+        };
+        return port;
+      });
+      if (view === null) return;
       this.view = view;
       this.header = todayHeader(view, clockReading());
       this.rows = view.tasks.map((task: DayTask): TaskRowModel => taskRow(task));
@@ -164,6 +172,7 @@ export struct TodayPage {
         Text('新建日课').fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
         Text('普通日课、顺序通读或固定品').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       }
+      .id('today-add-task')
       .constraintSize({ minHeight: 56 })
       .padding({ left: 16, right: 16, top: 8, bottom: 8 })
       .alignItems(HorizontalAlign.Start)

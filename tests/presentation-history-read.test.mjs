@@ -17,7 +17,7 @@ const port = (changes = {}) => ({
 test('history reads recorded dates before the day, for a week or the whole month', async () => {
   assert.equal(typeof history.HistoryRead, 'function');
   const reader = new history.HistoryRead();
-  for (const [expanded, range] of [[false, ['2026-11-02', '2026-11-08']], [true, ['2026-11-01', '2026-11-30']]]) {
+  for (const [expanded, range] of [[false, ['2026-11-02', '9999-12-31']], [true, ['2026-11-01', '9999-12-31']]]) {
     const calls = [];
     const result = await reader.read('2026-11-04', expanded, async () => port({
       recordedDates: async (...args) => { calls.push(args); return ['2026-11-04']; },

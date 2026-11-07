@@ -4,7 +4,7 @@ import { saveVibration } from '../../infrastructure/Feedback';
 import { errorMessage } from '../../presentation/Errors';
 import { freeSummaryLine } from '../../presentation/FreePanel';
 import {
-  dayTitle, historyRow, historyTasks, HistoryRead, HistoryReadPort, HistoryRowModel, shiftMonth, shiftWeek, weekRange, weekStrip
+  dayTitle, historyRow, historyTasks, HistoryRead, HistoryReadPort, HistoryRowModel, maxNavigableDate, shiftMonth, shiftWeek, weekRange, weekStrip
 } from '../../presentation/HistoryView';
 import { daySummary } from '../../presentation/TodayView';
 import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
@@ -86,16 +86,17 @@ export struct HistoryPage {
 
   private nextEnabled(): boolean {
     if (this.selected === '' || this.today === '' || this.busy) return false;
-    // 相邻月可前进当且仅当其月首不晚于今天，不能用截断后的选日判断。
-    return this.expanded ? this.selected.slice(0, 7) < this.today.slice(0, 7)
-      : weekRange(this.selected).from < weekRange(this.today).from;
+    const max = maxNavigableDate(this.today, this.recordedDates);
+    return this.expanded ? this.selected.slice(0, 7) < max.slice(0, 7)
+      : weekRange(this.selected).from < weekRange(max).from;
   }
 
   private shift(steps: number): void {
     if (this.selected === '' || this.today === '' || this.busy) return;
     if (steps > 0 && !this.nextEnabled()) return;
     // 导航保留当前模式；只有点击具体日期才收起整月。
-    this.selected = this.expanded ? shiftMonth(this.selected, steps, this.today) : shiftWeek(this.selected, steps, this.today);
+    this.selected = this.expanded ? shiftMonth(this.selected, steps, this.today, this.recordedDates)
+      : shiftWeek(this.selected, steps, this.today, this.recordedDates);
     this.reload();
   }
 
@@ -135,7 +136,7 @@ export struct HistoryPage {
       Button({ type: ButtonType.Normal }) {
         Row({ space: 4 }) {
           Text(this.selected === '' ? '月份' : weekStrip(this.selected, this.today, this.recordedDates).monthTitle)
-            .fontSize(FS_BODY).fontColor($r('app.color.text')).flexShrink(1)
+            .id('history-month-title').fontSize(FS_BODY).fontColor($r('app.color.text')).flexShrink(1)
           Icon({ path: this.expanded ? ICON_COLLAPSE : ICON_EXPAND, iconSize: 18 })
         }
       }
@@ -156,7 +157,7 @@ export struct HistoryPage {
   dayContent(): void {
     if (this.view !== null) {
       Text(dayTitle(this.selected, this.today)).fontFamily(FONT_KAI).fontSize(FS_SECTION)
-        .fontColor($r('app.color.text')).margin({ top: 18, bottom: 8 })
+        .id('history-day-title').fontColor($r('app.color.text')).margin({ top: 18, bottom: 8 })
       if (daySummary(this.view).line !== null) {
         Text(daySummary(this.view).line ?? '').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ bottom: 14 })
       }

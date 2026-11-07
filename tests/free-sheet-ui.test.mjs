@@ -1,9 +1,8 @@
-// Node checks layout bindings and executes the host's navigation callback; device geometry still needs acceptance.
+// Node checks layout bindings; navigation decisions are tested through the pure presentation module.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { stripTypeScriptTypes } from 'node:module';
-import { SheetSessions } from '../entry/src/main/ets/presentation/SheetSessions.ts';
+import * as sessions from '../entry/src/main/ets/presentation/SheetSessions.ts';
 
 const read = name => readFileSync(new URL(`../entry/src/main/ets/pages/${name}.ets`, import.meta.url), 'utf8');
 const free = read('today/FreeSheet');
@@ -46,32 +45,32 @@ test('today free heading is a small muted secondary label', () => {
 });
 
 test('create scripture pop reopens through a fresh host request for the original date', () => {
-  const source = read('record/DaySheetHost');
-  const method = section(source, '  private disappeared(', '  private switchToFree(');
-  const Host = new Function(`${stripTypeScriptTypes(`class Host { ${method} }`)}; return Host;`)();
+  const sheets = new sessions.SheetSessions();
+  assert.equal(typeof sheets.finishClose, 'function');
+  const original = { id: 4, kind: 'FREE', date: '2026-11-06', task: null, scriptureId: null, dayScriptureIds: ['old'] };
+  const session = sheets.open(original);
+  let cleaned = false;
+  const decision = sheets.finishClose(session, true, session, original, () => { cleaned = true; });
+  assert.equal(cleaned, true);
+  assert.equal(sheets.current, null, 'sheet cleanup must precede navigation');
+  assert.deepEqual(decision, { open: null, create: original });
   for (const result of ['new-scripture', undefined, null, '', 42]) {
-    const host = new Host();
-    host.alive = true;
-    host.sessions = new SheetSessions();
-    const original = { id: 4, kind: 'FREE', date: '2026-11-06', task: null, scriptureId: null, dayScriptureIds: ['old'] };
-    const session = host.sessions.open(original);
-    host.active = original;
-    host.createAfterClose = session;
-    host.freeFlow = { dispose() {} };
-    const opened = [];
-    host.open = request => opened.push(request);
-    let onPop;
-    host.stack = { pushPathByName(name, param, callback) {
-      assert.equal(name, 'scripture-edit'); assert.deepEqual(param, { scriptureId: null });
-      assert.equal(host.sessions.current, null, 'sheet cleanup must precede navigation');
-      onPop = callback;
-    } };
-    host.disappeared(session);
-    assert.equal(typeof onPop, 'function');
-    onPop({ result });
-    assert.deepEqual(opened, result === 'new-scripture' ? [{ ...original, id: 5, scriptureId: result }] : []);
-    host.alive = false;
-    onPop({ result: 'late' });
-    assert.equal(opened.length, result === 'new-scripture' ? 1 : 0);
+    assert.deepEqual(sessions.reopenAfterCreate(original, result, true),
+      result === 'new-scripture' ? { ...original, id: 5, scriptureId: result } : null);
+    assert.equal(sessions.reopenAfterCreate(original, result, false), null);
   }
+  assert.equal(sheets.finishClose(session, true, session, original, () => assert.fail('late cleanup')), null);
+});
+
+test('pending requests win over create navigation and a dead host does nothing', () => {
+  const sheets = new sessions.SheetSessions();
+  assert.equal(typeof sheets.finishClose, 'function');
+  const original = { id: 1, kind: 'FREE', date: '2026-11-06', task: null, scriptureId: null, dayScriptureIds: [] };
+  const session = sheets.open(original);
+  const pending = { ...original, id: 2 };
+  sheets.open(pending);
+  assert.equal(sheets.finishClose(session, false, session, original, () => assert.fail('dead cleanup')), null);
+  assert.deepEqual(sheets.finishClose(session, true, session, original, () => {}), { open: pending, create: null });
+  const next = sheets.open(pending);
+  assert.deepEqual(sheets.finishClose(next, true, null, pending, () => {}), { open: null, create: null });
 });

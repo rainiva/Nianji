@@ -42,7 +42,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       requireTestDatabase();
       const driver = Driver.create();
       await (await byId(driver, 'today-add')).click();
-      await tapText(driver, '新建日课');
+      await (await byId(driver, 'today-add-task')).click();
       await type(await formField(driver, 'task-name'), '界面测试分项');
       await closeKeyboard(driver, 'task-save');
       await (await formField(driver, 'task-unit-0')).click();
@@ -73,7 +73,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       const driver = Driver.create();
       await backToToday(driver);
       await (await byId(driver, 'today-add')).click();
-      await tapText(driver, '新建日课');
+      await (await byId(driver, 'today-add-task')).click();
       await (await formField(driver, 'task-kind-sequence')).click();
       await (await formField(driver, 'task-scripture')).click();
       await createUiScripture(driver);
@@ -105,7 +105,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       const driver = Driver.create();
       await backToToday(driver);
       await (await byId(driver, 'today-add')).click();
-      await tapText(driver, '新建日课');
+      await (await byId(driver, 'today-add-task')).click();
       await (await formField(driver, 'task-kind-fixed')).click();
       await (await formField(driver, 'task-scripture')).click();
       await createUiScripture(driver);

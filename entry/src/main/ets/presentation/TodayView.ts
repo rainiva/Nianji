@@ -7,6 +7,24 @@ import type { SubtaskValue } from '../application/DailyRecordService';
 import { dailyCircles, subtaskCircles, type CircleSegment, type DailyCircles } from '../domain/CountCircles';
 import { practiceDate } from '../domain/LocalDate';
 import { amount, chapterLabel, grouped, monthDay, weekday } from './Format';
+import { LatestRead } from './LatestRead';
+
+export interface TodayReadPort {
+  today(): Promise<string>;
+  dayView(date: string): Promise<DayView>;
+}
+
+/** 与历史共用迟到结果/错误的屏障；连接服务、取修习日也属于本次读取。 */
+export class TodayRead {
+  private latest: LatestRead<DayView> = new LatestRead<DayView>();
+
+  read(connect: () => Promise<TodayReadPort>): Promise<DayView | null> {
+    return this.latest.read(async (): Promise<DayView> => {
+      const port = await connect();
+      return port.dayView(await port.today());
+    });
+  }
+}
 
 /** 本机时钟读数，含分钟；只用于显示日界提示。 */
 export interface ClockReading {

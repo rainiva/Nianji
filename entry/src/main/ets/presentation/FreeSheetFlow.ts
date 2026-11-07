@@ -3,7 +3,7 @@ import type { FreeDayTarget, FreeDayView, FreeItemInput } from '../application/F
 import { RuleViolation } from '../domain/DailyRecord';
 import { errorMessage, retryable } from './Errors';
 import {
-  type ChapterChoice, type ScriptureChoice, FREE_STALE_RECORD, freeItems, freeSaveAction,
+  type ChapterChoice, type ScriptureChoice, FREE_STALE_RECORD, FREE_FUTURE_MISSING, freeItems, freeSaveAction,
   freeTotalText, orderScriptures, prefillCounts, stepCount, toggleChapter
 } from './FreePanel';
 import type { SaveAction } from './RecordPanel';
@@ -133,7 +133,9 @@ export class FreeSheetFlow {
       if (!this.current(request)) return;
       this.all = all;
       this.loaded = true;
-      this.scriptures = orderScriptures(all, recent, this.context.dayScriptureIds);
+      const available = this.context.date > this.context.today
+        ? all.filter((item: ScriptureChoiceWithChapters): boolean => this.context.dayScriptureIds.includes(item.id)) : all;
+      this.scriptures = orderScriptures(available, recent, this.context.dayScriptureIds);
       this.busy = false;
       const initial = this.scriptures.find((item: ScriptureChoice): boolean => item.id === this.context.initialScriptureId);
       const chosen = initial === undefined ? this.scriptures[0] : initial;
@@ -150,7 +152,8 @@ export class FreeSheetFlow {
 
   async selectScripture(id: string): Promise<void> {
     if (!this.alive || this.writing) return;
-    const chosen = this.all.find((item: ScriptureChoiceWithChapters): boolean => item.id === id);
+    const chosen = this.all.find((item: ScriptureChoiceWithChapters): boolean => item.id === id
+      && this.scriptures.some((choice: ScriptureChoice): boolean => choice.id === id));
     if (chosen === undefined) return;
     this.scriptureId = id;
     this.chapters = chosen.chapters;
@@ -176,8 +179,9 @@ export class FreeSheetFlow {
       if (!this.current(request)) return;
       this.existing = day;
       this.counts = prefillCounts(day);
-      this.ready = true;
-      if (this.stale) this.failure = FREE_STALE_RECORD;
+      this.ready = !(this.context.date > this.context.today && day === null);
+      if (!this.ready) this.failure = FREE_FUTURE_MISSING;
+      else if (this.stale) this.failure = FREE_STALE_RECORD;
     } catch (error) {
       if (this.current(request)) this.failed(error as Error);
     } finally {
