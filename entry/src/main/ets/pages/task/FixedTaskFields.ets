@@ -1,0 +1,51 @@
+import { FieldError, TaskField } from '../../presentation/TaskForm';
+import { FieldNote } from '../form/FormParts';
+import type { ScripturePickResult } from '../scripture/ScripturePickPage';
+import { FIELD_HEIGHT, FS_NOTE, FS_VALUE, RADIUS_FIELD } from '../Theme';
+import { CountTaskFields, CountFieldsForm } from './CountTaskFields';
+
+/** 固定品只增加经与品的选择，其余输入沿用普通日课字段；不开放子任务。 */
+@ComponentV2
+export struct FixedTaskFields {
+  @Require @Param form: CountFieldsForm;
+  @Param selection: ScripturePickResult | null = null;
+  @Param today: string = '';
+  @Param names: string[] = [];
+  @Param errors: FieldError[] = [];
+  @Param customUnit: boolean = false;
+  @Param more: boolean = false;
+  @Event onInput: (field: TaskField, value: string) => void = (field: TaskField, value: string): void => {};
+  @Event onUnit: (custom: boolean, unit: string) => void = (custom: boolean, unit: string): void => {};
+  @Event onPick: () => void = (): void => {};
+  @Event onMore: () => void = (): void => {};
+  @Event onStartDate: () => void = (): void => {};
+
+  private scriptureError(): string | null {
+    const found = this.errors.find((error: FieldError): boolean => error.field === 'scripture');
+    return found === undefined ? null : found.message;
+  }
+
+  build() {
+    Column() {
+      Column() {
+        Text('经与品').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 6 })
+        Row() {
+          Text(this.selection === null ? '选择经典与品' :
+            `${this.selection.title} · 第${this.selection.chapterOrdinal}${this.selection.segmentUnit} ${this.selection.chapterTitle}`)
+            .fontSize(FS_VALUE).fontColor($r('app.color.text')).layoutWeight(1)
+        }
+        .id('task-scripture').width('100%').constraintSize({ minHeight: FIELD_HEIGHT })
+        .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+        .backgroundColor($r('app.color.surface'))
+        .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+        .onClick((): void => this.onPick())
+        FieldNote({ text: this.scriptureError(), tone: 'ERROR' })
+      }.alignItems(HorizontalAlign.Start).width('100%').margin({ bottom: 16 })
+      CountTaskFields({ form: this.form, today: this.today, names: this.names, errors: this.errors,
+        customUnit: this.customUnit, more: this.more, fixed: true,
+        onInput: (field: TaskField, value: string): void => this.onInput(field, value),
+        onUnit: (custom: boolean, unit: string): void => this.onUnit(custom, unit),
+        onMore: (): void => this.onMore(), onStartDate: (): void => this.onStartDate() })
+    }.alignItems(HorizontalAlign.Start).width('100%')
+  }
+}

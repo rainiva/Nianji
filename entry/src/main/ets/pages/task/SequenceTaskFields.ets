@@ -1,0 +1,161 @@
+import {
+  duplicateNameHint, FieldError, SequenceForm, startDateText, targetHint, TaskField
+} from '../../presentation/TaskForm';
+import { FieldNote, FormField } from '../form/FormParts';
+import { Icon, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
+import type { ScripturePickResult } from '../scripture/ScripturePickPage';
+import { FIELD_HEIGHT, FS_BODY, FS_NOTE, FS_VALUE, RADIUS_FIELD } from '../Theme';
+
+/** 顺序表单只展示输入；经典选择、自动名称与进度状态都由新建页持有。 */
+@ComponentV2
+export struct SequenceTaskFields {
+  @Require @Param form: SequenceForm;
+  @Param selection: ScripturePickResult | null = null;
+  @Param today: string = '';
+  @Param names: string[] = [];
+  @Param errors: FieldError[] = [];
+  @Param more: boolean = false;
+  @Event onInput: (field: string, value: string) => void = (field: string, value: string): void => {};
+  @Event onPick: () => void = (): void => {};
+  @Event onMore: () => void = (): void => {};
+  @Event onStartDate: () => void = (): void => {};
+
+  private errorFor(field: TaskField): string | null {
+    const found = this.errors.find((error: FieldError): boolean => error.field === field);
+    return found === undefined ? null : found.message;
+  }
+
+  @Builder
+  label(text: string): void {
+    Text(text).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 6 })
+  }
+
+  @Builder
+  moreSettings(): void {
+    Column() {
+      this.label('长期目标（选填）')
+      FormField({ fieldId: 'task-long-goal', text: this.form.longGoal, placeholder: '不填则不设目标', numeric: true, suffix: '部', onInput: (value: string): void => {
+        this.onInput('longGoal', value);
+      } })
+      FieldNote({ text: this.errorFor('longGoal'), tone: 'ERROR' })
+    }
+    .alignItems(HorizontalAlign.Start)
+    .margin({ bottom: 16 })
+
+    Column() {
+      this.label('使用前进度')
+      Row({ space: 12 }) {
+        Column() {
+          this.label('已完成')
+          FormField({ fieldId: 'task-baseline-books', text: this.form.baselineBooks, placeholder: '0', numeric: true, suffix: '部', onInput: (value: string): void => {
+            this.onInput('baselineBooks', value);
+          } })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        Column() {
+          this.label('这一轮读到第')
+          FormField({ fieldId: 'task-baseline-progress', text: this.form.baselineProgress, placeholder: '0', numeric: true, suffix: this.form.segmentUnit, onInput: (value: string): void => {
+            this.onInput('baselineProgress', value);
+          } })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+      }
+      .alignItems(VerticalAlign.Top)
+      FieldNote({ text: `这一轮已读几${this.form.segmentUnit}，0 表示从第1${this.form.segmentUnit}开始`, tone: 'HELP' })
+      FieldNote({ text: this.errorFor('baseline'), tone: 'ERROR' })
+    }
+    .alignItems(HorizontalAlign.Start)
+    .margin({ bottom: 16 })
+
+    Column() {
+      this.label('开始日期')
+      Row() {
+        Text(this.form.activeFrom === '' ? '' : startDateText(this.form.activeFrom, this.today))
+          .fontSize(FS_VALUE).fontColor($r('app.color.text'))
+      }
+      .id('task-start')
+      .width('100%')
+      .height(FIELD_HEIGHT)
+      .padding({ left: 14, right: 14 })
+      .backgroundColor($r('app.color.surface'))
+      .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+      .onClick((): void => this.onStartDate())
+      FieldNote({ text: '可以提前，用于补记建日课之前的日子', tone: 'HELP' })
+      FieldNote({ text: this.errorFor('activeFrom'), tone: 'ERROR' })
+    }
+    .alignItems(HorizontalAlign.Start)
+    .margin({ bottom: 16 })
+  }
+
+  build() {
+    Column() {
+      Column() {
+        this.label('经典')
+        Row() {
+          Text(this.selection === null ? '选择经典' : `${this.selection.title} · ${this.form.chapterCount} ${this.form.segmentUnit}`)
+            .fontSize(FS_VALUE)
+            .fontColor(this.selection === null ? $r('app.color.muted') : $r('app.color.text'))
+            .layoutWeight(1)
+        }
+        .id('task-scripture')
+        .width('100%')
+        .constraintSize({ minHeight: FIELD_HEIGHT })
+        .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+        .backgroundColor($r('app.color.surface'))
+        .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+        .onClick((): void => this.onPick())
+        FieldNote({ text: this.errorFor('scripture'), tone: 'ERROR' })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .margin({ bottom: 16 })
+
+      Column() {
+        this.label('名称')
+        FormField({ fieldId: 'task-name', text: this.form.name, placeholder: '日课名称', numeric: false, suffix: '', onInput: (value: string): void => {
+          this.onInput('name', value);
+        } })
+        FieldNote({ text: this.errorFor('name'), tone: 'ERROR' })
+        FieldNote({ text: duplicateNameHint(this.form.name, this.names), tone: 'HELP' })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .margin({ bottom: 16 })
+
+      Column() {
+        this.label('每日目标（选填）')
+        FormField({ fieldId: 'task-target', text: this.form.dailyTarget, placeholder: '不填则不设目标', numeric: true, suffix: this.form.segmentUnit, onInput: (value: string): void => {
+          this.onInput('dailyTarget', value);
+        } })
+        FieldNote({ text: targetHint(this.form.dailyTarget, this.form.segmentUnit, []), tone: 'INK' })
+        FieldNote({ text: this.errorFor('dailyTarget'), tone: 'ERROR' })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .margin({ bottom: 16 })
+
+      Row() {
+        Column({ space: 2 }) {
+          Text('更多设置').fontSize(FS_BODY).fontColor($r('app.color.text'))
+          Text('长期目标、使用前进度、开始日期').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        Icon({ path: this.more ? ICON_COLLAPSE : ICON_EXPAND, iconSize: 18, color: $r('app.color.text') })
+      }
+      .id('task-more')
+      .width('100%')
+      .constraintSize({ minHeight: 56 })
+      .margin({ top: 4, bottom: 14 })
+      .border({ width: { top: 1, bottom: 1 }, color: $r('app.color.rule') })
+      .accessibilityGroup(true)
+      .accessibilityText(this.more ? '更多设置，已展开' : '更多设置，已收起')
+      .onClick((): void => this.onMore())
+
+      if (this.more) {
+        this.moreSettings()
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+}
