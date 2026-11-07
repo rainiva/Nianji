@@ -43,6 +43,15 @@ test('empty library has no selection and cannot save', async () => {
   assert.equal(s.flow.state.action.enabled, false); assert.deepEqual(s.reads, []); assert.deepEqual(s.writes, []);
 });
 
+test('selected scripture unit follows startup and scripture changes for chapter labels', async () => {
+  const volume = { ...book('v'), segmentUnit: '卷', chapters: [{ id: 'v1', ordinal: 1, title: '第1卷' }] };
+  const s = sheet({ listScriptures: async () => [book('a'), volume] }, { initialScriptureId: 'v' });
+  await s.flow.start();
+  assert.equal(s.flow.state.segmentUnit, '卷');
+  await s.flow.selectScripture('a');
+  assert.equal(s.flow.state.segmentUnit, '品');
+});
+
 test('selection discards drafts and drops late successful and failed reads', async () => {
   const s = sheet(); await s.flow.start(); s.flow.toggle('a1');
   const p = deferred(); s.services.getFreeChapterDay = () => p.promise;

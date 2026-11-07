@@ -36,6 +36,7 @@ export interface FreeSheetState {
   view: FreeSheetView;
   scriptures: ScriptureChoice[];
   scriptureId: string | null;
+  segmentUnit: string;
   chapters: ChapterChoice[];
   counts: Map<string, number>;
   existing: FreeDayView | null;
@@ -83,6 +84,7 @@ export class FreeSheetFlow {
     action.enabled = action.enabled && this.ready && !this.busy;
     const state: FreeSheetState = {
       view: this.view, scriptures: this.scriptures, scriptureId: this.scriptureId, chapters: this.chapters,
+      segmentUnit: this.all.find((item: ScriptureChoiceWithChapters): boolean => item.id === this.scriptureId)?.segmentUnit ?? '',
       // ArkUI 接收替换对象；旧发布状态的 Map 不随后续编辑改变。
       counts: new Map<string, number>(this.counts), existing: this.existing,
       totalText: freeTotalText(this.counts), action: action, busy: this.busy,

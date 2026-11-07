@@ -164,6 +164,7 @@ export struct TodayPage {
       .justifyContent(FlexAlign.Center)
       .onClick((): void => this.createTask())
     }
+    .alignItems(HorizontalAlign.Start)
     .padding({ top: 6, bottom: 6 })
   }
 
@@ -295,7 +296,7 @@ export struct TodayPage {
           // 独立于日课/空态分支：仅有自由选品的日子也显示小结。
           if (this.loadError === null && this.view !== null && this.view.freeDays.length > 0) {
             Column({ space: 8 }) {
-              Text('今天的自由选品').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text'))
+              Text('今天的自由选品').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
               ForEach(this.view.freeDays, (line: FreeDayLine, index: number): void => {
                 Text(freeSummaryLine(line)).id(`today-free-${index}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
                   .width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 10, bottom: 10 })

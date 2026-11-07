@@ -3,6 +3,9 @@ import type { FreeDayLine, FreeItemLine } from '../application/DayQueryService';
 import type { FreeDayView, FreeItemInput } from '../application/FreeChapterService';
 import type { LocalDate } from '../domain/LocalDate';
 import type { SaveAction } from './RecordPanel';
+import { monthDay } from './Format';
+
+export const FREE_EMPTY_LIBRARY: string = '还没有经典。先新建一部，再回来选品目。';
 
 /** 仅在自由面板自动补读成功后显示；其他记录面板仍使用各自的恢复方式。 */
 export const FREE_STALE_RECORD: string = '这一天的自由选品刚在别处改过，已重新读取，请核对后再保存';
@@ -78,4 +81,8 @@ export function freeSaveAction(date: LocalDate, today: LocalDate, selected: numb
 export function freeSummaryLine(line: FreeDayLine): string {
   const items = line.items.map((item: FreeItemLine): string => `第${item.ordinal}${line.segmentUnit} ×${item.repeatCount}`);
   return [`${line.title} · ${line.instances} 品次`].concat(items).join(' · ');
+}
+
+export function freeDeleteWarning(date: LocalDate, today: LocalDate): string {
+  return `删除${date === today ? '今天' : monthDay(date)}的自由记录？`;
 }

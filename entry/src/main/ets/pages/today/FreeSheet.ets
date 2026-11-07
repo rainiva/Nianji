@@ -1,6 +1,6 @@
-import { ChapterChoice, ScriptureChoice } from '../../presentation/FreePanel';
+import { ChapterChoice, ScriptureChoice, FREE_EMPTY_LIBRARY, freeDeleteWarning } from '../../presentation/FreePanel';
 import { FreeSheetFlow, FreeSheetState, FreeSheetView } from '../../presentation/FreeSheetFlow';
-import { monthDay } from '../../presentation/Format';
+import { chapterLabel, monthDay } from '../../presentation/Format';
 import { SaveAction } from '../../presentation/RecordPanel';
 import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
@@ -20,6 +20,7 @@ export struct FreeSheet {
   @Local view: FreeSheetView = 'EDIT';
   @Local scriptures: ScriptureChoice[] = [];
   @Local selectedScriptureId: string | null = null;
+  @Local segmentUnit: string = '';
   @Local chapters: ChapterChoice[] = [];
   @Local selectedChapters: ChapterChoice[] = [];
   @Local counts: Map<string, number> = new Map<string, number>();
@@ -40,6 +41,7 @@ export struct FreeSheet {
     this.view = state.view;
     this.scriptures = state.scriptures;
     this.selectedScriptureId = state.scriptureId;
+    this.segmentUnit = state.segmentUnit;
     this.chapters = state.chapters;
     this.counts = state.counts;
     this.selectedChapters = state.chapters.filter((chapter: ChapterChoice): boolean => state.counts.has(chapter.id));
@@ -90,12 +92,13 @@ export struct FreeSheet {
         }, (scripture: ScriptureChoice): string => scripture.id)
       }
     }.width('100%').scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
+      .align(Alignment.Start)
       .margin({ bottom: 12 })
   }
 
   @Builder
   chapterChoices(): void {
-    // 仅两个内容区固定高度；选品数量变化不抬高面板，也不裁掉按钮和确认行。
+    // 网格随内容收缩，超过上限内部滚动；已选列表固定为约三行，避免草稿变化推动底部按钮。
     Scroll() {
       Flex({ wrap: FlexWrap.Wrap }) {
         ForEach(this.chapters, (chapter: ChapterChoice): void => {
@@ -104,12 +107,12 @@ export struct FreeSheet {
             .margin({ right: 6, bottom: 6 }).fontSize(FS_BODY).borderRadius(RADIUS_FIELD)
             .fontColor(this.counts.has(chapter.id) ? $r('app.color.on_ink') : $r('app.color.text'))
             .backgroundColor(this.counts.has(chapter.id) ? $r('app.color.ink') : $r('app.color.paper'))
-            .accessibilityText(`第${chapter.ordinal}品 ${chapter.title}，${this.counts.has(chapter.id) ? '已选中' : '未选'}`)
+            .accessibilityText(`${chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)}，${this.counts.has(chapter.id) ? '已选中' : '未选'}`)
             .enabled(!this.busy && this.view === 'EDIT')
             .onClick((): void => { this.flow?.toggle(chapter.id); })
         }, (chapter: ChapterChoice): string => chapter.id)
       }.width('100%')
-    }.width('100%').height(162).scrollBar(BarState.Off).align(Alignment.Top)
+    }.width('100%').constraintSize({ maxHeight: 162 }).scrollBar(BarState.Off).align(Alignment.Top)
     Scroll() {
       Column() {
         if (this.selectedChapters.length === 0) {
@@ -117,13 +120,14 @@ export struct FreeSheet {
         }
         ForEach(this.selectedChapters, (chapter: ChapterChoice): void => {
           Row({ space: 4 }) {
-            Text(`第${chapter.ordinal}品 ${chapter.title}`).fontFamily(FONT_KAI).fontSize(FS_VALUE)
+            Text(chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)).fontFamily(FONT_KAI).fontSize(FS_VALUE)
               .fontColor($r('app.color.text')).layoutWeight(1)
             Button({ type: ButtonType.Circle }) {
               Icon({ path: 'M5 12 L19 12', color: $r('app.color.text'), iconSize: 20 })
-            }.id(`free-minus-${chapter.ordinal}`).width(MIN_TOUCH).height(MIN_TOUCH)
+            }.id(`free-minus-${chapter.ordinal}`).width(MIN_TOUCH).height(BUTTON_HEIGHT)
               .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor(Color.Transparent)
-              .accessibilityText(`第${chapter.ordinal}品减少一次`)
+              .accessibilityText(`${chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)}减少一次`)
+              .responseRegion(TOUCH_REGION)
               .enabled(!this.busy && this.view === 'EDIT' && (this.counts.get(chapter.id) ?? 1) > 1)
               .onClick((): void => { this.flow?.step(chapter.id, -1); })
             Text(`${this.counts.get(chapter.id) ?? 1}`).id(`free-count-${chapter.ordinal}`)
@@ -131,22 +135,23 @@ export struct FreeSheet {
               .constraintSize({ minWidth: 24 }).textAlign(TextAlign.Center)
             Button({ type: ButtonType.Circle }) {
               Icon({ path: ICON_PLUS, color: $r('app.color.text'), iconSize: 20 })
-            }.id(`free-plus-${chapter.ordinal}`).width(MIN_TOUCH).height(MIN_TOUCH)
+            }.id(`free-plus-${chapter.ordinal}`).width(MIN_TOUCH).height(BUTTON_HEIGHT)
               .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor(Color.Transparent)
-              .accessibilityText(`第${chapter.ordinal}品增加一次`).enabled(!this.busy && this.view === 'EDIT')
+              .accessibilityText(`${chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)}增加一次`)
+              .responseRegion(TOUCH_REGION).enabled(!this.busy && this.view === 'EDIT')
               .onClick((): void => { this.flow?.step(chapter.id, 1); })
-          }.width('100%').padding({ top: 4, bottom: 4 })
+          }.width('100%')
             .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
         }, (chapter: ChapterChoice): string => chapter.id)
       }.width('100%').alignItems(HorizontalAlign.Start)
-    }.width('100%').height(120).scrollBar(BarState.Off).align(Alignment.Top).margin({ top: 12 })
+    }.width('100%').height(108).scrollBar(BarState.Off).align(Alignment.Top).margin({ top: 12 })
   }
 
   @Builder
   deleteConfirmation(): void {
     if (this.view === 'CONFIRM_DELETE') {
       Row({ space: 10 }) {
-        Text(`删除${monthDay(this.date)}的自由记录？`).fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
+        Text(freeDeleteWarning(this.date, this.today)).fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
         Button('取消').id('record-delete-cancel').height(BUTTON_HEIGHT).padding({ left: 8, right: 8 })
           .fontSize(FS_BODY).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
           .responseRegion(TOUCH_REGION).enabled(!this.busy).onClick((): void => { this.flow?.cancelDelete(); })
@@ -167,7 +172,7 @@ export struct FreeSheet {
         Text('正在读取…').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 8 })
       }
       if (this.empty) {
-        Text('还没有经典。先在新建日课里建一部，或从选择经典页新建')
+        Text(FREE_EMPTY_LIBRARY)
           .fontSize(FS_BODY).fontColor($r('app.color.muted'))
         Button('新建经典').id('free-create-scripture').height(MIN_TOUCH).fontSize(FS_BODY)
           .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
@@ -201,7 +206,7 @@ export struct FreeSheet {
   }
 
   build() {
-    // 小屏或大字号下允许整体滚动；按钮和确认行不在两个固定高度区内。
+    // 小屏或大字号下允许整体滚动；按钮和确认行在内容滚动区外。
     Scroll() {
       this.sheetBody()
     }.width('100%').scrollBar(BarState.Off)

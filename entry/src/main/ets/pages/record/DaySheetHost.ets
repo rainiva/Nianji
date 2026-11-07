@@ -143,6 +143,7 @@ export struct DaySheetHost {
   private disappeared(session: number): void {
     if (!this.alive || this.sessions.current !== session) return;
     const create = this.createAfterClose === session;
+    const origin = this.active;
     const pending = this.sessions.disappear(session, (): void => {
       this.sheetShown = false;
       this.active = null;
@@ -156,10 +157,18 @@ export struct DaySheetHost {
       this.freeState = null;
     });
     if (pending !== null) this.open(pending);
-    else if (create) {
+    else if (create && origin !== null) {
       // 先等系统面板清理完成，再进入经典页，避免两个模态层叠在一起。
       const param: ScriptureEditParam = { scriptureId: null };
-      this.stack.pushPathByName('scripture-edit', param);
+      this.stack.pushPathByName('scripture-edit', param, (info: PopInfo): void => {
+        if (!this.alive || typeof info.result !== 'string' || info.result === '') return;
+        // 沿用打开面板时的日期，即使新建期间跨过日界也不换日。
+        const request: SheetRequest = {
+          id: origin.id + 1, kind: 'FREE', date: origin.date, task: null,
+          scriptureId: info.result, dayScriptureIds: origin.dayScriptureIds,
+        };
+        this.open(request);
+      });
     }
   }
 

@@ -1,11 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as panel from '../entry/src/main/ets/presentation/FreePanel.ts';
 import {
   freeItems, freeSaveAction, freeSummaryLine, freeTotalText, orderScriptures, prefillCounts, stepCount, toggleChapter
 } from '../entry/src/main/ets/presentation/FreePanel.ts';
 
 const D = '2026-11-06';
 const chapters = [{ id: 'c1', ordinal: 1, title: '序品' }, { id: 'c2', ordinal: 2, title: '方便品' }, { id: 'c3', ordinal: 3, title: '譬喻品' }];
+
+test('empty library gives the direct create-and-return instruction', () => {
+  assert.equal(panel.FREE_EMPTY_LIBRARY, '还没有经典。先新建一部，再回来选品目。');
+});
+
+test('free deletion names today or the original calendar date', () => {
+  assert.equal(typeof panel.freeDeleteWarning, 'function');
+  assert.equal(panel.freeDeleteWarning('2026-11-07', '2026-11-07'), '删除今天的自由记录？');
+  assert.equal(panel.freeDeleteWarning('2026-11-06', '2026-11-07'), '删除11月6日的自由记录？');
+});
 
 test('scriptures of the day come first, then recently used, then the rest in creation order', () => {
   const all = [{ id: 'a', title: '甲' }, { id: 'b', title: '乙' }, { id: 'c', title: '丙' }, { id: 'd', title: '丁' }];
