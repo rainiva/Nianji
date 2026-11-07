@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=390">
+<title>新建日课 · 顺序通读</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="design.css">
+<style>
+.body { padding: 4px var(--gutter) 16px; height: 656px; overflow-y: auto; }
+.seg { margin-bottom: 20px; }
+.more { display: flex; justify-content: space-between; align-items: center; min-height: 56px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin: 4px 0 14px; }
+.more .muted { display: block; font-size: var(--fs-note); }
+.more .icon { width: 18px; height: 18px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field .help.ink { color: var(--ink); }
+.savebar { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px var(--gutter) 28px; background: var(--paper); border-top: 1px solid var(--rule); }
+</style>
+</head><body>
+<div class="status"><span>21:45</span><span>5G 86%</span></div>
+<div class="page-head"><span class="icon-btn" aria-label="返回"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></span><h2>新建日课</h2></div>
+<div class="body">
+  <div class="seg"><span>普通日课</span><span class="on">顺序通读</span><span>固定品</span></div>
+  <div class="field"><label>经典</label><div class="input">妙法莲华经 · 28 品</div></div>
+  <div class="field"><label>名称</label><div class="input">妙法莲华经</div></div>
+  <div class="field"><label>每日目标（选填）</label><div class="input">2<span class="suffix">品</span></div><div class="help ink">2 圈，每圈 1 品</div></div>
+  <div class="more" aria-label="更多设置，已展开"><span>更多设置<span class="muted">长期目标、使用前进度、开始日期</span></span><svg class="icon" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></div>
+  <div class="field"><label>长期目标（选填）</label><div class="input"><span class="ph">不填则不设目标</span><span class="suffix">部</span></div></div>
+  <div class="field"><label>使用前进度</label><div class="two"><div><label>已完成</label><div class="input">5<span class="suffix">部</span></div></div><div><label>这一轮读到第</label><div class="input">7<span class="suffix">品</span></div></div></div><div class="help">这一轮已读几品，0 表示从第1品开始</div></div>
+  <div class="field"><label>开始日期</label><div class="input">11月7日（今天）</div><div class="help">可以提前，用于补记建日课之前的日子</div></div>
+</div>
+<div class="savebar"><span class="btn solid wide">保存</span></div>
+</body></html>

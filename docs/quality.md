@@ -51,7 +51,7 @@
 | AC-12 | 自由选1、3、5品各1、2、1次 | 自由4品次，顺序不变 | L1 | 计数：`daily-rules` FREE-001；服务：`free-chapter-service`、设备 `Services.test.ets` |
 | AC-13 | 自由选完全部8品各1次 | 仍不算通读1部 | L1/L2 | 计数：`daily-rules` FREE-002；隔离：结构保证、`sequence-service` |
 | AC-14 | 同一经两个顺序任务各剩4/8 | 不合并成1部 | L1 | `sequence-service` |
-| AC-15 | 修改旧顺序记录，使之后日期起始品改变 | 先展示受影响日期与旧→新品目；须确认；取消后一切不变 | L1/L2 | 预览：`sequential`；须确认、取消不变：`sequence-service`、设备 `Services.test.ets`；界面：待实现 |
+| AC-15 | 修改旧顺序记录，使之后日期起始品改变 | 先展示受影响日期与旧→新品目；须确认；取消后一切不变 | L1/L2 | 预览：`sequential`；须确认、取消不变：`sequence-service`、设备 `Services.test.ets`；面板内预览的显示与状态：`presentation-sequence-panel`、`sequence-sheet`；界面：已实现，设备界面用例未覆盖（需改日界造“明天”的记录） |
 | AC-16 | 修改顺序基线 | 所有已有日期参与预览 | L1 | `sequential`、`sequence-service` |
 | AC-17 | 给旧日加整整一轮 | 展示部数变化，不要求重新确认 | L1 | `sequential`、`sequence-service` |
 | AC-18 | 预览后另一处已提交修改 | 本次确认返回 `STALE_PREVIEW`，不保存 | L1/L2 | `sequence-service`、设备 `Services.test.ets` |
@@ -69,6 +69,10 @@
 | AC-45 | 使用前已完成2部，之后一天读完两部 | 各部完成日期按部序列出，序号接着使用前的部数 | L1/L2 | `sequential`、`stats-service`；设备 `Services.test.ets` 只覆盖无使用前部数、一天完成一部 |
 | AC-46 | 新建日课时每日目标填超过单日上限的数；记录面板填超过上限的数 | 新建被拒并在每日目标下提示上限，不建日课；面板提示“单日最多 …”，保存按钮不可用 | L1/L2 | 规则：`daily-rules`；服务：`task-service`；提示：`presentation-task-form`、`presentation-record-panel`、`presentation-errors`；界面：2026-11-07 真机手动核对 |
 | AC-47 | 已有记录时清空面板里的数字（数量与子任务两种面板） | 主按钮变为红色描边的删除、小字显示删除后累计；点后面板内出一行确认（写明累计减少多少），点“删除”才删，点“取消”不变；确认期间不能保存。没有记录时清空数字，按钮仍为不可点的“填写数量后保存” | L1/L2 | 按钮与文字：`presentation-record-panel`；删除路径：设备 `TodayUi.test.ets`；取消不变：真机手动核对 |
+| AC-48 | 新建顺序通读：新建 3 品经并逐个命名，每日目标 2 品；记 2 品，再改为 3 品 | 今日行为“第 1 部 · 0/3 品”、记后“第1～2品 · 下次第3品 丙品”；改为 3 品时面板显示这天读完一部，保存后行上“读完一部”、名称旁“第 2 部 · 0/3 品”；只改当天不额外弹影响预览 | L1/L2 | 显示：`presentation-today`、`presentation-sequence-panel`；界面：设备 `TodayUi.test.ets` |
+| AC-49 | 新建固定品，选经与第2品 | 名称预填品名、目标预填 1 遍；行下小字以“经名 第2品”开头；按目标记录后已达标 | L1/L2 | 表单：`presentation-task-form`；界面：设备 `TodayUi.test.ets` |
+| AC-50 | 顺序记录减到 0 并确认删除 | 面板内一行确认后删除，当天回到未记录；取消不变 | L1/L2 | 按钮与文字：`presentation-sequence-panel`；界面：真机手动核对（测试库） |
+| AC-51 | 经典被引用后编辑 | 段数与分段单位锁定，只能改名称 | L1/L2 | 规则：`scripture-rules`、`scripture-service`；提示：`presentation-scripture-form`；界面：真机手动 |
 | AC-35 | 在设置中把日界改为5点，凌晨4点记录；然后重启、备份再恢复 | 记到前一天；重启和恢复后设置仍为5点 | L2 | 设置保存与重开：`settings-service`、设备 `Services.test.ets`；记录归日与备份恢复：待实现 |
 | AC-36 | 每日目标分别为 1、7、49、108、500、13、30000 声，并记超额；子任务早课21＋晚课28、早课7＋晚课7 | 圈数不超过10；能按不小于5的约数整除时每圈一样多（49为7圈、108为9圈）；不能时（13）每圈取 1、2、3、5 乘以10的整数次方并标末圈数；子任务的每圈数同时整除各子项（7遍，3＋4圈），整除后不足5圈的按后一种换算（7＋7为每圈2遍、4＋4圈，不标末圈）；超额不加圈，圈尾标“+N 声”；不分段且6圈及以上时第五圈后多留空隙，分段的排不按五分组 | L1 | 换算：`count-circles`；圈尾与分组：`presentation-today` |
 | AC-37 | 子任务200＋300 只记早课 | 圈按子项分段，早课段填满、晚课段为空 | L1/L2 | 分段：`count-circles`；显示：待实现 |

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=390">
+<title>新建日课 · 固定品</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="design.css">
+<style>
+.body { padding: 4px var(--gutter) 16px; height: 656px; overflow-y: auto; }
+.seg { margin-bottom: 20px; }
+.input.selection { height: auto; min-height: 48px; padding-top: 10px; padding-bottom: 10px; }
+.units { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.more { display: flex; justify-content: space-between; align-items: center; min-height: 56px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin: 4px 0 14px; }
+.more .muted { display: block; font-size: var(--fs-note); }
+.more .icon { width: 18px; height: 18px; }
+.field .help.ink { color: var(--ink); }
+.savebar { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px var(--gutter) 28px; background: var(--paper); border-top: 1px solid var(--rule); }
+</style>
+</head><body>
+<div class="status"><span>21:45</span><span>5G 86%</span></div>
+<div class="page-head"><span class="icon-btn" aria-label="返回"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></span><h2>新建日课</h2></div>
+<div class="body">
+  <div class="seg"><span>普通日课</span><span>顺序通读</span><span class="on">固定品</span></div>
+  <div class="field"><label>经与品</label><div class="input selection">法华经 · 第25品 观世音菩萨普门品</div></div>
+  <div class="field"><label>名称</label><div class="input">观世音菩萨普门品</div></div>
+  <div class="field"><label>单位</label><div class="units"><span class="chip">声</span><span class="chip on">遍</span><span class="chip">部</span><span class="chip">次</span><span class="chip">自填</span></div></div>
+  <div class="field"><label>每日目标（选填）</label><div class="input">1<span class="suffix">遍</span></div><div class="help ink">1 圈，每圈 1 遍</div></div>
+  <div class="more" aria-label="更多设置，已收起"><span>更多设置<span class="muted">长期目标、使用前累计、开始日期</span></span><svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
+</div>
+<div class="savebar"><span class="btn solid wide">保存</span></div>
+</body></html>

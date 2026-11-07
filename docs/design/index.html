@@ -41,7 +41,7 @@ var groups = [
     ['sheet-quantity.html', '数量', '大号数字框、按目标、保存后累计、删除在远离拇指一侧'],
     ['sheet-error.html', '保存失败', '写明原记录未改动，可重试'],
     ['sheet-subtask.html', '子任务 · 切换前提示', '已有分项时切到“直接填总量”先确认'],
-    ['sheet-sequence.html', '顺序通读', '加减品数，实时预览品目与进度；读满即转金'],
+    ['sheet-sequence.html', '顺序通读', '加减品数，固定高度预览品目、读后进度与下次起点'],
     ['sheet-sequence-delete.html', '删除顺序记录', '面板内一行确认，再进入影响预览'],
     ['sheet-impact.html', '影响预览', '确认在远侧、返回在拇指侧'],
     ['sheet-impact-stale.html', '影响预览已过期', '别处已更新，须重新查看'],
@@ -58,6 +58,10 @@ var groups = [
   ]],
   ['整页', [
     ['task-new.html', '新建日课', '普通日课，更多设置展开，子项合计实时核对'],
+    ['task-new-sequence.html', '新建日课 · 顺序通读', '选择经典，按品设目标；展开使用前进度与开始日期'],
+    ['task-new-fixed.html', '新建日课 · 固定品', '选择经与品，预填品名，按遍记每日目标'],
+    ['scripture-pick.html', '选择经典', '经典列表、编辑与列表下的新建入口'],
+    ['scripture-pick.html?mode=chapter', '选择经典与品', '展开经典的品目，示例停在第25品附近'],
     ['scripture.html', '经典', '被引用后结构锁定，只能改名称'],
     ['settings.html', '设置', '智感握姿只有一个开关'],
   ]],
@@ -66,7 +70,7 @@ var html = '';
 groups.forEach(function (group) {
   html += '<h2>' + group[0] + '</h2><div class="grid">';
   group[1].forEach(function (page) {
-    var src = page[0] + '?theme=' + theme;
+    var src = page[0] + (page[0].indexOf('?') === -1 ? '?' : '&') + 'theme=' + theme;
     html += '<figure><div class="frame"><iframe loading="lazy" src="' + src + '" title="' + page[1] + '"></iframe></div>' +
       '<figcaption><a href="' + src + '">' + page[1] + '</a><span>' + page[2] + '</span></figcaption></figure>';
   });

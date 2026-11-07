@@ -42,7 +42,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 日界时间 | `SettingsService.setDayStartHour` | 只影响之后的新记录；“今天”是哪个修习日由 `SettingsService.today` 求得 |
 | 单手操作方式 | `SettingsService.setOneHandMode` | 跟随握姿时由 `GripSideAdapter` 提供左右侧，见[单手操作与握姿](#单手操作与握姿) |
 | 备份与恢复 | `BackupService.export` / `restore` | 见[备份与恢复](#备份与恢复) |
-| 今日与历史某日 | `DayQueryService.dayView`、`recordedDates` | 只读，现算，整份在一个短事务里读完；今日页即“今天”这一天，与历史页共用同一个查询；子项按当日配置顺序，有记录的子项名称取保存时的快照；顺序任务列出锚点冲突的日期，供页面“查看哪几天”；记录面板的预填也取自这里 |
+| 今日与历史某日 | `DayQueryService.dayView`、`recordedDates` | 只读，现算，整份在一个短事务里读完；今日页即“今天”这一天，与历史页共用同一个查询；子项按当日配置顺序，有记录的子项名称取保存时的快照；顺序任务列出锚点冲突的日期，供页面“查看哪几天”；顺序任务与固定品带出所属经典（`scriptureId`），固定品带出经名、品序与品名（`fixedChapter`）；记录面板的预填也取自这里 |
 | 统计查询 | `StatsService.overview` | 只读，现算（已保存的记录），整份在一个短事务里读完 |
 
 每个用例负责前置校验、事务边界、幂等、错误映射，并调用 `domain/` 的同一组规则函数；规则函数在 `domain/`，见[模块地图](#模块地图)。
@@ -198,6 +198,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 - **影响预览**的内容全部来自 `compareHistory` 的结果，页面不自行计算品目或部数。
 - **矢量图形**：设备上 `Path` 的三次曲线命令（C）不随 `Shape.viewPort` 缩放，按原始像素绘制（2026-11-07 在 MIA-AL00 实测；直线与圆弧正常缩放）。含曲线的图形（莲花）按实际像素预缩放路径（`scalePathCommands`），视口与像素一比一；线条图标只用 M、L、A、Z。同一设备上还发现：`Shape` 内出现 `if` 分支时整个图形失去视口缩放；起初为空、之后才填入命令的 `Path` 不会重新测量，须写明尺寸。所以分层图标始终绘制全部图层，每层写明 24px。守护：`tests/icon-commands.test.mjs`。
 - **键盘避让**：整个应用设为压缩页面（`KeyboardAvoidMode.RESIZE`），页面不被整体上推到状态栏下；今日页只被记录面板盖住，不需要让位，设 `expandSafeArea([SafeAreaType.KEYBOARD])` 不参与压缩（否则列表会滚走一截、关面板后不复位）。记录面板关闭自带避让，按键盘高度在底部留白，整块面板露在键盘上方。
+- **顺序记录面板**：品数每变一次就经 `SequenceService.previewDay` 取推定结果（只读事务，经 `SerialDatabase` 排队），页面不推算品目；改动品数立即作废旧预览，确认时只用与当前输入一致的那份（`previewFits`）。只改当天且之后没有日子时直接保存；之后日期的起始品、完成部数或完成日期会变时先在面板内显示影响（`showsBookChange`、`impactView`）。`ANCHOR_CONFLICT` 不带日期，面板重读当天视图列出冲突。
 - **滚动条**：所有可滚动容器（Scroll、List、Grid、WaterFlow）一律隐藏滚动条（`scrollBar(BarState.Off)`），由 `tests/scrollbars.test.mjs` 守护。
 - **底部标签栏**：栏高不含系统手势条安全区，图标与文字贴近栏底，避免文字下方与安全区连成一大段空白。
 
