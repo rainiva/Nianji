@@ -24,6 +24,9 @@ export const WIDE_BUTTON_HEIGHT: number = 52;
 export const FIELD_HEIGHT: number = 48;
 export const CIRCLE: number = 16;          // 今日与面板的记数圈直径
 export const CIRCLE_GAP: number = 6;
+export const CIRCLE_SMALL: number = 12;
+export const CIRCLE_SMALL_ROW_GAP: number = 8;
+export const CIRCLE_SMALL_COLUMN_GAP: number = 9;
 export const TABBAR_HEIGHT: number = 50;
 
 // 标签切换：内容不平移，只快速淡入

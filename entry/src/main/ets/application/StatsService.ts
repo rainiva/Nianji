@@ -34,6 +34,8 @@ export interface TaskStats {
   kind: TaskKind;
   unit: string;                   // 数量任务的单位；顺序任务取经典的分段单位（累计与长期目标按“部”）
   archived: boolean;              // 今天已不再出现（归档日不晚于今天），收在最后一节
+  archivedFrom: LocalDate | null; // 归档日；archived 为真时页面写“某月某日起已归档”
+  scriptureId: string | null;     // 顺序通读与固定品所属经典，页面据此放“各品次数”
   baseline: number;               // 数量任务：使用前累计；顺序任务：使用前完成的部数
   total: number;                  // 数量任务（含固定品）：使用前累计 + 各日实际量；顺序任务：完整部数（含使用前）
   longGoal: number | null;        // 与 total 比较
@@ -151,6 +153,7 @@ async function taskStats(sql: SqlExecutor, item: LoadedTask, sources: Map<string
     };
     const stats: TaskStats = {
       taskId: task.id, name: definition.name, kind: definition.kind, unit: snapshot.scripture.segmentUnit, archived: archived,
+      archivedFrom: task.archivedFrom, scriptureId: snapshot.scripture.id,
       baseline: definition.baselineBooks, total: projection.totalBooks, longGoal: definition.longGoal, sequence: sequence,
     };
     return stats;
@@ -164,6 +167,7 @@ async function taskStats(sql: SqlExecutor, item: LoadedTask, sources: Map<string
   }
   const stats: TaskStats = {
     taskId: task.id, name: definition.name, kind: definition.kind, unit: definition.unit as string, archived: archived,
+    archivedFrom: task.archivedFrom, scriptureId: definition.scriptureId,
     baseline: definition.baselineQuantity, total: countTotal(definition.baselineQuantity, actuals), longGoal: definition.longGoal,
     sequence: null,
   };

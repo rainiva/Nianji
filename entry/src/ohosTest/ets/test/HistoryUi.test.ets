@@ -1,12 +1,12 @@
 import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
 import { common } from '@kit.AbilityKit';
-import { Component, Driver, MatchPattern, ON, On } from '@kit.TestKit';
+import { Component, Driver, MatchPattern, ON } from '@kit.TestKit';
 import { monthDay } from '../../../main/ets/presentation/Format';
 import { startDateText } from '../../../main/ets/presentation/TaskForm';
 import { historyDates, HistoryDates } from './HistoryDates';
 import {
-  backToToday, byId, closeKeyboard, createUiScripture, formField, initializeUiDatabase,
-  openPanel, requireTestDatabase, shows, tapText, type
+  backToToday, byId, closeKeyboard, createUiScripture, formField, gone, initializeUiDatabase,
+  openPanel, requireTestDatabase, saveTask, shows, tapText, type
 } from './UiHelpers';
 
 let practiceToday: string = '';
@@ -23,15 +23,6 @@ async function dates(driver: Driver): Promise<HistoryDates> {
   const day = await readPracticeDates(driver, practiceToday);
   practiceToday = day.today;
   return day;
-}
-
-async function gone(driver: Driver, selector: On): Promise<void> {
-  for (let attempt = 0; attempt < 30; attempt++) {
-    const found = await driver.findComponent(selector);
-    if (found === null || found === undefined) return;
-    await driver.delayMs(100);
-  }
-  throw new Error('Component remained visible after the operation');
 }
 
 async function history(driver: Driver): Promise<void> {
@@ -144,7 +135,7 @@ async function prepareSequence(driver: Driver, day: HistoryDates, name: string):
   await type(await formField(driver, 'task-target'), '2');
   await closeKeyboard(driver, 'task-save');
   await pickYesterday(driver, day);
-  await (await byId(driver, 'task-save')).click();
+  await saveTask(driver);
   await history(driver);
   await selectDay(driver, day.yesterday, day.today);
   await openTask(driver, name);
@@ -204,7 +195,7 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       await type(await formField(driver, 'task-target'), '100');
       await closeKeyboard(driver, 'task-save');
       await pickYesterday(driver, day);
-      await (await byId(driver, 'task-save')).click();
+      await saveTask(driver);
       await history(driver);
       await selectDay(driver, day.yesterday, day.today);
       const row = await taskRow(driver, 'history-row-', '历史补记测试');

@@ -1,5 +1,5 @@
 import { expect } from '@ohos/hypium';
-import { abilityDelegatorRegistry, Component, Driver, ON } from '@kit.TestKit';
+import { abilityDelegatorRegistry, Component, Driver, MatchPattern, ON, On } from '@kit.TestKit';
 import { application, common, Want } from '@kit.AbilityKit';
 import { fileIo } from '@kit.CoreFileKit';
 import { KeyCode } from '@kit.InputKit';
@@ -63,6 +63,22 @@ export async function byId(driver: Driver, id: string): Promise<Component> {
   return found;
 }
 
+export async function gone(driver: Driver, selector: On): Promise<void> {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const found = await driver.findComponent(selector);
+    if (found === null || found === undefined) return;
+    await driver.delayMs(100);
+  }
+  throw new Error('Component remained visible after the operation');
+}
+
+export async function saveTask(driver: Driver): Promise<void> {
+  await (await byId(driver, 'task-save')).click();
+  // 表单退场前仍有自己的 Scroll，必须等它消失后才能操作今日列表。
+  await gone(driver, ON.id('task-form'));
+  await byId(driver, 'today-add');
+}
+
 // 表单或经典列表里的控件可能在屏幕外：先在所属滚动容器里滚到可见。
 export async function formField(driver: Driver, id: string, container: string = 'task-form'): Promise<Component> {
   const form = await byId(driver, container);
@@ -107,6 +123,17 @@ export async function backToToday(driver: Driver): Promise<void> {
     if ((sheet === null || sheet === undefined) && entry !== null && entry !== undefined) return;
     const history = await driver.waitForComponent(ON.id('history-month'), 300);
     if ((sheet === null || sheet === undefined) && history !== null && history !== undefined) {
+      await tapText(driver, '今日');
+      await byId(driver, 'today-add');
+      return;
+    }
+    const statsDays = await driver.waitForComponent(ON.id('stats-days'), 300);
+    const statsEmpty = await driver.waitForComponent(ON.id('stats-empty'), 300);
+    // 统计页滚离页头时，只能通过当前可见的任务节识别标签。
+    const statsSection = await driver.waitForComponent(ON.id('stats-section-', MatchPattern.STARTS_WITH), 300);
+    if ((sheet === null || sheet === undefined) &&
+      ((statsDays !== null && statsDays !== undefined) || (statsEmpty !== null && statsEmpty !== undefined) ||
+        (statsSection !== null && statsSection !== undefined))) {
       await tapText(driver, '今日');
       await byId(driver, 'today-add');
       return;

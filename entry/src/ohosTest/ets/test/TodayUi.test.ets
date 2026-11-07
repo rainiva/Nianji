@@ -3,7 +3,7 @@ import { Driver } from '@kit.TestKit';
 import { common } from '@kit.AbilityKit';
 import {
   backToToday, byId, closeKeyboard, createUiScripture, formField, initializeUiDatabase,
-  openPanel, requireTestDatabase, shows, tapText, type
+  openPanel, requireTestDatabase, saveTask, shows, tapText, type
 } from './UiHelpers';
 
 export default function todayUiTests(context: common.UIAbilityContext): void {
@@ -22,7 +22,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await type(await formField(driver, 'task-target'), '500');
       await closeKeyboard(driver, 'task-save');
       expect(await shows(driver, '10 圈，每圈 50 声')).assertTrue();
-      await (await byId(driver, 'task-save')).click();
+      await saveTask(driver);
       await tapText(driver, '按目标记录 500 声');
       expect(await shows(driver, '500 声 · 已达标')).assertTrue();
       await openPanel(driver, 'today-row-0');
@@ -57,7 +57,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await type(await formField(driver, 'subtask-target-1'), '300');
       await closeKeyboard(driver, 'task-save');
       expect(await shows(driver, '子项合计 450，与每日目标一致')).assertTrue();
-      await (await byId(driver, 'task-save')).click();
+      await saveTask(driver);
       await openPanel(driver, 'today-row-1');
       await type(await byId(driver, 'record-subtask-0'), '150');
       await tapText(driver, '将今日设为 150 声');
@@ -79,7 +79,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await createUiScripture(driver);
       await type(await formField(driver, 'task-target'), '2');
       await closeKeyboard(driver, 'task-save');
-      await (await byId(driver, 'task-save')).click();
+      await saveTask(driver);
       expect(await shows(driver, '第 1 部 · 0/3 品')).assertTrue();
       expect(await shows(driver, '下次第1品 甲品')).assertTrue();
       await tapText(driver, '记录品数');
@@ -112,7 +112,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await (await formField(driver, 'chapter-2', 'scripture-list')).click();
       expect(await (await formField(driver, 'task-name')).getText()).assertEqual('乙品');
       expect(await (await formField(driver, 'task-target')).getText()).assertEqual('1');
-      await (await byId(driver, 'task-save')).click();
+      await saveTask(driver);
       expect(await shows(driver, '界面测试经 第2品 · 每圈 1 遍')).assertTrue();
       await tapText(driver, '按目标记录 1 遍');
       expect(await shows(driver, '1 遍 · 已达标')).assertTrue();

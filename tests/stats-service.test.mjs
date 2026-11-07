@@ -154,3 +154,17 @@ test('a count task\'s saved total matches the statistics page', async () => {
   const reading = await create(services, sequentialDef({ scriptureId: lotus.id }));
   await assert.rejects(stats.savedTotal(reading), /Sequential/);
 });
+
+test('task stats carry the archive day and the scripture of sequential and fixed tasks', async () => {
+  const services = await openServices();
+  const lotus = await scripture(services, '法华经', '品', lotusTitles);
+  const chant = await create(services, countDef());
+  const reading = await create(services, sequentialDef({ scriptureId: lotus.id }));
+  const pumen = await create(services, countDef({ name: '普门品', unit: '遍', scriptureId: lotus.id, fixedChapterId: lotus.chapters[1] }));
+  await services.tasks.archiveTask(chant, '2026-11-05');
+  const byId = new Map((await services.stats.overview()).tasks.map(task => [task.taskId, task]));
+  assert.deepEqual([byId.get(chant).archivedFrom, byId.get(chant).scriptureId], ['2026-11-05', null]);
+  assert.equal(byId.get(chant).archived, true);
+  assert.deepEqual([byId.get(reading).archivedFrom, byId.get(reading).scriptureId], [null, lotus.id]);
+  assert.equal(byId.get(pumen).scriptureId, lotus.id);
+});

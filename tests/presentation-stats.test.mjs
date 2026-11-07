@@ -1,0 +1,176 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { statsPage } from '../entry/src/main/ets/presentation/StatsSections.ts';
+
+const taskStats = (changes = {}) => ({
+  taskId: 't1', name: '念佛', kind: 'COUNT', unit: '声', archived: false, archivedFrom: null, scriptureId: null,
+  baseline: 0, total: 0, longGoal: null, sequence: null, ...changes,
+});
+const sequenceStats = (changes = {}) => ({
+  chapterCount: 28, newBooks: 2, progressChapters: 7, nextChapter: 8, nextChapterTitle: '五百弟子受记品', completions: [], ...changes,
+});
+const view = (changes = {}) => ({ recordedDays: 0, reachedDays: 0, tasks: [], scriptures: [], ...changes });
+const chapters = n => Array.from({ length: n }, (_, i) => ({ ordinal: i + 1, title: `第${i + 1}`, sequential: 1, fixed: 0, free: 0, total: 1 }));
+const scripture = (id, title, unit = '品', rows = chapters(28)) => ({
+  scriptureId: id, title, segmentUnit: unit, freeInstances: 0, chapters: rows,
+});
+const reading = (changes = {}) => taskStats({
+  name: '法华经', kind: 'SEQUENTIAL', unit: '品', scriptureId: 'lotus', sequence: sequenceStats(), ...changes,
+});
+
+test('a large long goal is a lotus with the exact figures beside it', () => {
+  const page = statsPage(view({ recordedDays: 126, reachedDays: 98,
+    tasks: [taskStats({ baseline: 120000, total: 425400, longGoal: 1000000 })] }));
+  assert.equal(page.empty, false);
+  assert.deepEqual(page.daysText.map(p => [p.text, p.strong]), [['记录 ', false], ['126', true], [' 天 · 达标 ', false], ['98', true], [' 天', false]]);
+  const s = page.sections[0];
+  assert.deepEqual([s.taskId, s.name, s.headNote, s.value, s.unit, s.reachedText], ['t1', '念佛', '长期目标 1,000,000 声', '425,400', '声', '']);
+  assert.deepEqual([s.goal.figure, s.goal.circles, s.goal.filled, s.goal.reached], ['LOTUS', 108, 45, false]);
+  assert.deepEqual(s.goal.facts, ['已填 45 / 108 瓣', '每瓣约 9,259 声', '含使用前 120,000 声']);
+  assert.equal(s.goal.accessibility, '已填 45 / 108 瓣，累计 425,400 声，长期目标 1,000,000 声');
+  assert.equal(s.sequence, null);
+});
+
+test('a goal of 30 or less is a row of circles, and reaching it turns gold', () => {
+  const row = statsPage(view({ tasks: [taskStats({ name: '普门品', unit: '遍', total: 18, longGoal: 30 })] })).sections[0];
+  assert.deepEqual([row.goal.figure, row.goal.circles, row.goal.filled], ['ROW', 30, 18]);
+  assert.deepEqual(row.goal.facts, ['已填 18 / 30 圈 · 累计 18 遍']);
+  assert.equal(row.goal.accessibility, '已填 18 / 30 圈，累计 18 遍，长期目标 30 遍');
+  const done = statsPage(view({ tasks: [taskStats({ unit: '遍', total: 10368, longGoal: 10000 })] })).sections[0];
+  assert.deepEqual([done.goal.filled, done.goal.reached, done.reachedText], [108, true, '已达长期目标，继续累计']);
+  const none = statsPage(view({ tasks: [taskStats({ total: 500 })] })).sections[0];
+  assert.deepEqual([none.goal.figure, none.goal.facts, none.headNote], ['NONE', [], '']);
+  assert.deepEqual([none.goal.circles, none.goal.filled, none.goal.reached, none.goal.accessibility], [0, 0, false, '']);
+});
+
+test('a sequential task shows books, the round and the latest two completions', () => {
+  const completions = [
+    { book: 3, date: '2026-09-01' }, { book: 4, date: '2026-10-09' }, { book: 5, date: '2026-11-03' },
+  ];
+  const s = statsPage(view({ tasks: [reading({ baseline: 2, total: 5, longGoal: 10,
+    sequence: sequenceStats({ newBooks: 3, completions }) })] })).sections[0];
+  assert.deepEqual([s.headNote, s.value, s.unit], ['顺序通读 · 28 品 · 长期目标 10 部', '5', '部']);
+  assert.deepEqual([s.sequence.split, s.sequence.goalText, s.sequence.reached], ['使用前 2 部 + 本应用 3 部', '已完成 5 / 10 部', false]);
+  assert.deepEqual([s.sequence.firstOrdinal, s.sequence.circles, s.sequence.filled, s.sequence.windowText], [1, 28, 7, '']);
+  assert.equal(s.sequence.roundText, '第 6 部读到 7/28 品 · 下次第8品 五百弟子受记品');
+  assert.equal(s.sequence.accessibility, '第 6 部读到 7/28 品，下次第8品 五百弟子受记品');
+  assert.deepEqual(s.sequence.completions, [
+    { book: '第 5 部', date: '11月3日 完成' }, { book: '第 4 部', date: '10月9日 完成' }, { book: '第 3 部', date: '9月1日 完成' },
+  ]);
+  assert.deepEqual([s.sequence.foldedCount, s.sequence.expandText], [2, '展开全部 3 条']);
+  assert.equal(s.goal, null);
+  assert.deepEqual(completions.map(c => c.book), [3, 4, 5], 'presentation must not reorder its input');
+});
+
+test('an 80-volume scripture shows the current ten volumes and uses its segment unit', () => {
+  const s = statsPage(view({ tasks: [reading({ unit: '卷', sequence: sequenceStats({
+    chapterCount: 80, progressChapters: 37, nextChapter: 38, nextChapterTitle: '第38卷',
+  }) })] })).sections[0];
+  assert.deepEqual([s.sequence.firstOrdinal, s.sequence.circles, s.sequence.filled, s.sequence.windowText], [31, 10, 7, '这一段：第31～40卷']);
+  assert.equal(s.headNote, '顺序通读 · 80 卷');
+  assert.equal(s.sequence.roundText, '第 1 部读到 37/80 卷 · 下次第38卷');
+  assert.equal(s.sequence.accessibility, '第 1 部读到 37/80 卷，下次第38卷');
+});
+
+test('zero baseline and no long goal omit their extra labels', () => {
+  const s = statsPage(view({ tasks: [reading({ total: 2 })] })).sections[0];
+  assert.equal(s.sequence.split, '本应用 2 部');
+  assert.equal(s.sequence.goalText, '');
+  assert.equal(s.sequence.reached, false);
+  assert.equal(s.headNote, '顺序通读 · 28 品');
+  assert.equal(s.reachedText, '');
+});
+
+test('baseline alone can reach both book and quantity long goals', () => {
+  const page = statsPage(view({ tasks: [
+    reading({ baseline: 10, total: 10, longGoal: 10, sequence: sequenceStats({ newBooks: 0, progressChapters: 0, nextChapter: 1, nextChapterTitle: '第1品' }) }),
+    taskStats({ taskId: 'count', baseline: 10000, total: 10000, longGoal: 10000 }),
+    taskStats({ taskId: 'row', unit: '遍', baseline: 30, total: 30, longGoal: 30 }),
+  ] }));
+  assert.equal(page.sections[0].sequence.reached, true);
+  assert.equal(page.sections[0].reachedText, '已达长期目标，继续累计');
+  assert.equal(page.sections[0].sequence.goalText, '已完成 10 / 10 部');
+  assert.equal(page.sections[0].sequence.roundText, '第 11 部读到 0/28 品 · 下次第1品');
+  for (const s of page.sections.slice(1)) {
+    assert.equal(s.goal.reached, true);
+    assert.equal(s.goal.filled, s.goal.circles);
+    assert.equal(s.reachedText, '已达长期目标，继续累计');
+  }
+  assert.deepEqual(page.sections[2].goal.facts, ['已填 30 / 30 圈 · 累计 30 遍', '含使用前 30 遍']);
+});
+
+test('fewer than three completions never offer expansion, including none', () => {
+  for (let count = 0; count <= 2; count++) {
+    const completions = Array.from({ length: count }, (_, i) => ({ book: i + 1, date: '2026-11-03' }));
+    const s = statsPage(view({ tasks: [reading({ sequence: sequenceStats({ completions }) })] })).sections[0].sequence;
+    assert.equal(s.expandText, '');
+    assert.equal(s.foldedCount, count);
+    assert.equal(s.completions.length, count);
+    if (count === 0) assert.deepEqual(s.completions, []);
+  }
+});
+
+test('chapter tables attach only to the first active sequential task of each scripture', () => {
+  const rows = chapters(28);
+  rows[27] = { ordinal: 28, title: '普贤菩萨劝发品', sequential: 0, fixed: 0, free: 0, total: 0 };
+  rows[0] = { ordinal: 1, title: '序品', sequential: 2, fixed: 3, free: 4, total: 9 };
+  const page = statsPage(view({ tasks: [
+    taskStats({ taskId: 'fixed', scriptureId: 'lotus' }), reading(), reading({ taskId: 'second' }),
+    taskStats({ taskId: 'diamond-fixed', scriptureId: 'diamond' }),
+    reading({ taskId: 'archived', scriptureId: 'old', archived: true, archivedFrom: '2026-11-05' }),
+  ], scriptures: [scripture('lotus', '法华经', '品', rows), scripture('diamond', '金刚经'), scripture('old', '旧经', '卷')] }));
+  assert.deepEqual(page.sections.map(s => s.taskId), ['fixed', 't1', 'second', 'diamond-fixed']);
+  assert.equal(page.sections[0].chapters, null);
+  const table = page.sections[1].chapters;
+  assert.equal(table.scriptureId, 'lotus');
+  assert.equal(table.title, '法华经各品次数');
+  assert.equal(table.unit, '品');
+  assert.equal(table.note, '三种来源分开统计，仅作参考，不能折算成完整部数；不含使用前的部数。');
+  assert.equal(table.rows.length, 28);
+  assert.deepEqual(table.rows[0], { ordinal: '第1品', title: '序品', sequential: 2, fixed: 3, free: 4, total: 9 });
+  assert.deepEqual(table.rows[27], { ordinal: '第28品', title: '普贤菩萨劝发品', sequential: 0, fixed: 0, free: 0, total: 0 });
+  assert.equal(page.sections[2].chapters, null);
+  assert.equal(page.sections[3].chapters, null);
+  assert.deepEqual(page.tables.map(t => t.scriptureId), ['diamond', 'old']);
+  assert.equal(page.tables[1].title, '旧经各卷次数');
+  assert.equal(page.tables[1].unit, '卷');
+  assert.equal(page.tables[1].rows[0].ordinal, '第1卷');
+});
+
+test('archived rows show quantity or books and the exact archive and goal notes', () => {
+  const page = statsPage(view({ tasks: [
+    taskStats({ taskId: 'active', archivedFrom: '2026-11-10' }),
+    taskStats({ taskId: 'walk', name: '经行', unit: '圈', total: 3120, archived: true, archivedFrom: '2026-11-05' }),
+    reading({ taskId: 'books', total: 5, longGoal: 10, archived: true, archivedFrom: '2026-11-05' }),
+    taskStats({ taskId: 'fixed', name: '普门品', unit: '遍', total: 500, longGoal: 10000, archived: true, archivedFrom: '2026-11-05' }),
+  ] }));
+  assert.deepEqual(page.sections.map(s => s.taskId), ['active']);
+  assert.deepEqual(page.archived, [
+    { taskId: 'walk', name: '经行', value: '3,120 圈', note: '11月5日起已归档 · 未设长期目标' },
+    { taskId: 'books', name: '法华经', value: '5 部', note: '11月5日起已归档 · 长期目标 10 部' },
+    { taskId: 'fixed', name: '普门品', value: '500 遍', note: '11月5日起已归档 · 长期目标 10,000 遍' },
+  ]);
+});
+
+test('empty means neither tasks nor scripture counts exist', () => {
+  const empty = statsPage(view());
+  assert.equal(empty.empty, true);
+  assert.deepEqual([empty.sections, empty.tables, empty.archived], [[], [], []]);
+  assert.equal(statsPage(view({ tasks: [taskStats()] })).empty, false);
+  const freeOnly = statsPage(view({ scriptures: [scripture('free', '自由选品经')] }));
+  assert.equal(freeOnly.empty, false);
+  assert.equal(freeOnly.tables.length, 1);
+  assert.equal(statsPage(view({ tasks: [taskStats({ archived: true, archivedFrom: '2026-11-05' })] })).empty, false);
+});
+
+test('the day explanation uses the agreed wording exactly', () => {
+  assert.equal(statsPage(view()).explanation, '记录天：这一天记了任一项日课或自由选品。达标天：这一天设了目标的日课全部达标；没有设目标的日子不计入。不计连续天数。');
+});
+
+test('a quantity baseline without a long goal remains visible without a figure', () => {
+  const s = statsPage(view({ tasks: [taskStats({ baseline: 120000, total: 120000 })] })).sections[0];
+  assert.equal(s.value, '120,000');
+  assert.equal(s.goal.figure, 'NONE');
+  assert.deepEqual(s.goal.facts, ['含使用前 120,000 声']);
+  assert.equal(s.goal.accessibility, '');
+});

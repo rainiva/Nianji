@@ -29,7 +29,7 @@
 
 ## 测试复用生产代码
 
-测试直接运行生产代码，替身只用在平台边界。`domain/` 与 `application/` 的测试在 Node 上直接加载工程里的 `.ts` 源文件；`tests/fixtures/engine-vectors.json` 是唯一一份黄金样例。数据库相关测试通过 `tests/support/node-sql.mjs` 用真实 SQLite 实现数据库端口，这是电脑端唯一的平台替身，其事务按 ADR-022 在提交时检查外键以与设备一致。ArkData 实现由设备测试 `entry/src/ohosTest/ets/test/Database.test.ets` 核验与平台相关的部分：建表与外键生效、重复初始化、日期检查、复合外键、唯一约束、UPDATE/DELETE 计数、事务提交前外键检查与回滚、删除父记录受限；版本号分支等纯逻辑只在电脑端覆盖。设备上的 SQLite 版本可能旧于电脑端，行为差异只有设备测试能发现；已知差异在电脑端另加静态检查守护（如日期约束必须带 `'+0 days'`）。设备测试结果只按汇总行判定，要求用例数、通过数都等于预期。服务的设备冒烟测试 `entry/src/ohosTest/ets/test/Services.test.ets` 在 ArkData 上跑设置、经典、任务、数量日记录、自由选品与顺序记录的主要写路径，以及某一天视图与统计的读取，被导入的 `domain/`、`application/` 文件随测试包编译（`.ts` 只经互操作检查，不是完整 ArkTS 语法检查）。服务测试一律经服务写入记录，不直接写表造数；写入中途失败的回滚用 `tests/support/fixture.mjs` 的 `failingAt` 注入故障验证。唯一例外是模拟服务自身写不出的需要核查的数据（如与推定不符的顺序锚点），这时测试直接改表，并在用例中注明。
+测试直接运行生产代码，替身只用在平台边界。`domain/` 与 `application/` 的测试在 Node 上直接加载工程里的 `.ts` 源文件；`tests/fixtures/engine-vectors.json` 是唯一一份黄金样例。数据库相关测试通过 `tests/support/node-sql.mjs` 用真实 SQLite 实现数据库端口，这是电脑端唯一的平台替身，其事务按 ADR-022 在提交时检查外键以与设备一致。ArkData 实现由设备测试 `entry/src/ohosTest/ets/test/Database.test.ets` 核验与平台相关的部分：建表与外键生效、重复初始化、日期检查、复合外键、唯一约束、UPDATE/DELETE 计数、事务提交前外键检查与回滚、删除父记录受限；版本号分支等纯逻辑只在电脑端覆盖。设备上的 SQLite 版本可能旧于电脑端，行为差异只有设备测试能发现；已知差异在电脑端另加静态检查守护（如日期约束必须带 `'+0 days'`）。设备测试结果只按汇总行判定，要求用例数、通过数都等于预期。服务的设备冒烟测试 `entry/src/ohosTest/ets/test/Services.test.ets` 在 ArkData 上跑设置、经典、任务、数量日记录、自由选品与顺序记录的主要写路径，以及某一天视图与统计的读取，被导入的 `domain/`、`application/` 文件随测试包编译（`.ts` 只经互操作检查，不是完整 ArkTS 语法检查）。服务测试一律经服务写入记录，不直接写表造数；写入中途失败的回滚用 `tests/support/fixture.mjs` 的 `failingAt` 注入故障验证。唯一例外是模拟服务自身写不出的需要核查的数据（如与推定不符的顺序锚点），这时测试直接改表，并在用例中注明。设备界面测试只用项目里已在用的 TestKit 查找方式：这台设备的测试框架不支持 `On.withinComponent`，调用会卡住应用主线程直至被系统杀掉，限定范围一律用 `within(ON.id(...))`；滚出屏幕的控件句柄会失效，不跨滚动或重读保留；保存日课一律经 `UiHelpers.saveTask`，等新建页退场后再操作今日列表。前一条与这一条由 `tests/device-test-guards` 守护。
 
 ## 验收用例
 
@@ -56,7 +56,7 @@
 | AC-17 | 给旧日加整整一轮 | 展示部数变化，不要求重新确认 | L1 | `sequential`、`sequence-service` |
 | AC-18 | 预览后另一处已提交修改 | 本次确认返回 `STALE_PREVIEW`，不保存 | L1/L2 | `sequence-service`、设备 `Services.test.ets` |
 | AC-19 | 昨天目标500，改为明天起800 | 昨天达标判定不变 | L1 | `daily-rules`、`day-query-service` |
-| AC-20 | 归档任务；归档日早于最后记录 | 之后不出现、历史可查；后者被拒绝 | L1/L2 | 规则：`daily-rules`；服务：`task-service`；显示：`day-query-service`（今日不含已过归档日的、历史含当天仍生效的并标已归档）；界面：待实现 |
+| AC-20 | 归档任务；归档日早于最后记录 | 之后不出现、历史可查；后者被拒绝 | L1/L2 | 规则：`daily-rules`；服务：`task-service`；显示：`day-query-service`（今日不含已过归档日的、历史含当天仍生效的并标已归档）、`presentation-stats`（统计页收在已归档一节）；界面：待实现（归档入口随 C5） |
 | AC-21 | 提前开始日期补记旧日；删除有记录的任务 | 补记成功；删除被拒绝，只能归档 | L1/L2 | 规则：`daily-rules`；服务：`task-service`（提前开始日期、拒绝删除有记录的任务）、`daily-record-service`（提前开始日期后补记旧日）；设备：`Services.test.ets` 只覆盖提前开始日期与删除无记录任务；界面：待实现 |
 | AC-22 | 经典已被使用后改段数 | 被阻止，只能另建经典 | L1/L2 | `scripture-service`、`task-service`、设备 `Services.test.ets` |
 | AC-23 | 连续快速点击保存 | 不产生重复记录 | L1/L2 | 唯一约束：`schema`；重复保存视为成功：`daily-record-service`、`free-chapter-service`、设备 `Services.test.ets`；界面：待实现 |
@@ -65,8 +65,8 @@
 | AC-26 | 日界设为3点，凌晨0:30记录 | 记到前一天 | L1 | `local-date` |
 | AC-27 | 修改日界时间 | 已有记录日期不变 | L2 | L1：`task-service`；L2：待实现 |
 | AC-43 | 日界改晚后，已有记录落在“明天” | 可修改、清空、删除；那天不能新建记录 | L1 | `daily-record-service`、`free-chapter-service` |
-| AC-44 | 同一部经有顺序、固定品、自由选品记录，固定品有使用前累计 | 各品三种来源分列，都不含使用前累计，合计为三者之和 | L1/L2 | `stats-service`；设备 `Services.test.ets` 只覆盖顺序与自由两种来源 |
-| AC-45 | 使用前已完成2部，之后一天读完两部 | 各部完成日期按部序列出，序号接着使用前的部数 | L1/L2 | `sequential`、`stats-service`；设备 `Services.test.ets` 只覆盖无使用前部数、一天完成一部 |
+| AC-44 | 同一部经有顺序、固定品、自由选品记录，固定品有使用前累计 | 各品三种来源分列，都不含使用前累计，合计为三者之和 | L1/L2 | `stats-service`；设备 `Services.test.ets` 只覆盖顺序与自由两种来源；显示：`presentation-stats`；界面：设备 `StatsUi.test.ets`（顺序来源的各品次数表） |
+| AC-45 | 使用前已完成2部，之后一天读完两部 | 各部完成日期按部序列出，序号接着使用前的部数 | L1/L2 | `sequential`、`stats-service`；设备 `Services.test.ets` 只覆盖无使用前部数、一天完成一部；显示：`presentation-stats`（从新到旧、先列两条） |
 | AC-46 | 新建日课时每日目标填超过单日上限的数；记录面板填超过上限的数 | 新建被拒并在每日目标下提示上限，不建日课；面板提示“单日最多 …”，保存按钮不可用 | L1/L2 | 规则：`daily-rules`；服务：`task-service`；提示：`presentation-task-form`、`presentation-record-panel`、`presentation-errors`；界面：2026-11-07 真机手动核对 |
 | AC-47 | 已有记录时清空面板里的数字（数量与子任务两种面板） | 主按钮变为红色描边的删除、小字显示删除后累计；点后面板内出一行确认（写明累计减少多少），点“删除”才删，点“取消”不变；确认期间不能保存。没有记录时清空数字，按钮仍为不可点的“填写数量后保存” | L1/L2 | 按钮与文字：`presentation-record-panel`；删除路径：设备 `TodayUi.test.ets`；取消不变：真机手动核对 |
 | AC-48 | 新建顺序通读：新建 3 品经并逐个命名，每日目标 2 品；记 2 品，再改为 3 品 | 今日行为“第 1 部 · 0/3 品”、记后“第1～2品 · 下次第3品 丙品”；改为 3 品时面板显示这天读完一部，保存后行上“读完一部”、名称旁“第 2 部 · 0/3 品”；只改当天不额外弹影响预览 | L1/L2 | 显示：`presentation-today`、`presentation-sequence-panel`；界面：设备 `TodayUi.test.ets` |
@@ -85,8 +85,8 @@
 | AC-40 | 跟随握姿时左右换手、放在桌上、滚动列表 | 稳定约1秒才换边；放下或滚动时不跳动 | L3 | 待实现 |
 | AC-41 | 系统字号放大到最大、深色模式 | 主按钮与确认按钮不被遮挡；记数圈与文字对比度达标 | L2/L3 | 待实现 |
 | AC-42 | 读屏朗读今日卡片 | 一组记数圈读成一句完整进度，不逐圈朗读 | L3 | 待实现 |
-| AC-28 | 《华严经》按卷建经典并顺序通读 | 单位显示为卷，计算同品 | L1/L2 | 单位来源：`schema`；显示：待实现 |
-| AC-29 | 记录天数与达标天数 | 符合[产品口径](product.md#p-09-统计) | L1/L2 | `daily-rules`、`stats-service`、设备 `Services.test.ets` |
+| AC-28 | 《华严经》按卷建经典并顺序通读 | 单位显示为卷，计算同品 | L1/L2 | 单位来源：`schema`；统计页显示：`presentation-stats`（本轮圈、这一段与各卷次数按卷）；其他页面显示：待核对 |
+| AC-29 | 记录天数与达标天数 | 符合[产品口径](product.md#p-09-统计) | L1/L2 | `daily-rules`、`stats-service`、设备 `Services.test.ets`；界面：设备 `StatsUi.test.ets` |
 | AC-30 | 整库备份后恢复到空库 | 全部数据恢复，重算的部数、进度与合计与导出前一致 | L2 | 待实现 |
 | AC-31 | 恢复无效或不兼容的备份 | 报错，原数据完整可用 | L2 | 待实现 |
 | AC-32 | 恢复任意备份 | 恢复前自动生成当前数据的备份 | L2 | 待实现 |

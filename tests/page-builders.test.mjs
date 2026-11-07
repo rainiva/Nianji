@@ -15,7 +15,6 @@ const PAGES = join(ROOT, 'entry', 'src', 'main', 'ets', 'pages');
 const ALLOWED = {
   'Index.ets: destinations': '导航目的页的路由名，由 Navigation 调用',
   'Index.ets: tabItem': '标签名、图标与序号固定；选中态在方法内读 this.tab',
-  'Index.ets: placeholder': '固定说明文字',
   'task/CountTaskFields.ets: label': '固定的字段标题',
   'task/SequenceTaskFields.ets: label': '固定的字段标题',
   'task/TaskCreatePage.ets: kindItem': '标签、类型、id 固定；选中态在方法内读 this.kind',

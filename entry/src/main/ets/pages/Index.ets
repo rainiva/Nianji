@@ -5,6 +5,7 @@ import { Icon, ICON_HISTORY, ICON_HISTORY_SELECTED, ICON_STATS, ICON_STATS_SELEC
 import { FONT_KAI, FS_BODY, FS_META, FS_SECTION, GUTTER, TABBAR_HEIGHT, TAB_FADE_MS } from './Theme';
 import { TodayPage } from './today/TodayPage';
 import { HistoryPage } from './history/HistoryPage';
+import { StatsPage } from './stats/StatsPage';
 import { TaskCreatePage } from './task/TaskCreatePage';
 import { ScripturePickPage } from './scripture/ScripturePickPage';
 import { ScriptureEditPage } from './scripture/ScriptureEditPage';
@@ -63,14 +64,6 @@ struct Index {
     .border({ width: { top: 1 }, color: $r('app.color.rule') })
   }
 
-  @Builder
-  placeholder(text: string): void {
-    Column() {
-      Text(text).fontSize(FS_BODY).fontColor($r('app.color.muted'))
-    }
-    .width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor($r('app.color.paper'))
-  }
-
   private fadeAnimation(): AnimateParam {
     return { duration: motionReduced() ? 0 : TAB_FADE_MS, curve: Curve.EaseOut };
   }
@@ -103,7 +96,7 @@ struct Index {
           }.tabBar(this.tabItem('历史', ICON_HISTORY, ICON_HISTORY_SELECTED, 1))
           TabContent() {
             Column() {
-              this.placeholder('统计页还在制作中')
+              StatsPage({ active: this.tab === 2 })
             }.opacity(this.tab === 2 ? 1 : 0).animation(this.fadeAnimation())
           }.tabBar(this.tabItem('统计', ICON_STATS, ICON_STATS_SELECTED, 2))
         }
