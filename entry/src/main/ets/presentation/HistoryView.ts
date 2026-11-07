@@ -1,5 +1,5 @@
 /** 历史页：周日期条、整月网格、选中日期的标题，以及历史日课行（在今日行模型上改“补记”“已归档”“当日目标”）。 */
-import type { DayTask } from '../application/DayQueryService';
+import type { DayTask, DayView } from '../application/DayQueryService';
 import { addDays, type LocalDate } from '../domain/LocalDate';
 import { amount, monthDay, weekday } from './Format';
 import { taskRow, type TaskRowModel } from './TodayView';
@@ -26,6 +26,7 @@ export interface WeekStrip {
 
 export interface MonthGrid {
   title: string;
+  weekdays: string[];
   weeks: (DayCell | null)[][];
 }
 
@@ -80,6 +81,15 @@ export function shiftWeek(selected: LocalDate, weeks: number, today: LocalDate):
   return moved > today ? today : moved;
 }
 
+/** 先定位目标月再截断日数，避免 31 日直接加月溢出；导航不进入今天之后。 */
+export function shiftMonth(selected: LocalDate, months: number, today: LocalDate): LocalDate {
+  const p = parts(selected);
+  const last = new Date(Date.UTC(p[0], p[1] + months, 0));
+  const moved = new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth(), Math.min(p[2], last.getUTCDate())))
+    .toISOString().slice(0, 10);
+  return moved > today ? today : moved;
+}
+
 export function monthGrid(selected: LocalDate, today: LocalDate, recordedDates: LocalDate[]): MonthGrid {
   const recorded = new Set<string>(recordedDates);
   const p = parts(selected);
@@ -98,13 +108,72 @@ export function monthGrid(selected: LocalDate, today: LocalDate, recordedDates: 
     while (row.length < 7) row.push(null);
     weeks.push(row);
   }
-  const grid: MonthGrid = { title: monthTitleOf(selected), weeks: weeks };
+  const grid: MonthGrid = { title: monthTitleOf(selected), weekdays: WEEKDAY_NAMES, weeks: weeks };
   return grid;
 }
 
 export function dayTitle(date: LocalDate, today: LocalDate): string {
   const base = `${monthDay(date)} ${weekday(date)}`;
   return date === today ? `${base} · 今天` : base;
+}
+
+/** 未来日只展示可更正的已有记录，保留实际量为 0 的记录。 */
+export function historyTasks(view: DayView, today: LocalDate): DayTask[] {
+  return view.tasks.filter((task: DayTask): boolean => view.date <= today || task.actual !== null);
+}
+
+/** 日期格合并为一个读屏焦点，未来已有记录要说明只能更正。 */
+export function dayCellText(day: DayCell): string {
+  let state = '没有记录';
+  if (day.state === 'RECORDED') state = '已记录';
+  if (day.state === 'FUTURE') state = '未来日期，不可选';
+  if (day.state === 'FUTURE_RECORDED') state = '已记录，仅可修改已有记录';
+  return `${monthDay(day.date)} 周${day.weekday}，${state}${day.selected ? '，已选中' : ''}`;
+}
+
+export interface HistoryReadPort {
+  today(): Promise<LocalDate>;
+  recordedDates(from: LocalDate, to: LocalDate): Promise<LocalDate[]>;
+  dayView(date: LocalDate): Promise<DayView>;
+}
+
+export interface HistoryReadResult {
+  date: LocalDate;
+  today: LocalDate;
+  recordedDates: LocalDate[];
+  view: DayView;
+}
+
+/** 查询编号在任何 await 前递增；同一天的刷新也不能接受旧结果或旧错误。 */
+export class HistoryRead {
+  private request: number = 0;
+
+  async read(selected: LocalDate, expanded: boolean, connect: () => Promise<HistoryReadPort>): Promise<HistoryReadResult | null> {
+    const request = ++this.request;
+    try {
+      const port = await connect();
+      const today = await port.today();
+      const date = selected === '' ? today : selected;
+      let range = weekRange(date);
+      if (expanded) {
+        const weeks = monthGrid(date, today, []).weeks;
+        const days: DayCell[] = [];
+        weeks.forEach((week: (DayCell | null)[]): void => {
+          week.forEach((day: DayCell | null): void => { if (day !== null) days.push(day); });
+        });
+        range = { from: days[0].date, to: days[days.length - 1].date };
+      }
+      const recordedDates = await port.recordedDates(range.from, range.to);
+      if (request !== this.request) return null;
+      const view = await port.dayView(date);
+      if (request !== this.request) return null;
+      const result: HistoryReadResult = { date: date, today: today, recordedDates: recordedDates, view: view };
+      return result;
+    } catch (error) {
+      if (request !== this.request) return null;
+      throw error;
+    }
+  }
 }
 
 export function historyRow(task: DayTask): HistoryRowModel {

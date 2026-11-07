@@ -95,23 +95,37 @@ const LOTUS_LABELS: Map<LotusState, string> = new Map<LotusState, string>([
   ['FULL', '今天有目标的日课全部达标'],
 ]);
 
-export function todayHeader(view: DayView, now: ClockReading): TodayHeader {
-  const calendar = practiceDate({ year: now.year, month: now.month, day: now.day, hour: now.hour }, 0);
-  const hint = calendar === view.date ? null : `凌晨 ${now.hour}:${pad2(now.minute)} · 仍记为 ${monthDay(view.date)}`;
+export interface DaySummaryText {
+  line: string | null;
+  parts: TextPart[];
+}
+
+/** 今日与历史共用概览；只含日课，不把自由选品算入完成情况。 */
+export function daySummary(view: DayView): DaySummaryText {
   const summary = view.summary;
-  let summaryParts: TextPart[] = [];
-  let lotus: LotusState | null = null;
+  const summaryParts: TextPart[] = [];
   if (view.tasks.length > 0) {
-    summaryParts = [textPart('已记录 ', false), textPart(`${summary.recorded}/${summary.total}`, true)];
+    summaryParts.push(textPart('已记录 ', false), textPart(`${summary.recorded}/${summary.total}`, true));
     if (summary.targeted > 0) {
       summaryParts.push(textPart(' · 达标 ', false), textPart(`${summary.reached}/${summary.targeted}`, true));
     }
-    lotus = lotusOf(summary.recorded, summary.reached, summary.targeted);
   }
+  const result: DaySummaryText = {
+    line: summaryParts.length === 0 ? null : summaryParts.map((part: TextPart): string => part.text).join(''),
+    parts: summaryParts,
+  };
+  return result;
+}
+
+export function todayHeader(view: DayView, now: ClockReading): TodayHeader {
+  const calendar = practiceDate({ year: now.year, month: now.month, day: now.day, hour: now.hour }, 0);
+  const hint = calendar === view.date ? null : `凌晨 ${now.hour}:${pad2(now.minute)} · 仍记为 ${monthDay(view.date)}`;
+  const summary = daySummary(view);
+  const lotus = view.tasks.length === 0 ? null : lotusOf(view.summary.recorded, view.summary.reached, view.summary.targeted);
   const header: TodayHeader = {
     title: '今日日课', dateText: `${monthDay(view.date)} ${weekday(view.date)}`, hint: hint,
-    summaryLine: summaryParts.length === 0 ? null : summaryParts.map((part: TextPart): string => part.text).join(''),
-    summaryParts: summaryParts,
+    summaryLine: summary.line,
+    summaryParts: summary.parts,
     lotus: lotus, lotusLabel: lotus === null ? null : LOTUS_LABELS.get(lotus) as string,
   };
   return header;

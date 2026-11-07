@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as history from '../entry/src/main/ets/presentation/HistoryView.ts';
 import {
   dayTitle, historyRow, monthGrid, shiftWeek, weekRange, weekStrip
 } from '../entry/src/main/ets/presentation/HistoryView.ts';
@@ -28,6 +30,58 @@ test('moving a week keeps the weekday but never passes today', () => {
   assert.equal(shiftWeek('2026-11-04', -1, T), '2026-10-28');
   assert.equal(shiftWeek('2026-10-30', 1, T), '2026-11-06');
   assert.equal(shiftWeek('2026-11-01', 1, T), T);
+});
+
+test('moving a month preserves the day, clamping month ends and today', () => {
+  assert.equal(typeof history.shiftMonth, 'function');
+  for (const [selected, months, today, expected] of [
+    ['2026-10-04', 1, T, '2026-11-04'],
+    ['2026-10-31', 1, T, T],
+    ['2026-11-07', 1, T, T],
+    ['2026-03-31', -1, T, '2026-02-28'],
+    ['2024-01-31', 1, T, '2024-02-29'],
+    ['2024-03-31', -1, T, '2024-02-29'],
+    ['2025-12-31', 1, T, '2026-01-31'],
+    ['2026-01-31', -1, T, '2025-12-31'],
+    ['2026-01-31', 2, T, '2026-03-31'],
+    ['2026-11-08', 0, T, T],
+  ]) assert.equal(history.shiftMonth(selected, months, today), expected);
+});
+
+test('month grid supplies one Monday-first weekday header', () => {
+  assert.deepEqual(monthGrid('2026-10-20', T, []).weekdays, ['一', '二', '三', '四', '五', '六', '日']);
+});
+
+// Host tests cannot render ArkUI; these checks guard wiring while device QA checks layout and touch.
+test('history header owns mode-specific arrows and month navigation stays expanded', () => {
+  const page = readFileSync(new URL('../entry/src/main/ets/pages/history/HistoryPage.ets', import.meta.url), 'utf8');
+  const strip = readFileSync(new URL('../entry/src/main/ets/pages/history/DateStrip.ets', import.meta.url), 'utf8');
+  const head = page.slice(page.indexOf('  pageHead()'), page.indexOf('  dayContent()'));
+  assert.match(head, /\.id\(this\.expanded \? 'history-prev-month' : 'history-prev-week'\)\.width\(MIN_TOUCH\)\.height\(MIN_TOUCH\)/);
+  assert.match(head, /\.id\(this\.expanded \? 'history-next-month' : 'history-next-week'\)\.width\(MIN_TOUCH\)\.height\(MIN_TOUCH\)/);
+  assert.ok(head.indexOf('history-prev-month') < head.indexOf(".id('history-month')"));
+  assert.ok(head.indexOf(".id('history-month')") < head.indexOf('history-next-month'));
+  assert.doesNotMatch(strip, /history-(prev|next)-(week|month)/);
+  const shift = page.slice(page.indexOf('  private shift('), page.indexOf('  private openTask('));
+  assert.match(shift, /this\.expanded[\s\S]*shiftMonth\([\s\S]*shiftWeek\(/);
+  assert.doesNotMatch(shift, /this\.select\(|this\.expanded\s*=/);
+  assert.match(page, /this\.selected\.slice\(0, 7\) < this\.today\.slice\(0, 7\)/);
+  assert.match(strip, /PanGesture\([\s\S]*!this\.expanded[\s\S]*this\.onShift\(/);
+});
+
+test('month cells omit weekdays and day states use the requested ink and control colors without dots', () => {
+  const strip = readFileSync(new URL('../entry/src/main/ets/pages/history/DateStrip.ets', import.meta.url), 'utf8');
+  assert.match(strip, /if \(this\.showWeekday\)\s*\{\s*Text\(this\.day\.weekday\)/);
+  assert.match(strip, /ForEach\(monthGrid\([\s\S]*?\.weekdays,/);
+  assert.match(strip, /DateCell\(\{ day: day, showWeekday: false,/);
+  assert.match(strip, /return \$r\('app\.color\.control'\)/);
+  assert.match(strip, /this\.day\.state === 'FUTURE' \? 0\.4 : 1/);
+  assert.match(strip, /\.enabled\(this\.day\.state !== 'FUTURE'\)/);
+  assert.match(strip, /if \(this\.day\.state !== 'FUTURE'\) this\.onSelect/);
+  assert.match(strip, /'RECORDED' \|\| this\.day\.state === 'FUTURE_RECORDED' \? FontWeight\.Medium/);
+  assert.match(strip, /if \(this\.day\.selected\) return \$r\('app\.color\.on_ink'\)/);
+  assert.match(strip, /backgroundColor\(this\.day\.selected \? \$r\('app\.color\.ink'\)/);
+  assert.doesNotMatch(strip, /Circle\(|Ellipse\(|Text\(['"]\s*[·•●]/);
 });
 
 test('a future day is clickable only when it already holds a record', () => {

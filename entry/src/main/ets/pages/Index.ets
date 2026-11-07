@@ -4,6 +4,7 @@ import { motionReduced } from '../infrastructure/Feedback';
 import { Icon, ICON_HISTORY, ICON_HISTORY_SELECTED, ICON_STATS, ICON_STATS_SELECTED, ICON_TODAY, ICON_TODAY_SELECTED, TabGlyph } from './Icon';
 import { FONT_KAI, FS_BODY, FS_META, FS_SECTION, GUTTER, TABBAR_HEIGHT, TAB_FADE_MS } from './Theme';
 import { TodayPage } from './today/TodayPage';
+import { HistoryPage } from './history/HistoryPage';
 import { TaskCreatePage } from './task/TaskCreatePage';
 import { ScripturePickPage } from './scripture/ScripturePickPage';
 import { ScriptureEditPage } from './scripture/ScriptureEditPage';
@@ -92,12 +93,12 @@ struct Index {
         Tabs({ barPosition: BarPosition.End, index: this.tab }) {
           TabContent() {
             Column() {
-              TodayPage({ stack: this.stack, createRoute: TASK_CREATE })
+              TodayPage({ stack: this.stack, createRoute: TASK_CREATE, active: this.tab === 0 })
             }.opacity(this.tab === 0 ? 1 : 0).animation(this.fadeAnimation())
           }.tabBar(this.tabItem('今日', ICON_TODAY, ICON_TODAY_SELECTED, 0))
           TabContent() {
             Column() {
-              this.placeholder('历史页还在制作中')
+              HistoryPage({ stack: this.stack, active: this.tab === 1 })
             }.opacity(this.tab === 1 ? 1 : 0).animation(this.fadeAnimation())
           }.tabBar(this.tabItem('历史', ICON_HISTORY, ICON_HISTORY_SELECTED, 1))
           TabContent() {

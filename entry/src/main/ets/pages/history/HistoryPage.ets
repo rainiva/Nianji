@@ -1,0 +1,227 @@
+import { DayTask, DayView, FreeDayLine } from '../../application/DayQueryService';
+import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
+import { saveVibration } from '../../infrastructure/Feedback';
+import { errorMessage } from '../../presentation/Errors';
+import { freeSummaryLine } from '../../presentation/FreePanel';
+import {
+  dayTitle, historyRow, historyTasks, HistoryRead, HistoryReadPort, HistoryRowModel, shiftMonth, shiftWeek, weekRange, weekStrip
+} from '../../presentation/HistoryView';
+import { daySummary } from '../../presentation/TodayView';
+import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
+import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
+import { FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH } from '../Theme';
+import { TaskRow } from '../today/TaskRow';
+import { DateStrip } from './DateStrip';
+
+/** 历史只负责选择日期与展示投影；三种记录仍由共用宿主走规范用例。 */
+@ComponentV2
+export struct HistoryPage {
+  @Param stack: NavPathStack = new NavPathStack();
+  @Param active: boolean = false;
+  @Local signals: AppSignals = appSignals;
+  @Local selected: string = '';
+  @Local today: string = '';
+  @Local expanded: boolean = false;
+  @Local recordedDates: string[] = [];
+  @Local view: DayView | null = null;
+  @Local tasks: DayTask[] = [];
+  @Local rows: HistoryRowModel[] = [];
+  @Local loading: boolean = true;
+  @Local loadError: string | null = null;
+  @Local busy: boolean = false;
+  @Local sheetRequest: SheetRequest | null = null;
+  private reader: HistoryRead = new HistoryRead();
+  private requestId: number = 0;
+
+  aboutToAppear(): void {
+    this.reload();
+  }
+
+  @Monitor('signals.foregrounds')
+  onForeground(): void {
+    this.reload();
+  }
+
+  @Monitor('active')
+  onActive(): void {
+    if (this.active) this.reload();
+  }
+
+  private async reload(): Promise<void> {
+    const selected = this.selected;
+    this.loading = true;
+    this.loadError = null;
+    try {
+      const result = await this.reader.read(selected, this.expanded, async (): Promise<HistoryReadPort> => {
+        const services = await appServices();
+        const port: HistoryReadPort = {
+          today: (): Promise<string> => services.settings.today(),
+          recordedDates: (from: string, to: string): Promise<string[]> => services.days.recordedDates(from, to),
+          dayView: (date: string): Promise<DayView> => services.days.dayView(date),
+        };
+        return port;
+      });
+      // 编号挡住同日旧刷新，日期核对挡住选日后仍在队列里的旧结果。
+      if (result === null || selected !== this.selected) return;
+      this.selected = result.date;
+      this.today = result.today;
+      this.recordedDates = result.recordedDates;
+      this.view = result.view;
+      this.tasks = historyTasks(result.view, result.today);
+      this.rows = this.tasks.map((task: DayTask): HistoryRowModel => historyRow(task));
+      this.loading = false;
+    } catch (error) {
+      if (selected !== this.selected) return;
+      this.loadError = errorMessage(error as Error, 'LOAD');
+      this.loading = false;
+    }
+  }
+
+  private select(date: string): void {
+    if (this.busy) return;
+    this.selected = date;
+    this.expanded = false;
+    this.reload();
+  }
+
+  private nextEnabled(): boolean {
+    if (this.selected === '' || this.today === '' || this.busy) return false;
+    // 相邻月可前进当且仅当其月首不晚于今天，不能用截断后的选日判断。
+    return this.expanded ? this.selected.slice(0, 7) < this.today.slice(0, 7)
+      : weekRange(this.selected).from < weekRange(this.today).from;
+  }
+
+  private shift(steps: number): void {
+    if (this.selected === '' || this.today === '' || this.busy) return;
+    if (steps > 0 && !this.nextEnabled()) return;
+    // 导航保留当前模式；只有点击具体日期才收起整月。
+    this.selected = this.expanded ? shiftMonth(this.selected, steps, this.today) : shiftWeek(this.selected, steps, this.today);
+    this.reload();
+  }
+
+  private openTask(index: number): void {
+    const view = this.view;
+    if (view === null || view.date !== this.selected || this.loading || this.busy || this.loadError !== null) return;
+    const task = this.tasks[index];
+    if (view.date > this.today && task.actual === null) return;
+    const request: SheetRequest = {
+      id: ++this.requestId, kind: 'TASK', date: view.date, task: task, scriptureId: null,
+      dayScriptureIds: view.freeDays.map((line: FreeDayLine): string => line.scriptureId),
+    };
+    this.busy = true;
+    this.sheetRequest = request;
+  }
+
+  private openFree(scriptureId: string | null): void {
+    const view = this.view;
+    if (view === null || view.date !== this.selected || this.loading || this.busy || this.loadError !== null) return;
+    if (view.date > this.today && (scriptureId === null || !view.freeDays.some((line: FreeDayLine): boolean => line.scriptureId === scriptureId))) return;
+    const request: SheetRequest = {
+      id: ++this.requestId, kind: 'FREE', date: view.date, task: null, scriptureId: scriptureId,
+      dayScriptureIds: view.freeDays.map((line: FreeDayLine): string => line.scriptureId),
+    };
+    this.busy = true;
+    this.sheetRequest = request;
+  }
+
+  @Builder
+  pageHead(): void {
+    Row() {
+      Text('历史').fontFamily(FONT_KAI).fontSize(FS_TITLE).fontColor($r('app.color.text')).layoutWeight(1)
+      Button({ type: ButtonType.Normal }) { Icon({ path: ICON_BACK }) }
+        .id(this.expanded ? 'history-prev-month' : 'history-prev-week').width(MIN_TOUCH).height(MIN_TOUCH)
+        .backgroundColor(Color.Transparent).enabled(this.selected !== '' && this.today !== '' && !this.busy)
+        .accessibilityText(this.expanded ? '上一月' : '上一周').onClick((): void => this.shift(-1))
+      Button({ type: ButtonType.Normal }) {
+        Row({ space: 4 }) {
+          Text(this.selected === '' ? '月份' : weekStrip(this.selected, this.today, this.recordedDates).monthTitle)
+            .fontSize(FS_BODY).fontColor($r('app.color.text')).flexShrink(1)
+          Icon({ path: this.expanded ? ICON_COLLAPSE : ICON_EXPAND, iconSize: 18 })
+        }
+      }
+      .id('history-month').constraintSize({ minHeight: MIN_TOUCH }).flexShrink(1)
+      .backgroundColor(Color.Transparent)
+      .accessibilityText(this.expanded ? '收起整月' : '展开整月')
+      .enabled(this.selected !== '' && !this.busy)
+      .onClick((): void => { this.expanded = !this.expanded; this.reload(); })
+      Button({ type: ButtonType.Normal }) { Icon({ path: ICON_CHEVRON }) }
+        .id(this.expanded ? 'history-next-month' : 'history-next-week').width(MIN_TOUCH).height(MIN_TOUCH)
+        .backgroundColor(Color.Transparent).enabled(this.nextEnabled()).opacity(this.nextEnabled() ? 1 : 0.35)
+        .accessibilityText(this.expanded ? '下一月' : '下一周').onClick((): void => this.shift(1))
+    }
+    .width('100%').padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 12 })
+  }
+
+  @Builder
+  dayContent(): void {
+    if (this.view !== null) {
+      Text(dayTitle(this.selected, this.today)).fontFamily(FONT_KAI).fontSize(FS_SECTION)
+        .fontColor($r('app.color.text')).margin({ top: 18, bottom: 8 })
+      if (daySummary(this.view).line !== null) {
+        Text(daySummary(this.view).line ?? '').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ bottom: 14 })
+      }
+      if (this.tasks.length === 0) {
+        Text('这一天还没有日课。').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ top: 12, bottom: 12 })
+      } else {
+        Column() {
+          ForEach(this.rows, (row: HistoryRowModel, index: number): void => {
+            TaskRow({
+              row: this.rows[index], rowId: `history-row-${index}`, busy: this.busy,
+              onPrimary: (): void => this.openTask(index),
+              onOpen: (): void => this.openTask(index),
+            })
+          }, (row: HistoryRowModel): string => row.taskId)
+        }.width('100%').border({ width: { top: 1 }, color: $r('app.color.rule') })
+      }
+      // 自由选品不依赖日课列表，只有自由选品的旧日子仍能查看与更正。
+      Column({ space: 8 }) {
+        Text('这一天的自由选品').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+        ForEach(this.view.freeDays, (line: FreeDayLine, index: number): void => {
+          Text(freeSummaryLine(line)).id(`history-free-${index}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
+            .width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 10, bottom: 10 })
+            .accessibilityText(freeSummaryLine(line)).onClick((): void => this.openFree(line.scriptureId))
+        }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
+        if (this.selected <= this.today) {
+          Button('＋ 补记自由选品').id('history-free-add').fontSize(FS_BODY).fontColor($r('app.color.ink'))
+            .constraintSize({ minHeight: MIN_TOUCH }).backgroundColor(Color.Transparent)
+            .enabled(!this.busy).onClick((): void => this.openFree(null))
+        }
+      }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: 24 })
+    }
+  }
+
+  @Builder
+  pageContent(): void {
+    Column() {
+      this.pageHead()
+      DateStrip({
+        selected: this.selected, today: this.today, recordedDates: this.recordedDates, expanded: this.expanded,
+        onSelect: (date: string): void => this.select(date),
+        onShift: (weeks: number): void => this.shift(weeks),
+      }).padding({ left: GUTTER, right: GUTTER })
+      Scroll() {
+        Column() {
+          if (this.loadError !== null) {
+            Text(this.loadError).fontSize(FS_BODY).fontColor($r('app.color.danger'))
+            Button('重试').height(MIN_TOUCH).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+              .onClick((): void => { this.reload(); })
+          } else if (this.loading) {
+            Text('正在读取…').fontSize(FS_BODY).fontColor($r('app.color.muted'))
+          } else {
+            this.dayContent()
+          }
+        }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, bottom: 24 })
+      }.width('100%').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
+    }.width('100%').height('100%').backgroundColor($r('app.color.paper')).expandSafeArea([SafeAreaType.KEYBOARD])
+  }
+
+  build() {
+    DaySheetHost({
+      request: this.sheetRequest, stack: this.stack, today: this.today,
+      onSaved: (taskId: string | null): void => { saveVibration(); this.reload(); },
+      onBusyChange: (busy: boolean): void => { this.busy = busy; },
+    }) {
+      this.pageContent()
+    }
+  }
+}

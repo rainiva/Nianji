@@ -19,6 +19,18 @@ const fills = (count, filled) => Array.from({ length: count }, (_, i) => Math.ma
 const bold = text => ({ text, strong: true });
 const plain = text => ({ text, strong: false });
 
+test('any date shares the today header overview, including empty and untargeted days', () => {
+  assert.equal(typeof todayView.daySummary, 'function');
+  for (const day of [
+    view({ recorded: 4, total: 6, reached: 1, targeted: 5 }),
+    view({ recorded: 1, total: 1, reached: 0, targeted: 0 }),
+    view({ recorded: 0, total: 0, reached: 0, targeted: 0 }, []),
+  ]) {
+    const header = todayHeader(day, at(6, 21, 36));
+    assert.deepEqual(todayView.daySummary(day), { line: header.summaryLine, parts: header.summaryParts });
+  }
+});
+
 test('unsegmented circles group after five only when there are six or more', () => {
   assert.equal(typeof todayView.circleGroupBefore, 'function');
   const { circleGroupBefore } = todayView;

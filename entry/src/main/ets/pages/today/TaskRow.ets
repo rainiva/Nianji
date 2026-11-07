@@ -1,4 +1,5 @@
 import type { TaskRowModel } from '../../presentation/TodayView';
+import type { HistoryRowModel } from '../../presentation/HistoryView';
 import { Icon, ICON_CHEVRON } from '../Icon';
 import { BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, RADIUS_PILL, TOUCH_REGION } from '../Theme';
 import { CountCirclesView } from './CountCirclesView';
@@ -9,13 +10,18 @@ import { CountCirclesView } from './CountCirclesView';
  */
 @ComponentV2
 export struct TaskRow {
-  @Require @Param row: TaskRowModel;
+  @Require @Param row: TaskRowModel | HistoryRowModel;
   @Param rowId: string = '';
   @Param animate: boolean = false;
   @Param busy: boolean = false;
   @Event onPrimary: () => void = (): void => {};
   @Event onOpen: () => void = (): void => {};
   @Local buttonWidth: number = 0;
+
+  private archivedTag(): string | null {
+    // 今日行没有归档字段；历史行沿用同一台账，只增加一个轻量标签。
+    return (this.row as HistoryRowModel).archivedTag ?? null;
+  }
 
   private valueColor(): ResourceColor {
     if (this.row.valueTone === 'GOLD') return $r('app.color.gold_text');
@@ -33,6 +39,9 @@ export struct TaskRow {
               .flexShrink(1)
             if (this.row.nameNote !== null) {
               Text(this.row.nameNote).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(1)
+            }
+            if (this.archivedTag() !== null) {
+              Text(this.archivedTag() ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(1)
             }
           }.layoutWeight(1).alignItems(VerticalAlign.Bottom)
           Row({ space: 4 }) {

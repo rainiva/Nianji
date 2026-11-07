@@ -23,6 +23,7 @@ import { TaskRow } from './TaskRow';
 export struct TodayPage {
   @Param stack: NavPathStack = new NavPathStack();
   @Param createRoute: string = '';
+  @Param active: boolean = true;
   @Local signals: AppSignals = appSignals;
   @Local view: DayView | null = null;
   @Local header: TodayHeader | null = null;
@@ -41,6 +42,11 @@ export struct TodayPage {
   @Monitor('signals.foregrounds')
   onForeground(): void {
     this.reload();
+  }
+
+  @Monitor('active')
+  onActive(): void {
+    if (this.active) this.reload();
   }
 
   private async reload(): Promise<void> {
