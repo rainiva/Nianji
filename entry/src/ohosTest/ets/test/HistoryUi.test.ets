@@ -316,8 +316,8 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       await gone(driver, ON.id('history-free-0'));
       await selectDay(driver, day.today, day.today);
       await taskRow(driver, 'history-row-', name);
-      // 顺序行的小字只保留品目、下次位置与完成部数。
-      const finished = await driver.waitForComponent(ON.text(`第3品 · 下次第1品 ${name}甲品 · 读完一部`), 5000);
+      // 顺序行的小字以部次说明开头，后接品目、下次位置与完成部数。
+      const finished = await driver.waitForComponent(ON.text(`第3品 · 下次第1品 ${name}甲品 · 读完一部`, MatchPattern.CONTAINS), 5000);
       expect(finished !== null && finished !== undefined).assertTrue();
     });
 

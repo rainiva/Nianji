@@ -20,9 +20,6 @@ export struct HistoryRow {
         Row({ space: 8 }) {
           Text(this.row.name)
             .fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text')).maxLines(2).flexShrink(1)
-          if (this.row.nameNote !== null) {
-            Text(this.row.nameNote).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(1)
-          }
           if (this.row.archivedTag !== null) {
             Text(this.row.archivedTag).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(1)
           }

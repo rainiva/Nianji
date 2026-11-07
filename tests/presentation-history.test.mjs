@@ -120,7 +120,7 @@ test('the selected day reads as month, day and weekday, marked when it is today'
 test('unrecorded history rows show muted back-filling text with no secondary note', () => {
   const row = historyRow(task());
   assert.deepEqual(row, {
-    taskId: 't1', name: '念佛', nameNote: null, archivedTag: null,
+    taskId: 't1', name: '念佛', archivedTag: null,
     valueText: '补记', valueTone: 'MUTED', note: null,
     accessibilityText: '念佛，进度 0 圈，共 10 圈，未记录，目标 3,000 声',
   });
@@ -136,16 +136,16 @@ test('compact history values keep gold reached text and combine actual, goal and
   assert.equal(historyRow(task({ actual: 0, target: 108, status: 'RECORDED' })).valueText, '0 / 108 声');
 });
 
-test('sequential history rows preserve reading detail and name note without a goal prefix', () => {
+test('sequential history rows start the note with book progress before reading detail', () => {
   const sequence = {
     totalBooks: 1, progressChapters: 0, chapterCount: 3, nextChapter: 1, nextChapterTitle: '甲品',
     day: { startChapter: 3, quantity: 1, booksCompletedOnDay: 1 },
   };
   const row = historyRow(task({ kind: 'SEQUENTIAL', unit: '品', actual: 1, target: 1, status: 'REACHED', sequence }));
   assert.equal(row.valueText, '1 品 · 已达标');
-  assert.equal(row.nameNote, '第 2 部 · 0/3 品');
-  assert.equal(row.note, '第3品 · 下次第1品 甲品 · 读完一部');
-  assert.equal(historyRow(task({ kind: 'SEQUENTIAL', unit: '品', sequence: { ...sequence, day: null } })).note, '下次第1品 甲品');
+  assert.equal(Object.hasOwn(row, 'nameNote'), false);
+  assert.equal(row.note, '第 2 部 · 0/3 品 · 第3品 · 下次第1品 甲品 · 读完一部');
+  assert.equal(historyRow(task({ kind: 'SEQUENTIAL', unit: '品', sequence: { ...sequence, day: null } })).note, '第 2 部 · 0/3 品 · 下次第1品 甲品');
 });
 
 test('history accessibility keeps progress and target information and appends archived state', () => {

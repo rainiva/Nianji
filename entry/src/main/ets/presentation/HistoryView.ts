@@ -34,7 +34,6 @@ export interface MonthGrid {
 export interface HistoryRowModel {
   taskId: string;
   name: string;
-  nameNote: string | null;
   archivedTag: string | null;
   valueText: string;
   valueTone: ValueTone;
@@ -208,9 +207,10 @@ export function historyRow(task: DayTask): HistoryRowModel {
   const spoken = goal !== null && !row.accessibilityText.includes(goal)
     ? `${row.accessibilityText}，${goal}` : row.accessibilityText;
   const model: HistoryRowModel = {
-    taskId: row.taskId, name: row.name, nameNote: row.nameNote, valueText: value,
+    taskId: row.taskId, name: row.name, valueText: value,
     valueTone: row.valueTone,
-    note: task.kind === 'SEQUENTIAL' ? row.note : null,
+    // 部次放到第二行，给名称与当日数量留出首行空间。
+    note: task.kind === 'SEQUENTIAL' ? `${row.nameNote} · ${row.note}` : null,
     accessibilityText: task.archived ? `${spoken}，已归档` : spoken,
     archivedTag: task.archived ? '已归档' : null,
   };
