@@ -123,3 +123,11 @@ export async function freeChapterCounts(sql: SqlExecutor): Promise<ChapterCount[
     return count;
   });
 }
+
+/** 有自由选品的经典，按最近一次的日期从新到旧；同一天按经典 id 排序保证稳定。 */
+export async function scripturesByLatestFreeDay(sql: SqlExecutor): Promise<string[]> {
+  const rows = await sql.query(
+    'SELECT scripture_id, MAX(local_date) AS latest FROM free_chapter_day GROUP BY scripture_id ORDER BY latest DESC, scripture_id',
+    []);
+  return rows.map((row: SqlRow): string => row['scripture_id'] as string);
+}

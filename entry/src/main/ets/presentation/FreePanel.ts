@@ -1,0 +1,78 @@
+/** 自由选品面板：经典快捷项排序、品目选择与次数、合计、保存或删除按钮、预填；当天的自由选品小结。 */
+import type { FreeDayLine, FreeItemLine } from '../application/DayQueryService';
+import type { FreeDayView, FreeItemInput } from '../application/FreeChapterService';
+import type { LocalDate } from '../domain/LocalDate';
+import type { SaveAction } from './RecordPanel';
+
+export interface ScriptureChoice {
+  id: string;
+  title: string;
+}
+
+export interface ChapterChoice {
+  id: string;
+  ordinal: number;
+  title: string;
+}
+
+/** 当天已有自由选品的经在最前，其次按最近使用，其余保持原顺序（创建先后）。 */
+export function orderScriptures(all: ScriptureChoice[], recentIds: string[], dayIds: string[]): ScriptureChoice[] {
+  const rank = (id: string): number => {
+    const day = dayIds.indexOf(id);
+    if (day >= 0) return day;
+    const recent = recentIds.indexOf(id);
+    if (recent >= 0) return dayIds.length + recent;
+    return dayIds.length + recentIds.length + all.findIndex((s: ScriptureChoice): boolean => s.id === id);
+  };
+  return all.slice().sort((a: ScriptureChoice, b: ScriptureChoice): number => rank(a.id) - rank(b.id));
+}
+
+export function toggleChapter(counts: Map<string, number>, chapterId: string): Map<string, number> {
+  const next = new Map<string, number>(counts);
+  if (next.has(chapterId)) next.delete(chapterId);
+  else next.set(chapterId, 1);
+  return next;
+}
+
+export function stepCount(counts: Map<string, number>, chapterId: string, delta: number): Map<string, number> {
+  const next = new Map<string, number>(counts);
+  const current = next.get(chapterId);
+  if (current !== undefined) next.set(chapterId, Math.max(1, current + delta));
+  return next;
+}
+
+export function freeItems(chapters: ChapterChoice[], counts: Map<string, number>): FreeItemInput[] {
+  const items: FreeItemInput[] = [];
+  chapters.forEach((chapter: ChapterChoice): void => {
+    const count = counts.get(chapter.id);
+    if (count !== undefined) {
+      const item: FreeItemInput = { chapterId: chapter.id, repeatCount: count };
+      items.push(item);
+    }
+  });
+  return items;
+}
+
+export function freeTotalText(counts: Map<string, number>): string {
+  let total = 0;
+  counts.forEach((count: number): void => { total += count; });
+  return `共 ${total} 品次`;
+}
+
+export function prefillCounts(day: FreeDayView | null): Map<string, number> {
+  const counts = new Map<string, number>();
+  if (day !== null) day.items.forEach((item: FreeItemInput): void => { counts.set(item.chapterId, item.repeatCount); });
+  return counts;
+}
+
+export function freeSaveAction(date: LocalDate, today: LocalDate, selected: number, hasRecord: boolean): SaveAction {
+  let action: SaveAction = { label: '选择品目后保存', enabled: false, danger: false };
+  if (selected > 0) action = { label: '保存这天的自由选品', enabled: true, danger: false };
+  else if (hasRecord) action = { label: '删除这天的自由记录', enabled: true, danger: true };
+  return action;
+}
+
+export function freeSummaryLine(line: FreeDayLine): string {
+  const items = line.items.map((item: FreeItemLine): string => `第${item.ordinal}${line.segmentUnit} ×${item.repeatCount}`);
+  return [`${line.title} · ${line.instances} 品次`].concat(items).join(' · ');
+}

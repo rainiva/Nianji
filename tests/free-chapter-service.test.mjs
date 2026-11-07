@@ -162,3 +162,15 @@ test('deleting a free-chapter day is harmless when it is already gone', async ()
   assert.equal(await saved(freeDays, id, D), null);
   assert.equal(await tableCount(db, 'free_chapter_item'), 0);
 });
+
+test('scriptures are ordered by their latest free-chapter day, unused ones left out', async () => {
+  const services = await openServices();
+  const lotus = await scripture(services, 2, '法华经');
+  const diamond = await scripture(services, 2, '金刚经');
+  await scripture(services, 1, '心经');
+  const save = (s, date) => services.freeDays.replaceFreeChapterDay(on(s.id, date), [{ chapterId: s.chapters[0], repeatCount: 1 }]);
+  await save(lotus, '2026-11-03');
+  await save(diamond, '2026-11-04');
+  await save(lotus, '2026-11-02');
+  assert.deepEqual(await services.freeDays.scripturesByRecentUse(), [diamond.id, lotus.id]);
+});

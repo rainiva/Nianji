@@ -7,7 +7,7 @@ import { checkNotFutureDate, normalizeFreeDay, RuleViolation, sameFreeItems, typ
 import type { LocalDate } from '../domain/LocalDate';
 import type { Clock } from './Clock';
 import {
-  deleteFreeDayRow, deleteFreeItems, findFreeDay, insertFreeDay, insertFreeItems, touchFreeDay,
+  deleteFreeDayRow, deleteFreeItems, findFreeDay, insertFreeDay, insertFreeItems, scripturesByLatestFreeDay, touchFreeDay,
   type StoredFreeDay, type StoredFreeItem
 } from './FreeChapterRepository';
 import type { IdGenerator } from './Ids';
@@ -59,6 +59,11 @@ export class FreeChapterService {
     this.ids = ids;
     this.clock = clock;
     this.settings = settings;
+  }
+
+  /** 自由选品面板的经典快捷项排序用：最近用过的在前。 */
+  async scripturesByRecentUse(): Promise<string[]> {
+    return this.db.transaction(async (tx): Promise<string[]> => scripturesByLatestFreeDay(tx));
   }
 
   /** 同经同日再打开时预填已有内容；没有记录时为 null。 */

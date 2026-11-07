@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  freeItems, freeSaveAction, freeSummaryLine, freeTotalText, orderScriptures, prefillCounts, stepCount, toggleChapter
+} from '../entry/src/main/ets/presentation/FreePanel.ts';
+
+const D = '2026-11-06';
+const chapters = [{ id: 'c1', ordinal: 1, title: '序品' }, { id: 'c2', ordinal: 2, title: '方便品' }, { id: 'c3', ordinal: 3, title: '譬喻品' }];
+
+test('scriptures of the day come first, then recently used, then the rest in creation order', () => {
+  const all = [{ id: 'a', title: '甲' }, { id: 'b', title: '乙' }, { id: 'c', title: '丙' }, { id: 'd', title: '丁' }];
+  assert.deepEqual(orderScriptures(all, ['c', 'b'], ['d']).map(s => s.id), ['d', 'c', 'b', 'a']);
+});
+
+test('chapters toggle on with one repeat and off again; counts never drop below one', () => {
+  let counts = toggleChapter(new Map(), 'c2');
+  assert.deepEqual([...counts], [['c2', 1]]);
+  counts = stepCount(counts, 'c2', 1);
+  assert.deepEqual([...counts], [['c2', 2]]);
+  assert.deepEqual([...stepCount(new Map([['c2', 1]]), 'c2', -1)], [['c2', 1]]);
+  assert.deepEqual([...toggleChapter(counts, 'c2')], []);
+});
+
+test('saved items follow chapter order and the total counts every repeat', () => {
+  const counts = new Map([['c3', 1], ['c1', 2]]);
+  assert.deepEqual(freeItems(chapters, counts), [{ chapterId: 'c1', repeatCount: 2 }, { chapterId: 'c3', repeatCount: 1 }]);
+  assert.equal(freeTotalText(counts), '共 3 品次');
+});
+
+test('an existing day prefills its counts', () => {
+  assert.deepEqual([...prefillCounts({ version: { id: 'f', revision: 1 }, items: [{ chapterId: 'c2', repeatCount: 2 }] })], [['c2', 2]]);
+  assert.deepEqual([...prefillCounts(null)], []);
+});
+
+test('the button saves the day, deletes it when everything is cleared, or waits for a choice', () => {
+  assert.deepEqual(freeSaveAction(D, D, 3, false), { label: '保存这天的自由选品', enabled: true, danger: false });
+  assert.deepEqual(freeSaveAction(D, D, 0, true), { label: '删除这天的自由记录', enabled: true, danger: true });
+  assert.deepEqual(freeSaveAction(D, D, 0, false), { label: '选择品目后保存', enabled: false, danger: false });
+});
+
+test('the day summary names the scripture, the total and each chapter', () => {
+  const line = { scriptureId: 's', title: '法华经', segmentUnit: '品', version: { id: 'f', revision: 1 }, instances: 4, items: [
+    { chapterId: 'c2', ordinal: 2, title: '方便品', repeatCount: 1 }, { chapterId: 'c16', ordinal: 16, title: '如来寿量品', repeatCount: 2 },
+    { chapterId: 'c25', ordinal: 25, title: '观世音菩萨普门品', repeatCount: 1 }] };
+  assert.equal(freeSummaryLine(line), '法华经 · 4 品次 · 第2品 ×1 · 第16品 ×2 · 第25品 ×1');
+});
