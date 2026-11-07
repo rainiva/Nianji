@@ -48,7 +48,7 @@ test('deleting a record warns which day and how much the total will decrease', a
 });
 const task = (changes = {}) => ({
   taskId: 't1', name: '念佛', kind: 'COUNT', unit: '声', archived: false, target: 500, subtasks: [],
-  mode: null, actual: null, status: 'NOT_RECORDED', version: null, sequence: null, ...changes,
+  mode: null, actual: null, status: 'NOT_RECORDED', version: null, scriptureId: null, fixedChapter: null, sequence: null, ...changes,
 });
 const lines = (morning, evening) => [
   { key: 'a', name: '早课', target: 200, actual: morning },

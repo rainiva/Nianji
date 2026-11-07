@@ -6,7 +6,7 @@ import { dailyCircles } from '../entry/src/main/ets/domain/CountCircles.ts';
 
 const task = (changes = {}) => ({
   taskId: 't1', name: '念佛', kind: 'COUNT', unit: '声', archived: false, target: 3000, subtasks: [],
-  mode: null, actual: null, status: 'NOT_RECORDED', version: null, sequence: null, ...changes,
+  mode: null, actual: null, status: 'NOT_RECORDED', version: null, scriptureId: null, fixedChapter: null, sequence: null, ...changes,
 });
 const parts = (morning, evening, targets = [21, 28]) => [
   { key: 'a', name: '早课', target: targets[0], actual: morning },
@@ -54,7 +54,7 @@ test('before the day start the header says the time still counts for the previou
 
 test('an unrecorded row with a goal offers recording the goal', () => {
   assert.deepEqual(taskRow(task()), {
-    taskId: 't1', name: '念佛', valueText: '未记录', valueSuffix: null, valueTone: 'MUTED',
+    taskId: 't1', name: '念佛', nameNote: null, valueText: '未记录', valueSuffix: null, valueTone: 'MUTED',
     circles: { segments: [{ startIndex: 0, fills: fills(10, 0) }], overflowText: null, gold: false },
     note: '每圈 300 声', primaryLabel: '按目标记录 3,000 声', primaryAction: 'RECORD_TARGET',
     accessibilityText: '念佛，进度 0 圈，共 10 圈，未记录，目标 3,000 声',
@@ -145,8 +145,62 @@ test('large goals group the numbers', () => {
   assert.deepEqual([row.note, row.primaryLabel], ['每圈 3,000 声', '按目标记录 30,000 声']);
 });
 
-test('sequential rows are not part of this plan', () => {
-  assert.throws(() => taskRow(task({ kind: 'SEQUENTIAL' })), /Sequential/);
+const sequenceState = (changes = {}) => ({
+  chapterCount: 28, baselineBooks: 0, totalBooks: 5, progressChapters: 7, nextChapter: 8,
+  nextChapterTitle: '五百弟子受记品', conflicts: [], day: null, ...changes,
+});
+const reading = (changes = {}) => task({
+  name: '法华经', kind: 'SEQUENTIAL', unit: '品', target: 2, scriptureId: 's1', sequence: sequenceState(), ...changes,
+});
+
+test('a sequential row shows where the reading stands and opens the panel', () => {
+  const row = taskRow(reading());
+  assert.deepEqual([row.nameNote, row.valueText, row.note, row.primaryLabel, row.primaryAction],
+    ['第 6 部 · 7/28 品', '未记录', '下次第8品 五百弟子受记品', '记录品数', 'OPEN_PANEL']);
+  assert.equal(row.circles.segments[0].fills.length, 2);
+  assert.equal(row.accessibilityText, '法华经，第 6 部 · 7/28 品，进度 0 圈，共 2 圈，未记录，目标 2 品');
+});
+
+test('a recorded sequential row names the chapters read and any finished book', () => {
+  const day = { quantity: 3, startChapter: 8, chapterTitles: [], truncated: false, booksCompletedOnDay: 0 };
+  const row = taskRow(reading({ actual: 3, status: 'REACHED', mode: 'SEQUENTIAL',
+    sequence: sequenceState({ progressChapters: 10, nextChapter: 11, nextChapterTitle: '法师品', day }) }));
+  assert.deepEqual([row.nameNote, row.valueText, row.note, row.primaryLabel],
+    ['第 6 部 · 10/28 品', '3 品 · 已达标', '第8～10品 · 下次第11品 法师品', null]);
+  const crossing = taskRow(reading({ actual: 4, status: 'REACHED', mode: 'SEQUENTIAL', sequence: sequenceState({
+    totalBooks: 6, progressChapters: 2, nextChapter: 3, nextChapterTitle: '譬喻品',
+    day: { quantity: 4, startChapter: 27, chapterTitles: [], truncated: false, booksCompletedOnDay: 1 } }) }));
+  assert.equal(crossing.note, '第27～2品 · 下次第3品 譬喻品 · 读完一部');
+});
+
+test('a sequential row without a goal draws no circles', () => {
+  const row = taskRow(reading({ target: null }));
+  assert.deepEqual([row.circles, row.note], [null, '下次第8品 五百弟子受记品']);
+  assert.deepEqual([row.primaryLabel, row.primaryAction], ['记录品数', 'OPEN_PANEL']);
+});
+
+test('a fixed-chapter row names its scripture and chapter first', () => {
+  const row = taskRow(task({ name: '普门品', unit: '遍', target: 1, scriptureId: 's1',
+    fixedChapter: { scriptureTitle: '法华经', segmentUnit: '品', ordinal: 25, title: '观世音菩萨普门品' } }));
+  assert.equal(row.note.startsWith('法华经 第25品 · '), true);
+  assert.equal(row.nameNote, null);
+});
+
+test('sequential chapter notes handle one chapter, multiple books and custom units', () => {
+  const single = taskRow(reading({ unit: '卷', actual: 1, status: 'RECORDED', mode: 'SEQUENTIAL',
+    sequence: sequenceState({ day: { quantity: 1, startChapter: 7, chapterTitles: [], truncated: false, booksCompletedOnDay: 0 } }) }));
+  assert.equal(single.note, '第7卷 · 下次第8卷 五百弟子受记品');
+  const multiple = taskRow(reading({ actual: 56, status: 'REACHED', mode: 'SEQUENTIAL',
+    sequence: sequenceState({ day: { quantity: 56, startChapter: 8, chapterTitles: [], truncated: false, booksCompletedOnDay: 2 } }) }));
+  assert.equal(multiple.note, '第8～7品 · 下次第8品 五百弟子受记品 · 读完 2 部');
+  assert.equal(multiple.circles.overflowText, '+54 品');
+});
+
+test('a fixed-chapter row without a goal keeps its scripture prefix', () => {
+  const row = taskRow(task({ target: null, fixedChapter: {
+    scriptureTitle: '法华经', segmentUnit: '品', ordinal: 25, title: '观世音菩萨普门品',
+  } }));
+  assert.equal(row.note, '法华经 第25品 · 未设目标');
 });
 
 test('recording the goal sets the total, or every part to its own goal', () => {

@@ -52,6 +52,14 @@ export interface SequenceStateView {
   day: SequenceDayView | null;   // 所查这天没有记录为 null
 }
 
+/** 固定品绑定的经与品。 */
+export interface FixedChapterView {
+  scriptureTitle: string;
+  segmentUnit: string;
+  ordinal: number;
+  title: string;
+}
+
 export interface DayTask {
   taskId: string;
   name: string;
@@ -64,6 +72,8 @@ export interface DayTask {
   actual: number | null;        // 当天实际量；未记录为 null（不是 0）
   status: DayStatus;
   version: RowVersion | null;   // 数量与固定品已有记录时修改须带回；顺序任务经预览确认，为 null
+  scriptureId: string | null;            // 顺序任务与固定品所属的经典；普通数量任务为 null
+  fixedChapter: FixedChapterView | null; // 仅固定品
   sequence: SequenceStateView | null; // 仅顺序任务
 }
 
@@ -148,6 +158,17 @@ async function dayTask(sql: SqlExecutor, task: TaskRecord, date: LocalDate, toda
     unit = snapshot.scripture.segmentUnit;
     sequence = sequenceView(snapshot, date);
   }
+  let fixedChapter: FixedChapterView | null = null;
+  const fixedId = task.definition.fixedChapterId;
+  if (fixedId !== null) {
+    const scripture = await requireScripture(sql, task.definition.scriptureId as string);
+    // 固定品的品由外键保证属于这部经。
+    const chapter = scripture.chapters.find((item: ChapterRecord): boolean => item.id === fixedId) as ChapterRecord;
+    const view: FixedChapterView = {
+      scriptureTitle: scripture.title, segmentUnit: scripture.segmentUnit, ordinal: chapter.ordinal, title: chapter.title,
+    };
+    fixedChapter = view;
+  }
   let version: RowVersion | null = null;
   if (record !== null && !sequential) {
     const rowVersion: RowVersion = { id: record.id, revision: record.revision };
@@ -165,6 +186,8 @@ async function dayTask(sql: SqlExecutor, task: TaskRecord, date: LocalDate, toda
     actual: actual,
     status: dayStatus(actual, target),
     version: version,
+    scriptureId: task.definition.scriptureId,
+    fixedChapter: fixedChapter,
     sequence: sequence,
   };
   return view;

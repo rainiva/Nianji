@@ -2,7 +2,7 @@
  * 今日页的显示模型：页头（日期、日界提示、概览、三档莲花）与记数台账的每一行
  * （名称、当日数值、记数圈、小字说明、主按钮、读屏整句）。记数圈换算用 domain/CountCircles，页面只按这里的结果绘制。
  */
-import type { DayTask, DayView, SubtaskLine } from '../application/DayQueryService';
+import type { DayTask, DayView, SequenceStateView, SubtaskLine } from '../application/DayQueryService';
 import type { SubtaskValue } from '../application/DailyRecordService';
 import { dailyCircles, subtaskCircles, type CircleSegment, type DailyCircles } from '../domain/CountCircles';
 import { practiceDate } from '../domain/LocalDate';
@@ -57,6 +57,7 @@ export type ValueTone = 'NORMAL' | 'MUTED' | 'GOLD';
 export interface TaskRowModel {
   taskId: string;
   name: string;
+  nameNote: string | null;     // 名称旁小字：顺序通读的部次与本轮进度
   valueText: string;           // “1,800”“108 遍 · 已达标”“未记录”
   valueSuffix: string | null;  // 小字：“/ 3,000 声”；没有目标时为单位
   valueTone: ValueTone;        // 未记录为次要灰，已达标为金色
@@ -154,8 +155,9 @@ function circleWords(filled: number): string {
 }
 
 function spoken(task: DayTask, circles: DailyCircles | null): string {
+  const name = task.kind === 'SEQUENTIAL' ? `${task.name}，${sequenceNameNote(task, task.sequence as SequenceStateView)}` : task.name;
   const value = task.actual === null ? '未记录' : amount(task.actual, task.unit);
-  if (task.target === null || circles === null) return `${task.name}，${value}，未设目标`;
+  if (task.target === null || circles === null) return `${name}，${value}，未设目标`;
   let total = 0;
   let filled = 0;
   circles.segments.forEach((segment: CircleSegment): void => {
@@ -165,12 +167,43 @@ function spoken(task: DayTask, circles: DailyCircles | null): string {
   let ending = `目标 ${amount(task.target, task.unit)}`;
   if (circles.overflow > 0) ending = `${ending}，超 ${amount(circles.overflow, task.unit)}`;
   else if (task.status === 'REACHED') ending = '已达标';
-  return `${task.name}，进度${circleWords(Math.round(filled * 100) / 100)}，共 ${total} 圈，${value}，${ending}`;
+  return `${name}，进度${circleWords(Math.round(filled * 100) / 100)}，共 ${total} 圈，${value}，${ending}`;
+}
+
+function chapterRange(start: number, quantity: number, count: number, unit: string): string {
+  if (quantity === 1) return `第${start}${unit}`;
+  const end = ((start - 1 + quantity - 1) % count) + 1;
+  return `第${start}～${end}${unit}`;
+}
+
+function sequenceNote(task: DayTask, sequence: SequenceStateView): string {
+  const next = `下次第${sequence.nextChapter}${task.unit} ${sequence.nextChapterTitle}`;
+  const day = sequence.day;
+  if (day === null) return next;
+  let note = `${chapterRange(day.startChapter, day.quantity, sequence.chapterCount, task.unit)} · ${next}`;
+  if (day.booksCompletedOnDay === 1) note = `${note} · 读完一部`;
+  if (day.booksCompletedOnDay > 1) note = `${note} · 读完 ${day.booksCompletedOnDay} 部`;
+  return note;
+}
+
+function sequenceNameNote(task: DayTask, sequence: SequenceStateView): string {
+  return `第 ${sequence.totalBooks + 1} 部 · ${sequence.progressChapters}/${sequence.chapterCount} ${task.unit}`;
+}
+
+function fixedPrefix(task: DayTask): string | null {
+  const fixed = task.fixedChapter;
+  return fixed === null ? null : `${fixed.scriptureTitle} 第${fixed.ordinal}${fixed.segmentUnit}`;
 }
 
 function noteOf(task: DayTask, circles: DailyCircles | null): string {
-  if (circles === null) return '未设目标';
+  if (task.kind === 'SEQUENTIAL') return sequenceNote(task, task.sequence as SequenceStateView);
   const parts: string[] = [];
+  const prefix = fixedPrefix(task);
+  if (prefix !== null) parts.push(prefix);
+  if (circles === null) {
+    parts.push('未设目标');
+    return parts.join(' · ');
+  }
   if (task.subtasks.length > 0 && task.mode === 'DIRECT') parts.push('直接填总量');
   if (task.subtasks.length > 0 && task.mode === 'SUBTASK') {
     task.subtasks.forEach((line: SubtaskLine): void => {
@@ -185,7 +218,6 @@ function noteOf(task: DayTask, circles: DailyCircles | null): string {
 }
 
 export function taskRow(task: DayTask): TaskRowModel {
-  if (task.kind === 'SEQUENTIAL') throw new Error('Sequential task rows arrive in plan C2');
   const target = task.target;
   const circles = target === null ? null : circlesOf(task, target);
   const reached = task.status === 'REACHED';
@@ -195,8 +227,8 @@ export function taskRow(task: DayTask): TaskRowModel {
   let primaryLabel: string | null = null;
   let primaryAction: RowAction | null = null;
   if (task.actual === null) {
-    primaryLabel = target === null ? '记录' : `按目标记录 ${amount(target, task.unit)}`;
-    primaryAction = target === null ? 'OPEN_PANEL' : 'RECORD_TARGET';
+    primaryLabel = task.kind === 'SEQUENTIAL' ? `记录${task.unit}数` : target === null ? '记录' : `按目标记录 ${amount(target, task.unit)}`;
+    primaryAction = task.kind === 'SEQUENTIAL' || target === null ? 'OPEN_PANEL' : 'RECORD_TARGET';
   } else if (reached) {
     valueText = `${amount(task.actual, task.unit)} · 已达标`;
     valueTone = 'GOLD';
@@ -215,6 +247,7 @@ export function taskRow(task: DayTask): TaskRowModel {
   const row: TaskRowModel = {
     taskId: task.taskId,
     name: task.name,
+    nameNote: task.kind === 'SEQUENTIAL' ? sequenceNameNote(task, task.sequence as SequenceStateView) : null,
     valueText: valueText,
     valueSuffix: valueSuffix,
     valueTone: valueTone,

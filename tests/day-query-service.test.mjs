@@ -165,3 +165,17 @@ test('a task archived from a later day is not marked archived yet', async () => 
   const [task] = (await services.days.dayView(D)).tasks;
   assert.equal(task.archived, false);
 });
+
+test('a day names the scripture of sequential and fixed-chapter tasks', async () => {
+  const services = await openServices();
+  const { days } = services;
+  const lotus = await scripture(services, '法华经', '品', lotusTitles);
+  const reading = await create(services, countDef({ kind: 'SEQUENTIAL', name: '法华经', unit: null, scriptureId: lotus.id }));
+  const fixed = await create(services, countDef({ name: '譬喻品', unit: '遍', scriptureId: lotus.id, fixedChapterId: lotus.chapters[2] }));
+  const chant = await create(services, countDef());
+  const byId = new Map((await days.dayView(D)).tasks.map(task => [task.taskId, task]));
+  assert.deepEqual([byId.get(reading).scriptureId, byId.get(reading).fixedChapter], [lotus.id, null]);
+  assert.deepEqual([byId.get(fixed).scriptureId, byId.get(fixed).fixedChapter],
+    [lotus.id, { scriptureTitle: '法华经', segmentUnit: '品', ordinal: 3, title: '譬喻品' }]);
+  assert.deepEqual([byId.get(chant).scriptureId, byId.get(chant).fixedChapter], [null, null]);
+});
