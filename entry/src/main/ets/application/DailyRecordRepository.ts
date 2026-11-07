@@ -30,33 +30,64 @@ export interface DatedEntry {
   entry: DailyEntry;
 }
 
-// 按记录模式还原一条日记录的内容。
-async function entryOf(sql: SqlExecutor, row: SqlRow): Promise<DailyEntry> {
+interface SubtaskValue {
+  key: string;
+  quantity: number;
+}
+
+type SubtaskValues = SubtaskValue[];
+
+// 按记录模式还原一条日记录；分项记录的明细由调用方预先读出（按子项键排序）。
+function entryWith(row: SqlRow, values: SubtaskValues): DailyEntry {
   const mode = String(row['mode']);
-  if (mode === 'SUBTASK') {
-    const details = await sql.query(
-      'SELECT subtask_key, actual_quantity FROM daily_subtask_detail WHERE record_id = ? ORDER BY subtask_key',
-      [String(row['id'])]);
-    return {
-      mode: 'SUBTASK',
-      values: details.map((detail: SqlRow) => ({ key: String(detail['subtask_key']), quantity: Number(detail['actual_quantity']) })),
-    };
-  }
+  if (mode === 'SUBTASK') return { mode: 'SUBTASK', values: values };
   const quantity = Number(row['actual_quantity']);
   return mode === 'DIRECT' ? { mode: 'DIRECT', quantity: quantity } : { mode: 'SEQUENTIAL', quantity: quantity };
 }
 
-/** 某任务在 fromDate 及以后各日的记录内容，按日期升序。 */
+function detailValues(details: SqlRow[]): SubtaskValues {
+  return details.map((detail: SqlRow): SubtaskValue => {
+    const value: SubtaskValue = { key: String(detail['subtask_key']), quantity: Number(detail['actual_quantity']) };
+    return value;
+  });
+}
+
+// 单条记录（findRecord）仍按记录 id 读明细。
+async function entryOf(sql: SqlExecutor, row: SqlRow): Promise<DailyEntry> {
+  if (String(row['mode']) !== 'SUBTASK') return entryWith(row, []);
+  const details = await sql.query(
+    'SELECT subtask_key, actual_quantity FROM daily_subtask_detail WHERE record_id = ? ORDER BY subtask_key',
+    [String(row['id'])]);
+  return entryWith(row, detailValues(details));
+}
+
+/**
+ * 某任务在 fromDate 及以后各日的记录内容，按日期升序。
+ * 分项明细按任务一次读出再按记录分组，查询次数不随天数增长（多年数据下逐天查询会让统计慢到秒级）。
+ */
 export async function entriesFrom(sql: SqlExecutor, taskId: string, fromDate: LocalDate): Promise<DatedEntry[]> {
   const rows = await sql.query(
     'SELECT id, local_date, mode, actual_quantity FROM daily_record WHERE task_id = ? AND local_date >= ? ORDER BY local_date',
     [taskId, fromDate]);
-  const entries: DatedEntry[] = [];
-  for (const row of rows) {
-    const dated: DatedEntry = { date: String(row['local_date']), entry: await entryOf(sql, row) };
-    entries.push(dated);
+  const details = new Map<string, SqlRow[]>();
+  if (rows.some((row: SqlRow): boolean => String(row['mode']) === 'SUBTASK')) {
+    const detailRows = await sql.query(
+      'SELECT d.record_id, d.subtask_key, d.actual_quantity FROM daily_subtask_detail d ' +
+      'JOIN daily_record r ON r.id = d.record_id WHERE r.task_id = ? AND r.local_date >= ? ' +
+      'ORDER BY d.record_id, d.subtask_key',
+      [taskId, fromDate]);
+    for (const detail of detailRows) {
+      const recordId = String(detail['record_id']);
+      const list = details.get(recordId);
+      if (list === undefined) details.set(recordId, [detail]);
+      else list.push(detail);
+    }
   }
-  return entries;
+  return rows.map((row: SqlRow): DatedEntry => {
+    const found = details.get(String(row['id']));
+    const dated: DatedEntry = { date: String(row['local_date']), entry: entryWith(row, detailValues(found === undefined ? [] : found)) };
+    return dated;
+  });
 }
 
 export interface StoredRecord {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DailyRecordService } from '../entry/src/main/ets/application/DailyRecordService.ts';
+import { entriesFrom } from '../entry/src/main/ets/application/DailyRecordRepository.ts';
 import { defaultChapterTitles } from '../entry/src/main/ets/domain/Scripture.ts';
 import { failingAt, openServices } from './support/fixture.mjs';
 
@@ -255,4 +256,62 @@ test('backfilling an old day uses the subtasks configured for that day', async (
   assert.deepEqual(
     await db.query('SELECT r.local_date, d.title_snapshot FROM daily_subtask_detail d JOIN daily_record r ON r.id = d.record_id ORDER BY r.local_date, d.actual_quantity'),
     [{ local_date: '2026-11-03', title_snapshot: '晚课' }, { local_date: '2026-11-03', title_snapshot: '早课' }, { local_date: D, title_snapshot: '晨课' }]);
+});
+
+// 只数查询次数，其余照常执行；用来守护“分项明细不逐天查询”。
+function countingQueries(tx) {
+  const counter = { queries: 0 };
+  const sql = {
+    run: (statement, args) => tx.run(statement, args),
+    update: (statement, args) => tx.update(statement, args),
+    query: (statement, args) => {
+      counter.queries++;
+      return tx.query(statement, args);
+    },
+  };
+  return { counter, sql };
+}
+
+test('a task\'s subtask details are read in one query however many days hold them', async () => {
+  const services = await openServices();
+  const { records, db } = services;
+  const { id, morning, evening } = await subtaskTask(services);
+  await records.replaceDailySubtasks(at(id, '2026-11-02'), [{ key: morning, quantity: 200 }, { key: evening, quantity: 100 }]);
+  await records.replaceDailySubtasks(at(id, '2026-11-03'), [{ key: morning, quantity: 150 }, { key: evening, quantity: 0 }]);
+  await records.setDailyQuantity(at(id, '2026-11-04'), 420);
+  await records.replaceDailySubtasks(at(id, '2026-11-05'), [{ key: morning, quantity: 50 }, { key: evening, quantity: 300 }]);
+  const byKey = values => [...values].sort((a, b) => (a.key < b.key ? -1 : 1));
+
+  let queries = 0;
+  const entries = await db.transaction(async tx => {
+    const counted = countingQueries(tx);
+    const result = await entriesFrom(counted.sql, id, '2026-11-01');
+    queries = counted.counter.queries;
+    return result;
+  });
+
+  assert.equal(queries, 2);
+  assert.deepEqual(entries, [
+    { date: '2026-11-02', entry: { mode: 'SUBTASK', values: byKey([{ key: morning, quantity: 200 }, { key: evening, quantity: 100 }]) } },
+    { date: '2026-11-03', entry: { mode: 'SUBTASK', values: byKey([{ key: morning, quantity: 150 }, { key: evening, quantity: 0 }]) } },
+    { date: '2026-11-04', entry: { mode: 'DIRECT', quantity: 420 } },
+    { date: '2026-11-05', entry: { mode: 'SUBTASK', values: byKey([{ key: morning, quantity: 50 }, { key: evening, quantity: 300 }]) } },
+  ]);
+});
+
+test('a task without subtask records reads its days in a single query, from the given date', async () => {
+  const services = await openServices();
+  const { records, db } = services;
+  const id = await countTask(services);
+  await records.setDailyQuantity(at(id, '2026-11-02'), 300);
+  await records.setDailyQuantity(at(id, '2026-11-04'), 500);
+  let queries = 0;
+  const entries = await db.transaction(async tx => {
+    const counted = countingQueries(tx);
+    const result = await entriesFrom(counted.sql, id, '2026-11-03');
+    queries = counted.counter.queries;
+    return result;
+  });
+  assert.equal(queries, 1);
+  assert.deepEqual(entries, [{ date: '2026-11-04', entry: { mode: 'DIRECT', quantity: 500 } }]);
 });
