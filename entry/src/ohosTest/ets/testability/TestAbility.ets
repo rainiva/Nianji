@@ -5,6 +5,7 @@ import { Hypium } from '@ohos/hypium';
 import databaseTests from '../test/Database.test';
 import servicesTests from '../test/Services.test';
 import todayUiTests from '../test/TodayUi.test';
+import historyUiTests from '../test/HistoryUi.test';
 
 export default class TestAbility extends UIAbility {
   onWindowStageCreate(stage: window.WindowStage): void {
@@ -18,6 +19,7 @@ export default class TestAbility extends UIAbility {
         databaseTests(this.context);
         servicesTests(this.context);
         todayUiTests(this.context);
+        historyUiTests(this.context);
       });
     });
   }

@@ -1,7 +1,7 @@
 param(
   [Parameter(Mandatory = $true)][string]$Target,
-  [int]$Expected = 22,
-  [int]$TimeoutMs = 60000
+  [int]$Expected = 26,
+  [int]$TimeoutMs = 180000
 )
 $ErrorActionPreference = 'Stop'
 $studio = if ($env:DEVECO_HOME) { $env:DEVECO_HOME } else { 'D:\Apps\DevEco Studio' }
