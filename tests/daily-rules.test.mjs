@@ -20,6 +20,13 @@ const plan = targets => ({
 });
 const violation = code => error => error.code === code;
 
+test('daily targets share the single-day quantity limit for both task kinds', () => {
+  for (const kind of ['COUNT', 'SEQUENTIAL']) {
+    assert.throws(() => validateGoalVersion({ effectiveFrom: '2026-11-01', dailyTarget: 1000001, subtasks: [] }, kind), violation('INVALID_GOAL'));
+    assert.doesNotThrow(() => validateGoalVersion({ effectiveFrom: '2026-11-01', dailyTarget: 1000000, subtasks: [] }, kind));
+  }
+});
+
 for (const c of vectors.countCases) {
   test(`golden ${c.id}`, () => {
     if (c.subtasks) {

@@ -42,8 +42,13 @@ export interface CircleRow {
 
 export interface RowCircles {
   segments: CircleRow[];
-  overflowText: string | null; // “超 400”
+  overflowText: string | null; // “+400 声”
   gold: boolean;               // 已达标时已填的圈用金色
+}
+
+/** 无子项分段时只在第六圈前分组，避免与子项目标的分段含义混淆。 */
+export function circleGroupBefore(segments: CircleRow[], index: number): boolean {
+  return segments.length === 1 && segments[0].fills.length >= 6 && index === 5;
 }
 
 export type RowAction = 'RECORD_TARGET' | 'OPEN_PANEL';
@@ -56,7 +61,7 @@ export interface TaskRowModel {
   valueSuffix: string | null;  // 小字：“/ 3,000 声”；没有目标时为单位
   valueTone: ValueTone;        // 未记录为次要灰，已达标为金色
   circles: RowCircles | null;  // 没有目标不画圈
-  note: string;                // 行下方小字：分项、每圈多少、末圈、超过目标，或“未设目标”
+  note: string;                // 行下方小字：分项、每圈多少、末圈，或“未设目标”
   primaryLabel: string | null; // 只在未记录的行；已记录的行尾是箭头，点整行修改
   primaryAction: RowAction | null;
   accessibilityText: string;   // 整行的读屏文字：日课名加一句完整进度
@@ -176,7 +181,6 @@ function noteOf(task: DayTask, circles: DailyCircles | null): string {
   circleParts(circles, task.unit).forEach((part: string): void => {
     parts.push(part);
   });
-  if (circles.overflow > 0) parts.push('记了超过目标');
   return parts.join(' · ');
 }
 
@@ -204,7 +208,7 @@ export function taskRow(task: DayTask): TaskRowModel {
   let rowCircles: RowCircles | null = null;
   if (circles !== null) {
     const built: RowCircles = {
-      segments: rowsOf(circles), overflowText: circles.overflow > 0 ? `超 ${grouped(circles.overflow)}` : null, gold: reached,
+      segments: rowsOf(circles), overflowText: circles.overflow > 0 ? `+${amount(circles.overflow, task.unit)}` : null, gold: reached,
     };
     rowCircles = built;
   }

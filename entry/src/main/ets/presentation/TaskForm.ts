@@ -1,6 +1,6 @@
 /**
  * 新建普通日课表单：把输入的文字解析成 TaskService.createTask 的参数，并给出实时提示（子项合计、同名）。
- * 这里只做文字到数字的解析；名称、单位、目标与子项合计、开始日期等业务规则由服务判定，
+ * 这里解析文字并就地提示每日目标上限；名称、单位、目标与子项合计、开始日期等完整业务规则由服务判定，
  * 服务报出的错误由 taskErrorField 归到对应字段就地显示。
  */
 import type { NewTask, SubtaskInput } from '../application/TaskService';
@@ -8,6 +8,7 @@ import { dailyCircles, subtaskCircles, type CircleSegment, type DailyCircles } f
 import { RuleViolation } from '../domain/DailyRecord';
 import type { LocalDate } from '../domain/LocalDate';
 import type { TaskDefinition } from '../domain/TaskRules';
+import { MAX_DAILY_QUANTITY } from '../domain/Sequential';
 import { grouped, monthDay } from './Format';
 import { circleParts } from './TodayView';
 
@@ -63,6 +64,9 @@ export function buildNewTask(form: TaskForm): FormResult {
   const errors: FieldError[] = [];
   const dailyTarget = parseOptional(form.dailyTarget);
   if (dailyTarget === undefined) errors.push(fieldError('dailyTarget', NOT_WHOLE));
+  else if (dailyTarget !== null && dailyTarget > MAX_DAILY_QUANTITY) {
+    errors.push(fieldError('dailyTarget', `每日目标不能超过 ${grouped(MAX_DAILY_QUANTITY)}`));
+  }
   const longGoal = parseOptional(form.longGoal);
   if (longGoal === undefined) errors.push(fieldError('longGoal', NOT_WHOLE));
   const baseline = parseOptional(form.baseline);
@@ -114,10 +118,10 @@ export function subtaskSumHint(dailyTarget: string, rows: SubtaskRow[]): string 
   return `子项合计 ${grouped(sum)}，与每日目标一致`;
 }
 
-/** 每日目标下方的实时提示：“7 圈，每圈 7 遍”。子项已填齐且合计等于目标时按分段换算；目标空或不是正整数为 null。 */
+/** 每日目标下方的实时提示：“7 圈，每圈 7 遍”。子项已填齐且合计等于目标时按分段换算；目标空、不是正整数或超过单日上限为 null。 */
 export function targetHint(dailyTarget: string, unit: string, rows: SubtaskRow[]): string | null {
   const target = parseOptional(dailyTarget);
-  if (target === null || target === undefined || target === 0) return null;
+  if (target === null || target === undefined || target === 0 || target > MAX_DAILY_QUANTITY) return null;
   const parts: number[] = [];
   let partsValid = true;
   for (const row of filledRows(rows)) {

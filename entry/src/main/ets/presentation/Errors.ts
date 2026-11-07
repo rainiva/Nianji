@@ -4,6 +4,8 @@
  * 记录面板的通用失败旁边有“重试”按钮（设计稿 sheet-error），所以 RECORD 的通用提示不再写“请重试”。
  */
 import { RuleViolation } from '../domain/DailyRecord';
+import { MAX_DAILY_QUANTITY } from '../domain/Sequential';
+import { grouped } from './Format';
 
 /** RECORD：保存或删除日记录；TASK：新建日课（返回字段级的问题）；LOAD：读取页面数据。 */
 export type ErrorContext = 'RECORD' | 'TASK' | 'LOAD';
@@ -14,7 +16,7 @@ const RECORD_MESSAGES: Map<string, string> = new Map<string, string>([
   ['INVALID_DATE', '日期无效，原记录未改动'],
   ['BEFORE_ACTIVE', '这一天早于日课的开始日期，原记录未改动。之前的数量请记在“使用前累计”'],
   ['AFTER_ARCHIVED', '这项日课在这一天已归档，原记录未改动'],
-  ['INVALID_QUANTITY', '数量须是正整数，原记录未改动。要清空请点删除'],
+  ['INVALID_QUANTITY', `数量须是 1 到 ${grouped(MAX_DAILY_QUANTITY)} 之间的整数，原记录未改动`],
   ['UNKNOWN_SUBTASK', '这天的子任务设置已经变了，原记录未改动。请关闭面板重新打开'],
   ['TASK_NOT_FOUND', '这项日课已不存在，原记录未改动。请回到今日页刷新'],
 ]);
@@ -22,7 +24,7 @@ const RECORD_MESSAGES: Map<string, string> = new Map<string, string>([
 const TASK_MESSAGES: Map<string, string> = new Map<string, string>([
   ['EMPTY_NAME', '请填写名称'],
   ['EMPTY_UNIT', '请填写单位'],
-  ['INVALID_GOAL', '每日目标须是正整数；设了子任务时，各子项须有名称、目标是正整数，且合计等于每日目标'],
+  ['INVALID_GOAL', `每日目标须是不超过 ${grouped(MAX_DAILY_QUANTITY)} 的正整数；设了子任务时，各子项须有名称、目标是正整数，且合计等于每日目标`],
   ['INVALID_LONG_GOAL', '长期目标须是正整数，或留空'],
   ['INVALID_BASELINE', '使用前累计须是 0 或正整数'],
   ['FUTURE_DATE', '开始日期不能晚于今天'],

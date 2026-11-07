@@ -6,6 +6,7 @@ import type { DayTask, RecordMode, SubtaskLine } from '../application/DayQuerySe
 import type { SubtaskValue } from '../application/DailyRecordService';
 import type { LocalDate } from '../domain/LocalDate';
 import { totalAfterSave } from '../domain/Stats';
+import { MAX_DAILY_QUANTITY } from '../domain/Sequential';
 import { amount, grouped, monthDay } from './Format';
 import type { TextPart } from './TodayView';
 
@@ -24,6 +25,7 @@ export interface SubtaskSum {
 export interface SaveAction {
   label: string;
   enabled: boolean;
+  danger: boolean;
 }
 
 export interface PanelPrefill {
@@ -44,32 +46,40 @@ export function panelTitle(date: LocalDate): string {
   return `${monthDay(date)} · 当天累计总量`;
 }
 
-export function parseQuantity(text: string): ParsedQuantity {
+export function parseQuantity(text: string, hasRecord: boolean = false): ParsedQuantity {
   const trimmed = text.trim();
   let parsed: ParsedQuantity = { value: null, error: null };
   if (trimmed === '') return parsed;
   if (!/^\d+$/.test(trimmed)) {
     parsed = { value: null, error: '请填写整数' };
-  } else if (!Number.isSafeInteger(Number(trimmed))) {
-    parsed = { value: null, error: '数字太大' };
   } else if (Number(trimmed) === 0) {
-    parsed = { value: null, error: '0 不算记录；要清空请点删除' };
+    parsed = { value: null, error: hasRecord ? '0 不算记录；清空数字即可删除' : '0 不算记录' };
+  } else if (Number(trimmed) > MAX_DAILY_QUANTITY) {
+    parsed = { value: null, error: `单日最多 ${grouped(MAX_DAILY_QUANTITY)}` };
   } else {
     parsed = { value: Number(trimmed), error: null };
   }
   return parsed;
 }
 
-export function quantitySaveAction(date: LocalDate, today: LocalDate, parsed: ParsedQuantity, unit: string): SaveAction {
+export function quantitySaveAction(date: LocalDate, today: LocalDate, parsed: ParsedQuantity, unit: string, hasRecord: boolean): SaveAction {
+  if (parsed.value === null && parsed.error === null && hasRecord) {
+    return { label: clearLabel(date, today), enabled: true, danger: true };
+  }
   const value = parsed.value;
   const action: SaveAction = value === null
-    ? { label: WAITING_LABEL, enabled: false }
-    : { label: `将${dayName(date, today)}设为 ${amount(value, unit)}`, enabled: true };
+    ? { label: WAITING_LABEL, enabled: false, danger: false }
+    : { label: `将${dayName(date, today)}设为 ${amount(value, unit)}`, enabled: true, danger: false };
   return action;
 }
 
 export function clearLabel(date: LocalDate, today: LocalDate): string {
   return date === today ? '删除今日记录' : `删除${monthDay(date)}的记录`;
+}
+
+/** 删除前说明影响的是已保存的量，不使用输入框中尚未保存的数量。 */
+export function deleteWarning(date: LocalDate, today: LocalDate, actual: number, unit: string): string {
+  return `${clearLabel(date, today)}？累计将减少 ${amount(actual, unit)}`;
 }
 
 export function targetShortcut(target: number): string {
@@ -82,8 +92,8 @@ export function previousText(task: DayTask): string | null {
 }
 
 /** savedDay 为这天已保存的量（没有记录为 null），newDay 为保存后这天的量（保存后不再有记录为 null）。 */
-export function afterSaveText(savedTotal: number, savedDay: number | null, newDay: number | null, unit: string): string {
-  return `保存后累计 ${amount(totalAfterSave(savedTotal, savedDay, newDay), unit)}`;
+export function afterSaveText(savedTotal: number, savedDay: number | null, newDay: number | null, unit: string, danger: boolean = false): string {
+  return `${danger ? '删除' : '保存'}后累计 ${amount(totalAfterSave(savedTotal, savedDay, danger ? null : newDay), unit)}`;
 }
 
 /** 子项的空格算 0；有一项不是整数就报错，合计只加能解析的项。 */
@@ -94,20 +104,22 @@ export function subtaskSum(texts: string[]): SubtaskSum {
     const trimmed = text.trim();
     if (trimmed === '') continue;
     if (!/^\d+$/.test(trimmed) || !Number.isSafeInteger(Number(trimmed))) {
-      error = '请填写整数';
+      error = /^\d+$/.test(trimmed) && Number(trimmed) > MAX_DAILY_QUANTITY
+        ? `单日最多 ${grouped(MAX_DAILY_QUANTITY)}` : '请填写整数';
       continue;
     }
     total += Number(trimmed);
   }
+  if (total > MAX_DAILY_QUANTITY) error = `单日最多 ${grouped(MAX_DAILY_QUANTITY)}`;
   const sum: SubtaskSum = { total: total, error: error };
   return sum;
 }
 
 /** 各子项全为 0 时，已有记录的保存即删除这天的记录，没有记录则不可保存。 */
 export function subtaskSaveAction(date: LocalDate, today: LocalDate, sum: SubtaskSum, unit: string, hasRecord: boolean): SaveAction {
-  let action: SaveAction = { label: WAITING_LABEL, enabled: false };
-  if (sum.error === null && sum.total > 0) action = { label: `将${dayName(date, today)}设为 ${amount(sum.total, unit)}`, enabled: true };
-  else if (sum.error === null && hasRecord) action = { label: clearLabel(date, today), enabled: true };
+  let action: SaveAction = { label: WAITING_LABEL, enabled: false, danger: false };
+  if (sum.error === null && sum.total > 0) action = { label: `将${dayName(date, today)}设为 ${amount(sum.total, unit)}`, enabled: true, danger: false };
+  else if (sum.error === null && hasRecord) action = { label: clearLabel(date, today), enabled: true, danger: true };
   return action;
 }
 

@@ -52,7 +52,7 @@ export struct TaskRow {
           }
         }
         .width('100%')
-        .constraintSize({ minHeight: BUTTON_HEIGHT })
+        .constraintSize({ minHeight: this.row.primaryLabel !== null ? BUTTON_HEIGHT : 0 })
         .margin({ top: 8 })
         .padding({ right: this.row.primaryLabel === null ? 0 : this.buttonWidth + 12 })
       }

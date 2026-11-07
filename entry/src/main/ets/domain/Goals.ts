@@ -3,6 +3,7 @@
  */
 import { isValidLocalDate, type LocalDate } from './LocalDate';
 import { RuleViolation } from './DailyRecord';
+import { MAX_DAILY_QUANTITY } from './Sequential';
 
 export interface SubtaskPlan {
   key: string;     // 稳定键，跨版本不变
@@ -21,8 +22,8 @@ export type DayStatus = 'NOT_RECORDED' | 'RECORDED' | 'REACHED';
 export function validateGoalVersion(version: GoalVersion, kind: 'COUNT' | 'SEQUENTIAL'): void {
   if (!isValidLocalDate(version.effectiveFrom)) throw new RuleViolation('INVALID_GOAL', 'Invalid effectiveFrom');
   const target = version.dailyTarget;
-  if (target !== null && (!Number.isSafeInteger(target) || target < 1)) {
-    throw new RuleViolation('INVALID_GOAL', 'Daily target must be a positive integer or null');
+  if (target !== null && (!Number.isSafeInteger(target) || target < 1 || target > MAX_DAILY_QUANTITY)) {
+    throw new RuleViolation('INVALID_GOAL', 'Daily target must be a positive integer within the single-day limit or null');
   }
   if (version.subtasks.length === 0) return;
   if (kind !== 'COUNT') throw new RuleViolation('INVALID_GOAL', 'Only COUNT tasks can have subtasks');

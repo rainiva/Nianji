@@ -196,6 +196,10 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 
 - **记数圈换算**（每圈代表多少、画几个圈、超额与子任务分段、长经只显示当前十段）是确定性规则，归 `domain/` 纯函数，页面只按结果绘制；规则含义见[产品记数圈](product.md#视觉方向念佛记数图)。108瓣重瓣莲花的填充数与花瓣排布同理。
 - **影响预览**的内容全部来自 `compareHistory` 的结果，页面不自行计算品目或部数。
+- **矢量图形**：设备上 `Path` 的三次曲线命令（C）不随 `Shape.viewPort` 缩放，按原始像素绘制（2026-11-07 在 MIA-AL00 实测；直线与圆弧正常缩放）。含曲线的图形（莲花）按实际像素预缩放路径（`scalePathCommands`），视口与像素一比一；线条图标只用 M、L、A、Z。同一设备上还发现：`Shape` 内出现 `if` 分支时整个图形失去视口缩放；起初为空、之后才填入命令的 `Path` 不会重新测量，须写明尺寸。所以分层图标始终绘制全部图层，每层写明 24px。守护：`tests/icon-commands.test.mjs`。
+- **键盘避让**：整个应用设为压缩页面（`KeyboardAvoidMode.RESIZE`），页面不被整体上推到状态栏下；今日页只被记录面板盖住，不需要让位，设 `expandSafeArea([SafeAreaType.KEYBOARD])` 不参与压缩（否则列表会滚走一截、关面板后不复位）。记录面板关闭自带避让，按键盘高度在底部留白，整块面板露在键盘上方。
+- **滚动条**：所有可滚动容器（Scroll、List、Grid、WaterFlow）一律隐藏滚动条（`scrollBar(BarState.Off)`），由 `tests/scrollbars.test.mjs` 守护。
+- **底部标签栏**：栏高不含系统手势条安全区，图标与文字贴近栏底，避免文字下方与安全区连成一大段空白。
 
 ## 单手操作与握姿
 
@@ -296,7 +300,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 |---|---|---|---|
 | I01 | 一个任务一个修习日最多一条日记录 | 数据库 UNIQUE | `tests/schema.test.mjs` |
 | I02 | 一部经一个修习日最多一份自由选品汇总，每品一个次数 | 数据库 UNIQUE | `tests/schema.test.mjs` |
-| I03 | 实际量为正整数；未记录不是0；子项全为0即无记录 | `normalizeEntry` + 数据库 CHECK | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs`、`tests/daily-record-service.test.mjs` |
+| I03 | 实际量为不超过单日上限（`MAX_DAILY_QUANTITY`）的正整数；未记录不是0；子项全为0即无记录 | `normalizeEntry` + 数据库 CHECK | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs`、`tests/daily-record-service.test.mjs` |
 | I04 | 子任务模式下当天实际量只来自子项之和，不另存父总量；直接与分项互斥 | `dayActual`、`DailyRecordService` | `tests/daily-rules.test.mjs`（求和）；互斥替换：`tests/daily-record-service.test.mjs` |
 | I05 | 完整部数只由同一顺序任务的基线与日记录推出 | `projectSequential` | `tests/sequential.test.mjs` |
 | I06 | 固定品与自由选品永不改变顺序部数 | 来源分表，顺序投影只读顺序记录 | 结构保证；服务层：`tests/sequence-service.test.mjs` |
@@ -313,3 +317,4 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | I17 | 修习日由本地时钟与日界时间求得；修改日界不搬动已有记录 | `practiceDate`、`SettingsService` | 换算：`tests/local-date.test.mjs`；不搬动：`tests/task-service.test.mjs`；设置保存与重开：`tests/settings-service.test.mjs` |
 | I18 | 顺序任务的单位只来自经典 | 数据库 CHECK | `tests/schema.test.mjs` |
 | I19 | 归档、开始日期调整与删除不让任何记录落在任务区间外 | `taskRules.ts` | `tests/daily-rules.test.mjs`、`tests/task-service.test.mjs` |
+| I20 | 每日目标不超过单日上限，“按目标记录”总能保存 | `validateGoalVersion` | `tests/daily-rules.test.mjs`、`tests/task-service.test.mjs` |

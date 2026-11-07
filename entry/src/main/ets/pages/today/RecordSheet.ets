@@ -4,7 +4,7 @@ import type { RecordTarget } from '../../application/DailyRecordService';
 import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage, retryable } from '../../presentation/Errors';
 import {
-  afterSaveText, clearLabel, EntryMode, panelPrefill, panelTitle, parseQuantity, partTarget, previousText,
+  afterSaveText, deleteWarning, EntryMode, panelPrefill, panelTitle, parseQuantity, partTarget, previousText,
   quantitySaveAction, SaveAction, subtaskSaveAction, subtaskSum, subtaskTotalParts, subtaskValues,
   SWITCH_PENDING_HINT, switchWarning, targetShortcut
 } from '../../presentation/RecordPanel';
@@ -19,7 +19,7 @@ type Write = 'SAVE' | 'DELETE';
 
 /**
  * 数量与子任务的记录面板（底部半屏，只有一层）。写的是当天总量（SET），按钮直接写结果。
- * 删除在左上、远离拇指；保存为底部通栏。保存或删除成功后由今日页关闭面板并重读。
+ * 清空已有数量后主按钮改为删除，展开就地确认，说明累计减少的量。成功后由今日页关闭面板并重读。
  * date 是打开面板时的那天，之后不变；today 是当前的修习日，跨过日界会变，按钮随之写出日期而不是“今日”。
  */
 @ComponentV2
@@ -35,6 +35,7 @@ export struct RecordSheet {
   @Local quantityText: string = '';
   @Local subtaskTexts: string[] = [];
   @Local pendingMode: EntryMode | null = null;
+  @Local confirmDelete: boolean = false;
   @Local busy: boolean = false;
   @Local failure: string | null = null;
   @Local canRetry: boolean = false;
@@ -70,11 +71,12 @@ export struct RecordSheet {
     if (this.mode === 'SUBTASK') {
       return subtaskSaveAction(this.date, this.today, subtaskSum(this.subtaskTexts), this.task.unit, this.task.actual !== null);
     }
-    return quantitySaveAction(this.date, this.today, parseQuantity(this.quantityText), this.task.unit);
+    return quantitySaveAction(this.date, this.today, parseQuantity(this.quantityText, this.task.actual !== null),
+      this.task.unit, this.task.actual !== null);
   }
 
   private canSave(): boolean {
-    return this.saveAction().enabled && !this.busy && this.pendingMode === null;
+    return this.saveAction().enabled && !this.busy && this.pendingMode === null && !this.confirmDelete;
   }
 
   private newDayTotal(): number | null {
@@ -177,13 +179,14 @@ export struct RecordSheet {
         })
       Text(this.task.unit).fontSize(FS_VALUE).fontColor($r('app.color.muted')).margin({ left: 8 })
     }
-    .height(72)
+    .height(56)
     .padding({ left: 18, right: 18 })
     .borderRadius(RADIUS_FIELD)
     .backgroundColor($r('app.color.paper'))
     .border({ width: 1.5, color: $r('app.color.ink'), radius: RADIUS_FIELD })
-    if (parseQuantity(this.quantityText).error !== null) {
-      Text(parseQuantity(this.quantityText).error ?? '').fontSize(FS_NOTE).fontColor($r('app.color.danger')).margin({ top: 6 })
+    if (parseQuantity(this.quantityText, this.task.actual !== null).error !== null) {
+      Text(parseQuantity(this.quantityText, this.task.actual !== null).error ?? '')
+        .fontSize(FS_NOTE).fontColor($r('app.color.danger')).margin({ top: 6 })
     }
     Row({ space: 12 }) {
       if (this.task.target !== null) {
@@ -249,19 +252,6 @@ export struct RecordSheet {
   build() {
     Column() {
       Row() {
-        if (this.task.actual !== null) {
-          Button(clearLabel(this.date, this.today))
-            .id('record-delete')
-            .height(BUTTON_HEIGHT)
-            .padding({ left: 6, right: 6 })
-            .fontSize(FS_BODY)
-            .fontWeight(FontWeight.Medium)
-            .fontColor($r('app.color.danger'))
-            .backgroundColor(Color.Transparent)
-            .responseRegion(TOUCH_REGION)
-            .enabled(!this.busy && this.pendingMode === null)
-            .onClick((): void => this.remove())
-        }
         Blank()
         Button({ type: ButtonType.Circle }) {
           Icon({ path: ICON_CLOSE, color: $r('app.color.text') })
@@ -291,6 +281,7 @@ export struct RecordSheet {
         .borderRadius(RADIUS_PILL)
         .backgroundColor($r('app.color.paper'))
         .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_PILL })
+        .enabled(!this.busy && !this.confirmDelete)
         if (this.pendingMode !== null) {
           Row({ space: 10 }) {
             Text(switchWarning(this.task.mode, this.pendingMode, this.date, this.today) ?? '')
@@ -328,7 +319,7 @@ export struct RecordSheet {
         }
       }
 
-      // 切换提示出现期间，输入区压暗且不可操作，先选“取消”或“切换”。
+      // 切换或删除待确认时冻结输入，避免确认期间保存另一份尚未确认的内容。
       Column() {
         if (this.mode === 'DIRECT') {
           this.directInput()
@@ -339,8 +330,8 @@ export struct RecordSheet {
       .width('100%')
       .alignItems(HorizontalAlign.Start)
       .margin({ top: this.task.subtasks.length > 0 ? 12 : 0 })
-      .opacity(this.pendingMode === null ? 1 : 0.6)
-      .enabled(this.pendingMode === null)
+      .opacity(this.pendingMode === null && !this.confirmDelete ? 1 : 0.6)
+      .enabled(this.pendingMode === null && !this.confirmDelete && !this.busy)
 
       if (this.failure !== null) {
         Row({ space: 10 }) {
@@ -355,6 +346,7 @@ export struct RecordSheet {
               .fontColor($r('app.color.ink'))
               .backgroundColor(Color.Transparent)
               .responseRegion(TOUCH_REGION)
+              .enabled(!this.busy && this.pendingMode === null && (!this.confirmDelete || this.lastWrite === 'DELETE'))
               .onClick((): void => this.retry())
           }
         }
@@ -373,18 +365,58 @@ export struct RecordSheet {
         .borderRadius(RADIUS_PILL)
         .fontSize(FS_VALUE)
         .fontWeight(FontWeight.Medium)
-        .fontColor(this.canSave() ? $r('app.color.on_ink') : $r('app.color.muted'))
-        .backgroundColor(this.canSave() ? $r('app.color.ink') : $r('app.color.rule'))
+        .fontColor(this.saveAction().danger ? $r('app.color.danger')
+          : (this.canSave() ? $r('app.color.on_ink') : $r('app.color.muted')))
+        .backgroundColor(this.saveAction().danger ? Color.Transparent
+          : (this.canSave() ? $r('app.color.ink') : $r('app.color.rule')))
+        .border({ width: this.saveAction().danger ? 1.2 : 0, color: $r('app.color.danger'), radius: RADIUS_PILL })
         .enabled(this.canSave())
-        .onClick((): void => this.save())
+        .onClick((): void => {
+          if (this.saveAction().danger) this.confirmDelete = true;
+          else this.save();
+        })
       Text(this.pendingMode === null
-        ? afterSaveText(this.savedTotal, this.task.actual, this.newDayTotal(), this.task.unit)
+        ? afterSaveText(this.savedTotal, this.task.actual, this.newDayTotal(), this.task.unit, this.saveAction().danger)
         : SWITCH_PENDING_HINT)
         .width('100%')
         .textAlign(TextAlign.Center)
         .fontSize(FS_NOTE)
         .fontColor($r('app.color.muted'))
         .margin({ top: 10 })
+      if (this.task.actual !== null) {
+        if (this.confirmDelete) {
+          Row({ space: 10 }) {
+            Text(deleteWarning(this.date, this.today, this.task.actual, this.task.unit))
+              .fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
+            Button('取消')
+              .height(BUTTON_HEIGHT)
+              .padding({ left: 8, right: 8 })
+              .fontSize(FS_BODY)
+              .fontColor($r('app.color.ink'))
+              .backgroundColor(Color.Transparent)
+              .responseRegion(TOUCH_REGION)
+              .enabled(!this.busy)
+              .onClick((): void => { this.confirmDelete = false; })
+            Button('删除')
+              .id('record-delete-confirm')
+              .type(ButtonType.Capsule)
+              .height(BUTTON_HEIGHT)
+              .padding({ left: 14, right: 14 })
+              .fontSize(FS_BODY)
+              .fontColor($r('app.color.danger'))
+              .backgroundColor(Color.Transparent)
+              .border({ width: 1, color: $r('app.color.danger'), radius: RADIUS_PILL })
+              .responseRegion(TOUCH_REGION)
+              .enabled(!this.busy)
+              .onClick((): void => this.remove())
+          }
+          .width('100%')
+          .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+          .margin({ top: 12 })
+          .borderRadius(RADIUS_FIELD)
+          .backgroundColor($r('app.color.notice'))
+        }
+      }
     }
     .alignItems(HorizontalAlign.Start)
     .padding({ left: GUTTER, right: GUTTER, bottom: this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 28 })

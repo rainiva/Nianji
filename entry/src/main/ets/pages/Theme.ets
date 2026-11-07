@@ -11,7 +11,7 @@ export const FS_VALUE: number = 17;
 export const FS_NAME: number = 18;
 export const FS_SECTION: number = 22;
 export const FS_TITLE: number = 30;
-export const FS_INPUT: number = 36;
+export const FS_INPUT: number = 32;
 
 export const RADIUS_FIELD: number = 12;
 export const RADIUS_SHEET: number = 24;
@@ -24,7 +24,10 @@ export const WIDE_BUTTON_HEIGHT: number = 52;
 export const FIELD_HEIGHT: number = 48;
 export const CIRCLE: number = 16;          // 今日与面板的记数圈直径
 export const CIRCLE_GAP: number = 6;
-export const TABBAR_HEIGHT: number = 80;
+export const TABBAR_HEIGHT: number = 50;
+
+// 标签切换：内容不平移，只快速淡入
+export const TAB_FADE_MS: number = 150;
 
 /** 36 高的按钮把可点区域上下各外扩 6，达到 48。 */
 export const TOUCH_REGION: Rectangle = { x: 0, y: -6, width: '100%', height: MIN_TOUCH };

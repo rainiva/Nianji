@@ -6,6 +6,46 @@ import {
 } from '../entry/src/main/ets/presentation/RecordPanel.ts';
 
 const today = '2026-11-06';
+
+test('empty quantity deletes only an existing record and errors never delete', () => {
+  assert.deepEqual(quantitySaveAction(today, today, parseQuantity(''), '声', true),
+    { label: '删除今日记录', enabled: true, danger: true });
+  assert.deepEqual(quantitySaveAction('2026-11-04', today, parseQuantity(''), '声', true),
+    { label: '删除11月4日的记录', enabled: true, danger: true });
+  assert.deepEqual(quantitySaveAction(today, today, parseQuantity(''), '声', false),
+    { label: '填写数量后保存', enabled: false, danger: false });
+  for (const text of ['0', 'x', '1000001']) {
+    assert.deepEqual(quantitySaveAction(today, today, parseQuantity(text), '声', true),
+      { label: '填写数量后保存', enabled: false, danger: false });
+  }
+});
+
+test('zero hint offers clearing only when a record exists', () => {
+  assert.equal(parseQuantity('0', true).error, '0 不算记录；清空数字即可删除');
+  assert.equal(parseQuantity('0', false).error, '0 不算记录');
+});
+
+test('delete preview subtracts the saved day and names deletion', () => {
+  assert.equal(afterSaveText(12000, 320, null, '声', true), '删除后累计 11,680 声');
+});
+
+test('direct quantities and subtask totals cannot exceed the single-day limit', () => {
+  assert.deepEqual(parseQuantity('1000000'), { value: 1000000, error: null });
+  assert.deepEqual(parseQuantity('1000001'), { value: null, error: '单日最多 1,000,000' });
+  assert.deepEqual(parseQuantity('99999999999999999999'), { value: null, error: '单日最多 1,000,000' });
+  assert.equal(quantitySaveAction(today, today, parseQuantity('1000001'), '声', false).enabled, false);
+  assert.deepEqual(subtaskSum(['600000', '400000']), { total: 1000000, error: null });
+  const tooMuch = subtaskSum(['600000', '400001']);
+  assert.deepEqual(tooMuch, { total: 1000001, error: '单日最多 1,000,000' });
+  assert.equal(subtaskSaveAction(today, today, tooMuch, '声', true).enabled, false);
+  assert.equal(subtaskSum(['99999999999999999999']).error, '单日最多 1,000,000');
+});
+
+test('deleting a record warns which day and how much the total will decrease', async () => {
+  const { deleteWarning } = await import('../entry/src/main/ets/presentation/RecordPanel.ts');
+  assert.equal(deleteWarning(today, today, 1200, '声'), '删除今日记录？累计将减少 1,200 声');
+  assert.equal(deleteWarning('2026-10-31', today, 21, '遍'), '删除10月31日的记录？累计将减少 21 遍');
+});
 const task = (changes = {}) => ({
   taskId: 't1', name: '念佛', kind: 'COUNT', unit: '声', archived: false, target: 500, subtasks: [],
   mode: null, actual: null, status: 'NOT_RECORDED', version: null, sequence: null, ...changes,
@@ -24,14 +64,14 @@ test('quantities must be positive whole numbers; zero is not a record', () => {
   assert.deepEqual(parseQuantity(' 700 '), { value: 700, error: null });
   assert.deepEqual(parseQuantity('7.5'), { value: null, error: '请填写整数' });
   assert.deepEqual(parseQuantity('-3'), { value: null, error: '请填写整数' });
-  assert.deepEqual(parseQuantity('0'), { value: null, error: '0 不算记录；要清空请点删除' });
-  assert.deepEqual(parseQuantity('99999999999999999999'), { value: null, error: '数字太大' });
+  assert.deepEqual(parseQuantity('0'), { value: null, error: '0 不算记录' });
+  assert.deepEqual(parseQuantity('99999999999999999999'), { value: null, error: '单日最多 1,000,000' });
 });
 
 test('the save button states the result, today or the chosen day', () => {
-  assert.deepEqual(quantitySaveAction(today, today, parseQuantity('700'), '声'), { label: '将今日设为 700 声', enabled: true });
-  assert.deepEqual(quantitySaveAction('2026-11-04', today, parseQuantity('700'), '声'), { label: '将11月4日设为 700 声', enabled: true });
-  assert.deepEqual(quantitySaveAction(today, today, parseQuantity(''), '声'), { label: '填写数量后保存', enabled: false });
+  assert.deepEqual(quantitySaveAction(today, today, parseQuantity('700'), '声', false), { label: '将今日设为 700 声', enabled: true, danger: false });
+  assert.deepEqual(quantitySaveAction('2026-11-04', today, parseQuantity('700'), '声', false), { label: '将11月4日设为 700 声', enabled: true, danger: false });
+  assert.deepEqual(quantitySaveAction(today, today, parseQuantity(''), '声', false), { label: '填写数量后保存', enabled: false, danger: false });
   assert.equal(clearLabel(today, today), '删除今日记录');
   assert.equal(clearLabel('2026-11-04', today), '删除11月4日的记录');
   assert.equal(targetShortcut(3000), '按目标 3,000');
@@ -43,7 +83,7 @@ test('a panel opened before the day turned keeps its day and says so once today 
   const opened = '2026-11-06';
   const now = '2026-11-07';
   assert.equal(panelTitle(opened), '11月6日 · 当天累计总量');
-  assert.deepEqual(quantitySaveAction(opened, now, parseQuantity('700'), '声'), { label: '将11月6日设为 700 声', enabled: true });
+  assert.deepEqual(quantitySaveAction(opened, now, parseQuantity('700'), '声', false), { label: '将11月6日设为 700 声', enabled: true, danger: false });
   assert.equal(clearLabel(opened, now), '删除11月6日的记录');
   assert.equal(switchWarning('SUBTASK', 'DIRECT', opened, now), '切换会替换这天已填的分项');
 });
@@ -56,10 +96,10 @@ test('the total after saving replaces the day\'s saved amount', () => {
 test('subtask parts add up, empty parts count as zero, and all zeros clear the day', () => {
   assert.deepEqual(subtaskSum(['200', '', '120']), { total: 320, error: null });
   assert.deepEqual(subtaskSum(['2x', '1']), { total: 1, error: '请填写整数' });
-  assert.deepEqual(subtaskSaveAction(today, today, subtaskSum(['200', '120']), '声', false), { label: '将今日设为 320 声', enabled: true });
-  assert.deepEqual(subtaskSaveAction(today, today, subtaskSum(['0', '']), '声', true), { label: '删除今日记录', enabled: true });
-  assert.deepEqual(subtaskSaveAction(today, today, subtaskSum(['', '']), '声', false), { label: '填写数量后保存', enabled: false });
-  assert.deepEqual(subtaskSaveAction(today, today, subtaskSum(['2x']), '声', true), { label: '填写数量后保存', enabled: false });
+  assert.deepEqual(subtaskSaveAction(today, today, subtaskSum(['200', '120']), '声', false), { label: '将今日设为 320 声', enabled: true, danger: false });
+  assert.deepEqual(subtaskSaveAction(today, today, subtaskSum(['0', '']), '声', true), { label: '删除今日记录', enabled: true, danger: true });
+  assert.deepEqual(subtaskSaveAction(today, today, subtaskSum(['', '']), '声', false), { label: '填写数量后保存', enabled: false, danger: false });
+  assert.deepEqual(subtaskSaveAction(today, today, subtaskSum(['2x']), '声', true), { label: '填写数量后保存', enabled: false, danger: false });
   assert.deepEqual(subtaskValues(lines(null, null), ['200', '']), [{ key: 'a', quantity: 200 }, { key: 'b', quantity: 0 }]);
 });
 

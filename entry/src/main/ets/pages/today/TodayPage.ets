@@ -7,7 +7,7 @@ import { errorMessage } from '../../presentation/Errors';
 import { targetRecord, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader } from '../../presentation/TodayView';
 import { Icon, ICON_PLUS } from '../Icon';
 import {
-  FONT_KAI, FS_BODY, FS_NOTE, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL, WIDE_BUTTON_HEIGHT
+  FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import { LotusMark } from './LotusMark';
 import { RecordSheet } from './RecordSheet';
@@ -150,7 +150,6 @@ export struct TodayPage {
         Text('新建日课').fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
         Text('普通日课').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       }
-      .width(220)
       .constraintSize({ minHeight: 56 })
       .padding({ left: 16, right: 16, top: 8, bottom: 8 })
       .alignItems(HorizontalAlign.Start)
@@ -158,8 +157,6 @@ export struct TodayPage {
       .onClick((): void => this.createTask())
     }
     .padding({ top: 6, bottom: 6 })
-    .backgroundColor($r('app.color.surface'))
-    .borderRadius(RADIUS_FIELD)
   }
 
   @Builder
@@ -205,6 +202,8 @@ export struct TodayPage {
         this.menuShown = true;
       })
       .bindMenu(this.menuShown, this.addMenu(), {
+        backgroundColor: $r('app.color.surface'),
+        backgroundBlurStyle: BlurStyle.NONE,
         onDisappear: (): void => {
           this.menuShown = false;
         },
@@ -218,11 +217,15 @@ export struct TodayPage {
   @Builder
   emptyToday(): void {
     Column() {
-      LotusMark({ state: 'EMPTY', label: '今天还没有记录', markSize: 64 })
-      Text('还没有日课。先建一项，每天做完功课后回来，记下实际完成的数量。')
+      LotusMark({ state: 'EMPTY', label: '还没有日课', markSize: 64 })
+      Text('从一项日课开始')
+        .fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text'))
+        .margin({ top: 20, bottom: 12 })
+      Text('把每天要做的功课建成日课，比如念佛三千声、大悲咒七遍。做完回来记下实际数量，念迹替你累计。')
         .fontSize(FS_VALUE).lineHeight(FS_VALUE * 1.7).fontColor($r('app.color.text'))
-        .margin({ top: 20, bottom: 28 })
-      Button('创建第一项日课')
+        .margin({ bottom: 28 })
+      Button('新建日课')
+        .id('today-create-first')
         .width('100%')
         .height(WIDE_BUTTON_HEIGHT)
         .borderRadius(RADIUS_PILL)
@@ -237,67 +240,75 @@ export struct TodayPage {
   }
 
   build() {
-    Scroll() {
-      Column() {
-        this.pageHead()
-        if (this.header !== null && this.header.lotus !== null && this.header.summaryLine !== null) {
-          Row({ space: 10 }) {
-            LotusMark({ state: this.header.lotus, label: this.header.lotusLabel ?? '' })
-            Row() {
-              ForEach(this.header.summaryParts, (part: TextPart): void => {
-                Text(part.text)
-                  .fontSize(FS_BODY)
-                  .fontColor($r('app.color.text'))
-                  .fontWeight(part.strong ? FontWeight.Medium : FontWeight.Normal)
-              }, (part: TextPart, index: number): string => `${index}-${part.text}`)
-            }
-            .accessibilityGroup(true)
-            .accessibilityText(this.header.summaryLine)
+    Column() {
+      this.pageHead()
+      if (this.header !== null && this.header.lotus !== null && this.header.summaryLine !== null) {
+        Row({ space: 10 }) {
+          LotusMark({ state: this.header.lotus, label: this.header.lotusLabel ?? '' })
+          Row() {
+            ForEach(this.header.summaryParts, (part: TextPart): void => {
+              Text(part.text)
+                .fontSize(FS_BODY)
+                .fontColor($r('app.color.text'))
+                .fontWeight(part.strong ? FontWeight.Medium : FontWeight.Normal)
+            }, (part: TextPart, index: number): string => `${index}-${part.text}`)
           }
-          .width('100%')
-          .padding({ left: GUTTER, right: GUTTER, bottom: 14 })
+          .accessibilityGroup(true)
+          .accessibilityText(this.header.summaryLine)
         }
-        if (this.loadError !== null) {
-          Column({ space: 8 }) {
-            Text(this.loadError).fontSize(FS_BODY).fontColor($r('app.color.danger'))
-            Button('重试')
-              .height(MIN_TOUCH)
-              .fontColor($r('app.color.ink'))
-              .backgroundColor(Color.Transparent)
-              .onClick((): void => {
-                this.reload();
-              })
-          }
-          .alignItems(HorizontalAlign.Start)
-          .padding({ left: GUTTER, right: GUTTER })
-        } else if (this.view !== null && this.view.tasks.length === 0) {
-          this.emptyToday()
-        } else {
-          Column() {
-            ForEach(this.rows, (row: TaskRowModel, index: number): void => {
-              TaskRow({
-                row: this.rows[index],
-                rowId: `today-row-${index}`,
-                animate: this.rows[index].taskId === this.animateTaskId,
-                busy: this.busy,
-                onPrimary: (): void => {
-                  this.primary(index);
-                },
-                onOpen: (): void => {
-                  this.open(index);
-                },
-              })
-            }, (row: TaskRowModel): string => row.taskId)
-          }
-          .margin({ left: GUTTER, right: GUTTER })
-          .border({ width: { top: 1 }, color: $r('app.color.rule') })
-        }
+        .width('100%')
+        .padding({ left: GUTTER, right: GUTTER, bottom: 14 })
       }
-      .padding({ bottom: 24 })
+      // 页头与概览固定，只让台账及其空态、错误提示占用剩余空间滚动。
+      Scroll() {
+        Column() {
+          if (this.loadError !== null) {
+            Column({ space: 8 }) {
+              Text(this.loadError).fontSize(FS_BODY).fontColor($r('app.color.danger'))
+              Button('重试')
+                .height(MIN_TOUCH)
+                .fontColor($r('app.color.ink'))
+                .backgroundColor(Color.Transparent)
+                .onClick((): void => {
+                  this.reload();
+                })
+            }
+            .alignItems(HorizontalAlign.Start)
+            .padding({ left: GUTTER, right: GUTTER })
+          } else if (this.view !== null && this.view.tasks.length === 0) {
+            this.emptyToday()
+          } else {
+            Column() {
+              ForEach(this.rows, (row: TaskRowModel, index: number): void => {
+                TaskRow({
+                  row: this.rows[index],
+                  rowId: `today-row-${index}`,
+                  animate: this.rows[index].taskId === this.animateTaskId,
+                  busy: this.busy,
+                  onPrimary: (): void => {
+                    this.primary(index);
+                  },
+                  onOpen: (): void => {
+                    this.open(index);
+                  },
+                })
+              }, (row: TaskRowModel): string => row.taskId)
+            }
+            .margin({ left: GUTTER, right: GUTTER })
+            .border({ width: { top: 1 }, color: $r('app.color.rule') })
+          }
+        }
+        .width('100%')
+        .padding({ bottom: 24 })
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
+      .align(Alignment.Top)
     }
     .width('100%')
     .height('100%')
-    .align(Alignment.Top)
+    .expandSafeArea([SafeAreaType.KEYBOARD])
     .backgroundColor($r('app.color.paper'))
     .bindSheet(this.sheetShown, this.sheetContent(), {
       height: SheetSize.FIT_CONTENT,

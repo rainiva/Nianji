@@ -394,6 +394,7 @@ export struct TaskCreatePage {
         }
         .id('task-form')
         .layoutWeight(1)
+        .scrollBar(BarState.Off)
         .align(Alignment.Top)
 
         Column() {

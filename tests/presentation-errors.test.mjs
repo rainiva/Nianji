@@ -5,6 +5,11 @@ import { RuleViolation } from '../entry/src/main/ets/domain/DailyRecord.ts';
 
 const rule = code => new RuleViolation(code, 'internal message');
 
+test('quantity and goal errors explain the single-day limit', () => {
+  assert.equal(errorMessage(rule('INVALID_QUANTITY'), 'RECORD'), '数量须是 1 到 1,000,000 之间的整数，原记录未改动');
+  assert.equal(errorMessage(rule('INVALID_GOAL'), 'TASK'), '每日目标须是不超过 1,000,000 的正整数；设了子任务时，各子项须有名称、目标是正整数，且合计等于每日目标');
+});
+
 test('record errors say what went wrong, that the record is unchanged, and what to do', () => {
   assert.equal(errorMessage(rule('STALE_RECORD'), 'RECORD'), '这条记录刚在别处更新过，原记录未改动。请关闭面板重新打开核对');
   assert.equal(errorMessage(rule('FUTURE_DATE'), 'RECORD'), '不能记录未来的日期，原记录未改动');

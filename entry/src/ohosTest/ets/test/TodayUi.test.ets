@@ -101,7 +101,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
     it('quantityTaskIsCreatedRecordedChangedAndCleared', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
-      await tapText(driver, '创建第一项日课');
+      await (await byId(driver, 'today-create-first')).click();
       await type(await formField(driver, 'task-name'), '界面测试念佛');
       await closeKeyboard(driver, 'task-save');
       await (await formField(driver, 'task-unit-0')).click();
@@ -114,10 +114,12 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await openPanel(driver, 'today-row-0');
       await type(await byId(driver, 'record-input'), '700');
       await tapText(driver, '将今日设为 700 声');
-      expect(await shows(driver, '超 200')).assertTrue();
-      expect(await shows(driver, '每圈 50 声 · 记了超过目标')).assertTrue();
+      expect(await shows(driver, '+200 声')).assertTrue();
+      expect(await shows(driver, '每圈 50 声')).assertTrue();
       await openPanel(driver, 'today-row-0');
-      await (await byId(driver, 'record-delete')).click();
+      await (await byId(driver, 'record-input')).clearText();
+      await (await byId(driver, 'record-save')).click();
+      await (await byId(driver, 'record-delete-confirm')).click();
       expect(await shows(driver, '按目标记录 500 声')).assertTrue();
     });
 

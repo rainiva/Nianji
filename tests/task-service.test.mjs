@@ -4,6 +4,13 @@ import { defaultChapterTitles } from '../entry/src/main/ets/domain/Scripture.ts'
 import { openServices } from './support/fixture.mjs';
 
 const violation = code => error => error.code === code;
+
+test('task creation rejects a daily target above the limit and accepts the limit', async () => {
+  const { tasks } = await openServices();
+  await assert.rejects(tasks.createTask(newTask(countDef(), { goal: goal(1000001) })), violation('INVALID_GOAL'));
+  const id = await tasks.createTask(newTask(countDef(), { goal: goal(1000000) }));
+  assert.equal((await tasks.getTask(id)).goals[0].dailyTarget, 1000000);
+});
 const countDef = (changes = {}) => ({
   kind: 'COUNT', name: '念佛', unit: '声', scriptureId: null, fixedChapterId: null,
   baselineQuantity: 0, baselineBooks: 0, baselineProgress: 0, longGoal: null, ...changes,

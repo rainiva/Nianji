@@ -1,6 +1,8 @@
+import { KeyboardAvoidMode } from '@kit.ArkUI';
 import { appServices } from '../infrastructure/AppServices';
-import { Icon, ICON_HISTORY, ICON_STATS, ICON_TODAY } from './Icon';
-import { FONT_KAI, FS_BODY, FS_META, FS_SECTION, GUTTER, TABBAR_HEIGHT } from './Theme';
+import { motionReduced } from '../infrastructure/Feedback';
+import { Icon, ICON_HISTORY, ICON_HISTORY_SELECTED, ICON_STATS, ICON_STATS_SELECTED, ICON_TODAY, ICON_TODAY_SELECTED, TabGlyph } from './Icon';
+import { FONT_KAI, FS_BODY, FS_META, FS_SECTION, GUTTER, TABBAR_HEIGHT, TAB_FADE_MS } from './Theme';
 import { TodayPage } from './today/TodayPage';
 import { TaskCreatePage } from './task/TaskCreatePage';
 
@@ -15,6 +17,7 @@ struct Index {
   private stack: NavPathStack = new NavPathStack();
 
   aboutToAppear(): void {
+    this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
     this.getUIContext().getFont().registerFont({ familyName: FONT_KAI, familySrc: $rawfile('fonts/LXGWWenKai-Subset.ttf') });
     appServices().then((): void => {
       this.ready = true;
@@ -30,11 +33,16 @@ struct Index {
     }
   }
 
-  // 标签栏：三个标签平均分布，选中为墨绿。
+  // 参数均为固定的标签与几何；选中态仍在构建器内读取，避免按值传递状态。
   @Builder
-  tabItem(label: string, icon: string, index: number): void {
+  tabItem(label: string, icon: string, selected: TabGlyph, index: number): void {
     Column({ space: 3 }) {
-      Icon({ path: icon, color: this.tab === index ? $r('app.color.ink') : $r('app.color.muted') })
+      Icon({
+        path: this.tab === index ? selected.stroke : icon,
+        fillPath: this.tab === index ? selected.fill : '',
+        knockPath: this.tab === index ? selected.knock : '',
+        color: this.tab === index ? $r('app.color.ink') : $r('app.color.control')
+      })
       Text(label)
         .fontSize(FS_META)
         .fontColor(this.tab === index ? $r('app.color.ink') : $r('app.color.muted'))
@@ -42,8 +50,9 @@ struct Index {
     }
     .width('100%')
     .height(TABBAR_HEIGHT)
-    .padding({ top: 9 })
-    .backgroundColor($r('app.color.surface'))
+    .justifyContent(FlexAlign.End)
+    .padding({ bottom: 2 })
+    .backgroundColor($r('app.color.paper'))
     .border({ width: { top: 1 }, color: $r('app.color.rule') })
   }
 
@@ -53,6 +62,10 @@ struct Index {
       Text(text).fontSize(FS_BODY).fontColor($r('app.color.muted'))
     }
     .width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor($r('app.color.paper'))
+  }
+
+  private fadeAnimation(): AnimateParam {
+    return { duration: motionReduced() ? 0 : TAB_FADE_MS, curve: Curve.EaseOut };
   }
 
   build() {
@@ -69,19 +82,28 @@ struct Index {
       Column().width('100%').height('100%').backgroundColor($r('app.color.paper'))
     } else {
       Navigation(this.stack) {
+        // 禁止标签间滑动，避免与页内横向手势（如历史周条）冲突；即时切换并淡入内容。
         Tabs({ barPosition: BarPosition.End, index: this.tab }) {
           TabContent() {
-            TodayPage({ stack: this.stack, createRoute: TASK_CREATE })
-          }.tabBar(this.tabItem('今日', ICON_TODAY, 0))
+            Column() {
+              TodayPage({ stack: this.stack, createRoute: TASK_CREATE })
+            }.opacity(this.tab === 0 ? 1 : 0).animation(this.fadeAnimation())
+          }.tabBar(this.tabItem('今日', ICON_TODAY, ICON_TODAY_SELECTED, 0))
           TabContent() {
-            this.placeholder('历史页还在制作中')
-          }.tabBar(this.tabItem('历史', ICON_HISTORY, 1))
+            Column() {
+              this.placeholder('历史页还在制作中')
+            }.opacity(this.tab === 1 ? 1 : 0).animation(this.fadeAnimation())
+          }.tabBar(this.tabItem('历史', ICON_HISTORY, ICON_HISTORY_SELECTED, 1))
           TabContent() {
-            this.placeholder('统计页还在制作中')
-          }.tabBar(this.tabItem('统计', ICON_STATS, 2))
+            Column() {
+              this.placeholder('统计页还在制作中')
+            }.opacity(this.tab === 2 ? 1 : 0).animation(this.fadeAnimation())
+          }.tabBar(this.tabItem('统计', ICON_STATS, ICON_STATS_SELECTED, 2))
         }
         .barHeight(TABBAR_HEIGHT)
-        .barBackgroundColor($r('app.color.surface'))
+        .scrollable(false)
+        .animationDuration(0)
+        .barBackgroundColor($r('app.color.paper'))
         .onChange((index: number): void => {
           this.tab = index;
         })

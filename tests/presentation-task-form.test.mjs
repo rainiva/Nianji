@@ -11,6 +11,17 @@ const form = (changes = {}) => ({
 });
 const rows = (...pairs) => pairs.map(([name, target]) => ({ name, target }));
 
+test('daily targets above the record limit show a field error and no circle hint', () => {
+  for (const target of ['1000001', '5000000']) {
+    assert.deepEqual(buildNewTask(form({ dailyTarget: target })), {
+      task: null, errors: [{ field: 'dailyTarget', message: '每日目标不能超过 1,000,000' }],
+    });
+    assert.equal(targetHint(target, '声', []), null);
+  }
+  assert.equal(buildNewTask(form({ dailyTarget: '1000000' })).task.goal.dailyTarget, 1000000);
+  assert.notEqual(targetHint('1000000', '声', []), null);
+});
+
 test('the unit shortcuts are the four common units', () => {
   assert.deepEqual(UNIT_CHOICES, ['声', '遍', '部', '次']);
 });

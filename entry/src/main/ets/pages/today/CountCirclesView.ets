@@ -1,5 +1,6 @@
 import { LengthMetrics } from '@kit.ArkUI';
 import type { CircleRow, RowCircles } from '../../presentation/TodayView';
+import { circleGroupBefore } from '../../presentation/TodayView';
 import { CIRCLE, CIRCLE_GAP, FS_NOTE } from '../Theme';
 
 const EMPTY: RowCircles = { segments: [], overflowText: null, gold: false };
@@ -10,13 +11,15 @@ class Dot {
   readonly key: string;
   readonly order: number;      // 在整组里的序号，填充动画按它错开
   readonly gapBefore: boolean; // 子任务新一段的第一圈，前面多留一段空隙
+  readonly groupBefore: boolean; // 不分段的长行在第五圈后多留一个圈间距
   readonly target: number;     // 建出时应有的填充；从空开始的圈出现后再填到这里
   @Trace fill: number;
 
-  constructor(key: string, order: number, gapBefore: boolean, target: number, startEmpty: boolean) {
+  constructor(key: string, order: number, gapBefore: boolean, groupBefore: boolean, target: number, startEmpty: boolean) {
     this.key = key;
     this.order = order;
     this.gapBefore = gapBefore;
+    this.groupBefore = groupBefore;
     this.target = target;
     this.fill = startEmpty ? 0 : target;
   }
@@ -63,7 +66,8 @@ export struct CountCirclesView {
     this.circles.segments.forEach((segment: CircleRow, segmentIndex: number): void => {
       segment.fills.forEach((fill: number, index: number): void => {
         const order = segment.startIndex + index;
-        dots.push(new Dot(`${this.generation}-${order}`, order, segmentIndex > 0 && index === 0, fill, this.animate));
+        dots.push(new Dot(`${this.generation}-${order}`, order, segmentIndex > 0 && index === 0,
+          circleGroupBefore(this.circles.segments, order), fill, this.animate));
       });
     });
     this.dots = dots;
@@ -91,7 +95,7 @@ export struct CountCirclesView {
         .borderRadius(CIRCLE / 2)
         .clip(true)
         .border({ width: 1.5, color: this.circles.gold ? $r('app.color.gold_fill') : $r('app.color.ink') })
-        .margin({ left: dot.gapBefore ? CIRCLE_GAP * 2 : 0 })
+        .margin({ left: dot.gapBefore ? CIRCLE_GAP * 2 : (dot.groupBefore ? CIRCLE_GAP : 0) })
         .onAppear((): void => {
           dot.fill = dot.target;
         })

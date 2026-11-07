@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { circleParts, taskRow, targetRecord, todayHeader } from '../entry/src/main/ets/presentation/TodayView.ts';
+import * as todayView from '../entry/src/main/ets/presentation/TodayView.ts';
 import { dailyCircles } from '../entry/src/main/ets/domain/CountCircles.ts';
 
 const task = (changes = {}) => ({
@@ -17,6 +18,18 @@ const at = (day, hour, minute) => ({ year: 2026, month: 11, day, hour, minute })
 const fills = (count, filled) => Array.from({ length: count }, (_, i) => Math.max(0, Math.min(1, Math.round((filled - i) * 100) / 100)));
 const bold = text => ({ text, strong: true });
 const plain = text => ({ text, strong: false });
+
+test('unsegmented circles group after five only when there are six or more', () => {
+  assert.equal(typeof todayView.circleGroupBefore, 'function');
+  const { circleGroupBefore } = todayView;
+  for (const count of [5, 6, 10]) {
+    const segments = [{ startIndex: 0, fills: fills(count, 0) }];
+    assert.deepEqual(Array.from({ length: count }, (_, i) => circleGroupBefore(segments, i)),
+      Array.from({ length: count }, (_, i) => count >= 6 && i === 5));
+  }
+  const segmented = [{ startIndex: 0, fills: fills(3, 0) }, { startIndex: 3, fills: fills(4, 0) }];
+  assert.deepEqual(Array.from({ length: 7 }, (_, i) => circleGroupBefore(segmented, i)), Array(7).fill(false));
+});
 
 test('the header shows the date, the overview line and the lotus state', () => {
   assert.deepEqual(todayHeader(view({ recorded: 4, total: 6, reached: 1, targeted: 5 }), at(6, 21, 36)), {
@@ -69,9 +82,17 @@ test('reaching the goal turns the value and the circles gold', () => {
 
 test('going over the goal marks the excess without adding circles', () => {
   const row = taskRow(task({ mode: 'DIRECT', actual: 3400, status: 'REACHED' }));
-  assert.deepEqual(row.circles, { segments: [{ startIndex: 0, fills: fills(10, 10) }], overflowText: '超 400', gold: true });
-  assert.deepEqual([row.valueText, row.note], ['3,400 声 · 已达标', '每圈 300 声 · 记了超过目标']);
+  assert.deepEqual(row.circles, { segments: [{ startIndex: 0, fills: fills(10, 10) }], overflowText: '+400 声', gold: true });
+  assert.deepEqual([row.valueText, row.note], ['3,400 声 · 已达标', '每圈 300 声']);
   assert.equal(row.accessibilityText, '念佛，进度 10 圈，共 10 圈，3,400 声，目标 3,000 声，超 400 声');
+});
+
+test('overflow tail includes the unit while speech keeps the excess wording', () => {
+  const row = taskRow(task({ target: 500, mode: 'DIRECT', actual: 700, status: 'REACHED' }));
+  assert.equal(row.circles.overflowText, '+200 声');
+  assert.equal(row.note, '每圈 50 声');
+  assert.deepEqual([row.valueText, row.valueTone], ['700 声 · 已达标', 'GOLD']);
+  assert.equal(row.accessibilityText, '念佛，进度 10 圈，共 10 圈，700 声，目标 500 声，超 200 声');
 });
 
 test('a goal that does not divide evenly names the last circle', () => {
