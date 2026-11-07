@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   SEGMENT_UNITS, buildScriptureSpec, lockHint, pastedTitles, pasteMismatch, resizeTitles
 } from '../entry/src/main/ets/presentation/ScriptureForm.ts';
+import { openServices } from './support/fixture.mjs';
 
 test('the segment shortcuts are the four common units', () => {
   assert.deepEqual(SEGMENT_UNITS, ['品', '卷', '分', '章']);
@@ -13,7 +14,36 @@ test('changing the count or the unit regenerates only the untouched titles', () 
     { titles: ['第1品', '第2品', '第3品'], edited: [false, false, false] });
   const named = { titles: ['序品', '第2品', '第3品'], edited: [true, false, false] };
   assert.deepEqual(resizeTitles(named, 2, '卷'), { titles: ['序品', '第2卷'], edited: [true, false] });
-  assert.deepEqual(resizeTitles(named, 0, '品'), { titles: [], edited: [] });
+  assert.deepEqual(resizeTitles(named, 0, '品'), named);
+});
+
+test('two custom names survive clearing and retyping the count, including invalid inputs', () => {
+  const named = { titles: ['序品', '方便品'], edited: [true, true] };
+  for (const count of [0, NaN, -1, 1.5, 1001]) {
+    assert.equal(resizeTitles(named, count, '品'), named);
+    assert.deepEqual(resizeTitles(resizeTitles(named, count, '品'), 2, '品').titles, named.titles);
+  }
+});
+
+test('an existing unlocked scripture keeps edited names in its saved spec after shrinking and growing', async () => {
+  const { scriptures } = await openServices();
+  const id = await scriptures.createScripture({ title: '法华经', segmentUnit: '品', chapterTitles: ['序品', '方便品'] });
+  const view = await scriptures.getScripture(id);
+  assert.equal(view.locked, false);
+  const existing = { titles: view.scripture.chapters.map(chapter => chapter.title), edited: [true, true] };
+  const small = resizeTitles(existing, 1, '品');
+  small.titles[0] = '新序品';
+  const restored = resizeTitles(small, 2, '品');
+  assert.deepEqual(buildScriptureSpec('法华经', '品', '2', restored.titles).spec.chapterTitles,
+    ['新序品', '方便品']);
+  await scriptures.updateScripture(id, buildScriptureSpec('法华经', '品', '2', restored.titles).spec);
+  assert.deepEqual((await scriptures.getScripture(id)).scripture.chapters.map(chapter => chapter.title),
+    ['新序品', '方便品']);
+});
+
+test('the scripture spec rejects a draft whose actual chapter count is invalid', () => {
+  assert.deepEqual(buildScriptureSpec('经', '品', '2', []).error,
+    { field: 'count', message: '段数须是 1 到 1,000 之间的整数' });
 });
 
 test('pasted names are one per line and blank lines are ignored', () => {

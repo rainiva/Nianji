@@ -1,11 +1,10 @@
-// 执行面板自身的事件方法；不模拟 ArkUI 渲染，专门守护异步预览与确认边界。
+// 直接执行纯展示层状态机；页面仅保留设备布局契约的文本检查。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { stripTypeScriptTypes } from 'node:module';
-import * as panel from '../entry/src/main/ets/presentation/SequencePanel.ts';
-import { errorMessage, retryable } from '../entry/src/main/ets/presentation/Errors.ts';
+import { SequenceSheetFlow } from '../entry/src/main/ets/presentation/SequenceSheetFlow.ts';
 import { RuleViolation } from '../entry/src/main/ets/domain/DailyRecord.ts';
+import { openServices } from './support/fixture.mjs';
 
 const D = '2026-11-07';
 const deferred = () => { let resolve; let reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
@@ -19,39 +18,49 @@ const preview = (quantity, reaffirm = false, books = false) => ({
 });
 
 function sheet(overrides = {}) {
-  const path = new URL('../entry/src/main/ets/pages/today/SequenceSheet.ets', import.meta.url);
-  let source = readFileSync(path, 'utf8');
-  source = source.slice(0, source.indexOf('  @Builder')) + '\n}';
-  source = source.replace(/^import[\s\S]*?;\r?\n/gm, '')
-    .replace(/@(?:ComponentV2|Require|Param|Local|Event)\b/g, '').replace('export struct SequenceSheet', 'class SequenceSheet');
   const timers = new Map();
   let nextTimer = 0;
   const confirms = [];
   const done = [];
+  const states = [];
   const services = { sequences: { previewDay: async (_id, _date, value) => preview(value),
     confirmEdit: async (value, reaffirm) => { confirms.push([value, reaffirm]); }, ...overrides },
     days: { dayView: async () => ({ tasks: [{ taskId: 't', sequence: { conflicts: [
       { date: D, confirmedStart: 1, projectedStart: 2 },
     ] } }] }) } };
-  const dependencies = { ...panel, errorMessage, retryable, RuleViolation,
-    appServices: async () => services,
-    window: { getLastWindow: async () => ({ on() {}, off() {} }) },
-    setTimeout: (callback, delay) => { assert.equal(delay, 300); timers.set(++nextTimer, callback); return nextTimer; },
-    clearTimeout: id => timers.delete(id),
-  };
-  const instance = new Function(...Object.keys(dependencies), stripTypeScriptTypes(source) + '\nreturn new SequenceSheet();')(...Object.values(dependencies));
-  Object.assign(instance, { task: { taskId: 't', name: '经', unit: '品', actual: 2, target: 2 },
-    date: D, today: D, titles: ['第1品', '第2品'], session: 7,
-    getUIContext: () => ({ getHostContext() {}, px2vp: n => n }),
-    onDone: (...args) => done.push(args) });
-  return { instance, confirms, done, services, timers,
+  const instance = new SequenceSheetFlow({
+    task: { taskId: 't', name: '经', unit: '品', actual: 2, target: 2 },
+    date: D, today: D, titles: ['第1品', '第2品'], scriptureTitle: '经', session: 7,
+  }, {
+    previewDay: (...args) => services.sequences.previewDay(...args),
+    confirmEdit: (...args) => services.sequences.confirmEdit(...args),
+    dayView: (...args) => services.days.dayView(...args),
+    schedule: (callback, delay) => { assert.equal(delay, 300); timers.set(++nextTimer, callback); return nextTimer; },
+    cancel: id => timers.delete(id),
+  }, (...args) => done.push(args), state => states.push(state));
+  return { instance, confirms, done, services, timers, states,
     flush: async () => { const pending = [...timers.values()]; timers.clear(); pending.forEach(fn => fn()); await tick(); } };
 }
+
+test('publishes replacement states for input, pending saves and asynchronous results', async () => {
+  const pending = deferred();
+  const s = sheet({ previewDay: () => pending.promise });
+  s.instance.changeQuantity('3');
+  assert.equal(s.states.at(-1)?.quantityText, '3');
+  assert.equal(s.states.at(-1).value, 3);
+  assert.equal(s.states.at(-1).action.enabled, true);
+  const saving = s.instance.save();
+  assert.equal(s.states.at(-1).busy, true);
+  pending.resolve(preview(3, true)); await saving;
+  assert.equal(s.states.at(-1).view, 'IMPACT');
+  assert.equal(s.states.at(-1).busy, false);
+  assert.notEqual(s.states.at(-1), s.states[0]);
+});
 
 test('quantity edits invalidate immediately, debounce and discard late or closed previews', async () => {
   const requests = [];
   const s = sheet({ previewDay: async (_id, _date, n) => { const p = deferred(); requests.push([n, p]); return p.promise; } });
-  s.instance.aboutToAppear(); await tick();
+  s.instance.start(); await tick();
   s.instance.changeQuantity('3');
   assert.equal(s.instance.preview, null);
   assert.equal(s.timers.size, 1);
@@ -64,7 +73,7 @@ test('quantity edits invalidate immediately, debounce and discard late or closed
   requests[1][1].resolve(preview(3)); await tick();
   assert.equal(s.instance.preview.edit.quantity, 4);
   s.instance.changeQuantity('5'); await s.flush();
-  s.instance.aboutToDisappear();
+  s.instance.dispose();
   requests[3][1].resolve(preview(5)); await tick();
   assert.equal(s.instance.preview, null);
 });
@@ -189,8 +198,77 @@ test('confirmation and refresh conflicts share day re-reading, including failed 
     assert.equal(reads, 1);
     assert.equal(s.instance.view, 'CONFLICT');
     assert.deepEqual(s.instance.conflicts, []);
+    assert.equal(s.instance.failure, '没有读出是哪几天');
+    s.services.days.dayView = async () => { reads++; return { tasks: [{ taskId: 't', sequence: { conflicts: [
+      { date: D, confirmedStart: 1, projectedStart: 2 },
+    ] } }] }; };
+    await s.instance.retryConflict();
+    assert.equal(reads, 2);
+    assert.equal(s.instance.view, 'CONFLICT');
     assert.equal(s.instance.failure, null);
+    assert.equal(s.instance.conflicts.length, 1);
+    assert.equal(s.confirms.length, 0);
   }
+});
+
+test('deleting a full book shows later book-only impact and confirms without reaffirmation', async () => {
+  const chosen = preview(0, false, true);
+  const s = sheet({ previewDay: async () => chosen });
+  s.instance.changeQuantity('0');
+  await s.instance.save();
+  assert.equal(s.instance.view, 'CONFIRM_DELETE');
+  await s.instance.remove();
+  assert.equal(s.instance.view, 'IMPACT');
+  assert.equal(s.confirms.length, 0);
+  await s.instance.confirmImpact();
+  assert.deepEqual(s.confirms, [[chosen, false]]);
+});
+
+test('three chapters and two recorded days: deleting the first preserves the later start but changes its book', async () => {
+  const services = await openServices();
+  const titles = ['序品', '方便品', '譬喻品'];
+  const scriptureId = await services.scriptures.createScripture({ title: '经', segmentUnit: '品', chapterTitles: titles });
+  const taskId = await services.tasks.createTask({
+    definition: { kind: 'SEQUENTIAL', name: '经', unit: null, scriptureId, fixedChapterId: null,
+      baselineQuantity: 0, baselineBooks: 0, baselineProgress: 0, longGoal: null },
+    activeFrom: '2026-11-01', goal: { dailyTarget: null, subtasks: [] }, newScripture: null,
+  });
+  for (const date of ['2026-11-01', '2026-11-02']) {
+    await services.sequences.confirmEdit(await services.sequences.previewDay(taskId, date, 3), false);
+  }
+  const task = (await services.days.dayView('2026-11-01')).tasks.find(task => task.taskId === taskId);
+  const writes = [];
+  const flow = new SequenceSheetFlow({ task, date: '2026-11-01', today: '2026-11-05', titles,
+    scriptureTitle: '经', session: 8 }, {
+    previewDay: (...args) => services.sequences.previewDay(...args),
+    confirmEdit: async (...args) => { writes.push(args); await services.sequences.confirmEdit(...args); },
+    dayView: date => services.days.dayView(date), schedule: () => 1, cancel: () => {},
+  }, () => {}, () => {});
+  flow.changeQuantity('0'); await flow.save(); await flow.remove();
+  assert.equal(flow.state.view, 'IMPACT');
+  const later = flow.state.snapshot.impact.changedDays.find(day => day.date === '2026-11-02');
+  assert.equal(later.oldStart, later.newStart);
+  assert.equal(later.oldBooksAfter, 2);
+  assert.equal(later.newBooksAfter, 1);
+  assert.equal(writes.length, 0);
+  await flow.confirmImpact();
+  assert.equal(writes[0][1], false);
+  const saved = (await services.days.dayView('2026-11-02')).tasks.find(task => task.taskId === taskId);
+  assert.equal(saved.sequence.totalBooks, 1);
+});
+
+test('closing during conflict detail retry drops late reads without writing or publishing', async () => {
+  const pending = deferred();
+  const s = sheet();
+  s.instance.view = 'CONFLICT';
+  s.services.days.dayView = () => pending.promise;
+  const reading = s.instance.retryConflict();
+  s.instance.close();
+  const published = s.states.length;
+  pending.reject(new Error('late read')); await reading;
+  assert.equal(s.states.length, published);
+  assert.equal(s.confirms.length, 0);
+  assert.equal(s.instance.failure, null);
 });
 
 test('a matching preview is reused and failed confirmation can retry the same snapshot', async () => {

@@ -1,5 +1,6 @@
 /** 经典表单：段名随段数与单位生成、粘贴品名、校验并转成 ScriptureSpec；结构规则仍由 ScriptureService 判定。 */
-import { defaultChapterTitles, type ScriptureSpec } from '../domain/Scripture';
+import { defaultChapterTitles, validateScriptureSpec, type ScriptureSpec } from '../domain/Scripture';
+import { RuleViolation } from '../domain/DailyRecord';
 import { MAX_CHAPTERS } from '../domain/Sequential';
 import { grouped } from './Format';
 
@@ -8,6 +9,7 @@ export const SEGMENT_UNITS: string[] = ['品', '卷', '分', '章'];
 export interface ChapterDraft {
   titles: string[];
   edited: boolean[]; // 用户改过的段名，换段数或单位时保留
+  rememberedTitles?: Map<number, string>; // 暂时缩掉的手填段名，只在本次编辑中保留
 }
 
 export type ScriptureField = 'title' | 'unit' | 'count' | 'chapters';
@@ -23,13 +25,26 @@ export interface ScriptureFormResult {
 }
 
 export function resizeTitles(draft: ChapterDraft, count: number, unit: string): ChapterDraft {
-  const generated = count > 0 && count <= MAX_CHAPTERS ? defaultChapterTitles(count, unit) : [];
+  let generated: string[];
+  try {
+    generated = defaultChapterTitles(count, unit);
+  } catch (error) {
+    if (error instanceof RuleViolation && error.code === 'INVALID_CHAPTER_COUNT') return draft;
+    throw error;
+  }
   const next: ChapterDraft = { titles: [], edited: [] };
+  const remembered = new Map<number, string>(draft.rememberedTitles);
+  draft.titles.forEach((title: string, index: number): void => {
+    if (draft.edited[index]) remembered.set(index, title);
+  });
   generated.forEach((title: string, index: number): void => {
-    const keep = index < draft.titles.length && draft.edited[index];
-    next.titles.push(keep ? draft.titles[index] : title);
+    const keep = remembered.has(index);
+    next.titles.push(remembered.get(index) ?? title);
     next.edited.push(keep);
   });
+  // 只需记住当前列表之外的名字；可见名字仍以草稿为真源。
+  generated.forEach((_: string, index: number): void => { remembered.delete(index); });
+  if (remembered.size > 0) next.rememberedTitles = remembered;
   return next;
 }
 
@@ -48,17 +63,28 @@ function failed(field: ScriptureField, message: string): ScriptureFormResult {
 }
 
 export function buildScriptureSpec(title: string, unit: string, countText: string, titles: string[]): ScriptureFormResult {
-  if (title.trim() === '') return failed('title', '请填写名称');
-  if (unit.trim() === '') return failed('unit', '请填写分段单位');
+  let spec: ScriptureSpec | null = null;
+  let violation: RuleViolation | null = null;
+  try {
+    spec = validateScriptureSpec({ title: title, segmentUnit: unit, chapterTitles: titles });
+  } catch (error) {
+    if (!(error instanceof RuleViolation)) throw error;
+    violation = error;
+  }
+  if (violation?.code === 'EMPTY_TITLE') return failed('title', '请填写名称');
+  if (violation?.code === 'EMPTY_UNIT') return failed('unit', '请填写分段单位');
   const trimmed = countText.trim();
   if (trimmed === '') return failed('count', '请填写段数');
   const count = Number(trimmed);
-  if (!/^\d+$/.test(trimmed) || count < 1 || count > MAX_CHAPTERS) {
+  // 表单只核对文本与草稿是否一致；段数范围由 validateScriptureSpec 判定。
+  if (!/^\d+$/.test(trimmed) || count !== titles.length || violation?.code === 'INVALID_CHAPTER_COUNT') {
     return failed('count', `段数须是 1 到 ${grouped(MAX_CHAPTERS)} 之间的整数`);
   }
-  const blank = titles.findIndex((chapter: string): boolean => chapter.trim() === '');
-  if (blank >= 0) return failed('chapters', `第${blank + 1}段的名称不能为空`);
-  const spec: ScriptureSpec = { title: title.trim(), segmentUnit: unit.trim(), chapterTitles: titles.map((t: string): string => t.trim()) };
+  if (violation?.code === 'EMPTY_CHAPTER_TITLE') {
+    const blank = titles.findIndex((chapter: string): boolean => chapter.trim() === '');
+    return failed('chapters', `第${blank + 1}段的名称不能为空`);
+  }
+  if (violation !== null) throw violation;
   const result: ScriptureFormResult = { spec: spec, error: null };
   return result;
 }

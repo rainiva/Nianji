@@ -73,7 +73,10 @@ export struct ScriptureEditPage {
 
   private rename(index: number, title: string): void {
     // ChapterDraft 是普通对象，替换整个值才能让 V2 子组件收到更新。
-    const next: ChapterDraft = { titles: this.draft.titles.slice(), edited: this.draft.edited.slice() };
+    const next: ChapterDraft = {
+      titles: this.draft.titles.slice(), edited: this.draft.edited.slice(),
+      rememberedTitles: this.draft.rememberedTitles,
+    };
     next.titles[index] = title;
     next.edited[index] = true;
     this.draft = next;

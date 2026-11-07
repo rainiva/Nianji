@@ -1,26 +1,20 @@
 import { window } from '@kit.ArkUI';
-import type { DayTask } from '../../application/DayQueryService';
+import type { DayTask, DayView } from '../../application/DayQueryService';
 import type { SequencePreview } from '../../application/SequenceService';
-import { RuleViolation } from '../../domain/DailyRecord';
-import type { DayProjection } from '../../domain/Sequential';
 import { appServices } from '../../infrastructure/AppServices';
-import { errorMessage, retryable } from '../../presentation/Errors';
 import { monthDay } from '../../presentation/Format';
 import { deleteWarning, SaveAction } from '../../presentation/RecordPanel';
 import {
-  conflictLines, impactView, ImpactRow, ImpactView, parseChapters, previewFits, readingLines, ReadingLines,
-  sequencePrefill, sequenceSaveAction, showsBookChange, stepChapters
+  ImpactRow, ImpactView, parseChapters, ReadingLines
 } from '../../presentation/SequencePanel';
+import { SequenceSheetFlow, SequenceSheetState, SheetView } from '../../presentation/SequenceSheetFlow';
 import { Icon, ICON_ALERT, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
   BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_INPUT, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
   RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
-type SheetView = 'EDIT' | 'CONFIRM_DELETE' | 'IMPACT' | 'STALE' | 'CONFLICT';
-type Operation = 'SAVE' | 'DELETE' | 'CONFIRM' | 'REFRESH' | 'PREVIEW';
-
-/** 顺序面板只展示服务的投影；输入预览可替换，影响确认只使用进入该视图时固定的快照。 */
+/** 界面只绑定展示层状态机并渲染；窗口与键盘监听由页面持有。 */
 @ComponentV2
 export struct SequenceSheet {
   @Require @Param task: DayTask;
@@ -33,17 +27,17 @@ export struct SequenceSheet {
     (saved: boolean, session: number, taskId: string): void => {};
   @Local view: SheetView = 'EDIT';
   @Local quantityText: string = '';
-  @Local preview: SequencePreview | null = null;
-  @Local snapshot: SequencePreview | null = null;
   @Local conflicts: string[] = [];
   @Local busy: boolean = false;
   @Local failure: string | null = null;
   @Local canRetry: boolean = false;
+  @Local renderedValue: number | null = null;
+  @Local renderedAction: SaveAction = { label: '', enabled: false, danger: false };
+  @Local renderedReading: ReadingLines | null = null;
+  @Local renderedImpact: ImpactView | null = null;
   @Local keyboardHeight: number = 0;
+  private flow: SequenceSheetFlow | null = null;
   private alive: boolean = true;
-  private request: number = 0;
-  private timer: number = -1;
-  private lastOperation: Operation = 'PREVIEW';
   private appWindow: window.Window | null = null;
   private onKeyboard = (height: number): void => {
     this.keyboardHeight = this.getUIContext().px2vp(height);
@@ -51,202 +45,69 @@ export struct SequenceSheet {
 
   aboutToAppear(): void {
     this.alive = true;
+    this.flow = new SequenceSheetFlow({
+      task: this.task, date: this.date, today: this.today, titles: this.titles,
+      scriptureTitle: this.scriptureTitle, session: this.session,
+    }, {
+      previewDay: async (taskId: string, date: string, quantity: number): Promise<SequencePreview> => {
+        const services = await appServices();
+        return services.sequences.previewDay(taskId, date, quantity);
+      },
+      confirmEdit: async (preview: SequencePreview, reaffirmed: boolean): Promise<void> => {
+        const services = await appServices();
+        await services.sequences.confirmEdit(preview, reaffirmed);
+      },
+      dayView: async (date: string): Promise<DayView> => {
+        const services = await appServices();
+        return services.days.dayView(date);
+      },
+      schedule: (callback: () => void, delay: number): number => setTimeout(callback, delay),
+      cancel: (timer: number): void => clearTimeout(timer),
+    }, (saved: boolean, session: number, taskId: string): void => this.onDone(saved, session, taskId),
+    (state: SequenceSheetState): void => {
+      // 普通 TS 状态不能深层观察；逐字段替换 @Local 保证异步结果触发渲染。
+      this.view = state.view;
+      this.quantityText = state.quantityText;
+      this.conflicts = state.conflicts;
+      this.busy = state.busy;
+      this.failure = state.failure;
+      this.canRetry = state.canRetry;
+      this.renderedValue = state.value;
+      this.renderedAction = state.action;
+      this.renderedReading = state.reading;
+      this.renderedImpact = state.impact;
+    });
     window.getLastWindow(this.getUIContext().getHostContext() as Context).then((win: window.Window): void => {
-      // 获取窗口也是异步的，关闭后不能再留下监听器。
       if (!this.alive) return;
       this.appWindow = win;
       win.on('keyboardHeightChange', this.onKeyboard);
     });
-    this.quantityText = sequencePrefill(this.task);
-    this.previewCurrent();
+    this.flow.start();
   }
 
   aboutToDisappear(): void {
     this.alive = false;
-    this.invalidate();
+    this.flow?.dispose();
     if (this.appWindow !== null) this.appWindow.off('keyboardHeightChange', this.onKeyboard);
-  }
-
-  private invalidate(): number {
-    if (this.timer !== -1) clearTimeout(this.timer);
-    this.timer = -1;
-    this.preview = null;
-    return ++this.request;
-  }
-
-  private current(request: number): boolean {
-    return this.alive && request === this.request;
   }
 
   private close(): void {
     this.alive = false;
-    this.invalidate();
-    this.onDone(false, this.session, this.task.taskId);
+    this.flow?.close();
   }
 
-  private value(): number | null {
-    return parseChapters(this.quantityText, this.task.actual !== null).value;
-  }
-
-  private saveAction(): SaveAction {
-    return sequenceSaveAction(this.date, this.today, this.value(), this.task.unit, this.task.actual !== null);
-  }
-
-  private changeQuantity(text: string, debounce: boolean = true): void {
-    if (this.busy || this.view !== 'EDIT') return;
-    this.quantityText = text;
-    this.failure = null;
-    const request = this.invalidate();
-    const value = this.value();
-    if (value === null || value === 0) return;
-    if (debounce) {
-      this.timer = setTimeout((): void => {
-        this.timer = -1;
-        this.loadPreview(value, request);
-      }, 300);
-    } else this.loadPreview(value, request);
-  }
-
-  private step(delta: number): void {
-    this.changeQuantity(String(stepChapters(this.value() ?? 0, delta)), false);
-  }
-
-  private previewCurrent(): void {
-    const request = this.invalidate();
-    const value = this.value();
-    if (value !== null && value > 0) this.loadPreview(value, request);
-  }
-
-  private async loadPreview(value: number, request: number): Promise<void> {
-    try {
-      const services = await appServices();
-      if (!this.current(request)) return;
-      const preview = await services.sequences.previewDay(this.task.taskId, this.date, value);
-      if (this.current(request)) this.preview = preview;
-    } catch (error) {
-      if (this.current(request)) {
-        this.lastOperation = 'PREVIEW';
-        await this.handleError(error as Error, request);
-      }
-    }
-  }
-
-  private async handleError(error: Error, request: number): Promise<void> {
-    if (!this.current(request)) return;
-    if (error instanceof RuleViolation && error.code === 'ANCHOR_CONFLICT') {
-      this.view = 'CONFLICT';
-      this.failure = null;
-      this.conflicts = [];
-      try {
-        const services = await appServices();
-        const day = await services.days.dayView(this.date);
-        if (!this.current(request)) return;
-        const task = day.tasks.find((item: DayTask): boolean => item.taskId === this.task.taskId);
-        if (task !== undefined && task.sequence !== null) {
-          this.conflicts = conflictLines(task.sequence.conflicts, this.titles, this.task.unit);
-        }
-      } catch (readError) {
-        // 冲突已由服务确认；补读日期失败不能掩盖冲突，也不能据旧数据列日期。
-        if (this.current(request)) this.conflicts = [];
-      }
-    } else if (error instanceof RuleViolation && error.code === 'STALE_PREVIEW') {
-      this.view = 'STALE';
-      this.failure = null;
-    } else {
-      this.failure = errorMessage(error, 'RECORD');
-      this.canRetry = retryable(error);
-    }
-  }
-
-  private async save(): Promise<void> {
-    if (this.busy || this.view !== 'EDIT' || !this.saveAction().enabled) return;
-    if (this.saveAction().danger) {
-      this.invalidate();
-      this.view = 'CONFIRM_DELETE';
-    } else await this.run('SAVE');
-  }
-
-  private async remove(): Promise<void> {
-    if (this.view === 'CONFIRM_DELETE') await this.run('DELETE');
-  }
-
-  private async confirmImpact(): Promise<void> {
-    if (this.view === 'IMPACT') await this.run('CONFIRM');
-  }
-
-  private async refresh(): Promise<void> {
-    if (this.view === 'STALE') await this.run('REFRESH');
-  }
-
-  private back(): void {
-    if (this.busy) return;
-    this.snapshot = null;
-    this.failure = null;
-    this.view = 'EDIT';
-    this.previewCurrent();
-  }
-
-  private retry(): void {
-    if (this.busy) return;
-    if (this.lastOperation === 'PREVIEW') {
-      this.failure = null;
-      this.previewCurrent();
-    } else this.run(this.lastOperation);
-  }
-
-  private async run(operation: Operation): Promise<void> {
-    if (this.busy || !this.alive) return;
-    const cached = this.preview;
-    const request = this.invalidate();
-    this.busy = true;
-    this.failure = null;
-    this.lastOperation = operation;
-    try {
-      const services = await appServices();
-      if (!this.current(request)) return;
-      let chosen = this.snapshot;
-      if (operation !== 'CONFIRM') {
-        const value = operation === 'DELETE' ? 0
-          : (operation === 'REFRESH' && chosen !== null ? chosen.edit.quantity : this.value());
-        if (value === null) return;
-        chosen = operation === 'SAVE' && previewFits(cached, this.task.taskId, this.date, value)
-          ? cached : await services.sequences.previewDay(this.task.taskId, this.date, value);
-        if (!this.current(request) || chosen === null) return;
-        this.preview = chosen;
-        // 删除沿用计划规定：仅后续起始品变化才要求进入影响确认。
-        if (chosen.impact.requiresReaffirmation || (value !== 0 && showsBookChange(chosen))) {
-          this.snapshot = chosen;
-          this.view = 'IMPACT';
-          return;
-        }
-        if (operation === 'REFRESH') {
-          this.snapshot = null;
-          this.view = 'EDIT';
-          return;
-        }
-      }
-      if (chosen === null) return;
-      // 即使直接保存过期，也保留该份预览供 STALE 展示与重新查看；不自动重试写入。
-      this.snapshot = chosen;
-      await services.sequences.confirmEdit(chosen, operation === 'CONFIRM' && chosen.impact.requiresReaffirmation);
-      // 已发出的写入无法撤销，关闭后成功仍通知今日页重读；session 防止关闭后来打开的面板。
-      this.onDone(true, this.session, this.task.taskId);
-    } catch (error) {
-      await this.handleError(error as Error, request);
-    } finally {
-      if (this.current(request)) this.busy = false;
-    }
-  }
-
-  private reading(): ReadingLines | null {
-    if (this.preview === null) return null;
-    const day = this.preview.impact.after.days.find((item: DayProjection): boolean => item.date === this.date);
-    return day === undefined ? null : readingLines(day, this.titles, this.titles.length, this.task.unit);
-  }
-
-  private impact(): ImpactView | null {
-    return this.snapshot === null ? null : impactView(this.snapshot, this.scriptureTitle, this.titles, this.task.unit);
-  }
+  private value(): number | null { return this.renderedValue; }
+  private saveAction(): SaveAction { return this.renderedAction; }
+  private changeQuantity(text: string): void { this.flow?.changeQuantity(text); }
+  private step(delta: number): void { this.flow?.step(delta); }
+  private save(): void { this.flow?.save(); }
+  private remove(): void { this.flow?.remove(); }
+  private confirmImpact(): void { this.flow?.confirmImpact(); }
+  private refresh(): void { this.flow?.refresh(); }
+  private back(): void { this.flow?.back(); }
+  private retry(): void { this.flow?.retry(); }
+  private reading(): ReadingLines | null { return this.renderedReading; }
+  private impact(): ImpactView | null { return this.renderedImpact; }
 
   @Builder
   header(): void {
@@ -407,10 +268,14 @@ export struct SequenceSheet {
       Row({ space: 10 }) {
         Icon({ path: ICON_ALERT, iconSize: 20, color: $r('app.color.text') })
         Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
-        if (this.canRetry) {
-          Button('重试').id('record-retry').height(BUTTON_HEIGHT).padding({ left: 8, right: 8 })
+        if (this.canRetry || this.view === 'CONFLICT') {
+          Button('重试').id(this.view === 'CONFLICT' ? 'conflict-retry' : 'record-retry')
+            .height(BUTTON_HEIGHT).padding({ left: 8, right: 8 })
             .fontSize(FS_BODY).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-            .responseRegion(TOUCH_REGION).enabled(!this.busy).onClick((): void => this.retry())
+            .responseRegion(TOUCH_REGION).enabled(!this.busy).onClick((): void => {
+              if (this.view === 'CONFLICT') this.flow?.retryConflict();
+              else this.retry();
+            })
         }
       }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 }).margin({ top: 14 })
         .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))

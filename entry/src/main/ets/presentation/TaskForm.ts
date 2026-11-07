@@ -7,7 +7,7 @@ import type { NewTask, SubtaskInput } from '../application/TaskService';
 import { dailyCircles, subtaskCircles, type CircleSegment, type DailyCircles } from '../domain/CountCircles';
 import { RuleViolation } from '../domain/DailyRecord';
 import type { LocalDate } from '../domain/LocalDate';
-import type { TaskDefinition } from '../domain/TaskRules';
+import { checkSequentialBaseline, type TaskDefinition } from '../domain/TaskRules';
 import { MAX_DAILY_QUANTITY } from '../domain/Sequential';
 import { amount, grouped, monthDay } from './Format';
 import { circleParts } from './TodayView';
@@ -134,8 +134,16 @@ export function buildSequenceTask(form: SequenceForm): FormResult {
   const books = parseOptional(form.baselineBooks);
   const progress = parseOptional(form.baselineProgress);
   if (books === undefined || progress === undefined) errors.push(fieldError('baseline', NOT_WHOLE));
-  else if (progress !== null && progress >= form.chapterCount) {
-    errors.push(fieldError('baseline', `这一轮已读的须少于 ${amount(form.chapterCount, form.segmentUnit)}`));
+  else {
+    try {
+      checkSequentialBaseline({ completedBooks: books ?? 0, progressChapters: progress ?? 0 }, form.chapterCount);
+    } catch (error) {
+      if (!(error instanceof RuleViolation)) throw error;
+      if (error.code === 'BASELINE_PROGRESS_OUT_OF_RANGE') {
+        errors.push(fieldError('baseline', `这一轮已读的须少于 ${amount(form.chapterCount, form.segmentUnit)}`));
+      } else if (error.code === 'INVALID_BASELINE') errors.push(fieldError('baseline', NOT_WHOLE));
+      else throw error;
+    }
   }
   if (errors.length > 0) {
     const failed: FormResult = { task: null, errors: errors };

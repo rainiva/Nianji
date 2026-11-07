@@ -43,6 +43,7 @@ export interface ImpactView {
 }
 
 const WAITING_LABEL: string = '填写品数后保存';
+export const CONFLICT_READ_FAILURE: string = '没有读出是哪几天';
 const PREVIEW_LIMIT: number = 16;
 
 function chapterText(ordinal: number, titles: string[], unit: string): string {
