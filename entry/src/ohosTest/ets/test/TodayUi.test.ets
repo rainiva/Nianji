@@ -18,13 +18,13 @@ function requireTestDatabase(): void {
 
 async function byId(driver: Driver, id: string): Promise<Component> {
   const found = await driver.waitForComponent(ON.id(id), WAIT_MS);
-  expect(found === null || found === undefined).assertFalse();
+  if (found === null || found === undefined) throw new Error(`No component with id ${id}`);
   return found;
 }
 
-// 新建页的表单在 Scroll 里，“更多设置”展开后的控件可能在屏幕外：先滚到可见。
-async function formField(driver: Driver, id: string): Promise<Component> {
-  const form = await byId(driver, 'task-form');
+// 表单或经典列表里的控件可能在屏幕外：先在所属滚动容器里滚到可见。
+async function formField(driver: Driver, id: string, container: string = 'task-form'): Promise<Component> {
+  const form = await byId(driver, container);
   const found = await form.scrollSearch(ON.id(id));
   expect(found === null || found === undefined).assertFalse();
   return found;
@@ -32,7 +32,7 @@ async function formField(driver: Driver, id: string): Promise<Component> {
 
 async function tapText(driver: Driver, text: string): Promise<void> {
   const found = await driver.waitForComponent(ON.text(text), WAIT_MS);
-  expect(found === null || found === undefined).assertFalse();
+  if (found === null || found === undefined) throw new Error(`No component with text ${text}`);
   await found.click();
 }
 
@@ -58,6 +58,40 @@ async function closeKeyboard(driver: Driver, stayId: string): Promise<void> {
 async function openPanel(driver: Driver, rowId: string): Promise<void> {
   await (await byId(driver, rowId)).click();
   await driver.delayMs(1500);
+}
+
+// 前一条用例中途失败时可能仍在表单或面板里：面板开着（今日入口仍在其后）先按返回关掉，
+// 再找今日入口；已在今日页且没有面板时不按返回，免得退出应用。
+async function backToToday(driver: Driver): Promise<void> {
+  for (let attempt = 0; attempt <= 5; attempt++) {
+    const sheet = await driver.waitForComponent(ON.id('record-close'), 300);
+    const entry = await driver.waitForComponent(ON.id('today-add'), 300);
+    if ((sheet === null || sheet === undefined) && entry !== null && entry !== undefined) return;
+    if (attempt < 5) {
+      await driver.triggerKey(KeyCode.KEYCODE_BACK);
+      await driver.delayMs(300);
+    }
+  }
+  throw new Error('Could not return to today after five back presses');
+}
+
+// 两条用例各自建经，不依赖另一条是否运行成功；保存后由选择页处理自动选中或展开。
+async function createUiScripture(driver: Driver): Promise<void> {
+  await (await formField(driver, 'scripture-new', 'scripture-list')).click();
+  await type(await formField(driver, 'scripture-title', 'scripture-form'), '界面测试经');
+  await closeKeyboard(driver, 'scripture-save');
+  await (await formField(driver, 'scripture-unit-0', 'scripture-form')).click();
+  await type(await formField(driver, 'scripture-count', 'scripture-form'), '3');
+  await closeKeyboard(driver, 'scripture-save');
+  // 设备 inputText 会丢失多行粘贴内容的换行；逐项输入，同时标记品名已经手工编辑。
+  await type(await formField(driver, 'chapter-title-0', 'scripture-form'), '甲品');
+  await closeKeyboard(driver, 'scripture-save');
+  await type(await formField(driver, 'chapter-title-1', 'scripture-form'), '乙品');
+  await closeKeyboard(driver, 'scripture-save');
+  await type(await formField(driver, 'chapter-title-2', 'scripture-form'), '丙品');
+  await closeKeyboard(driver, 'scripture-save');
+  expect(await (await formField(driver, 'chapter-title-1', 'scripture-form')).getText()).assertEqual('乙品');
+  await (await byId(driver, 'scripture-save')).click();
 }
 
 export default function todayUiTests(context: common.UIAbilityContext): void {
@@ -152,6 +186,56 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await (await byId(driver, 'record-all-target')).click();
       await tapText(driver, '将今日设为 450 声');
       expect(await shows(driver, '450 声 · 已达标')).assertTrue();
+    });
+
+    it('sequentialTaskIsCreatedFromANewScriptureAndRecorded', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      await backToToday(driver);
+      await (await byId(driver, 'today-add')).click();
+      await tapText(driver, '新建日课');
+      await (await formField(driver, 'task-kind-sequence')).click();
+      await (await formField(driver, 'task-scripture')).click();
+      await createUiScripture(driver);
+      await type(await formField(driver, 'task-target'), '2');
+      await closeKeyboard(driver, 'task-save');
+      await (await byId(driver, 'task-save')).click();
+      expect(await shows(driver, '第 1 部 · 0/3 品')).assertTrue();
+      expect(await shows(driver, '下次第1品 甲品')).assertTrue();
+      await tapText(driver, '记录品数');
+      await driver.delayMs(1500);
+      expect(await shows(driver, '第1品 甲品')).assertTrue();
+      expect(await shows(driver, '第2品 乙品')).assertTrue();
+      await tapText(driver, '将今日设为 2 品');
+      expect(await shows(driver, '第1～2品 · 下次第3品 丙品')).assertTrue();
+      // 等记录面板收起再点这一行，否则这一下落在正在收起的面板遮罩上。
+      await driver.delayMs(1000);
+      await tapText(driver, '第1～2品 · 下次第3品 丙品');
+      await driver.delayMs(1500);
+      expect(await (await byId(driver, 'sequence-input')).getText()).assertEqual('2');
+      await (await byId(driver, 'sequence-plus')).click();
+      expect(await (await byId(driver, 'sequence-input')).getText()).assertEqual('3');
+      await tapText(driver, '将今日设为 3 品');
+      expect(await shows(driver, '第1～3品 · 下次第1品 甲品 · 读完一部')).assertTrue();
+      expect(await shows(driver, '第 2 部 · 0/3 品')).assertTrue();
+    });
+
+    it('fixedChapterTaskDefaultsToItsChapterAndRecordsTheGoal', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      await backToToday(driver);
+      await (await byId(driver, 'today-add')).click();
+      await tapText(driver, '新建日课');
+      await (await formField(driver, 'task-kind-fixed')).click();
+      await (await formField(driver, 'task-scripture')).click();
+      await createUiScripture(driver);
+      await (await formField(driver, 'chapter-2', 'scripture-list')).click();
+      expect(await (await formField(driver, 'task-name')).getText()).assertEqual('乙品');
+      expect(await (await formField(driver, 'task-target')).getText()).assertEqual('1');
+      await (await byId(driver, 'task-save')).click();
+      expect(await shows(driver, '界面测试经 第2品 · 每圈 1 遍')).assertTrue();
+      await tapText(driver, '按目标记录 1 遍');
+      expect(await shows(driver, '1 遍 · 已达标')).assertTrue();
     });
   });
 }
