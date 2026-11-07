@@ -252,24 +252,26 @@ export struct RecordSheet {
   build() {
     Column() {
       Row() {
-        Blank()
+        Column() {
+          Text(panelTitle(this.date)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+          Text(this.task.name)
+            .fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ top: 2, bottom: 14 })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
         Button({ type: ButtonType.Circle }) {
           Icon({ path: ICON_CLOSE, color: $r('app.color.text') })
         }
         .id('record-close')
         .width(MIN_TOUCH)
         .height(MIN_TOUCH)
-        .margin({ right: -12 })
+        .margin({ top: -12, right: -12 })
         .backgroundColor(Color.Transparent)
         .accessibilityText('关闭')
         .onClick((): void => this.onDone(false, this.session, this.task.taskId))
       }
       .width('100%')
-      .constraintSize({ minHeight: MIN_TOUCH })
-
-      Text(panelTitle(this.date)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-      Text(this.task.name)
-        .fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ top: 2, bottom: 14 })
+      .alignItems(VerticalAlign.Top)
 
       if (this.task.subtasks.length > 0) {
         Row() {
@@ -419,6 +421,6 @@ export struct RecordSheet {
       }
     }
     .alignItems(HorizontalAlign.Start)
-    .padding({ left: GUTTER, right: GUTTER, bottom: this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 28 })
+    .padding({ top: 24, left: GUTTER, right: GUTTER, bottom: this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 28 })
   }
 }

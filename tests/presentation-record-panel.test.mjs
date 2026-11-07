@@ -43,8 +43,8 @@ test('direct quantities and subtask totals cannot exceed the single-day limit', 
 
 test('deleting a record warns which day and how much the total will decrease', async () => {
   const { deleteWarning } = await import('../entry/src/main/ets/presentation/RecordPanel.ts');
-  assert.equal(deleteWarning(today, today, 1200, '声'), '删除今日记录？累计将减少 1,200 声');
-  assert.equal(deleteWarning('2026-10-31', today, 21, '遍'), '删除10月31日的记录？累计将减少 21 遍');
+  assert.equal(deleteWarning(today, today, 1200, '声'), '删除今日记录？累计减少 1,200 声');
+  assert.equal(deleteWarning('2026-10-31', today, 21, '遍'), '删除10月31日的记录？累计减少 21 遍');
 });
 const task = (changes = {}) => ({
   taskId: 't1', name: '念佛', kind: 'COUNT', unit: '声', archived: false, target: 500, subtasks: [],

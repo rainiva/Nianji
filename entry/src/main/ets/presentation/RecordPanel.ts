@@ -79,7 +79,7 @@ export function clearLabel(date: LocalDate, today: LocalDate): string {
 
 /** 删除前说明影响的是已保存的量，不使用输入框中尚未保存的数量。 */
 export function deleteWarning(date: LocalDate, today: LocalDate, actual: number, unit: string): string {
-  return `${clearLabel(date, today)}？累计将减少 ${amount(actual, unit)}`;
+  return `${clearLabel(date, today)}？累计减少 ${amount(actual, unit)}`;
 }
 
 export function targetShortcut(target: number): string {
