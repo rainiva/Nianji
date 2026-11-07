@@ -1,0 +1,252 @@
+import { LengthMetrics } from '@kit.ArkUI';
+import type { ChapterRecord } from '../../application/ScriptureRepository';
+import { appServices } from '../../infrastructure/AppServices';
+import { errorMessage } from '../../presentation/Errors';
+import {
+  buildScriptureSpec, ChapterDraft, lockHint, pastedTitles, pasteMismatch, resizeTitles,
+  ScriptureField, ScriptureFieldError, SEGMENT_UNITS
+} from '../../presentation/ScriptureForm';
+import { FieldNote, FormField, UnitChip } from '../form/FormParts';
+import { Icon, ICON_BACK } from '../Icon';
+import {
+  BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
+  RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
+} from '../Theme';
+
+export interface ScriptureEditParam {
+  scriptureId: string | null;
+}
+
+/** 经典整页表单；段名草稿由展示层生成，结构锁定仍由服务在保存时核对。 */
+@ComponentV2
+export struct ScriptureEditPage {
+  @Param stack: NavPathStack = new NavPathStack();
+  @Local scriptureId: string | null = null;
+  @Local title: string = '';
+  @Local unit: string = '品';
+  @Local count: string = '';
+  @Local customUnit: boolean = false;
+  @Local draft: ChapterDraft = { titles: [], edited: [] };
+  @Local locked: boolean = false;
+  @Local ready: boolean = false;
+  @Local busy: boolean = false;
+  @Local pasteShown: boolean = false;
+  @Local pasteText: string = '';
+  @Local pasteError: string | null = null;
+  @Local fieldError: ScriptureFieldError | null = null;
+  @Local failure: string | null = null;
+
+  private async load(): Promise<void> {
+    if (this.scriptureId === null) {
+      this.ready = true;
+      return;
+    }
+    this.failure = null;
+    try {
+      const services = await appServices();
+      const view = await services.scriptures.getScripture(this.scriptureId);
+      this.title = view.scripture.title;
+      this.unit = view.scripture.segmentUnit;
+      this.count = `${view.scripture.chapters.length}`;
+      this.customUnit = !SEGMENT_UNITS.includes(this.unit);
+      this.locked = view.locked;
+      const draft: ChapterDraft = {
+        titles: view.scripture.chapters.map((chapter: ChapterRecord): string => chapter.title),
+        edited: view.scripture.chapters.map((): boolean => true),
+      };
+      this.draft = draft;
+      this.ready = true;
+    } catch (error) {
+      this.failure = errorMessage(error as Error, 'LOAD');
+    }
+  }
+
+  private errorFor(field: ScriptureField): string | null {
+    return this.fieldError !== null && this.fieldError.field === field ? this.fieldError.message : null;
+  }
+
+  private resize(): void {
+    // 无效段数交给表单校验；不要把小数传给段名生成器。
+    const count = /^\d+$/.test(this.count.trim()) ? Number(this.count) : 0;
+    this.draft = resizeTitles(this.draft, count, this.unit);
+  }
+
+  private rename(index: number, title: string): void {
+    // ChapterDraft 是普通对象，替换整个值才能让 V2 子组件收到更新。
+    const next: ChapterDraft = { titles: this.draft.titles.slice(), edited: this.draft.edited.slice() };
+    next.titles[index] = title;
+    next.edited[index] = true;
+    this.draft = next;
+  }
+
+  private applyPaste(): void {
+    const titles = pastedTitles(this.pasteText);
+    this.pasteError = null;
+    if (this.locked && titles.length !== this.draft.titles.length) {
+      this.pasteError = pasteMismatch(this.draft.titles.length);
+      return;
+    }
+    const next: ChapterDraft = { titles: titles, edited: titles.map((): boolean => true) };
+    this.draft = next;
+    this.count = `${titles.length}`;
+    this.pasteShown = false;
+  }
+
+  private async save(): Promise<void> {
+    if (this.busy || !this.ready) return;
+    const result = buildScriptureSpec(this.title, this.unit, this.count, this.draft.titles);
+    this.fieldError = result.error;
+    this.failure = null;
+    if (result.spec === null) return;
+    this.busy = true;
+    try {
+      const services = await appServices();
+      let id = this.scriptureId;
+      if (id === null) {
+        id = await services.scriptures.createScripture(result.spec);
+      } else {
+        await services.scriptures.updateScripture(id, result.spec);
+      }
+      this.stack.pop(id);
+    } catch (error) {
+      this.failure = errorMessage(error as Error, 'SCRIPTURE');
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  build() {
+    NavDestination() {
+      Column() {
+        Row({ space: 4 }) {
+          Button({ type: ButtonType.Circle }) {
+            Icon({ path: ICON_BACK, color: $r('app.color.ink') })
+          }
+          .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent)
+          .accessibilityText('返回')
+          .onClick((): void => { this.stack.pop(); })
+          Text(this.scriptureId === null ? '新建经典' : '编辑经典')
+            .fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
+        }
+        .width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
+
+        Scroll() {
+          Column() {
+            if (this.locked) {
+              Text(lockHint(this.locked) as string)
+                .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
+                .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+                .backgroundColor($r('app.color.notice')).borderRadius(RADIUS_FIELD).margin({ bottom: 16 })
+            }
+            Column() {
+              Text('名称').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 6 })
+              FormField({ fieldId: 'scripture-title', text: this.title, placeholder: '如：法华经', onInput: (value: string): void => {
+                this.title = value;
+              } })
+              FieldNote({ text: this.errorFor('title'), tone: 'ERROR' })
+            }.alignItems(HorizontalAlign.Start).margin({ bottom: 16 })
+
+            Column() {
+              Text(this.locked ? '分段单位 · 已锁定' : '分段单位')
+                .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 6 })
+              Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(8), cross: LengthMetrics.vp(8) } }) {
+                ForEach(SEGMENT_UNITS, (choice: string, index: number): void => {
+                  UnitChip({ label: choice, chipId: `scripture-unit-${index}`, selected: !this.customUnit && this.unit === choice,
+                    onSelect: (): void => {
+                      this.customUnit = false;
+                      this.unit = choice;
+                      this.resize();
+                    } })
+                }, (choice: string): string => choice)
+                UnitChip({ label: '自填', chipId: 'scripture-unit-choice-custom', selected: this.customUnit,
+                  onSelect: (): void => {
+                    this.customUnit = true;
+                    this.unit = '';
+                    this.resize();
+                  } })
+              }.margin({ bottom: 8 })
+              if (this.customUnit) {
+                FormField({ fieldId: 'scripture-unit-custom', text: this.unit, placeholder: '填写单位', onInput: (value: string): void => {
+                  this.unit = value;
+                  this.resize();
+                } })
+              }
+              FieldNote({ text: this.errorFor('unit'), tone: 'ERROR' })
+            }
+            .alignItems(HorizontalAlign.Start).margin({ bottom: 16 }).enabled(!this.locked).opacity(this.locked ? 0.7 : 1)
+
+            Column() {
+              Text(this.locked ? '段数 · 已锁定' : '段数')
+                .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 6 })
+              FormField({ fieldId: 'scripture-count', text: this.count, placeholder: '填写段数', numeric: true,
+                onInput: (value: string): void => {
+                  this.count = value;
+                  this.resize();
+                } })
+              FieldNote({ text: this.errorFor('count'), tone: 'ERROR' })
+            }
+            .alignItems(HorizontalAlign.Start).margin({ bottom: 16 }).enabled(!this.locked).opacity(this.locked ? 0.7 : 1)
+
+            Row() {
+              Text(`各${this.unit}名称，可逐个修改`).fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
+              Button('粘贴品名').id('scripture-paste').height(BUTTON_HEIGHT)
+                .fontSize(FS_BODY).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+                .responseRegion(TOUCH_REGION)
+                .onClick((): void => { this.pasteShown = !this.pasteShown; })
+            }.width('100%').margin({ top: 6, bottom: 8 })
+            if (this.pasteShown) {
+              Column() {
+                TextArea({ text: this.pasteText, placeholder: '一行一个品名，空行会忽略' })
+                  .id('scripture-paste-input').width('100%').height(160)
+                  .barState(BarState.Off)
+                  .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor($r('app.color.surface'))
+                  .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+                  .onChange((value: string): void => { this.pasteText = value; })
+                FieldNote({ text: this.pasteError, tone: 'ERROR' })
+                Button('填入').id('scripture-paste-apply').height(MIN_TOUCH)
+                  .fontSize(FS_BODY).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+                  .onClick((): void => this.applyPaste())
+              }.width('100%').alignItems(HorizontalAlign.Start).margin({ bottom: 8 })
+            }
+            FieldNote({ text: this.errorFor('chapters'), tone: 'ERROR' })
+            ForEach(this.draft.titles, (title: string, index: number): void => {
+              Row({ space: 8 }) {
+                Text(`第${index + 1}${this.unit}`).width(56).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                FormField({ fieldId: `chapter-title-${index}`, text: this.draft.titles[index], onInput: (value: string): void => {
+                  this.rename(index, value);
+                } })
+                  .layoutWeight(1)
+              }.width('100%').margin({ bottom: 8 })
+            }, (title: string, index: number): string => `${index}`)
+          }
+          .width('100%').alignItems(HorizontalAlign.Start)
+          .enabled(this.ready && !this.busy)
+          .padding({ left: GUTTER, right: GUTTER, top: 4, bottom: 16 })
+        }
+        .id('scripture-form').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
+
+        Column() {
+          FieldNote({ text: this.failure, tone: 'ERROR' })
+          if (!this.ready && this.failure !== null) {
+            Button('重试').height(MIN_TOUCH).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+              .onClick((): void => { this.load(); })
+          }
+          Button('保存').id('scripture-save').width('100%').height(WIDE_BUTTON_HEIGHT)
+            .borderRadius(RADIUS_PILL).fontSize(FS_VALUE).fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
+            .enabled(this.ready && !this.busy)
+            .onClick((): void => { this.save(); })
+        }
+        .width('100%').alignItems(HorizontalAlign.Start)
+        .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 28 })
+        .backgroundColor($r('app.color.paper')).border({ width: { top: 1 }, color: $r('app.color.rule') })
+      }.width('100%').height('100%')
+    }
+    .hideTitleBar(true).backgroundColor($r('app.color.paper'))
+    .onReady((context: NavDestinationContext): void => {
+      const param = context.pathInfo.param as ScriptureEditParam;
+      this.scriptureId = param.scriptureId;
+      this.load();
+    })
+  }
+}

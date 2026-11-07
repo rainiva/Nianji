@@ -8,87 +8,11 @@ import {
   taskErrorField, UNIT_CHOICES
 } from '../../presentation/TaskForm';
 import { Icon, ICON_BACK, ICON_CLOSE, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
+import { FieldNote, FormField, UnitChip } from '../form/FormParts';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD,
   RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
-
-type NoteTone = 'HELP' | 'INK' | 'ERROR';
-
-/** 字段下方的一行小字；text 为 null 时不显示。用子组件而不是带参数的 @Builder：按值传给 @Builder 的参数变了不会刷新界面（2026-11-06 设备实测）。 */
-@ComponentV2
-struct FieldNote {
-  @Param text: string | null = null;
-  @Param tone: NoteTone = 'HELP';
-
-  build() {
-    Column() {
-      if (this.text !== null) {
-        Text(this.text)
-          .fontSize(FS_NOTE)
-          .fontColor(this.tone === 'ERROR' ? $r('app.color.danger') : (this.tone === 'INK' ? $r('app.color.ink') : $r('app.color.muted')))
-          .margin({ top: 6 })
-      }
-    }
-    .alignItems(HorizontalAlign.Start)
-  }
-}
-
-@ComponentV2
-struct UnitChip {
-  @Require @Param label: string;
-  @Require @Param chipId: string;
-  @Param selected: boolean = false;
-  @Event onSelect: () => void = (): void => {};
-
-  build() {
-    Button(this.label)
-      .id(this.chipId)
-      .type(ButtonType.Capsule)
-      .height(BUTTON_HEIGHT)
-      .padding({ left: 14, right: 14 })
-      .fontSize(FS_BODY)
-      .fontWeight(this.selected ? FontWeight.Medium : FontWeight.Normal)
-      .fontColor(this.selected ? $r('app.color.ink') : $r('app.color.text'))
-      .backgroundColor(this.selected ? $r('app.color.ink_soft') : $r('app.color.surface'))
-      .border({ width: 1, color: this.selected ? $r('app.color.ink') : $r('app.color.control'), radius: RADIUS_PILL })
-      .responseRegion(TOUCH_REGION)
-      .accessibilityText(this.selected ? `${this.label}，已选中` : this.label)
-      .onClick((): void => this.onSelect())
-  }
-}
-
-// 输入框外观：面板底色、控件灰边框、12 圆角；suffix 为框内右侧的单位。
-@ComponentV2
-struct FormField {
-  @Require @Param fieldId: string;
-  @Param text: string = '';
-  @Param placeholder: string = '';
-  @Param numeric: boolean = false;
-  @Param suffix: string = '';
-  @Event onInput: (value: string) => void = (value: string): void => {};
-
-  build() {
-    Row() {
-      TextInput({ text: this.text, placeholder: this.placeholder })
-        .id(this.fieldId)
-        .type(this.numeric ? InputType.Number : InputType.Normal)
-        .fontSize(FS_VALUE)
-        .backgroundColor(Color.Transparent)
-        .padding(0)
-        .layoutWeight(1)
-        .height('100%')
-        .onChange((value: string): void => this.onInput(value))
-      if (this.suffix !== '') {
-        Text(this.suffix).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ left: 8 })
-      }
-    }
-    .height(FIELD_HEIGHT)
-    .padding({ left: 14, right: 14 })
-    .backgroundColor($r('app.color.surface'))
-    .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
-  }
-}
 
 /** 页面上的一行子项；id 只用作列表的 key，删除中间一行时其余行的输入不串位。 */
 @ObservedV2

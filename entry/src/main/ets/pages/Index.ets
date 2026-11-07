@@ -5,6 +5,8 @@ import { Icon, ICON_HISTORY, ICON_HISTORY_SELECTED, ICON_STATS, ICON_STATS_SELEC
 import { FONT_KAI, FS_BODY, FS_META, FS_SECTION, GUTTER, TABBAR_HEIGHT, TAB_FADE_MS } from './Theme';
 import { TodayPage } from './today/TodayPage';
 import { TaskCreatePage } from './task/TaskCreatePage';
+import { ScripturePickPage } from './scripture/ScripturePickPage';
+import { ScriptureEditPage } from './scripture/ScriptureEditPage';
 
 const TASK_CREATE: string = 'task-create';
 
@@ -30,6 +32,10 @@ struct Index {
   destinations(name: string): void {
     if (name === TASK_CREATE) {
       TaskCreatePage({ stack: this.stack })
+    } else if (name === 'scripture-pick') {
+      ScripturePickPage({ stack: this.stack })
+    } else if (name === 'scripture-edit') {
+      ScriptureEditPage({ stack: this.stack })
     }
   }
 
