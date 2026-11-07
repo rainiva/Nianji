@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { amount, grouped, localDate, monthDay, weekday } from '../entry/src/main/ets/presentation/Format.ts';
+import * as format from '../entry/src/main/ets/presentation/Format.ts';
+
+test('chapter labels show default titles once and preserve custom titles and units', () => {
+  assert.equal(typeof format.chapterLabel, 'function');
+  assert.equal(format.chapterLabel(1, '第1品', '品'), '第1品');
+  assert.equal(format.chapterLabel(12, '第12卷', '卷'), '第12卷');
+  assert.equal(format.chapterLabel(1, '序品', '品'), '第1品 序品');
+  assert.equal(format.chapterLabel(2, '第1品', '品'), '第2品 第1品');
+});
 
 test('dates read as month and day with the weekday', () => {
   assert.equal(monthDay('2026-11-04'), '11月4日');

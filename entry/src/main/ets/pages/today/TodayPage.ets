@@ -1,5 +1,6 @@
 import type { DayTask, DayView } from '../../application/DayQueryService';
 import type { RecordTarget } from '../../application/DailyRecordService';
+import type { ChapterRecord } from '../../application/ScriptureRepository';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { motionReduced, saveVibration } from '../../infrastructure/Feedback';
 import { clockReading } from '../../infrastructure/SystemClock';
@@ -11,6 +12,7 @@ import {
 } from '../Theme';
 import { LotusMark } from './LotusMark';
 import { RecordSheet } from './RecordSheet';
+import { SequenceSheet } from './SequenceSheet';
 import { TaskRow } from './TaskRow';
 
 /**
@@ -34,6 +36,8 @@ export struct TodayPage {
   @Local sheetTask: DayTask | null = null;
   @Local sheetDate: string = '';
   @Local sheetTotal: number = 0;
+  @Local sheetTitles: string[] = [];
+  @Local sheetScriptureTitle: string = '';
   @Local sheetSession: number = 0; // 每打开一次面板加 1；迟到的保存结果据此认出不是当前面板
 
   aboutToAppear(): void {
@@ -88,7 +92,11 @@ export struct TodayPage {
     this.busy = true;
     try {
       const services = await appServices();
-      this.sheetTotal = await services.stats.savedTotal(task.taskId);
+      if (task.kind === 'SEQUENTIAL') {
+        const scripture = await services.scriptures.getScripture(task.scriptureId as string);
+        this.sheetTitles = scripture.scripture.chapters.map((chapter: ChapterRecord): string => chapter.title);
+        this.sheetScriptureTitle = scripture.scripture.title;
+      } else this.sheetTotal = await services.stats.savedTotal(task.taskId);
       this.sheetTask = task;
       this.sheetDate = date;
       this.sheetSession++;
@@ -142,13 +150,13 @@ export struct TodayPage {
     });
   }
 
-  // “＋”菜单。C1 只有新建普通日课；C2 改说明为“普通日课、顺序通读或固定品”，C3 加“自由选品”。
+  // 菜单只导航到统一的新建入口。
   @Builder
   addMenu(): void {
     Column() {
       Column({ space: 2 }) {
         Text('新建日课').fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
-        Text('普通日课').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+        Text('普通日课、顺序通读或固定品').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       }
       .constraintSize({ minHeight: 56 })
       .padding({ left: 16, right: 16, top: 8, bottom: 8 })
@@ -162,14 +170,26 @@ export struct TodayPage {
   @Builder
   sheetContent(): void {
     if (this.sheetTask !== null && this.view !== null) {
-      RecordSheet({
-        task: this.sheetTask,
-        date: this.sheetDate,
-        today: this.view.date,
-        savedTotal: this.sheetTotal,
-        session: this.sheetSession,
-        onDone: (saved: boolean, session: number, taskId: string): void => this.sheetDone(saved, session, taskId),
-      })
+      if (this.sheetTask.kind === 'SEQUENTIAL') {
+        SequenceSheet({
+          task: this.sheetTask,
+          date: this.sheetDate,
+          today: this.view.date,
+          titles: this.sheetTitles,
+          scriptureTitle: this.sheetScriptureTitle,
+          session: this.sheetSession,
+          onDone: (saved: boolean, session: number, taskId: string): void => this.sheetDone(saved, session, taskId),
+        })
+      } else {
+        RecordSheet({
+          task: this.sheetTask,
+          date: this.sheetDate,
+          today: this.view.date,
+          savedTotal: this.sheetTotal,
+          session: this.sheetSession,
+          onDone: (saved: boolean, session: number, taskId: string): void => this.sheetDone(saved, session, taskId),
+        })
+      }
     }
   }
 
@@ -314,7 +334,7 @@ export struct TodayPage {
       height: SheetSize.FIT_CONTENT,
       dragBar: true,
       showClose: false,
-      // 系统避让只抬到输入框露出为止，保存按钮仍被挡；改由面板自己按键盘高度留白（RecordSheet）。
+      // 系统避让只抬到输入框露出为止，保存按钮仍被挡；两种面板各自按键盘高度留白。
       keyboardAvoidMode: SheetKeyboardAvoidMode.NONE,
       backgroundColor: $r('app.color.surface'),
       maskColor: $r('app.color.scrim'),

@@ -140,17 +140,19 @@ export struct ScripturePickPage {
               .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
             }
           }, (view: ScriptureView): string => `${this.listVersion}:${view.scripture.id}`)
+          ListItem() {
+            Button('＋ 新建经典').id('scripture-new').height(BUTTON_HEIGHT)
+              .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+              .backgroundColor(Color.Transparent).responseRegion(TOUCH_REGION)
+              .margin({ top: 16, bottom: 28 })
+              .onClick((): void => this.edit(null))
+          }
         }
         .id('scripture-list').layoutWeight(1).width('100%').scrollBar(BarState.Off)
+        .padding({ left: GUTTER, right: GUTTER })
         .borderRadius(RADIUS_FIELD)
-
-        Button('＋ 新建经典').id('scripture-new').height(BUTTON_HEIGHT)
-          .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
-          .backgroundColor(Color.Transparent).responseRegion(TOUCH_REGION)
-          .margin({ top: 16, bottom: 28 })
-          .onClick((): void => this.edit(null))
       }
-      .width('100%').height('100%').padding({ left: GUTTER, right: GUTTER })
+      .width('100%').height('100%')
       .alignItems(HorizontalAlign.Start)
     }
     .hideTitleBar(true).backgroundColor($r('app.color.paper'))

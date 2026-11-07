@@ -14,6 +14,23 @@ const day = (changes = {}) => ({
 const projection = (days, changes = {}) => ({ totalBooks: 5, newBooksDuringApp: 5, progressChapters: 4, nextChapter: 5, days, ...changes });
 const task = (changes = {}) => ({ actual: null, target: 2, unit: '品', ...changes });
 
+test('reading, impact and conflict lines use default chapter names only once', () => {
+  const defaults = ['第1卷', '第2卷'];
+  const lines = readingLines(day({ chapterPreview: [1, 2], nextChapterAfterDay: 1 }), defaults, 2, '卷');
+  assert.deepEqual(lines.chapters, defaults);
+  assert.equal(lines.next, '下次第1卷');
+  assert.deepEqual(conflictLines([{ date: D, confirmedStart: 1, projectedStart: 2 }], defaults, '卷'),
+    ['11月7日：保存时从第1卷起，现在推出第2卷']);
+  const preview = { edit: { taskId: 't', date: D, quantity: 1 }, impact: {
+    before: projection([day()], { nextChapter: 1 }), after: projection([day()], { nextChapter: 2 }),
+    requiresReaffirmation: true, changedDays: [{ date: D, oldStart: 1, newStart: 2, startChanged: true,
+      oldDailyBooks: 0, newDailyBooks: 0, oldBooksAfter: 5, newBooksAfter: 5 }],
+  } };
+  const impact = impactView(preview, '经典', defaults, '卷');
+  assert.equal(impact.rows[0].start, '第1卷 → 第2卷');
+  assert.ok(impact.progress.endsWith('下次第2卷'));
+});
+
 test('the panel starts from what the day holds, else the goal, else one', () => {
   assert.equal(sequencePrefill(task({ actual: 3 })), '3');
   assert.equal(sequencePrefill(task()), '2');
@@ -96,7 +113,37 @@ test('adding a whole round to an old day moves book dates without asking to reaf
   assert.deepEqual(view.rows.map(row => row.books), ['— → 完成第 6 部', '完成第 6 部 → 完成第 7 部']);
   assert.equal(view.books, '完整部数 6 部 → 7 部');
   assert.equal(view.needsReaffirmation, false);
+  assert.equal(view.count, null);
   assert.equal(showsBookChange(preview), true);
+});
+
+test('completing a book only on the edited date saves normally', () => {
+  for (const oldDailyBooks of [0, null]) {
+    const before = projection(oldDailyBooks === null ? [] : [day({ quantity: 2, startChapter: 6,
+      progressAfterDay: 7, nextChapterAfterDay: 8 })], { progressChapters: 7, nextChapter: 8 });
+    const after = projection([day({ quantity: 3, startChapter: 6, booksCompletedOnDay: 1,
+      booksAfterDay: 6, progressAfterDay: 0, nextChapterAfterDay: 1 })],
+    { totalBooks: 6, progressChapters: 0, nextChapter: 1 });
+    const preview = { edit: { taskId: 't', date: D, quantity: 3 }, impact: {
+      before, after, requiresReaffirmation: false, changedDays: [
+        { date: D, oldStart: oldDailyBooks === null ? null : 6, newStart: 6, startChanged: false,
+          oldBooksAfter: oldDailyBooks === null ? null : 5, newBooksAfter: 6, oldDailyBooks, newDailyBooks: 1 },
+      ],
+    } };
+    assert.equal(showsBookChange(preview), false);
+    assert.equal(impactView(preview, '法华经', titles, '品').count, null);
+  }
+});
+
+test('book changes on other dates depend on either cumulative or daily books', () => {
+  for (const change of [{ newBooksAfter: 6 }, { newDailyBooks: 1 }]) {
+    const preview = { edit: { taskId: 't', date: '2026-11-06', quantity: 3 }, impact: {
+      before: projection([]), after: projection([]), requiresReaffirmation: false,
+      changedDays: [{ date: D, oldBooksAfter: 5, newBooksAfter: 5,
+        oldDailyBooks: 0, newDailyBooks: 0, ...change }],
+    } };
+    assert.equal(showsBookChange(preview), true);
+  }
 });
 
 test('a preview is only good for the input it was computed for', () => {

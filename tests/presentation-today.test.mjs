@@ -153,6 +153,15 @@ const reading = (changes = {}) => task({
   name: '法华经', kind: 'SEQUENTIAL', unit: '品', target: 2, scriptureId: 's1', sequence: sequenceState(), ...changes,
 });
 
+test('sequential next-chapter notes do not repeat default chapter titles', () => {
+  assert.equal(taskRow(reading({ sequence: sequenceState({ nextChapter: 1, nextChapterTitle: '第1品' }) })).note,
+    '下次第1品');
+  assert.equal(taskRow(reading({ unit: '卷', actual: 1, mode: 'SEQUENTIAL', sequence: sequenceState({
+    nextChapter: 2, nextChapterTitle: '第2卷',
+    day: { quantity: 1, startChapter: 1, booksCompletedOnDay: 0 },
+  }) })).note, '第1卷 · 下次第2卷');
+});
+
 test('a sequential row shows where the reading stands and opens the panel', () => {
   const row = taskRow(reading());
   assert.deepEqual([row.nameNote, row.valueText, row.note, row.primaryLabel, row.primaryAction],

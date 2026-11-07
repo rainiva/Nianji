@@ -27,8 +27,14 @@ export struct TaskRow {
     Stack({ alignContent: Alignment.BottomEnd }) {
       Column() {
         Row({ space: 12 }) {
-          Text(this.row.name)
-            .fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text')).maxLines(2).layoutWeight(1)
+          Row({ space: 8 }) {
+            Text(this.row.name)
+              .fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text')).maxLines(2)
+              .flexShrink(1)
+            if (this.row.nameNote !== null) {
+              Text(this.row.nameNote).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(1)
+            }
+          }.layoutWeight(1).alignItems(VerticalAlign.Bottom)
           Row({ space: 4 }) {
             Text(this.row.valueText)
               .fontSize(FS_VALUE)

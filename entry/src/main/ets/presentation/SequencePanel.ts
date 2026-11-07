@@ -7,7 +7,7 @@ import type { LocalDate } from '../domain/LocalDate';
 import {
   MAX_DAILY_QUANTITY, type AnchorConflict, type ChangedDay, type DayProjection, type SequentialProjection
 } from '../domain/Sequential';
-import { amount, grouped, monthDay } from './Format';
+import { amount, chapterLabel, grouped, monthDay } from './Format';
 import { clearLabel, type ParsedQuantity, type SaveAction } from './RecordPanel';
 
 export interface SequenceTaskBrief {
@@ -34,7 +34,7 @@ export interface ImpactRow {
 
 export interface ImpactView {
   heading: string;
-  count: string;
+  count: string | null;
   rows: ImpactRow[];
   books: string;
   completions: string[]; // 各部完成日期的变化：“第 6 部完成日期 11月3日 → 11月2日”“第 7 部于 11月3日 完成（新增）”
@@ -46,7 +46,7 @@ const WAITING_LABEL: string = '填写品数后保存';
 const PREVIEW_LIMIT: number = 16;
 
 function chapterText(ordinal: number, titles: string[], unit: string): string {
-  return `第${ordinal}${unit} ${titles[ordinal - 1]}`;
+  return chapterLabel(ordinal, titles[ordinal - 1], unit);
 }
 
 function dayName(date: LocalDate, today: LocalDate): string {
@@ -153,11 +153,10 @@ export function previewFits(preview: SequencePreview | null, taskId: string, dat
   return preview !== null && preview.edit.taskId === taskId && preview.edit.date === date && preview.edit.quantity === quantity;
 }
 
-/** 不须重新确认、但完成部数或完成日期有变化：仍要展示给用户看，再按普通保存处理。 */
+/** 其他日期的完成部次或部数有变化才额外展示；所改当天的完成信息已在编辑页展示。 */
 export function showsBookChange(preview: SequencePreview): boolean {
-  const impact = preview.impact;
-  return impact.before.totalBooks !== impact.after.totalBooks
-    || completionLines(impact.before, impact.after).length > 0;
+  return preview.impact.changedDays.some((day: ChangedDay): boolean => day.date !== preview.edit.date
+    && (day.oldBooksAfter !== day.newBooksAfter || day.oldDailyBooks !== day.newDailyBooks));
 }
 
 function startText(change: ChangedDay, titles: string[], unit: string): string {
@@ -180,7 +179,7 @@ export function impactView(preview: SequencePreview, scriptureTitle: string, tit
     : `完整部数 ${impact.before.totalBooks} 部 → ${impact.after.totalBooks} 部`;
   const view: ImpactView = {
     heading: `${monthDay(date)} · ${scriptureTitle} · ${change}`,
-    count: moved > 10 ? `共影响 ${moved} 天` : `之后 ${moved} 天推定读到的品目会变`,
+    count: moved === 0 ? null : (moved > 10 ? `共影响 ${moved} 天` : `之后 ${moved} 天推定读到的品目会变`),
     rows: impact.changedDays.map((day: ChangedDay): ImpactRow => {
       const row: ImpactRow = {
         date: monthDay(day.date), quantity: String(quantityOn(impact.after, day.date)),

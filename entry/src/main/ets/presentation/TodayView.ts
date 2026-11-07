@@ -6,7 +6,7 @@ import type { DayTask, DayView, SequenceStateView, SubtaskLine } from '../applic
 import type { SubtaskValue } from '../application/DailyRecordService';
 import { dailyCircles, subtaskCircles, type CircleSegment, type DailyCircles } from '../domain/CountCircles';
 import { practiceDate } from '../domain/LocalDate';
-import { amount, grouped, monthDay, weekday } from './Format';
+import { amount, chapterLabel, grouped, monthDay, weekday } from './Format';
 
 /** 本机时钟读数，含分钟；只用于显示日界提示。 */
 export interface ClockReading {
@@ -177,7 +177,7 @@ function chapterRange(start: number, quantity: number, count: number, unit: stri
 }
 
 function sequenceNote(task: DayTask, sequence: SequenceStateView): string {
-  const next = `下次第${sequence.nextChapter}${task.unit} ${sequence.nextChapterTitle}`;
+  const next = `下次${chapterLabel(sequence.nextChapter, sequence.nextChapterTitle, task.unit)}`;
   const day = sequence.day;
   if (day === null) return next;
   let note = `${chapterRange(day.startChapter, day.quantity, sequence.chapterCount, task.unit)} · ${next}`;

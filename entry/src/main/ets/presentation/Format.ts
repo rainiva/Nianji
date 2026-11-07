@@ -37,3 +37,9 @@ export function grouped(value: number): string {
 export function amount(value: number, unit: string): string {
   return `${grouped(value)} ${unit}`;
 }
+
+/** 自动生成的段名已经包含序号与单位，显示时只保留一份。 */
+export function chapterLabel(ordinal: number, title: string, unit: string): string {
+  const label = `第${ordinal}${unit}`;
+  return title === label ? label : `${label} ${title}`;
+}
