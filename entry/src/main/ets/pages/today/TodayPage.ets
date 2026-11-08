@@ -37,12 +37,15 @@ export struct TodayPage {
   @Local loadError: string | null = null;
   @Local busy: boolean = false;
   @Local restoreFailure: string | null = null;
+  @Local systemRestoreNotice: string | null = null;
+  @Local dismissingNotice: boolean = false;
   @Local animateTaskId: string = '';
   @Local menuShown: boolean = false;
   @Local sheetRequest: SheetRequest | null = null;
   private requestId: number = 0;
   private reader: TodayRead = new TodayRead();
   private scrollToken: number | null = null;
+  private noticeRead: number = 0;
 
   private releaseScroll(): void {
     if (this.scrollToken === null) return;
@@ -70,6 +73,7 @@ export struct TodayPage {
   }
 
   private async reload(): Promise<void> {
+    this.readSystemRestoreNotice();
     try {
       const view = await this.reader.read(async (): Promise<TodayReadPort> => {
         const services = await appServices();
@@ -87,6 +91,29 @@ export struct TodayPage {
     } catch (error) {
       this.loadError = errorMessage(error as Error, 'LOAD');
     }
+  }
+
+  private async readSystemRestoreNotice(): Promise<void> {
+    if (this.dismissingNotice) return;
+    const request = ++this.noticeRead;
+    try {
+      const services = await appServices();
+      const notice = await services.backups.readSystemRestoreNotice();
+      // 关闭动作使在途读取失效，避免旧结果把已关闭的提示重新显示。
+      if (request === this.noticeRead) this.systemRestoreNotice = notice === null ? null : notice.text;
+    } catch (error) { this.toast(errorMessage(error as Error, 'LOAD')); }
+  }
+
+  private async dismissSystemRestoreNotice(): Promise<void> {
+    if (this.dismissingNotice) return;
+    this.dismissingNotice = true;
+    ++this.noticeRead;
+    try {
+      const services = await appServices();
+      await services.backups.clearSystemRestoreNotice();
+      this.systemRestoreNotice = null;
+    } catch (error) { this.toast(errorMessage(error as Error, 'BACKUP')); }
+    finally { this.dismissingNotice = false; }
   }
 
   private toast(message: string): void {
@@ -350,6 +377,17 @@ export struct TodayPage {
   pageContent(): void {
     Column() {
       this.pageHead()
+      if (this.systemRestoreNotice !== null) {
+        Row({ space: 8 }) {
+          Text(this.systemRestoreNotice).id('today-system-restore-notice')
+            .fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
+          Button('关闭').id('today-system-restore-dismiss')
+            .fontSize(FS_NOTE).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+            .constraintSize({ minWidth: MIN_TOUCH, minHeight: MIN_TOUCH })
+            .enabled(!this.dismissingNotice).onClick((): void => { this.dismissSystemRestoreNotice(); })
+        }.width('100%').alignItems(VerticalAlign.Top)
+          .padding({ left: GUTTER, right: GUTTER, bottom: 10 })
+      }
       if (this.header !== null && this.header.lotus !== null && this.header.summaryLine !== null) {
         Row({ space: 10 }) {
           LotusMark({ state: this.header.lotus, label: this.header.lotusLabel ?? '' })

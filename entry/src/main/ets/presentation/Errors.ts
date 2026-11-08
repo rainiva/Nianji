@@ -114,6 +114,11 @@ export function errorMessage(error: Error, context: ErrorContext): string {
   return messages.get((error as RuleViolation).code) ?? fallback;
 }
 
+/** 自动恢复没有文件选择流程；只复用内容原因，由调用方交代数据状态。 */
+export function backupContentReason(error: Error): string {
+  return errorMessage(error, 'BACKUP').split('，原数据没有改动')[0];
+}
+
 /** 规则拒绝通常须先改输入；编辑上下文未识别的错误与读写失败一样允许重试。 */
 export function retryable(error: Error, context: ErrorContext = 'RECORD'): boolean {
   if (!(error instanceof RuleViolation)) return true;

@@ -12,6 +12,13 @@
       { "name": "ohos.permission.VIBRATE" },
       { "name": "ohos.permission.DETECT_GESTURE" }
     ],
+    "extensionAbilities": [{
+      "name": "EntryBackupAbility",
+      "srcEntry": "./ets/backupextability/EntryBackupAbility.ets",
+      "type": "backup",
+      "exported": false,
+      "metadata": [{ "name": "ohos.extension.backup", "resource": "$profile:backup_config" }]
+    }],
     "abilities": [{
       "name": "EntryAbility",
       "srcEntry": "./ets/entryability/EntryAbility.ets",

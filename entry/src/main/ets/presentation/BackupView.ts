@@ -2,6 +2,9 @@
 import type { LocalDate } from '../domain/LocalDate';
 import type { BackupSummary } from '../application/BackupFormat';
 import { grouped } from './Format';
+import type { SystemRestoreNoticeKind } from '../application/BackupService';
+import { backupContentReason, errorMessage } from './Errors';
+export { backupTimestamp } from '../application/BackupTime';
 
 function monthDay(date: Date): string {
   return `${date.getMonth() + 1}月${date.getDate()}日`;
@@ -15,12 +18,12 @@ export function backupFileName(date: LocalDate): string {
   return `念迹备份-${date}.json`;
 }
 
-/** 文件头保留导出时的本地时间与时区，不把修习日日界当作时间戳。 */
-export function backupTimestamp(date: Date): string {
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  const offset = -date.getTimezoneOffset();
-  const zone = `${offset < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`;
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${time(date)}:${pad(date.getSeconds())}${zone}`;
+/** 自动恢复与手动恢复共用错误文案，避免对回滚不确定状态作成功承诺。 */
+export function systemRestoreNoticeText(kind: SystemRestoreNoticeKind, error: Error | null): string {
+  if (kind === 'ROLLBACK') return errorMessage(error as Error, 'BACKUP');
+  if (kind === 'CONTENT') return `系统备份中的念迹数据没能恢复：${backupContentReason(error as Error)}。原数据没有改动。`;
+  const success = '已从系统备份恢复念迹数据。恢复前的数据已另存，可在设置里还原。';
+  return error === null ? success : `${success}${errorMessage(error, 'BACKUP')}`;
 }
 
 export function lastExportLine(iso: string | null, today: LocalDate): string {

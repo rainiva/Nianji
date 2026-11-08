@@ -2,7 +2,10 @@ import type { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BackupService } from '../application/BackupService';
 import { DailyRecordService } from '../application/DailyRecordService';
-import { prepareDatabase } from '../application/DatabaseSetup';
+import { participatesInSystemBackup, prepareDatabase } from '../application/DatabaseSetup';
+import { SystemBackup } from '../application/SystemBackup';
+import { systemRestoreNoticeText } from '../presentation/BackupView';
+import { SystemBackupDir } from './SystemBackupDir';
 import { DayQueryService } from '../application/DayQueryService';
 import { FreeChapterService } from '../application/FreeChapterService';
 import { ScriptureService } from '../application/ScriptureService';
@@ -30,8 +33,10 @@ export class AppServices {
   readonly stats: StatsService;
   readonly backups: BackupService;
   readonly backupStore: FileBackupStore;
+  private readonly systemBackup: SystemBackup | null;
+  private exportTimer: number | null = null;
 
-  constructor(db: SqlDatabase, filesDir: string) {
+  constructor(db: SqlDatabase, filesDir: string, systemFilesDir: string | null = null) {
     const ids = new UuidGenerator();
     const clock = new SystemClock();
     this.settings = new SettingsService(db, clock);
@@ -44,7 +49,40 @@ export class AppServices {
     this.stats = new StatsService(db, this.settings);
     this.backupStore = new FileBackupStore(filesDir);
     this.backups = new BackupService(db, new DeviceDigest(), this.backupStore);
+    // 直接构造的测试服务默认不接触正式系统目录；只有正式启动路径显式启用。
+    this.systemBackup = systemFilesDir === null ? null : new SystemBackup(this.backups,
+      new SystemBackupDir(systemFilesDir), clock, systemRestoreNoticeText, logSystemBackupError);
   }
+
+  async initializeBackup(): Promise<void> {
+    try {
+      if (this.systemBackup === null) await this.backups.settlePendingSnapshot();
+      else await this.systemBackup.importIncoming();
+    } catch (error) { logSystemBackupError(error as Error); }
+    await this.refreshSystemExport();
+  }
+
+  /** 写通知只重排计时器，避免在数据库排队回调中重新进入数据库。 */
+  scheduleSystemExport(): void {
+    if (this.systemBackup === null) return;
+    if (this.exportTimer !== null) clearTimeout(this.exportTimer);
+    this.exportTimer = setTimeout((): void => {
+      this.exportTimer = null;
+      this.refreshSystemExport();
+    }, 5000);
+  }
+
+  /** 后台立即发布并取消尚未到期的合并任务；失败保留上一份完整快照。 */
+  async refreshSystemExport(): Promise<void> {
+    if (this.exportTimer !== null) { clearTimeout(this.exportTimer); this.exportTimer = null; }
+    if (this.systemBackup === null) return;
+    try { await this.systemBackup.refreshExport(); }
+    catch (error) { logSystemBackupError(error as Error); }
+  }
+}
+
+function logSystemBackupError(error: Error): void {
+  hilog.error(0x0000, 'Nianji', 'system backup failed: %{public}s', error.message);
 }
 
 let started: Promise<AppServices> | null = null;
@@ -52,11 +90,11 @@ let started: Promise<AppServices> | null = null;
 async function open(context: common.Context, databaseName: string): Promise<AppServices> {
   const db = new SerialDatabase(await RdbDatabase.open(context, databaseName));
   await prepareDatabase(db, new UuidGenerator());
-  const services = new AppServices(db, context.filesDir);
-  // 补救失败仍保留暂存文件供下次启动重试，不阻断日课读取与首页启动。
-  services.backups.settlePendingSnapshot().catch((error: Error): void => {
-    hilog.error(0x0000, 'Nianji', 'backup snapshot settlement failed: %{public}s', error.message);
-  });
+  const services = new AppServices(db, context.filesDir, participatesInSystemBackup(databaseName)
+    ? context.getApplicationContext().filesDir : null);
+  // 启动导入和发布结束后才交给页面；监听也在此之后安装，不让恢复元数据写入触发自身发布。
+  await services.initializeBackup();
+  db.onWriteCompleted = (): void => services.scheduleSystemExport();
   return services;
 }
 

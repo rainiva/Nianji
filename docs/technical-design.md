@@ -63,6 +63,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 日界时间 | `app_meta.day_start_hour`；缺行取 `DEFAULT_DAY_START_HOUR` | `SettingsService` | 默认值只在代码常量一处 |
 | 外观 | `app_meta.color_mode`（跟随系统／深色／浅色）；缺行为跟随系统 | `SettingsService` | 由 `infrastructure/Appearance` 套用到应用，见 ADR-026 |
 | 上次导出时间 | `app_meta.last_export_at`（本机元数据） | `BackupService.markExported` | 不进备份，恢复后保留本机原值 |
+| 系统恢复后的待显示提示 | `app_meta.system_restore_notice`（本机元数据） | `SystemBackup`（经 `BackupService`） | 不进备份；用户关闭时删除 |
 | 单手操作方式 | `app_meta.one_hand_mode`（跟随握姿／固定右手）；缺行为固定右手 | `SettingsService` | 当前握持侧是运行时状态，不持久化 |
 | 当前握持侧 | 系统握持手事件，经 `GripSideAdapter` 防抖 | `GripSideAdapter` | 页面只读它给出的左右侧 |
 | 数据集身份与结构版本 | `app_meta.dataset_id`、`schema_version` | `prepareDatabase`（启动初始化，迁移出现后含迁移）；`dataset_id` 另由 `BackupService.restore` 换成备份的值 | 备份头中的同名字段是导出时的快照 |
@@ -195,6 +196,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 - 经典另带 `list_position`（按 `rowid` 的名次），恢复按它插入，保持列表先后。头部只接受格式版本与结构版本 1；出现旧版本时再写迁移。
 - **恢复**：解析与头部、摘要、逐行字段校验（`BackupInspect`，设置值经 `SettingsService.parseSettings`）→ 展示备份日期、日课数、记录数并确认 → 一个排队事务（`BackupService.restore`）：读当前数据快照 → 子先父后删除全部业务行 → 父先子后插入、写设置与 `dataset_id` → 整库一致性核对（`domain/DatasetCheck`：经典品目连续、任务与目标版本、记录区间与模式、子任务明细归属、自由选品、顺序锚点）→ 把快照写入暂存文件 → 提交 → 用暂存替换应用内唯一一份“恢复前备份”。任何一步失败整笔回滚、删除暂存，原数据与原有的恢复前备份不动；回滚本身失败时保留暂存并升为恢复前备份、提示数据状态需要核对。启动时若有遗留暂存，比较其摘要与当前数据：相同则删除，不同则升为恢复前备份。提交后重读各页、重新套用外观与握姿订阅。
 - **还原到恢复前**走同一个 `restore`，于是恢复前备份与当前数据互换，可来回切换。
+- **系统备份与手机克隆**（`application/SystemBackup.ts`、`backupextability/EntryBackupAbility.ets`）：备份扩展**不打开数据库**。应用在应用级 `filesDir` 的 `system-backup/` 发布一份导出（写在范围外的 `system-staging/` 再改名进来；启动、退到后台、保存成功约 5 秒后，摘要不同才发布；保存的触发挂在 `SerialDatabase` 的写入提交通知上），`backup_config.json` 只包含这个目录、不包含数据库目录，所以系统备份拿到的是最近一次成功发布的快照。恢复时 `fullBackupOnly` 为 true，系统解压到扩展的 `backupDir/restore/`，扩展只在其中按文件名找到本次恢复的文件、复制为 `system-restore/incoming.json`；应用下次启动、页面拿到服务之前，先等待恢复前备份的补救，再经同一个 `restore` 导入，结果分为成功、内容问题（不再重试）、回滚不确定（不再自动重试）、环境问题（下次再试），提示存 `app_meta.system_restore_notice`（本机元数据，不进备份），顺序为“提交 → 写提示 → 删除 incoming”以便中断后补上提示。是否参与只看解析后的数据库名是否为正式库，测试库不发布也不导入。
 - 恢复只能从设置页与今日空状态进入，此时没有打开的记录面板或编辑页；恢复带回备份里的行 ID 与 `row_revision`，所以不靠版本号识别旧表单，而靠这一入口约束。
 - 首版是整库覆盖，不做合并。
 
@@ -240,7 +242,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 2. 约束行为：直接写入路径的外键（`PRAGMA foreign_keys=ON` 只作用于写连接）、复合外键、`RESTRICT`、`CHECK (date(x, '+0 days') IS x)`（设备 SQLite 3.44.4 上不带修饰符的 `date(x)` 放过不存在的日期）、`UNIQUE(task_id, local_date)` 在 ArkData 上与 SQLite 参考一致，同上验证。查询结果的列顺序不保证与 SQL 书写顺序一致（实测按列名字母序），代码与测试一律按列名取值。提交或回滚本身失败的路径难以在设备上人为制造，暂无自动化覆盖。
 3. 系统文件选择器的持久访问（2026-11-08 MIA-AL00 已核实：`DocumentViewPicker.save` 返回的 URI 可在本次会话内写入并读回，`select` 只列出 `.json` 并可读；是否能跨重启再次访问同一 URI 未核实，目前也不需要）。
 4. 杀进程、闪退、导入中断下的恢复行为。
-5. 鸿蒙应用数据备份恢复与换机迁移框架能否、如何接入（见[待决定事项](product.md#待决定事项)）。
+5. 系统“备份和恢复”与手机克隆的真实流程：已按 `BackupExtensionAbility` 接入（本机没有 `backup_tool`，扩展回调未在设备上触发过）；`backupDir/restore/` 下的实际子路径、扩展回调时机待用户用系统界面实测后核实。
 6. 霞鹜文楷子集（ADR-025）在应用内注册后的显示、字表外的字是否自动回落到系统字体、打包后的体积，以及 OFL 许可声明的放置位置。
 
 相关官方资料：[ArkData 常见问题](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/data-faq)、[ArkData API 变更清单](https://developer.huawei.com/consumer/cn/doc/doccenter-release-notes/js-apidiff-arkdata-b123sp18)、[数据存储方案如何选择](https://developer.huawei.com/consumer/cn/doc/doccenter-dev-faq/faqs-local-database-management-38)。
@@ -303,7 +305,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 顺序记录与顺序基线 | `domain/TaskRules.ts` `checkSequentialBaseline`；`application/SequenceService.ts` `previewDay`、`previewBaseline`、`confirmEdit` | 已实现 |
 | 今日与历史某日 | `application/DayQueryService.ts` `dayView`、`recordedDates`；顺序历史读取：`application/SequenceService.ts` 导出的 `readSequence` | 已实现 |
 | 统计查询 | `domain/Sequential.ts` `bookCompletions`；`application/StatsService.ts` `overview` | 已实现 |
-| 备份与恢复 | `application/BackupService.ts` `exportBackup`、`markExported`、`inspect`、`restore`、`settlePendingSnapshot`；`domain/DatasetCheck.ts` | 已实现（接入系统备份见 B4b） |
+| 备份与恢复 | `application/BackupService.ts` `exportBackup`、`markExported`、`inspect`、`restore`、`settlePendingSnapshot`；`domain/DatasetCheck.ts`；系统备份 `application/SystemBackup.ts` `refreshExport`、`importIncoming` | 已实现 |
 
 ## 关键不变量
 

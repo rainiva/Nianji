@@ -49,6 +49,10 @@ export default class EntryAbility extends UIAbility {
   onBackground(): void {
     gripSideAdapter.foreground = false;
     gripSideAdapter.sync();
+    appServices().then((services: AppServices): Promise<void> => services.refreshSystemExport())
+      .catch((error: Error): void => {
+        hilog.error(0x0000, 'Nianji', 'background backup failed: %{public}s', error.message);
+      });
   }
 
   onDestroy(): void {

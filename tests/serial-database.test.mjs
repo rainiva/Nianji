@@ -83,3 +83,28 @@ test('page calls made at the same time all succeed through SerialDatabase', asyn
   assert.equal((await serial.days.dayView('2026-11-05')).tasks[0].actual, 500);
   assert.equal((await serial.stats.overview()).tasks[0].total, 500);
 });
+
+test('write completion reports committed writes once, excluding reads and rollback', async () => {
+  const db = new SerialDatabase(await openPreparedDatabase());
+  let writes = 0;
+  db.onWriteCompleted = () => { writes++; };
+  await db.query('SELECT * FROM app_meta');
+  await db.transaction(tx => tx.query('SELECT * FROM app_meta'));
+  assert.equal(writes, 0);
+  await db.transaction(async tx => {
+    await tx.run("INSERT INTO app_meta(key, value) VALUES ('hook', '1')");
+    await tx.update("UPDATE app_meta SET value = '2' WHERE key = 'hook'");
+    assert.equal(writes, 0, 'notification waits for commit');
+  });
+  assert.equal(writes, 1);
+  await assert.rejects(db.transaction(async tx => {
+    await tx.run("INSERT INTO app_meta(key, value) VALUES ('rollback-hook', '1')");
+    throw new Error('ROLLBACK');
+  }), /ROLLBACK/);
+  assert.equal(writes, 1);
+  await db.run("INSERT INTO app_meta(key, value) VALUES ('direct-hook', '1')");
+  await db.update("UPDATE app_meta SET value = '2' WHERE key = 'direct-hook'");
+  assert.equal(writes, 3);
+  await assert.rejects(db.run("INSERT INTO nonexistent VALUES ('x')"));
+  assert.equal(writes, 3);
+});

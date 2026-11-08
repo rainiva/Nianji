@@ -8,6 +8,9 @@ import type { BackupStore, Digest } from './BackupPorts';
 import { SETTING_KEYS, writeMeta, writeMetaIn } from './SettingsService';
 import { SqlRollbackError, type SqlDatabase, type SqlExecutor, type SqlRow, type SqlValue } from './SqlPort';
 
+export type SystemRestoreNoticeKind = 'SUCCESS' | 'CONTENT' | 'ROLLBACK';
+export interface SystemRestoreNotice { kind: SystemRestoreNoticeKind; text: string; at: string; }
+
 /** 保留事务与回滚两处失败，供诊断回滚结果不确定的情况。 */
 export class BackupRollbackError extends RuleViolation {
   readonly transactionError: SqlRollbackError;
@@ -43,6 +46,20 @@ export class BackupService {
   async lastExport(): Promise<string | null> {
     const rows = await this.db.query("SELECT value FROM app_meta WHERE key = 'last_export_at'");
     return rows.length === 0 ? null : String(rows[0]['value']);
+  }
+
+  /** 本机提示和导出时间一样，不属于 payload；整库替换只更新业务设置。 */
+  async readSystemRestoreNotice(): Promise<SystemRestoreNotice | null> {
+    const rows = await this.db.query("SELECT value FROM app_meta WHERE key = 'system_restore_notice'");
+    return rows.length === 0 ? null : JSON.parse(String(rows[0]['value'])) as SystemRestoreNotice;
+  }
+
+  async saveSystemRestoreNotice(notice: SystemRestoreNotice): Promise<void> {
+    await writeMeta(this.db, 'system_restore_notice', JSON.stringify(notice));
+  }
+
+  async clearSystemRestoreNotice(): Promise<void> {
+    await this.db.run("DELETE FROM app_meta WHERE key = 'system_restore_notice'");
   }
 
   async inspect(text: string): Promise<BackupSummary> {

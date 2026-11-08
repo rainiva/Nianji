@@ -1,7 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from '@ohos/hypium';
 import { relationalStore } from '@kit.ArkData';
 import { fileIo } from '@kit.CoreFileKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppServices } from '../../../main/ets/infrastructure/AppServices';
+import { SystemBackupDir } from '../../../main/ets/infrastructure/SystemBackupDir';
+import { SystemBackup } from '../../../main/ets/application/SystemBackup';
+import { systemRestoreNoticeText } from '../../../main/ets/presentation/BackupView';
 import { canonicalJson } from '../../../main/ets/application/BackupFormat';
 import type { BackupSummary } from '../../../main/ets/application/BackupFormat';
 import type { common } from '@kit.AbilityKit';
@@ -395,6 +399,58 @@ export default function servicesTests(context: common.UIAbilityContext): void {
         expect(await target.backups.exportBackup(exportedAt)).assertEqual(text);
       } finally {
         if (fileIo.accessSync(path)) fileIo.unlinkSync(path);
+      }
+    });
+
+    it('systemBackupPublishesAndRestoresIntoFreshDatabase', 0, async (): Promise<void> => {
+      const filesDir = context.getApplicationContext().filesDir;
+      hilog.info(0x0000, 'NianjiTest', 'system backup application filesDir: %{public}s', filesDir);
+      expect(filesDir.startsWith('/data/storage/el2/base/files')).assertTrue();
+      // 所有导出、恢复输入及恢复前快照均限制在测试根目录，绝不使用正式系统备份目录。
+      const testRoot = `${filesDir}/uitest-system-backup-${Date.now()}`;
+      expect(fileIo.accessSync(testRoot)).assertFalse();
+      try {
+        fileIo.mkdirSync(testRoot, true);
+        const source = new AppServices(new SerialDatabase(await open()), `${testRoot}/source`);
+        const today = await source.settings.today();
+        const chant = await source.tasks.createTask(newTask(definition('COUNT', 0), today, 500, null));
+        const reading = await source.tasks.createTask(newTask(definition('SEQUENTIAL', 0), today, null, scriptureSpec(8)));
+        const record: RecordTarget = { taskId: chant, date: today, expected: null };
+        await source.records.setDailyQuantity(record, 700);
+        await source.sequences.confirmEdit(await source.sequences.previewDay(reading, today, 8), false);
+        const expected = canonicalJson(await source.stats.overview());
+        // 清理失败也必须使测试失败，不能让编排内部的日志回调掩盖错误。
+        const failOnError = (error: Error): void => { throw error as Error; };
+        const sourceBackup = new SystemBackup(source.backups, new SystemBackupDir(testRoot),
+          clock, systemRestoreNoticeText, failOnError);
+        await sourceBackup.refreshExport();
+        const published = `${testRoot}/system-backup/nianji-backup.json`;
+        expect(fileIo.accessSync(published)).assertTrue();
+        expect(fileIo.listFileSync(`${testRoot}/system-backup`).join(',')).assertEqual('nianji-backup.json');
+        expect(fileIo.listFileSync(`${testRoot}/system-staging`).length).assertEqual(0);
+
+        // 模拟扩展只搬文件；第二个数据库仍由应用服务完成校验和恢复。
+        fileIo.mkdirSync(`${testRoot}/system-restore`, true);
+        const incoming = `${testRoot}/system-restore/incoming.json`;
+        fileIo.copyFileSync(published, incoming);
+        expect(fileIo.accessSync(incoming)).assertTrue();
+        const opened = await RdbDatabase.open(context, RESTORE_DB);
+        restoreDb = opened;
+        await prepareDatabase(opened, new UuidGenerator());
+        const target = new AppServices(new SerialDatabase(opened), `${testRoot}/target`);
+        expect((await target.stats.overview()).tasks.length).assertEqual(0);
+        expect(await target.backups.readSystemRestoreNotice()).assertNull();
+        const targetBackup = new SystemBackup(target.backups, new SystemBackupDir(testRoot),
+          clock, systemRestoreNoticeText, failOnError);
+        await targetBackup.importIncoming();
+        expect(canonicalJson(await target.stats.overview())).assertEqual(expected);
+        expect(fileIo.accessSync(incoming)).assertFalse();
+        // 当前持久化协议用 SUCCESS 表示“已恢复”，经服务从第二个库读取确认。
+        const notice = await target.backups.readSystemRestoreNotice();
+        expect(notice === null ? '' : notice.kind).assertEqual('SUCCESS');
+        expect(notice === null ? '' : notice.text).assertEqual(systemRestoreNoticeText('SUCCESS', null));
+      } finally {
+        if (fileIo.accessSync(testRoot)) fileIo.rmdirSync(testRoot);
       }
     });
 
