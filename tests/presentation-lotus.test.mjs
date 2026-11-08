@@ -13,6 +13,6 @@ test('lotus paths scale every coordinate to two decimal places without changing 
     assert.match(path, /^[MCZ\d. -]+$/);
     assert.ok((path.match(/C/g) ?? []).length >= 4);
   }
-  assert.deepEqual([LOTUS_BOX_WIDTH, LOTUS_BOX_HEIGHT, LOTUS_STROKE], [474, 499, 22]);
+  assert.deepEqual([LOTUS_BOX_WIDTH, LOTUS_BOX_HEIGHT, LOTUS_STROKE], [456, 499, 22]);
   assert.ok(PETALS.every(path => scalePathCommands(path, 1).includes('C')));
 });

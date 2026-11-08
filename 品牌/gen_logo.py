@@ -55,8 +55,8 @@ def transform_curves(curves, point):
 
 def petal_curves():
     """变换烘焙到坐标；镜像在旋转之后执行，与 SVG 变换顺序一致。"""
-    side = petal(305, 110, 80, 0.46, -14)
-    angle = math.radians(-21)
+    side = petal(305, 110, 80, 0.46, 0)
+    angle = math.radians(-18)
     c, s = math.cos(angle), math.sin(angle)
     rotated = transform_curves(side, lambda x, y: (c * x - s * y, s * x + c * y))
     return [transform_curves(rotated, lambda x, y: (452 + x, 652 + y)),
