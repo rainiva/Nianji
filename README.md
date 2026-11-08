@@ -57,7 +57,9 @@ python -m http.server 8765 --bind 127.0.0.1
 python 品牌/gen_logo.py
 ```
 
-文字使用开源字体霞鹜文楷（SIL OFL 1.1），字体文件不入库。首次生成前把 `LXGWWenKai-Medium.ttf` 与 `LXGWWenKai-Regular.ttf` 从 [LxgwWenKai 发布页](https://github.com/lxgw/LxgwWenKai/releases) 下载到 `品牌/字体/`；许可证 `品牌/字体/OFL.txt` 随库保留。PNG 图标需另行用浏览器或绘图工具从 SVG 导出。
+文字使用开源字体霞鹜文楷（SIL OFL 1.1），字体文件不入库。首次生成前把 `LXGWWenKai-Medium.ttf` 与 `LXGWWenKai-Regular.ttf` 从 [LxgwWenKai 发布页](https://github.com/lxgw/LxgwWenKai/releases) 下载到 `品牌/字体/`；许可证 `品牌/字体/OFL.txt` 随库保留。PNG 图标需另行用浏览器或绘图工具从 SVG 导出，替换 `品牌/` 下的 1024 图与 `AppScope`、`entry` 资源里的前景图和启动图标。
+
+改了花瓣形状后，运行 `python 品牌/gen_logo.py --lotus`，把输出粘贴进 `entry/src/main/ets/presentation/Lotus.ts`，今日页的莲花才会同步。
 
 应用内置的霞鹜文楷子集与 OFL 许可证放在 `entry/src/main/resources/rawfile/fonts/`，由脚本从字体原件生成（收字范围见脚本说明）。界面文案新增了字表外的字时，`tests/font-coverage.test.mjs` 会失败，重新生成：
 

@@ -9,6 +9,10 @@ test('lotus paths scale every coordinate to two decimal places without changing 
   assert.equal(scalePathCommands('M1e2 -2.5e-1\nC0 0 1 1 2 2Z', 0.1), 'M10.00 -0.03\nC0.00 0.00 0.10 0.10 0.20 0.20Z');
   assert.equal(scalePathCommands('M2 4Z', 0), 'M0.00 0.00Z');
   assert.equal(PETALS.length, 3);
-  assert.deepEqual([LOTUS_BOX_WIDTH, LOTUS_BOX_HEIGHT, LOTUS_STROKE], [444, 460, 22]);
+  for (const path of PETALS) {
+    assert.match(path, /^[MCZ\d. -]+$/);
+    assert.ok((path.match(/C/g) ?? []).length >= 4);
+  }
+  assert.deepEqual([LOTUS_BOX_WIDTH, LOTUS_BOX_HEIGHT, LOTUS_STROKE], [474, 499, 22]);
   assert.ok(PETALS.every(path => scalePathCommands(path, 1).includes('C')));
 });
