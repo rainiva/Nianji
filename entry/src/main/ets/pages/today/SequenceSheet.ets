@@ -14,6 +14,7 @@ import { SequenceSheetFlow, SequenceSheetState, SheetView } from '../../presenta
 import { Icon, ICON_ALERT, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import { appearEffect } from '../Motion';
+import { ConfirmActions } from '../form/FormParts';
 import {
   BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_INPUT, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
   RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
@@ -250,15 +251,13 @@ export struct SequenceSheet {
       .onClick((): void => { this.save(); })
     if (this.view === 'CONFIRM_DELETE') {
       Row({ space: 10 }) {
-        Text(deleteWarning(this.date, this.today, this.task.actual ?? 0, this.task.unit))
-          .fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
-        Button('取消').id('record-delete-cancel').height(BUTTON_HEIGHT).padding({ left: 8, right: 8 })
-          .fontSize(FS_BODY).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-          .responseRegion(TOUCH_REGION).enabled(!this.busy).onClick((): void => this.back())
-        Button('删除').id('record-delete-confirm').type(ButtonType.Capsule).height(BUTTON_HEIGHT)
-          .padding({ left: 14, right: 14 }).fontSize(FS_BODY).fontColor($r('app.color.danger'))
-          .backgroundColor(Color.Transparent).border({ width: 1, color: $r('app.color.danger'), radius: RADIUS_PILL })
-          .responseRegion(TOUCH_REGION).enabled(!this.busy).onClick((): void => { this.remove(); })
+        Column({ space: 10 }) {
+          Text(deleteWarning(this.date, this.today, this.task.actual ?? 0, this.task.unit))
+            .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
+          ConfirmActions({ confirmLabel: '删除', cancelId: 'record-delete-cancel', confirmId: 'record-delete-confirm',
+            danger: true, canAct: !this.busy,
+            onCancel: (): void => this.back(), onConfirm: (): void => { this.remove(); } })
+        }.width('100%').alignItems(HorizontalAlign.Start)
       }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 }).margin({ top: 12 })
         .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
         .transition(appearEffect())

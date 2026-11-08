@@ -1,4 +1,5 @@
-import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
+import { LengthMetrics } from '@kit.ArkUI';
+import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { motionReduced } from '../../infrastructure/Feedback';
 import { Icon, ICON_ALERT, ICON_CHEVRON } from '../Icon';
 import { pressFeedback } from '../PressFeedback';
@@ -7,6 +8,36 @@ import {
 } from '../Theme';
 
 type NoteTone = 'HELP' | 'INK' | 'ERROR';
+
+/** 取消始终位于拇指侧，确认或删除留在远侧；业务状态和动作仍由调用页持有。 */
+@ComponentV2
+export struct ConfirmActions {
+  @Param cancelLabel: string = '取消';
+  @Require @Param confirmLabel: string;
+  @Param confirmId: string = '';
+  @Param cancelId: string = '';
+  @Param danger: boolean = false;
+  @Param canAct: boolean = true;
+  @Local grip: GripSideAdapter = gripSideAdapter;
+  @Event onCancel: () => void = (): void => {};
+  @Event onConfirm: () => void = (): void => {};
+
+  build() {
+    Flex({ direction: this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row,
+      alignItems: ItemAlign.Center, justifyContent: FlexAlign.End, space: { main: LengthMetrics.vp(10) } }) {
+      Button(this.confirmLabel).id(this.confirmId === '' ? undefined : this.confirmId).type(ButtonType.Capsule)
+        .height(BUTTON_HEIGHT).padding({ left: 14, right: 14 }).fontSize(FS_BODY)
+        .fontColor(this.danger ? $r('app.color.danger') : $r('app.color.text'))
+        .backgroundColor(Color.Transparent)
+        .border({ width: 1, color: this.danger ? $r('app.color.danger') : $r('app.color.control'), radius: RADIUS_PILL })
+        .responseRegion(TOUCH_REGION).enabled(this.canAct).onClick((): void => this.onConfirm())
+      Button(this.cancelLabel).id(this.cancelId === '' ? undefined : this.cancelId)
+        .height(BUTTON_HEIGHT).padding({ left: 8, right: 8 }).fontSize(FS_BODY)
+        .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+        .responseRegion(TOUCH_REGION).enabled(this.canAct).onClick((): void => this.onCancel())
+    }.width('100%') // 主轴末端随方向换边，保证取消贴近握持侧，而不只是排在确认旁边。
+  }
+}
 
 /** 行尾摘要是响应式输入，不能通过带参数的 Builder 捕获初次读取的值。 */
 @ComponentV2

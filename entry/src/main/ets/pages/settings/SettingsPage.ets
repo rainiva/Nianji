@@ -14,7 +14,7 @@ import { Icon, ICON_BACK } from '../Icon';
 import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
 import { ScripturePickParam } from '../scripture/ScripturePickPage';
 import { openBackupRestore } from './BackupFlow';
-import { LinkRow, LoadFailure } from '../form/FormParts';
+import { ConfirmActions, LinkRow, LoadFailure } from '../form/FormParts';
 
 @ComponentV2
 struct SettingsGroupTitle {
@@ -262,14 +262,8 @@ export struct SettingsPage {
                 Column({ space: 8 }) {
                   Text('备份文件含你的修习记录，未加密，请妥善保管')
                     .fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%')
-                  Row({ space: 16 }) {
-                    Button('继续导出').id('settings-export-continue').height(MIN_TOUCH).fontSize(FS_BODY)
-                      .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-                      .onClick((): void => { this.exportBackup(); })
-                    Button('取消').height(MIN_TOUCH).fontSize(FS_BODY)
-                      .fontColor($r('app.color.muted')).backgroundColor(Color.Transparent)
-                      .onClick((): void => { this.exportConfirm = false; })
-                  }
+                  ConfirmActions({ confirmLabel: '继续导出', confirmId: 'settings-export-continue',
+                    onConfirm: (): void => { this.exportBackup(); }, onCancel: (): void => { this.exportConfirm = false; } })
                 }.alignItems(HorizontalAlign.Start).width('100%')
               }
               Divider().strokeWidth(1).color($r('app.color.rule'))

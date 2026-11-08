@@ -7,7 +7,7 @@ import {
   buildScriptureSpec, ChapterDraft, lockHint, pastedTitles, pasteMismatch, resizeTitles,
   scriptureDeleteConfirm, ScriptureField, ScriptureFieldError, SEGMENT_UNITS
 } from '../../presentation/ScriptureForm';
-import { FieldNote, FormField, LinkRow, LoadFailure, OutlineWideButton, UnitChip } from '../form/FormParts';
+import { ConfirmActions, FieldNote, FormField, LinkRow, LoadFailure, OutlineWideButton, UnitChip } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
 import {
   BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
@@ -263,14 +263,8 @@ export struct ScriptureEditPage {
                   onOpen: (): void => { this.deleteShown = true; } })
                 if (this.deleteShown) {
                   Text(scriptureDeleteConfirm(this.title)).fontSize(FS_BODY).fontColor($r('app.color.text'))
-                  Row({ space: 12 }) {
-                    Button('取消').height(MIN_TOUCH).fontSize(FS_BODY)
-                      .fontColor($r('app.color.muted')).backgroundColor(Color.Transparent)
-                      .enabled(!this.busy).onClick((): void => { this.deleteShown = false; })
-                    Button('确认').id('scripture-delete-confirm').height(MIN_TOUCH).fontSize(FS_BODY)
-                      .fontColor($r('app.color.danger')).backgroundColor(Color.Transparent)
-                      .enabled(!this.busy).onClick((): void => { this.deleteScripture(); })
-                  }.width('100%').justifyContent(FlexAlign.End)
+                  ConfirmActions({ confirmLabel: '确认', confirmId: 'scripture-delete-confirm', danger: true, canAct: !this.busy,
+                    onCancel: (): void => { this.deleteShown = false; }, onConfirm: (): void => { this.deleteScripture(); } })
                 }
               }
               .width('100%').alignItems(HorizontalAlign.Start).margin({ top: 16 })

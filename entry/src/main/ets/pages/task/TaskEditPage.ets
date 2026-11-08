@@ -17,7 +17,7 @@ import {
 import {
   FieldError, parseSequenceForm, SequenceForm, SubtaskRow, TaskField, TaskForm, taskErrorField, UNIT_CHOICES
 } from '../../presentation/TaskForm';
-import { FieldNote, LinkRow, LoadFailure, SegmentSwitch } from '../form/FormParts';
+import { ConfirmActions, FieldNote, LinkRow, LoadFailure, SegmentSwitch } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
@@ -379,12 +379,9 @@ export struct TaskEditPage {
       }
       if (this.confirmLine !== null) {
         Text(this.confirmLine).fontSize(FS_BODY).fontColor($r('app.color.text')).margin({ top: 12 })
-        Row({ space: 12 }) {
-          Button('取消').backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
-            .onClick((): void => { this.action = 'NONE'; this.confirmLine = null; })
-          Button('确认').id('task-edit-confirm').backgroundColor(Color.Transparent).fontColor($r('app.color.danger'))
-            .onClick((): void => { this.confirmAction(); })
-        }
+        ConfirmActions({ confirmLabel: '确认', confirmId: 'task-edit-confirm', danger: this.action === 'DELETE',
+          onCancel: (): void => { this.action = 'NONE'; this.confirmLine = null; },
+          onConfirm: (): void => { this.confirmAction(); } })
       }
     }
   }

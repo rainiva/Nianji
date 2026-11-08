@@ -1,11 +1,11 @@
 import { ChapterChoice, ScriptureChoice, FREE_EMPTY_LIBRARY, freeDeleteWarning } from '../../presentation/FreePanel';
-import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
+import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { FreeSheetFlow, FreeSheetState, FreeSheetView } from '../../presentation/FreeSheetFlow';
 import { chapterLabel, monthDay } from '../../presentation/Format';
 import { SaveAction } from '../../presentation/RecordPanel';
-import { OutlineWideButton } from '../form/FormParts';
+import { ConfirmActions, OutlineWideButton } from '../form/FormParts';
 import { appearEffect } from '../Motion';
 import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
@@ -23,6 +23,7 @@ export struct FreeSheet {
   @Require @Param state: FreeSheetState;
   @Event onCreateScripture: (session: number) => void = (session: number): void => {};
   @Local view: FreeSheetView = 'EDIT';
+  @Local grip: GripSideAdapter = gripSideAdapter;
   @Local scriptures: ScriptureChoice[] = [];
   @Local selectedScriptureId: string | null = null;
   @Local segmentUnit: string = '';
@@ -135,10 +136,12 @@ export struct FreeSheet {
           Text('未选品目').fontSize(FS_BODY).fontColor($r('app.color.muted')).padding({ top: 16, bottom: 16 })
         }
         ForEach(this.selectedChapters, (chapter: ChapterChoice): void => {
-          Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+          Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column
+            : (this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row),
             alignItems: ItemAlign.Center }) {
             Text(chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)).fontFamily(FONT_KAI).fontSize(FS_VALUE)
               .fontColor($r('app.color.text')).layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
+              .textAlign(!stackedAt(textScaleSignal.fontScale) && this.grip.side === 'LEFT' ? TextAlign.End : TextAlign.Start)
             if (stackedAt(textScaleSignal.fontScale)) {
               Text(`${this.counts.get(chapter.id) ?? 1}`).id(`free-count-${chapter.ordinal}`)
                 .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
@@ -165,7 +168,8 @@ export struct FreeSheet {
               .responseRegion(TOUCH_REGION).enabled(!this.busy && this.view === 'EDIT')
               .onClick((): void => { this.flow?.step(chapter.id, 1); })
             }.width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined).justifyContent(FlexAlign.Center)
-              .margin({ left: stackedAt(textScaleSignal.fontScale) ? 0 : 4 })
+              .margin({ left: !stackedAt(textScaleSignal.fontScale) && this.grip.side === 'RIGHT' ? 4 : 0,
+                right: !stackedAt(textScaleSignal.fontScale) && this.grip.side === 'LEFT' ? 4 : 0 })
           }.width('100%')
             .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
         }, (chapter: ChapterChoice): string => chapter.id)
@@ -177,14 +181,12 @@ export struct FreeSheet {
   deleteConfirmation(): void {
     if (this.view === 'CONFIRM_DELETE') {
       Row({ space: 10 }) {
-        Text(freeDeleteWarning(this.date, this.today)).fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
-        Button('取消').id('record-delete-cancel').height(BUTTON_HEIGHT).padding({ left: 8, right: 8 })
-          .fontSize(FS_BODY).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-          .responseRegion(TOUCH_REGION).enabled(!this.busy).onClick((): void => { this.flow?.cancelDelete(); })
-        Button('删除').id('record-delete-confirm').height(BUTTON_HEIGHT).padding({ left: 14, right: 14 })
-          .fontSize(FS_BODY).fontColor($r('app.color.danger')).backgroundColor(Color.Transparent)
-          .border({ width: 1, color: $r('app.color.danger'), radius: RADIUS_PILL }).borderRadius(RADIUS_PILL)
-          .responseRegion(TOUCH_REGION).enabled(!this.busy).onClick((): void => { this.flow?.confirmDelete(); })
+        Column({ space: 10 }) {
+          Text(freeDeleteWarning(this.date, this.today)).fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
+          ConfirmActions({ confirmLabel: '删除', cancelId: 'record-delete-cancel', confirmId: 'record-delete-confirm',
+            danger: true, canAct: !this.busy,
+            onCancel: (): void => { this.flow?.cancelDelete(); }, onConfirm: (): void => { this.flow?.confirmDelete(); } })
+        }.width('100%').alignItems(HorizontalAlign.Start)
       }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 }).margin({ top: 12 })
         .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
         .transition(appearEffect())

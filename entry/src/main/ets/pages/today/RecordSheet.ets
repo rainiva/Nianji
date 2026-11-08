@@ -2,7 +2,7 @@ import { LengthMetrics, window } from '@kit.ArkUI';
 import type { DayTask, SubtaskLine } from '../../application/DayQueryService';
 import type { RecordTarget } from '../../application/DailyRecordService';
 import { appServices } from '../../infrastructure/AppServices';
-import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
+import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { errorMessage, retryable } from '../../presentation/Errors';
@@ -13,7 +13,7 @@ import {
 } from '../../presentation/RecordPanel';
 import type { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_ALERT, ICON_CLOSE } from '../Icon';
-import { SegmentSwitch } from '../form/FormParts';
+import { ConfirmActions, SegmentSwitch } from '../form/FormParts';
 import { appearEffect } from '../Motion';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FONT_KAI, FS_BODY, FS_INPUT, FS_NAME, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
@@ -37,6 +37,7 @@ export struct RecordSheet {
   @Event onDone: (saved: boolean, session: number, taskId: string) => void =
     (saved: boolean, session: number, taskId: string): void => {};
   @Local mode: EntryMode = 'DIRECT';
+  @Local grip: GripSideAdapter = gripSideAdapter;
   @Local quantityText: string = '';
   @Local subtaskTexts: string[] = [];
   @Local pendingMode: EntryMode | null = null;
@@ -209,7 +210,8 @@ export struct RecordSheet {
       Text(parseQuantity(this.quantityText, this.task.actual !== null).error ?? '')
         .fontSize(FS_NOTE).fontColor($r('app.color.danger')).margin({ top: 6 })
     }
-    Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+    Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column
+      : (this.grip.side === 'RIGHT' ? FlexDirection.RowReverse : FlexDirection.Row),
       space: { main: LengthMetrics.vp(12) } }) {
       if (this.task.target !== null) {
         this.chip(targetShortcut(this.task.target), 'record-target', (): void => {
@@ -218,8 +220,10 @@ export struct RecordSheet {
       }
       if (previousText(this.task) !== null) {
         Text(previousText(this.task) ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+          .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
       }
     }
+    .width('100%')
     .margin({ top: 12 })
   }
 
@@ -256,7 +260,8 @@ export struct RecordSheet {
       .padding({ top: 10, bottom: 10 })
       .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
     }, (line: SubtaskLine): string => line.key)
-    Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row }) {
+    Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column
+      : (this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row) }) {
       Row() {
         ForEach(subtaskTotalParts(subtaskSum(this.subtaskTexts), this.task.unit), (part: TextPart): void => {
           Text(part.text)
@@ -315,32 +320,17 @@ export struct RecordSheet {
         })
         if (this.pendingMode !== null) {
           Row({ space: 10 }) {
-            Text(switchWarning(this.task.mode, this.pendingMode, this.date, this.today) ?? '')
-              .fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
-            Button('取消')
-              .height(BUTTON_HEIGHT)
-              .padding({ left: 8, right: 8 })
-              .fontSize(FS_BODY)
-              .fontColor($r('app.color.ink'))
-              .backgroundColor(Color.Transparent)
-              .responseRegion(TOUCH_REGION)
-              .onClick((): void => {
-                this.pendingMode = null;
-              })
-            Button('切换')
-              .id('record-mode-confirm')
-              .type(ButtonType.Capsule)
-              .height(BUTTON_HEIGHT)
-              .padding({ left: 14, right: 14 })
-              .fontSize(FS_BODY)
-              .fontColor($r('app.color.text'))
-              .backgroundColor(Color.Transparent)
-              .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_PILL })
-              .responseRegion(TOUCH_REGION)
-              .onClick((): void => {
-                this.mode = this.pendingMode as EntryMode;
-                this.pendingMode = null;
-              })
+            Column({ space: 10 }) {
+              Text(switchWarning(this.task.mode, this.pendingMode, this.date, this.today) ?? '')
+                .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
+              ConfirmActions({ confirmLabel: '切换', confirmId: 'record-mode-confirm',
+                onCancel: (): void => {
+                  this.pendingMode = null;
+                }, onConfirm: (): void => {
+                  this.mode = this.pendingMode as EntryMode;
+                  this.pendingMode = null;
+                } })
+            }.width('100%').alignItems(HorizontalAlign.Start)
           }
           .width('100%')
           .padding({ left: 14, right: 14, top: 12, bottom: 12 })
@@ -423,29 +413,12 @@ export struct RecordSheet {
       if (this.task.actual !== null) {
         if (this.confirmDelete) {
           Row({ space: 10 }) {
-            Text(deleteWarning(this.date, this.today, this.task.actual, this.task.unit))
-              .fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
-            Button('取消')
-              .height(BUTTON_HEIGHT)
-              .padding({ left: 8, right: 8 })
-              .fontSize(FS_BODY)
-              .fontColor($r('app.color.ink'))
-              .backgroundColor(Color.Transparent)
-              .responseRegion(TOUCH_REGION)
-              .enabled(!this.busy)
-              .onClick((): void => { this.confirmDelete = false; })
-            Button('删除')
-              .id('record-delete-confirm')
-              .type(ButtonType.Capsule)
-              .height(BUTTON_HEIGHT)
-              .padding({ left: 14, right: 14 })
-              .fontSize(FS_BODY)
-              .fontColor($r('app.color.danger'))
-              .backgroundColor(Color.Transparent)
-              .border({ width: 1, color: $r('app.color.danger'), radius: RADIUS_PILL })
-              .responseRegion(TOUCH_REGION)
-              .enabled(!this.busy)
-              .onClick((): void => this.remove())
+            Column({ space: 10 }) {
+              Text(deleteWarning(this.date, this.today, this.task.actual, this.task.unit))
+                .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
+              ConfirmActions({ confirmLabel: '删除', confirmId: 'record-delete-confirm', danger: true, canAct: !this.busy,
+                onCancel: (): void => { this.confirmDelete = false; }, onConfirm: (): void => this.remove() })
+            }.width('100%').alignItems(HorizontalAlign.Start)
           }
           .width('100%')
           .padding({ left: 14, right: 14, top: 12, bottom: 12 })
