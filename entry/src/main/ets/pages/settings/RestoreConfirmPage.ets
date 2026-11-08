@@ -3,6 +3,7 @@ import type { common } from '@kit.AbilityKit';
 import { RuleViolation } from '../../domain/DailyRecord';
 import { appServices, appSignals } from '../../infrastructure/AppServices';
 import { applyColorMode } from '../../infrastructure/Appearance';
+import { applyFontScale } from '../../infrastructure/FontScaleAdapter';
 import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { restoreSummary } from '../../presentation/BackupView';
 import { errorMessage } from '../../presentation/Errors';
@@ -44,6 +45,7 @@ export struct RestoreConfirmPage {
         const context = this.getUIContext().getHostContext() as common.Context;
         const settings = await services.settings.getSettings();
         applyFontStyle(settings.fontStyle);
+        applyFontScale(context, settings.fontScale);
         applyColorMode(context, settings.colorMode);
       }
       catch (_) { applyFailed = true; }

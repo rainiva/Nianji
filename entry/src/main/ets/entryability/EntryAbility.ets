@@ -6,20 +6,20 @@ import type { Settings } from '../application/SettingsService';
 import { appServices, appSignals, AppServices, startAppServices } from '../infrastructure/AppServices';
 import { applyColorMode } from '../infrastructure/Appearance';
 import { applyFontStyle } from '../infrastructure/FontSignal';
+import { applyFontScale, captureSystemFontScale, updateFontScale } from '../infrastructure/FontScaleAdapter';
 import { gripSideAdapter } from '../infrastructure/GripSideAdapter';
-import { textScaleSignal } from '../infrastructure/TextScaleSignal';
 
 export default class EntryAbility extends UIAbility {
   private environmentId: number | null = null;
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    captureSystemFontScale(this.context);
     const requested: Object | undefined = want.parameters === undefined ? undefined : want.parameters[UITEST_DATABASE_PARAM];
     startAppServices(this.context, databaseNameFor(typeof requested === 'string' ? requested as string : null));
     const applicationContext = this.context.getApplicationContext();
-    textScaleSignal.fontScale = this.context.config.fontSizeScale ?? 1;
     this.environmentId = applicationContext.on('environment', {
       onConfigurationUpdated(config: Configuration): void {
-        if (config.fontSizeScale !== undefined) textScaleSignal.fontScale = config.fontSizeScale;
+        if (config.fontSizeScale !== undefined) updateFontScale(config.fontSizeScale);
       },
       onMemoryLevel(): void {}
     });
@@ -36,6 +36,7 @@ export default class EntryAbility extends UIAbility {
         .then((services: AppServices): Promise<Settings> => services.settings.getSettings())
         .then((settings: Settings): void => {
           applyFontStyle(settings.fontStyle);
+          applyFontScale(this.context, settings.fontScale);
           applyColorMode(this.context, settings.colorMode);
         })
         .catch((error: Error): void => {

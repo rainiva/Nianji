@@ -72,10 +72,50 @@ async function scriptureListBottom(driver: Driver): Promise<void> {
   await driver.delayMs(300);
 }
 
+// 字号切换会重新排版；限定搜索次数，并在每次滑动后重取容器和控件。
+async function fontField(driver: Driver, id: string, container: string = 'font-list'): Promise<Component> {
+  // FontPage 仅在读取或保存完成后启用返回按钮；下一次操作不能抢在提交前发生。
+  if (container === 'font-list') await bySelector(driver, ON.id('font-back').enabled(true));
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const viewport = await (await byId(driver, container)).getBounds();
+    const found = await driver.findComponent(ON.id(id));
+    if (found !== null && found !== undefined) {
+      const rect = await found.getBounds();
+      if (rect.top >= viewport.top && rect.bottom <= viewport.bottom &&
+        rect.right > rect.left && rect.bottom > rect.top && await found.isEnabled()) return found;
+    }
+    if (attempt < 9) {
+      const rect = found !== null && found !== undefined ? await found.getBounds() : null;
+      const upwards = rect !== null && rect.top < viewport.top;
+      const x = Math.round((viewport.left + viewport.right) / 2);
+      const top = Math.round(viewport.top + (viewport.bottom - viewport.top) * 0.2);
+      const bottom = Math.round(viewport.top + (viewport.bottom - viewport.top) * 0.8);
+      await driver.swipe(x, upwards ? top : bottom, x, upwards ? bottom : top, 600);
+      await driver.delayMs(300);
+    }
+  }
+  throw new Error(`Font control was not reachable after bounded scrolling: ${id}`);
+}
+
+async function fontSummaryIs(driver: Driver, summary: string): Promise<void> {
+  await fontField(driver, 'settings-font', 'settings-list');
+  await bySelector(driver, ON.type('Text').text(summary).within(ON.id('settings-font')));
+}
+
+async function restoreFontDefaults(driver: Driver): Promise<void> {
+  await (await fontField(driver, 'settings-font', 'settings-list')).click();
+  await (await fontField(driver, 'font-style-STANDARD')).click();
+  await (await fontField(driver, 'font-scale-system')).click();
+  await (await bySelector(driver, ON.id('font-back').enabled(true))).click();
+  await gone(driver, ON.id('font-list'));
+  await fontSummaryIs(driver, '标准 · 跟随系统');
+}
+
 export default function settingsUiTests(context: common.UIAbilityContext): void {
   describe('SettingsUi', (): void => {
     let restoreAppearance: boolean = false;
     let restoreDayStart: boolean = false;
+    let restoreFont: boolean = false;
 
     beforeAll(async (): Promise<void> => { await initializeUiDatabase(context); });
     afterEach(async (): Promise<void> => {
@@ -83,9 +123,10 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await backToToday(driver);
       // 清理独立于用例断言执行；只捕获还原失败，保留用例原本的失败结果。
       try {
-        if (restoreAppearance || restoreDayStart) {
+        if (restoreAppearance || restoreDayStart || restoreFont) {
           requireTestDatabase();
           await openSettings(driver);
+          if (restoreFont) await restoreFontDefaults(driver);
           if (restoreAppearance) {
             if (!await (await byId(driver, 'settings-follow-system')).isChecked()) {
               await (await byId(driver, 'settings-follow-system')).click();
@@ -105,6 +146,7 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       }
       restoreAppearance = false;
       restoreDayStart = false;
+      restoreFont = false;
       await backToToday(driver);
     });
 
@@ -160,6 +202,35 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await settingsField(driver, 'settings-day-start');
       await bySelector(driver, ON.type('Text').text(dayStartLabel(DEFAULT_DAY_START_HOUR))
         .within(ON.id('settings-day-start')));
+    });
+
+    it('fontStyleAndSliderSizeAreSavedFromTheirPage', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      await openSettings(driver);
+      restoreFont = true;
+      await (await fontField(driver, 'settings-font', 'settings-list')).click();
+      await (await fontField(driver, 'font-style-SANS')).click();
+      await (await fontField(driver, 'font-scale-custom')).click();
+      await fontField(driver, 'font-scale-current');
+      await bySelector(driver, ON.id('font-scale-current').text('标准'));
+      const slider = await (await fontField(driver, 'font-scale-slider')).getBounds();
+      const y = Math.round((slider.top + slider.bottom) / 2);
+      // 先把真实滑块放到最左档，再拖到五档的中点；不以点击档名代替滑块交互。
+      await driver.click(Math.round(slider.left + 8), y);
+      await bySelector(driver, ON.id('font-scale-current').text('标准'));
+      const current = await (await fontField(driver, 'font-scale-slider')).getBounds();
+      await driver.drag(Math.round(current.left + 8), Math.round((current.top + current.bottom) / 2),
+        Math.round((current.left + current.right) / 2), Math.round((current.top + current.bottom) / 2), 600);
+      await fontField(driver, 'font-scale-current');
+      await bySelector(driver, ON.id('font-scale-current').text('较大'));
+      await (await bySelector(driver, ON.id('font-back').enabled(true))).click();
+      await gone(driver, ON.id('font-list'));
+      await fontSummaryIs(driver, '黑体 · 较大');
+      await openSettings(driver);
+      await fontSummaryIs(driver, '黑体 · 较大');
+      await restoreFontDefaults(driver);
+      restoreFont = false;
     });
 
     it('onlyUnreferencedScripturesCanBeDeleted', 0, async (): Promise<void> => {

@@ -63,7 +63,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 日界时间 | `app_meta.day_start_hour`；缺行取 `DEFAULT_DAY_START_HOUR` | `SettingsService` | 默认值只在代码常量一处 |
 | 外观 | `app_meta.color_mode`（跟随系统／深色／浅色）；缺行为跟随系统 | `SettingsService` | 由 `infrastructure/Appearance` 套用到应用，见 ADR-026 |
 | 字体样式 | `app_meta.font_style`；缺行取标准 | `SettingsService` | `presentation/FontPrefs` 按角色映射，`infrastructure/FontSignal` 为运行时投影；见 ADR-028 |
-| 字号偏好 | `app_meta.font_scale`；缺行取跟随系统 | `SettingsService` | 档位与倍率由 `domain/FontPreferences` 定义；运行时字号套用尚待 D16 后续部分 |
+| 字号偏好 | `app_meta.font_scale`；缺行取跟随系统 | `SettingsService` | 档位与倍率由 `domain/FontPreferences` 定义；`infrastructure/FontScaleAdapter` 统一套用平台字号并更新 `TextScaleSignal`，供大字号布局判断 |
 | 上次导出时间 | `app_meta.last_export_at`（本机元数据） | `BackupService.markExported` | 不进备份，恢复后保留本机原值 |
 | 系统恢复后的待显示提示 | `app_meta.system_restore_notice`（本机元数据） | `SystemBackup`（经 `BackupService`） | 不进备份；用户关闭时删除 |
 | 单手操作方式 | `app_meta.one_hand_mode`（跟随握姿／固定右手）；缺行为固定右手 | `SettingsService` | 当前握持侧是运行时状态，不持久化 |
@@ -281,7 +281,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | ADR-023 | Accepted 2026-11-06（用户确认） | 新增 `presentation/` 层承载显示文案与界面判断，页面只摆放与绑定。理由：页面代码在电脑上跑不了测试，逻辑写进页面只能靠真机界面测试，慢且覆盖弱；放进 `application/` 又会把界面文案混进用例 |
 | ADR-024 | Accepted 2026-11-06（用户确认） | 数据库调用由包在数据库端口外的一层统一排队、依次执行，页面不自行保证先后。理由：数据库同一时刻只允许一个事务（含只读短事务），同时发出时第二个会失败，电脑端已复现；由一处排队比要求每个页面串行可靠。代价：前提是服务不在事务回调里再直接调用数据库，否则互相等待 |
 | ADR-025 | Accepted 2026-11-06（用户选定） | 霞鹜文楷只打包一个字重，并子集化为 GB2312 全部汉字加界面文案用字与常用符号，子集由脚本从字体原件生成并提交进库；字表外的字由系统字体显示。理由：一个字重原件约 26 MB；日课名由用户输入，只收界面用字不够 |
-| ADR-028 | Accepted 2026-11-08（用户选定） | 字体按标题、名称角色取用，三档语义见产品规划“视觉方向”；数字、按钮与说明始终用系统字体，避免文楷单字重与生僻字覆盖影响常读内容。字体名唯一来源在纯层 `FontPrefs`，`Theme` 重导出注册名，避免纯层反向依赖页面。设置由 `SettingsService` 保存，提交成功后通知 `FontSignal`；启动及备份恢复经同一套用函数重建投影。字号偏好本次仅持久化，不调用平台字号接口 |
+| ADR-028 | Accepted 2026-11-08（用户选定） | 字体按标题、名称角色取用，三档语义见产品规划“视觉方向”；数字、按钮与说明始终用系统字体，避免文楷单字重与生僻字覆盖影响常读内容。字体名唯一来源在纯层 `FontPrefs`，`Theme` 重导出注册名，避免纯层反向依赖页面。设置由 `SettingsService` 保存，提交成功后通知 `FontSignal`；启动及备份恢复经同一套用函数重建投影。`FontScaleAdapter` 在启动、页面保存与备份恢复后统一调用平台字号接口；启动时在任何应用覆盖之前捕获系统字号，首次跟随系统不调用接口，自选切回时恢复捕获值。固定档位直接替换系统倍数，布局信号以受应用上限约束的生效倍数为准；切回后是否持续接收系统变化仍待真机验证 |
 | ADR-027 | Accepted 2026-11-08（用户决定） | 唯一联网点是设置里的“问题反馈”页：`pages/settings/FeedbackPage.ets` 用系统 `Web` 内嵌飞书表单，地址与预填（`prefill_版本号`）只在 `presentation/Feedback.ts`，顶层导航只放行 https 的 `feishu.cn` 及子域；应用只申请 `ohos.permission.INTERNET`，不建网络模块、不发请求，记录不离开本机。`tests/feedback-boundary.test.mjs` 守护“网络权限只此一项、只有反馈页引用 Web 与网络接口”。理由：用户要求在应用内直接填写反馈；系统浏览器打开虽不需联网权限，但要离开应用。对 ADR-012 的修订：首版仍无账号、无同步，离线范围改为“除问题反馈外” |
 | ADR-026 | Accepted 2026-11-08（用户决定） | 外观为应用级设置，存 `app_meta.color_mode`，默认跟随系统；设置页“深色模式”“跟随系统”两个互斥开关，两个都关为浅色。由 `infrastructure/Appearance` 调 `ApplicationContext.setColorMode` 套用：SDK 要求在首页 `loadContent` 之后调用，所以启动时先按系统外观显示首页，数据库就绪后再套用；不为此推迟首页加载。随备份导出与恢复 |
 
@@ -302,7 +302,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | ArkData 实现 | `infrastructure/RdbDatabase.ets` `RdbDatabase.open/run/update/query/transaction` | 已实现（ArkData 已核验） |
 | 数据库结构 | `domain/Schema.ts` `SCHEMA_STATEMENTS`、`SCHEMA_VERSION` | 已实现（ArkData 已核验） |
 | 握持侧适配 | `presentation/GripSide.ts`（规则）；`infrastructure/GripSideAdapter.ets` `sync`、`hold`/`release`、`probe` | 已实现 |
-| 设置与修习日 | `application/SettingsService.ts` `getSettings`、`setDayStartHour`、`setColorMode`、`setFontStyle`、`setFontScale`、`setOneHandMode`、`today` | 已实现；字号偏好仅持久化 |
+| 设置与修习日 | `application/SettingsService.ts` `getSettings`、`setDayStartHour`、`setColorMode`、`setFontStyle`、`setFontScale`、`setOneHandMode`、`today` | 已实现；字号经 `infrastructure/FontScaleAdapter` 套用 |
 | 经典与分段 | `domain/Scripture.ts`；`application/ScriptureService.ts` `createScripture`、`updateScripture`、`deleteScripture`、`getScripture`、`listScriptures`；`deleteScripture` 在一个事务里复查引用（日课含已归档、自由选品），被引用即拒绝，否则先删品目再删经典 | 已实现 |
 | 任务管理 | `domain/TaskRules.ts` `validateTaskDefinition`、`checkStartDate`；`domain/Goals.ts` `goalChangeEffects`、`rebaseGoalVersions`；`application/TaskService.ts` | 已实现 |
 | 数量日记录 | `application/DailyRecordService.ts` `setDailyQuantity`、`replaceDailySubtasks`、`deleteDailyRecord`、`getDailyRecord` | 已实现 |

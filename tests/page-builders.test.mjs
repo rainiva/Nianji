@@ -17,6 +17,8 @@ const ALLOWED = {
   'Index.ets: tabItem': '标签名、图标与序号固定；选中态在方法内读 this.tab',
   'task/CountTaskFields.ets: label': '固定的字段标题',
   'task/SequenceTaskFields.ets: label': '固定的字段标题',
+  'settings/FontPage.ets: styleRow': '样式枚举、名称与说明均是固定参数；当前样式、字体与忙碌状态在方法内读取',
+  'settings/FontPage.ets: scaleRow': '系统或自选的行类型、名称与说明固定；选中档位与忙碌状态在方法内读取',
   'today/RecordSheet.ets: chip': '文字在面板打开期间不变（目标在打开时固定）',
   'today/TodayPage.ets: rowActions': '参数仅是稳定 taskId；序号、高度与忙碌状态在方法内读取并传入响应式子组件',
 };

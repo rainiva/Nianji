@@ -9,6 +9,7 @@ import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideA
 import { errorMessage } from '../../presentation/Errors';
 import { backupFileName, backupTimestamp, beforeRestoreLine, lastExportLine } from '../../presentation/BackupView';
 import { manageModel } from '../../presentation/TaskManage';
+import { fontSummary } from '../../presentation/FontPrefs';
 import { AppearanceSwitch, appearanceSwitches, nextColorMode, dayStartExample, dayStartLabel,
   taskSummary, scriptureSummary } from '../../presentation/SettingsView';
 import { Icon, ICON_BACK } from '../Icon';
@@ -40,6 +41,7 @@ export struct SettingsPage {
   @Local tasks: string = '';
   @Local scriptures: string = '';
   @Local version: string = '';
+  @Local fontDetail: string = '';
   @Local busy: boolean = false;
   @Local loaded: boolean = false;
   @Local loadFailure: string | null = null;
@@ -70,6 +72,7 @@ export struct SettingsPage {
       const scriptures = await services.scriptures.listScriptures();
       const version = bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT).versionName;
       this.mode = settings.colorMode;
+      this.fontDetail = fontSummary(settings);
       this.oneHandMode = settings.oneHandMode;
       this.grip.probe();
       this.dayStartHour = settings.dayStartHour;
@@ -239,6 +242,9 @@ export struct SettingsPage {
               if (this.appearanceFailure !== null) {
                 Text(this.appearanceFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
               }
+              Divider().strokeWidth(1).color($r('app.color.rule'))
+              LinkRow({ rowId: 'settings-font', title: '字体', detail: this.fontDetail,
+                onOpen: (): void => this.open('font') })
               if (this.grip.supported !== false) {
                 Divider().strokeWidth(1).color($r('app.color.rule'))
                 ForEach([this.switchRevision], (revision: number): void => {
