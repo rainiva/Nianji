@@ -2,6 +2,8 @@ import type { ChapterRecord } from '../../application/ScriptureRepository';
 import type { ScriptureView } from '../../application/ScriptureService';
 import type { FreeDayTarget, FreeDayView, FreeItemInput } from '../../application/FreeChapterService';
 import { appServices, AppServices } from '../../infrastructure/AppServices';
+import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { stackedAt } from '../../presentation/TextScale';
 import { errorMessage } from '../../presentation/Errors';
 import { FreeSheetFlow, FreeSheetState, ScriptureChoiceWithChapters } from '../../presentation/FreeSheetFlow';
 import { reopenAfterCreate, SheetRequest, SheetSessions } from '../../presentation/SheetSessions';
@@ -187,7 +189,8 @@ export struct DaySheetHost {
   private optionsFor(session: number): SheetOptions {
     // 回调捕获本次会话，不能在回调执行时再读取可能已经更新的 sheetSession。
     const options: SheetOptions = {
-      height: SheetSize.FIT_CONTENT,
+      // 大字号以系统面板的实际高度约束正文，避免 FIT_CONTENT 封顶后裁掉保存按钮。
+      height: stackedAt(textScaleSignal.fontScale) ? SheetSize.LARGE : SheetSize.FIT_CONTENT,
       dragBar: true,
       showClose: false,
       // 面板自行按键盘高度留白，保留今日页原有避让方式。

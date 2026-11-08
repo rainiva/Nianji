@@ -1,4 +1,7 @@
 import { ChapterChoice, ScriptureChoice, FREE_EMPTY_LIBRARY, freeDeleteWarning } from '../../presentation/FreePanel';
+import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
+import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { stackedAt } from '../../presentation/TextScale';
 import { FreeSheetFlow, FreeSheetState, FreeSheetView } from '../../presentation/FreeSheetFlow';
 import { chapterLabel, monthDay } from '../../presentation/Format';
 import { SaveAction } from '../../presentation/RecordPanel';
@@ -30,7 +33,9 @@ export struct FreeSheet {
   @Local failure: string | null = null;
   @Local canRetry: boolean = false;
   @Local empty: boolean = false;
+  private sheetHold: number | null = null;
   aboutToAppear(): void {
+    if (this.sheetHold === null) this.sheetHold = gripSideAdapter.hold();
     this.stateChanged();
   }
 
@@ -54,7 +59,15 @@ export struct FreeSheet {
   }
 
   aboutToDisappear(): void {
+    this.releaseSheet();
     this.flow?.dispose();
+  }
+
+  private releaseSheet(): void {
+    if (this.sheetHold !== null) {
+      gripSideAdapter.release(this.sheetHold);
+      this.sheetHold = null;
+    }
   }
 
   @Builder
@@ -70,7 +83,7 @@ export struct FreeSheet {
       }
       .id('record-close').width(MIN_TOUCH).height(MIN_TOUCH).margin({ top: -12, right: -12 })
       .backgroundColor(Color.Transparent).accessibilityText('关闭面板')
-      .onClick((): void => { this.flow?.close(); })
+      .onClick((): void => { this.releaseSheet(); this.flow?.close(); })
     }.width('100%').alignItems(VerticalAlign.Top)
     Text('临时诵读的品目，各填次数').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       .margin({ top: 10, bottom: 12 })
@@ -119,9 +132,15 @@ export struct FreeSheet {
           Text('未选品目').fontSize(FS_BODY).fontColor($r('app.color.muted')).padding({ top: 16, bottom: 16 })
         }
         ForEach(this.selectedChapters, (chapter: ChapterChoice): void => {
-          Row({ space: 4 }) {
+          Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+            alignItems: ItemAlign.Center }) {
             Text(chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)).fontFamily(FONT_KAI).fontSize(FS_VALUE)
-              .fontColor($r('app.color.text')).layoutWeight(1)
+              .fontColor($r('app.color.text')).layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
+            if (stackedAt(textScaleSignal.fontScale)) {
+              Text(`${this.counts.get(chapter.id) ?? 1}`).id(`free-count-${chapter.ordinal}`)
+                .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
+            }
+            Row({ space: 4 }) {
             Button({ type: ButtonType.Circle }) {
               Icon({ path: 'M5 12 L19 12', color: $r('app.color.text'), iconSize: 20 })
             }.id(`free-minus-${chapter.ordinal}`).width(MIN_TOUCH).height(BUTTON_HEIGHT)
@@ -130,9 +149,11 @@ export struct FreeSheet {
               .responseRegion(TOUCH_REGION)
               .enabled(!this.busy && this.view === 'EDIT' && (this.counts.get(chapter.id) ?? 1) > 1)
               .onClick((): void => { this.flow?.step(chapter.id, -1); })
-            Text(`${this.counts.get(chapter.id) ?? 1}`).id(`free-count-${chapter.ordinal}`)
-              .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
-              .constraintSize({ minWidth: 24 }).textAlign(TextAlign.Center)
+            if (!stackedAt(textScaleSignal.fontScale)) {
+              Text(`${this.counts.get(chapter.id) ?? 1}`).id(`free-count-${chapter.ordinal}`)
+                .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
+                .constraintSize({ minWidth: 24 }).textAlign(TextAlign.Center)
+            }
             Button({ type: ButtonType.Circle }) {
               Icon({ path: ICON_PLUS, color: $r('app.color.text'), iconSize: 20 })
             }.id(`free-plus-${chapter.ordinal}`).width(MIN_TOUCH).height(BUTTON_HEIGHT)
@@ -140,6 +161,8 @@ export struct FreeSheet {
               .accessibilityText(`${chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)}增加一次`)
               .responseRegion(TOUCH_REGION).enabled(!this.busy && this.view === 'EDIT')
               .onClick((): void => { this.flow?.step(chapter.id, 1); })
+            }.width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined).justifyContent(FlexAlign.Center)
+              .margin({ left: stackedAt(textScaleSignal.fontScale) ? 0 : 4 })
           }.width('100%')
             .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
         }, (chapter: ChapterChoice): string => chapter.id)
@@ -165,9 +188,7 @@ export struct FreeSheet {
   }
 
   @Builder
-  sheetBody(): void {
-    Column() {
-      this.header()
+  body(): void {
       if (this.busy) {
         Text('正在读取…').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 8 })
       }
@@ -176,13 +197,17 @@ export struct FreeSheet {
           .fontSize(FS_BODY).fontColor($r('app.color.muted'))
         Button('新建经典').id('free-create-scripture').height(MIN_TOUCH).fontSize(FS_BODY)
           .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-          .onClick((): void => { this.onCreateScripture(this.session); })
+          .onClick((): void => { this.releaseSheet(); this.onCreateScripture(this.session); })
       } else if (this.scriptures.length > 0) {
         this.scriptureChoices()
         this.chapterChoices()
         Text(`${this.totalText} · 不计入顺序通读`).fontSize(FS_BODY).fontColor($r('app.color.muted'))
           .margin({ top: 12, bottom: 16 })
-        Button(this.action.label).id('free-save').width('100%').height(WIDE_BUTTON_HEIGHT)
+        Button(this.action.label).id('free-save').width('100%')
+          .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+          .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
+          .labelStyle({ maxLines: stackedAt(textScaleSignal.fontScale) ? 2 : 1, overflow: TextOverflow.Ellipsis })
+          .padding(stackedAt(textScaleSignal.fontScale) ? { left: 16, right: 16, top: 12, bottom: 12 } : undefined)
           .fontSize(FS_VALUE).borderRadius(RADIUS_PILL)
           .fontColor(this.action.danger ? $r('app.color.danger') : $r('app.color.on_ink'))
           .backgroundColor(this.action.danger ? Color.Transparent : $r('app.color.ink'))
@@ -201,14 +226,26 @@ export struct FreeSheet {
           }
         }.width('100%').margin({ top: 12 })
       }
-    }.width('100%').alignItems(HorizontalAlign.Start)
-      .padding({ top: 24, left: GUTTER, right: GUTTER, bottom: 28 })
   }
 
   build() {
-    // 小屏或大字号下允许整体滚动；按钮和确认行在内容滚动区外。
-    Scroll() {
-      this.sheetBody()
-    }.width('100%').scrollBar(BarState.Off)
+    if (stackedAt(textScaleSignal.fontScale)) {
+      Column() {
+        Column() { this.header() }.width('100%').alignItems(HorizontalAlign.Start)
+        // 标题留在滚动区外，正文占满 LARGE 面板的剩余高度。
+        Scroll() {
+          Column() { this.body() }.width('100%').alignItems(HorizontalAlign.Start)
+            .padding({ bottom: 24 })
+        }.id('free-scroll').width('100%').scrollBar(BarState.Off).align(Alignment.Top)
+          .layoutWeight(1)
+      }.width('100%').height('100%').alignItems(HorizontalAlign.Start)
+        .padding({ top: 24, left: GUTTER, right: GUTTER, bottom: 28 })
+    } else {
+      Column() {
+        this.header()
+        this.body()
+      }.width('100%').alignItems(HorizontalAlign.Start)
+        .padding({ top: 24, left: GUTTER, right: GUTTER, bottom: 28 })
+    }
   }
 }

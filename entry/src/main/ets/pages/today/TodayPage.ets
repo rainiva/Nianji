@@ -4,6 +4,7 @@ import { defaultArchiveDate } from '../../domain/TaskRules';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { motionReduced, saveVibration } from '../../infrastructure/Feedback';
 import { clockReading } from '../../infrastructure/SystemClock';
+import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage } from '../../presentation/Errors';
 import { freeSummaryLine } from '../../presentation/FreePanel';
 import { archiveConfirm } from '../../presentation/TaskEditForm';
@@ -38,6 +39,17 @@ export struct TodayPage {
   @Local sheetRequest: SheetRequest | null = null;
   private requestId: number = 0;
   private reader: TodayRead = new TodayRead();
+  private scrollToken: number | null = null;
+
+  private releaseScroll(): void {
+    if (this.scrollToken === null) return;
+    gripSideAdapter.release(this.scrollToken);
+    this.scrollToken = null;
+  }
+
+  aboutToDisappear(): void {
+    this.releaseScroll();
+  }
 
   aboutToAppear(): void {
     this.reload();
@@ -50,6 +62,7 @@ export struct TodayPage {
 
   @Monitor('active')
   onActive(): void {
+    if (!this.active) this.releaseScroll();
     if (this.active) this.reload();
   }
 
@@ -239,6 +252,8 @@ export struct TodayPage {
       Column({ space: 2 }) {
         Text(this.header === null ? '今日日课' : this.header.title)
           .fontFamily(FONT_KAI).fontSize(FS_TITLE).fontColor($r('app.color.text'))
+          .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TITLE)
+          .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
         if (this.header !== null) {
           Text(this.header.dateText).fontSize(FS_BODY).fontColor($r('app.color.muted'))
           if (this.header.hint !== null) {
@@ -389,6 +404,10 @@ export struct TodayPage {
       .width('100%')
       .layoutWeight(1)
       .scrollBar(BarState.Off)
+      .onScrollStart((): void => {
+        if (this.scrollToken === null) this.scrollToken = gripSideAdapter.hold();
+      })
+      .onScrollStop((): void => this.releaseScroll())
       .align(Alignment.Top)
     }
     .width('100%')

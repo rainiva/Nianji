@@ -6,6 +6,7 @@ import { RuleViolation } from '../../domain/DailyRecord';
 import type { Baseline } from '../../domain/Sequential';
 import { defaultArchiveDate } from '../../domain/TaskRules';
 import { appServices } from '../../infrastructure/AppServices';
+import { gripSideAdapter, GripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage, retryable } from '../../presentation/Errors';
 import { localDate } from '../../presentation/Format';
 import { baselineImpactView, ImpactView } from '../../presentation/SequencePanel';
@@ -100,6 +101,7 @@ type EditRetry = 'LOAD' | 'SAVE' | 'PREVIEW' | 'CONFIRM' | 'ACTION';
 /** 编辑详情与顺序基线分别绑定已有规范入口，基线确认不会重载或覆盖其他草稿。 */
 @ComponentV2
 export struct TaskEditPage {
+  @Local grip: GripSideAdapter = gripSideAdapter;
   @Param stack: NavPathStack = new NavPathStack();
   @Local view: TaskView | null = null;
   @Local initial: EditInitial | null = null;
@@ -384,17 +386,18 @@ export struct TaskEditPage {
             .onClick((): void => { this.confirmAction(); })
         }
       }
-      Row() {
+      Flex({ direction: this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row,
+        alignItems: ItemAlign.Center }) {
         if (editActions(this.view as TaskView).archive) {
-          Button('归档').id('task-edit-archive').backgroundColor(Color.Transparent).fontColor($r('app.color.muted'))
+          Button('归档').id('task-edit-archive').constraintSize({ minHeight: MIN_TOUCH }).backgroundColor(Color.Transparent).fontColor($r('app.color.muted'))
             .onClick((): void => this.prepareAction('ARCHIVE'))
         } else {
-          Button('取消归档').id('task-edit-unarchive').backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
+          Button('取消归档').id('task-edit-unarchive').constraintSize({ minHeight: MIN_TOUCH }).backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
             .onClick((): void => this.prepareAction('UNARCHIVE'))
         }
         Blank()
         if (editActions(this.view as TaskView).delete) {
-          Button('删除').id('task-edit-delete').backgroundColor(Color.Transparent).fontColor($r('app.color.danger'))
+          Button('删除').id('task-edit-delete').constraintSize({ minHeight: MIN_TOUCH }).backgroundColor(Color.Transparent).fontColor($r('app.color.danger'))
             .onClick((): void => this.prepareAction('DELETE'))
         }
       }.width('100%')
@@ -427,12 +430,21 @@ export struct TaskEditPage {
                 this.fields()
               } else {
                 ImpactPreview({ impact: this.impact, unit: this.sequence.segmentUnit })
-                Button('确认调整记录').id('impact-confirm').height(WIDE_BUTTON_HEIGHT).width('100%')
+                Flex({ direction: this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row,
+                  alignItems: ItemAlign.Center }) {
+                Button() {
+                  Text('确认调整记录').fontSize(FS_BODY).fontColor($r('app.color.on_ink')).textAlign(TextAlign.Center)
+                }.id('impact-confirm').constraintSize({ minHeight: WIDE_BUTTON_HEIGHT }).layoutWeight(1)
+                  .padding({ left: 12, right: 12, top: 8, bottom: 8 })
                   .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
                   .onClick((): void => { this.confirmBaseline(); })
-                Button('返回修改').id('impact-back').height(MIN_TOUCH).width('100%')
+                Button() {
+                  Text('返回修改').fontSize(FS_BODY).fontColor($r('app.color.ink')).textAlign(TextAlign.Center)
+                }.id('impact-back').constraintSize({ minHeight: MIN_TOUCH }).layoutWeight(1)
+                  .padding({ left: 12, right: 12, top: 8, bottom: 8 })
                   .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
                   .onClick((): void => { this.preview = null; this.impact = null; this.failure = null; this.canRetry = false; })
+                }.width('100%')
               }
             }
           }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, bottom: 16 })

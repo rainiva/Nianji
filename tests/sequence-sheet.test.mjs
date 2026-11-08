@@ -139,41 +139,6 @@ test('the impact count line is rendered only when it is non-null', () => {
   assert.match(sheet, /ImpactPreview\(\{\s*impact: this\.renderedImpact as ImpactView,\s*unit: this\.task\.unit,\s*dimmed: this\.view === 'STALE'\s*\}\)/);
 });
 
-test('editing reserves reading and summary space across chapter counts and preview states', () => {
-  const source = readFileSync(new URL('../entry/src/main/ets/pages/today/SequenceSheet.ets', import.meta.url), 'utf8');
-  const editor = source.slice(source.indexOf('  editor(): void {'), source.indexOf('  impactContent(): void {'));
-  // Check the ArkUI container boundaries; Node cannot measure the device's FIT_CONTENT sheet.
-  function container(start) {
-    const open = editor.indexOf('{', start);
-    let depth = 1;
-    let end = open + 1;
-    while (depth > 0 && end < editor.length) {
-      if (editor[end] === '{') depth++;
-      if (editor[end] === '}') depth--;
-      end++;
-    }
-    return { body: editor.slice(open + 1, end - 1), tail: editor.slice(end), end };
-  }
-  const area = container(editor.indexOf('    Column() {'));
-  assert.match(area.tail, /^\.width\('100%'\)\.height\(170\)\.alignItems\(HorizontalAlign.Start\)/);
-  for (const text of ['按顺序推定的品目', '删除后这天不再有记录', '正在推算…']) {
-    assert.ok(area.body.includes(text), `${text} must share the fixed reading area`);
-  }
-  assert.match(area.body, /Text\(this\.reading\(\)\?\.more/);
-  assert.doesNotMatch(area.body, /Text\(this\.reading\(\)\?\.(after|finished|next)/);
-  const scroll = container(editor.indexOf('Scroll()', editor.indexOf('    Column() {')));
-  assert.ok(scroll.end < area.end, 'chapter scrolling must remain inside the reading area');
-  assert.match(scroll.body, /ForEach\(this\.reading\(\)\?\.chapters/);
-  assert.match(scroll.body, /\.lineHeight\(24\)/);
-  assert.match(scroll.tail, /^\.width\('100%'\)\.height\(120\)\.scrollBar\(BarState.Off\)/);
-  const summary = container(editor.indexOf('    Column() {', area.end));
-  assert.match(summary.tail, /^\.width\('100%'\)\.height\(90\)\.alignItems\(HorizontalAlign.Start\)/);
-  for (const line of ['after', 'finished', 'next']) {
-    assert.ok(summary.body.includes(`Text(this.reading()?.${line} ?? '')`));
-  }
-  assert.doesNotMatch(summary.body, /\bif\s*\(/, 'empty preview and finished states must retain their line slots');
-});
-
 test('stale confirmation refreshes the frozen quantity and conflict re-reads the day', async () => {
   const s = sheet({ confirmEdit: async () => { throw new RuleViolation('STALE_PREVIEW', 'stale'); },
     previewDay: async (_id, _date, n) => preview(n, true) });

@@ -2,6 +2,9 @@ import { window } from '@kit.ArkUI';
 import type { DayTask, DayView } from '../../application/DayQueryService';
 import type { SequencePreview } from '../../application/SequenceService';
 import { appServices } from '../../infrastructure/AppServices';
+import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
+import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { stackedAt } from '../../presentation/TextScale';
 import { monthDay } from '../../presentation/Format';
 import { deleteWarning, SaveAction } from '../../presentation/RecordPanel';
 import {
@@ -41,12 +44,15 @@ export struct SequenceSheet {
   @Local keyboardHeight: number = 0;
   private flow: SequenceSheetFlow | null = null;
   private alive: boolean = true;
+  private sheetHold: number | null = null;
+  private inputHold: number | null = null;
   private appWindow: window.Window | null = null;
   private onKeyboard = (height: number): void => {
     this.keyboardHeight = this.getUIContext().px2vp(height);
   };
 
   aboutToAppear(): void {
+    if (this.sheetHold === null) this.sheetHold = gripSideAdapter.hold();
     this.alive = true;
     this.flow = new SequenceSheetFlow({
       task: this.task, date: this.date, today: this.today, titles: this.titles,
@@ -66,7 +72,10 @@ export struct SequenceSheet {
       },
       schedule: (callback: () => void, delay: number): number => setTimeout(callback, delay),
       cancel: (timer: number): void => clearTimeout(timer),
-    }, (saved: boolean, session: number, taskId: string): void => this.onDone(saved, session, taskId),
+    }, (saved: boolean, session: number, taskId: string): void => {
+      this.releaseSheet();
+      this.onDone(saved, session, taskId);
+    },
     (state: SequenceSheetState): void => {
       // 普通 TS 状态不能深层观察；逐字段替换 @Local 保证异步结果触发渲染。
       this.view = state.view;
@@ -79,7 +88,10 @@ export struct SequenceSheet {
       this.renderedAction = state.action;
       this.renderedReading = state.reading;
       this.renderedImpact = state.impact;
-    }, (date: string, scriptureId: string): void => this.onSwitchToFree(date, scriptureId, this.session));
+    }, (date: string, scriptureId: string): void => {
+      this.releaseSheet();
+      this.onSwitchToFree(date, scriptureId, this.session);
+    });
     window.getLastWindow(this.getUIContext().getHostContext() as Context).then((win: window.Window): void => {
       if (!this.alive) return;
       this.appWindow = win;
@@ -89,14 +101,49 @@ export struct SequenceSheet {
   }
 
   aboutToDisappear(): void {
+    this.releaseSheet();
     this.alive = false;
     this.flow?.dispose();
     if (this.appWindow !== null) this.appWindow.off('keyboardHeightChange', this.onKeyboard);
   }
 
+  private releaseSheet(): void {
+    this.releaseInput();
+    if (this.sheetHold !== null) {
+      gripSideAdapter.release(this.sheetHold);
+      this.sheetHold = null;
+    }
+  }
+
   private close(): void {
+    this.releaseSheet();
     this.alive = false;
     this.flow?.close();
+  }
+
+  private focusInput(): void {
+    if (this.inputHold === null) this.inputHold = gripSideAdapter.hold();
+  }
+
+  private releaseInput(): void {
+    if (this.inputHold === null) return;
+    gripSideAdapter.release(this.inputHold);
+    this.inputHold = null;
+  }
+
+  @Builder
+  quantityInput(): void {
+    TextInput({ text: this.quantityText }).id('sequence-input').type(InputType.Number)
+      .fontSize(FS_INPUT).fontWeight(FontWeight.Medium).textAlign(TextAlign.Center)
+      .backgroundColor(Color.Transparent).layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
+      .height(stackedAt(textScaleSignal.fontScale) ? FS_INPUT * textScaleSignal.fontScale + 24 : 64)
+      .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
+      .accessibilityText(`当天${this.task.unit}数`)
+      .onFocus((): void => this.focusInput())
+      .onBlur((): void => this.releaseInput())
+      .onDisAppear((): void => this.releaseInput())
+      .enabled(!this.busy && this.view === 'EDIT')
+      .onChange((text: string): void => this.changeQuantity(text))
   }
 
   private value(): number | null { return this.renderedValue; }
@@ -131,24 +178,25 @@ export struct SequenceSheet {
 
   @Builder
   editor(): void {
+    if (stackedAt(textScaleSignal.fontScale)) {
+      this.quantityInput()
+    }
     Row({ space: 18 }) {
       Button({ type: ButtonType.Circle }) {
         Icon({ path: 'M5 12 L19 12' })
       }.id('sequence-minus').width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor($r('app.color.paper'))
         .accessibilityText(`减一${this.task.unit}`).onClick((): void => this.step(-1))
-      TextInput({ text: this.quantityText }).id('sequence-input').type(InputType.Number)
-        .fontSize(FS_INPUT).fontWeight(FontWeight.Medium).textAlign(TextAlign.Center)
-        .backgroundColor(Color.Transparent).layoutWeight(1).height(64)
-        .accessibilityText(`当天${this.task.unit}数`)
-        .onChange((text: string): void => this.changeQuantity(text))
+      if (!stackedAt(textScaleSignal.fontScale)) {
+        this.quantityInput()
+      }
       Button({ type: ButtonType.Circle }) {
         Icon({ path: ICON_PLUS })
       }.id('sequence-plus').width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor($r('app.color.paper'))
         .accessibilityText(`加一${this.task.unit}`).onClick((): void => this.step(1))
-    }.width('100%').enabled(!this.busy && this.view === 'EDIT')
+    }.width('100%').justifyContent(FlexAlign.Center).enabled(!this.busy && this.view === 'EDIT')
     Text('点数字可直接输入').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       .width('100%').textAlign(TextAlign.Center).margin({ top: 8, bottom: 16 })
-    // FIT_CONTENT 面板底部固定；预览状态与品数变化都不能移动手指下的步进器。
+    // 普通字号保留固定预览区以稳定步进器；大字号让正文展开并由面板正文滚动。
     Column() {
       if (parseChapters(this.quantityText, this.task.actual !== null).error !== null) {
         Text(parseChapters(this.quantityText, this.task.actual !== null).error ?? '')
@@ -164,27 +212,35 @@ export struct SequenceSheet {
             Column() {
               ForEach(this.reading()?.chapters ?? [], (text: string): void => {
                 Text(text).fontFamily(FONT_KAI).fontSize(FS_VALUE).fontColor($r('app.color.text'))
-                  .lineHeight(24).width('100%').padding({ top: 8, bottom: 8 })
+                  .lineHeight(stackedAt(textScaleSignal.fontScale) ? undefined : 24)
+                  .width('100%').padding({ top: 8, bottom: 8 })
                   .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
               }, (text: string, index: number): string => `${index}:${text}`)
             }.width('100%').alignItems(HorizontalAlign.Start)
-          }.width('100%').height(120).scrollBar(BarState.Off).align(Alignment.Top)
+          }.width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : 120)
+            .constraintSize({ maxHeight: 120 }).scrollBar(BarState.Off).align(Alignment.Top)
           if (this.reading()?.more !== null) {
             Text(this.reading()?.more ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
           }
         }
       }
-    }.width('100%').height(170).alignItems(HorizontalAlign.Start)
-    // 推算中也保留结果行；读完一部的提示出现或消失时，下次起点与保存按钮不跳动。
+    }.width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : 170).alignItems(HorizontalAlign.Start)
+    // 普通字号保留结果行避免按钮跳动；大字号不以固定行高裁掉结果。
     Column() {
-      Text(this.reading()?.after ?? '').fontSize(FS_BODY).fontColor($r('app.color.text')).height(24)
+      Text(this.reading()?.after ?? '').fontSize(FS_BODY).fontColor($r('app.color.text'))
+        .height(stackedAt(textScaleSignal.fontScale) ? undefined : 24)
       Text(this.reading()?.finished ?? '').fontSize(FS_BODY).fontColor($r('app.color.gold_text'))
-        .height(24).margin({ top: 6 })
+        .height(stackedAt(textScaleSignal.fontScale) ? undefined : 24).margin({ top: 6 })
       Text(this.reading()?.next ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-        .height(18).margin({ top: 6 })
-    }.width('100%').height(90).alignItems(HorizontalAlign.Start).padding({ top: 12 })
+        .height(stackedAt(textScaleSignal.fontScale) ? undefined : 18).margin({ top: 6 })
+    }.width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : 90)
+      .alignItems(HorizontalAlign.Start).padding({ top: 12 })
     Button(this.busy ? '正在保存…' : this.saveAction().label).id('sequence-save')
-      .width('100%').height(WIDE_BUTTON_HEIGHT).margin({ top: 16 }).borderRadius(RADIUS_PILL)
+      .width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+      .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
+      .labelStyle({ maxLines: stackedAt(textScaleSignal.fontScale) ? 2 : 1, overflow: TextOverflow.Ellipsis })
+      .padding(stackedAt(textScaleSignal.fontScale) ? { left: 16, right: 16, top: 12, bottom: 12 } : undefined)
+      .margin({ top: 16 }).borderRadius(RADIUS_PILL)
       .fontSize(FS_VALUE).fontWeight(FontWeight.Medium)
       .fontColor(this.saveAction().danger ? $r('app.color.danger') : $r('app.color.on_ink'))
       .backgroundColor(this.saveAction().danger ? Color.Transparent : $r('app.color.ink'))
@@ -220,18 +276,34 @@ export struct SequenceSheet {
     }
     if (this.impact() !== null) {
       ImpactPreview({ impact: this.renderedImpact as ImpactView, unit: this.task.unit, dimmed: this.view === 'STALE' })
-      Row({ space: 12 }) {
+      Flex({ direction: gripSideAdapter.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row }) {
+        // 保留按钮自身标签，供无障碍与 UI 测试读取；换行交给 labelStyle。
         Button(this.impact()?.needsReaffirmation ? '确认调整记录' : '保存').id('impact-confirm')
-          .layoutWeight(1).height(WIDE_BUTTON_HEIGHT).fontSize(FS_BODY).fontColor($r('app.color.ink'))
+          .layoutWeight(1).height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+          .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
+          .labelStyle({ maxLines: stackedAt(textScaleSignal.fontScale) ? 2 : 1, overflow: TextOverflow.Ellipsis })
+          .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
+          .fontSize(FS_BODY).fontColor($r('app.color.ink'))
+          .margin({ left: gripSideAdapter.side === 'LEFT' ? 12 : 0, right: gripSideAdapter.side === 'LEFT' ? 0 : 12 })
           .backgroundColor(Color.Transparent).borderRadius(RADIUS_PILL)
           .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_PILL })
           .enabled(!this.busy && this.view === 'IMPACT').onClick((): void => { this.confirmImpact(); })
-        Button('返回修改').id('impact-back').layoutWeight(1).height(WIDE_BUTTON_HEIGHT).fontSize(FS_BODY)
+        Button('返回修改').id('impact-back').layoutWeight(1)
+          .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+          .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
+          .labelStyle({ maxLines: stackedAt(textScaleSignal.fontScale) ? 2 : 1, overflow: TextOverflow.Ellipsis })
+          .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
+          .fontSize(FS_BODY)
           .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink')).borderRadius(RADIUS_PILL)
           .enabled(!this.busy).onClick((): void => this.back())
       }.width('100%').margin({ top: 18 })
       if (this.view === 'IMPACT' && this.impact()?.needsReaffirmation) {
-        Button('改用自由选品记录').id('impact-free').width('100%').height(MIN_TOUCH).fontSize(FS_BODY)
+        Button('改用自由选品记录').id('impact-free').width('100%')
+          .height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH)
+          .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? WIDE_BUTTON_HEIGHT : MIN_TOUCH })
+          .labelStyle({ maxLines: stackedAt(textScaleSignal.fontScale) ? 2 : 1, overflow: TextOverflow.Ellipsis })
+          .padding(stackedAt(textScaleSignal.fontScale) ? { left: 16, right: 16, top: 12, bottom: 12 } : undefined)
+          .fontSize(FS_BODY)
           .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent).enabled(!this.busy)
           .onClick((): void => { this.flow?.switchToFree(); })
       }
@@ -258,10 +330,8 @@ export struct SequenceSheet {
     }
   }
 
-  build() {
-    Scroll() {
-      Column() {
-        this.header()
+  @Builder
+  body(): void {
         if (this.view === 'CONFLICT') {
           Text('这部经的顺序记录前后对不上，暂时不能修改').fontFamily(FONT_KAI)
             .fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ bottom: 12 })
@@ -275,8 +345,26 @@ export struct SequenceSheet {
           this.editor()
         }
         this.failureRow()
+  }
+
+  build() {
+    if (stackedAt(textScaleSignal.fontScale)) {
+      Column() {
+        Column() { this.header() }.width('100%')
+        // 标题留在滚动区外，正文占满 LARGE 面板的剩余高度。
+        Scroll() {
+          Column() { this.body() }.width('100%').alignItems(HorizontalAlign.Start)
+            .padding({ bottom: 24 + (this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 0) })
+        }.id('sequence-scroll').width('100%').scrollBar(BarState.Off).align(Alignment.Top)
+          .layoutWeight(1)
+      }.width('100%').height('100%').alignItems(HorizontalAlign.Start)
+        .padding({ top: 24, left: GUTTER, right: GUTTER, bottom: 28 })
+    } else {
+      Column() {
+        this.header()
+        this.body()
       }.width('100%').alignItems(HorizontalAlign.Start)
         .padding({ top: 24, left: GUTTER, right: GUTTER, bottom: this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 28 })
-    }.width('100%').scrollBar(BarState.Off).align(Alignment.Top)
+    }
   }
 }

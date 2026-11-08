@@ -1,6 +1,7 @@
 import { LengthMetrics } from '@kit.ArkUI';
 import type { ChapterRecord } from '../../application/ScriptureRepository';
 import { appServices } from '../../infrastructure/AppServices';
+import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage } from '../../presentation/Errors';
 import {
   buildScriptureSpec, ChapterDraft, lockHint, pastedTitles, pasteMismatch, resizeTitles,
@@ -36,6 +37,17 @@ export struct ScriptureEditPage {
   @Local fieldError: ScriptureFieldError | null = null;
   @Local failure: string | null = null;
   @Local deleteShown: boolean = false;
+  private pasteGripToken: number | null = null;
+
+  private releasePasteGrip(): void {
+    if (this.pasteGripToken === null) return;
+    gripSideAdapter.release(this.pasteGripToken);
+    this.pasteGripToken = null;
+  }
+
+  aboutToDisappear(): void {
+    this.releasePasteGrip();
+  }
 
   private async load(): Promise<void> {
     if (this.scriptureId === null) {
@@ -222,6 +234,12 @@ export struct ScriptureEditPage {
                   .barState(BarState.Off)
                   .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor($r('app.color.surface'))
                   .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+                  .onFocus((): void => {
+                    if (this.pasteGripToken === null) this.pasteGripToken = gripSideAdapter.hold();
+                  })
+                  .onBlur((): void => this.releasePasteGrip())
+                  // 粘贴区可在页面仍显示时收起，不能只等页面销毁再释放。
+                  .onDisAppear((): void => this.releasePasteGrip())
                   .onChange((value: string): void => { this.pasteText = value; })
                 FieldNote({ text: this.pasteError, tone: 'ERROR' })
                 Button('填入').id('scripture-paste-apply').height(MIN_TOUCH)

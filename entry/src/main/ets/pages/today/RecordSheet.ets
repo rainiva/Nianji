@@ -1,7 +1,10 @@
-import { window } from '@kit.ArkUI';
+import { LengthMetrics, window } from '@kit.ArkUI';
 import type { DayTask, SubtaskLine } from '../../application/DayQueryService';
 import type { RecordTarget } from '../../application/DailyRecordService';
 import { appServices } from '../../infrastructure/AppServices';
+import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
+import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { stackedAt } from '../../presentation/TextScale';
 import { errorMessage, retryable } from '../../presentation/Errors';
 import {
   afterSaveText, deleteWarning, EntryMode, panelPrefill, panelTitle, parseQuantity, partTarget, previousText,
@@ -40,6 +43,8 @@ export struct RecordSheet {
   @Local failure: string | null = null;
   @Local canRetry: boolean = false;
   private lastWrite: Write = 'SAVE';
+  private sheetHold: number | null = null;
+  private inputHolds: Map<string, number> = new Map<string, number>();
 
   @Local keyboardHeight: number = 0; // vp；键盘弹出时面板底部留出这么高，整块面板露在键盘上方
   private appWindow: window.Window | null = null;
@@ -48,10 +53,21 @@ export struct RecordSheet {
   };
 
   aboutToDisappear(): void {
+    this.releaseSheet();
     if (this.appWindow !== null) this.appWindow.off('keyboardHeightChange', this.onKeyboard);
   }
 
+  private releaseSheet(): void {
+    this.inputHolds.forEach((token: number): void => gripSideAdapter.release(token));
+    this.inputHolds.clear();
+    if (this.sheetHold !== null) {
+      gripSideAdapter.release(this.sheetHold);
+      this.sheetHold = null;
+    }
+  }
+
   aboutToAppear(): void {
+    if (this.sheetHold === null) this.sheetHold = gripSideAdapter.hold();
     window.getLastWindow(this.getUIContext().getHostContext() as Context).then((win: window.Window): void => {
       this.appWindow = win;
       win.on('keyboardHeightChange', this.onKeyboard);
@@ -65,6 +81,17 @@ export struct RecordSheet {
   private target(): RecordTarget {
     const target: RecordTarget = { taskId: this.task.taskId, date: this.date, expected: this.task.version };
     return target;
+  }
+
+  private focusInput(key: string): void {
+    if (!this.inputHolds.has(key)) this.inputHolds.set(key, gripSideAdapter.hold());
+  }
+
+  private releaseInput(key: string): void {
+    const token = this.inputHolds.get(key);
+    if (token === undefined) return;
+    gripSideAdapter.release(token);
+    this.inputHolds.delete(key);
   }
 
   private saveAction(): SaveAction {
@@ -97,6 +124,7 @@ export struct RecordSheet {
     this.lastWrite = kind;
     try {
       await write();
+      this.releaseSheet();
       this.onDone(true, this.session, this.task.taskId);
     } catch (error) {
       this.failure = errorMessage(error as Error, 'RECORD');
@@ -150,8 +178,12 @@ export struct RecordSheet {
     Button(label)
       .id(id)
       .type(ButtonType.Capsule)
-      .height(BUTTON_HEIGHT)
-      .padding({ left: 14, right: 14 })
+      .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
+      .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
+      .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? WIDE_BUTTON_HEIGHT : BUTTON_HEIGHT })
+      .labelStyle({ maxLines: stackedAt(textScaleSignal.fontScale) ? 2 : 1, overflow: TextOverflow.Ellipsis })
+      .padding({ left: 14, right: 14, top: stackedAt(textScaleSignal.fontScale) ? 12 : 0,
+        bottom: stackedAt(textScaleSignal.fontScale) ? 12 : 0 })
       .fontSize(FS_BODY)
       .fontColor($r('app.color.text'))
       .backgroundColor($r('app.color.surface'))
@@ -174,12 +206,15 @@ export struct RecordSheet {
         .padding(0)
         .layoutWeight(1)
         .height('100%')
+        .onFocus((): void => this.focusInput('quantity'))
+        .onBlur((): void => this.releaseInput('quantity'))
+        .onDisAppear((): void => this.releaseInput('quantity'))
         .onChange((value: string): void => {
           this.quantityText = value;
         })
       Text(this.task.unit).fontSize(FS_VALUE).fontColor($r('app.color.muted')).margin({ left: 8 })
     }
-    .height(56)
+    .height(stackedAt(textScaleSignal.fontScale) ? FS_INPUT * textScaleSignal.fontScale + 24 : 56)
     .padding({ left: 18, right: 18 })
     .borderRadius(RADIUS_FIELD)
     .backgroundColor($r('app.color.paper'))
@@ -188,7 +223,8 @@ export struct RecordSheet {
       Text(parseQuantity(this.quantityText, this.task.actual !== null).error ?? '')
         .fontSize(FS_NOTE).fontColor($r('app.color.danger')).margin({ top: 6 })
     }
-    Row({ space: 12 }) {
+    Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+      space: { main: LengthMetrics.vp(12) } }) {
       if (this.task.target !== null) {
         this.chip(targetShortcut(this.task.target), 'record-target', (): void => {
           this.quantityText = String(this.task.target);
@@ -204,9 +240,12 @@ export struct RecordSheet {
   @Builder
   subtaskInputs(): void {
     ForEach(this.task.subtasks, (line: SubtaskLine, index: number): void => {
-      Row({ space: 12 }) {
-        Text(line.name).fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text')).layoutWeight(1)
+      Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+        alignItems: ItemAlign.Center }) {
+        Text(line.name).fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text'))
+          .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
         Text(partTarget(line.target)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+          .margin({ left: stackedAt(textScaleSignal.fontScale) ? 0 : 12, right: stackedAt(textScaleSignal.fontScale) ? 0 : 12 })
         TextInput({ text: this.subtaskTexts[index], placeholder: '未填' })
           .id(`record-subtask-${index}`)
           .type(InputType.Number)
@@ -218,6 +257,9 @@ export struct RecordSheet {
           .borderRadius(RADIUS_FIELD)
           .backgroundColor($r('app.color.paper'))
           .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+          .onFocus((): void => this.focusInput(line.key))
+          .onBlur((): void => this.releaseInput(line.key))
+          .onDisAppear((): void => this.releaseInput(line.key))
           .onChange((value: string): void => {
             const texts = this.subtaskTexts.slice();
             texts[index] = value;
@@ -228,7 +270,7 @@ export struct RecordSheet {
       .padding({ top: 10, bottom: 10 })
       .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
     }, (line: SubtaskLine): string => line.key)
-    Row() {
+    Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row }) {
       Row() {
         ForEach(subtaskTotalParts(subtaskSum(this.subtaskTexts), this.task.unit), (part: TextPart): void => {
           Text(part.text)
@@ -237,7 +279,7 @@ export struct RecordSheet {
             .fontWeight(part.strong ? FontWeight.Medium : FontWeight.Normal)
         }, (part: TextPart, index: number): string => `${index}-${part.text}`)
       }
-      .layoutWeight(1)
+      .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
       this.chip('全部按目标', 'record-all-target', (): void => {
         this.subtaskTexts = this.task.subtasks.map((line: SubtaskLine): string => String(line.target));
       })
@@ -249,8 +291,8 @@ export struct RecordSheet {
     }
   }
 
-  build() {
-    Column() {
+  @Builder
+  header(): void {
       Row() {
         Column() {
           Text(panelTitle(this.date)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
@@ -268,11 +310,14 @@ export struct RecordSheet {
         .margin({ top: -12, right: -12 })
         .backgroundColor(Color.Transparent)
         .accessibilityText('关闭')
-        .onClick((): void => this.onDone(false, this.session, this.task.taskId))
+        .onClick((): void => { this.releaseSheet(); this.onDone(false, this.session, this.task.taskId); })
       }
       .width('100%')
       .alignItems(VerticalAlign.Top)
+  }
 
+  @Builder
+  body(): void {
       if (this.task.subtasks.length > 0) {
         Row() {
           this.modeItem('分项填写', 'SUBTASK', 'record-mode-subtask')
@@ -362,7 +407,11 @@ export struct RecordSheet {
       Button(this.saveAction().label)
         .id('record-save')
         .width('100%')
-        .height(WIDE_BUTTON_HEIGHT)
+        // 大字号允许标签换行，同时放开高度，避免第二行被固定按钮高度裁掉。
+        .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+        .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
+        .labelStyle({ maxLines: stackedAt(textScaleSignal.fontScale) ? 2 : 1, overflow: TextOverflow.Ellipsis })
+        .padding(stackedAt(textScaleSignal.fontScale) ? { left: 16, right: 16, top: 12, bottom: 12 } : undefined)
         .margin({ top: 16 })
         .borderRadius(RADIUS_PILL)
         .fontSize(FS_VALUE)
@@ -419,8 +468,24 @@ export struct RecordSheet {
           .backgroundColor($r('app.color.notice'))
         }
       }
-    }
-    .alignItems(HorizontalAlign.Start)
-    .padding({ top: 24, left: GUTTER, right: GUTTER, bottom: this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 28 })
+  }
+
+  build() {
+    Column() {
+      Column() { this.header() }.width('100%')
+      if (stackedAt(textScaleSignal.fontScale)) {
+        // 标题留在滚动区外，正文占满 LARGE 面板的剩余高度。
+        Scroll() {
+          Column() { this.body() }.width('100%').alignItems(HorizontalAlign.Start)
+            .padding({ bottom: 24 + (this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 0) })
+        }.id('record-scroll').width('100%').scrollBar(BarState.Off).align(Alignment.Top)
+          .layoutWeight(1)
+      } else {
+        this.body()
+      }
+    }.alignItems(HorizontalAlign.Start)
+      .height(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
+      .padding({ top: 24, left: GUTTER, right: GUTTER,
+        bottom: !stackedAt(textScaleSignal.fontScale) && this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 28 })
   }
 }

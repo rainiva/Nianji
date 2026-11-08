@@ -1,8 +1,9 @@
 import { bundleManager, common } from '@kit.AbilityKit';
-import { ColorMode, DEFAULT_COLOR_MODE } from '../../application/SettingsService';
+import { ColorMode, DEFAULT_COLOR_MODE, DEFAULT_ONE_HAND_MODE, OneHandMode } from '../../application/SettingsService';
 import { DEFAULT_DAY_START_HOUR } from '../../domain/LocalDate';
 import { appServices } from '../../infrastructure/AppServices';
 import { applyColorMode } from '../../infrastructure/Appearance';
+import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage } from '../../presentation/Errors';
 import { manageModel } from '../../presentation/TaskManage';
 import { AppearanceSwitch, appearanceSwitches, nextColorMode, dayStartExample, dayStartLabel,
@@ -50,6 +51,8 @@ struct SettingsGroupTitle {
 export struct SettingsPage {
   @Param stack: NavPathStack = new NavPathStack();
   @Local mode: ColorMode = DEFAULT_COLOR_MODE;
+  @Local oneHandMode: OneHandMode = DEFAULT_ONE_HAND_MODE;
+  @Local grip: GripSideAdapter = gripSideAdapter;
   @Local dayStartHour: number = DEFAULT_DAY_START_HOUR;
   @Local tasks: string = '';
   @Local scriptures: string = '';
@@ -58,6 +61,7 @@ export struct SettingsPage {
   @Local loaded: boolean = false;
   @Local loadFailure: string | null = null;
   @Local appearanceFailure: string | null = null;
+  @Local gripFailure: string | null = null;
   @Local switchRevision: number = 0;
 
   private async reload(): Promise<void> {
@@ -72,6 +76,8 @@ export struct SettingsPage {
       const scriptures = await services.scriptures.listScriptures();
       const version = bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT).versionName;
       this.mode = settings.colorMode;
+      this.oneHandMode = settings.oneHandMode;
+      this.grip.probe();
       this.dayStartHour = settings.dayStartHour;
       this.tasks = taskSummary(model.active.length, model.archived.length);
       this.scriptures = scriptureSummary(scriptures.length);
@@ -105,6 +111,28 @@ export struct SettingsPage {
     } catch (error) {
       this.appearanceFailure = errorMessage(error as Error, 'SETTINGS');
       // 原生开关已先行切换；保存失败时重建，确保按仍有效的 mode 还原两只开关。
+      this.switchRevision++;
+    } finally { this.busy = false; }
+  }
+
+  private async changeGrip(on: boolean): Promise<void> {
+    const next: OneHandMode = on ? 'FOLLOW_GRIP' : 'FIXED_RIGHT';
+    // 重建原生开关时也可能回调；相同值不写设置、不再次重建。
+    if (next === this.oneHandMode) return;
+    if (this.busy) {
+      this.switchRevision++;
+      return;
+    }
+    this.busy = true;
+    this.gripFailure = null;
+    try {
+      const services = await appServices();
+      await services.settings.setOneHandMode(next);
+      this.oneHandMode = next;
+      await this.grip.sync();
+    } catch (error) {
+      this.gripFailure = errorMessage(error as Error, 'SETTINGS');
+      // 保存失败后仍以持久化前的值重建，避免开关显示未保存的状态。
       this.switchRevision++;
     } finally { this.busy = false; }
   }
@@ -171,6 +199,23 @@ export struct SettingsPage {
               SettingsLink({ rowId: 'settings-day-start', title: '日界时间',
                 note: dayStartExample(this.dayStartHour), detail: dayStartLabel(this.dayStartHour),
                 onOpen: (): void => this.open('day-start') })
+              if (this.grip.supported !== false) {
+                ForEach([this.switchRevision], (revision: number): void => {
+                  Row({ space: 8 }) {
+                    Column({ space: 5 }) {
+                      Text('智感握姿').fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text'))
+                      Text('按握持的手换边；关闭时按右手摆放').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                    }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+                    Toggle({ type: ToggleType.Switch, isOn: this.oneHandMode === 'FOLLOW_GRIP' })
+                      .accessibilityText('智感握姿').selectedColor($r('app.color.ink'))
+                      .onChange((on: boolean): void => { this.changeGrip(on); })
+                  }.id('settings-grip').width('100%').constraintSize({ minHeight: MIN_TOUCH })
+                    .padding({ top: 12, bottom: 12 })
+                }, (revision: number): string => String(revision))
+                if (this.gripFailure !== null) {
+                  Text(this.gripFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
+                }
+              }
               SettingsGroupTitle({ title: '关于' })
               SettingsLink({ rowId: 'settings-about', title: '关于与隐私', detail: this.version,
                 onOpen: (): void => this.open('about') })

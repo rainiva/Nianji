@@ -1,15 +1,27 @@
-import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { AbilityConstant, Configuration, UIAbility, Want } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { databaseNameFor, UITEST_DATABASE_PARAM } from '../application/DatabaseSetup';
 import type { Settings } from '../application/SettingsService';
 import { appServices, appSignals, AppServices, startAppServices } from '../infrastructure/AppServices';
 import { applyColorMode } from '../infrastructure/Appearance';
+import { gripSideAdapter } from '../infrastructure/GripSideAdapter';
+import { textScaleSignal } from '../infrastructure/TextScaleSignal';
 
 export default class EntryAbility extends UIAbility {
+  private environmentId: number | null = null;
+
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     const requested: Object | undefined = want.parameters === undefined ? undefined : want.parameters[UITEST_DATABASE_PARAM];
     startAppServices(this.context, databaseNameFor(typeof requested === 'string' ? requested as string : null));
+    const applicationContext = this.context.getApplicationContext();
+    textScaleSignal.fontScale = this.context.config.fontSizeScale ?? 1;
+    this.environmentId = applicationContext.on('environment', {
+      onConfigurationUpdated(config: Configuration): void {
+        if (config.fontSizeScale !== undefined) textScaleSignal.fontScale = config.fontSizeScale;
+      },
+      onMemoryLevel(): void {}
+    });
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
@@ -30,5 +42,24 @@ export default class EntryAbility extends UIAbility {
 
   onForeground(): void {
     appSignals.foregrounds++;
+    gripSideAdapter.foreground = true;
+    gripSideAdapter.sync();
+  }
+
+  onBackground(): void {
+    gripSideAdapter.foreground = false;
+    gripSideAdapter.sync();
+  }
+
+  onDestroy(): void {
+    gripSideAdapter.foreground = false;
+    gripSideAdapter.sync();
+    if (this.environmentId !== null) {
+      this.context.getApplicationContext().off('environment', this.environmentId)
+        .catch((error: Error): void => {
+          hilog.error(0x0000, 'Nianji', 'environment cleanup failed: %{public}s', error.message);
+        });
+      this.environmentId = null;
+    }
   }
 }

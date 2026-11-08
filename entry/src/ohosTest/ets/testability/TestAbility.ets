@@ -9,6 +9,7 @@ import historyUiTests from '../test/HistoryUi.test';
 import statsUiTests from '../test/StatsUi.test';
 import editUiTests from '../test/EditUi.test';
 import settingsUiTests from '../test/SettingsUi.test';
+import accessUiTests from '../test/AccessUi.test';
 
 export default class TestAbility extends UIAbility {
   onWindowStageCreate(stage: window.WindowStage): void {
@@ -26,6 +27,7 @@ export default class TestAbility extends UIAbility {
         statsUiTests(this.context);
         editUiTests(this.context);
         settingsUiTests(this.context);
+        accessUiTests(this.context);
       });
     });
   }

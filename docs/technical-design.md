@@ -210,9 +210,11 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 
 ## 单手操作与握姿
 
-- `GripSideAdapter` 是唯一订阅系统握持手事件的地方，输出“左／右／保持不变”。规则：左手或右手稳定约1秒才变化；双手、未握持、无法识别时保持原值；页面通知其处于滚动、输入或面板打开期间时冻结；离开前台时取消订阅。
-- 设置页的“智感握姿”开关对应 `FOLLOW_GRIP`（开）与 `FIXED_RIGHT`（关）。关闭时不订阅事件，界面一律按右手摆放；没有固定左手。不支持（错误码801）、未授权或关怀模式时不显示开关，已选的跟随握姿回落为固定右手。
-- 只有用户在设置中选择“跟随握姿”时才申请权限；握姿数据不落盘、不进备份。
+- 换边规则（稳定约1秒、双手与未握持保持原侧、冻结期间不换）只在 `presentation/GripSide.ts`，在电脑上测试；含义见产品规划[单手操作](product.md#单手操作)。
+- `infrastructure/GripSideAdapter` 是唯一订阅系统握持手事件的地方，也是订阅的唯一所有者：`sync()` 是唯一的启停入口（前后台切换与设置页保存后调用），读设置后复核前台状态与请求编号，避免退到后台后又订阅；取消订阅时只移除自己的回调。规则给出“待换的手何时稳定”，适配器据此定时换边，不依赖下一次系统事件。页面在滚动、记录面板打开、输入框有焦点时向它取冻结令牌，结束或组件销毁时释放；停止订阅与前后台切换不清冻结。
+- 设置页的“智感握姿”开关对应 `FOLLOW_GRIP`（开）与 `FIXED_RIGHT`（关）。关闭时不订阅事件，界面一律按右手摆放；没有固定左手。机型不支持（错误码801）时不显示开关，按右手摆放。
+- 权限 `ohos.permission.DETECT_GESTURE` 为系统授权，安装即有、不弹窗；只有开关打开且应用在前台时才订阅。握姿数据不落盘、不进备份。
+- 2026-11-08 在 MIA-AL00 上核实：`motion.on('holdingHandChanged')` 订阅成功、无授权弹窗，能收到 `BOTH_HANDS_HELD`、`NOT_HELD` 等状态；状态码以 SDK 的 `HoldingHandStatus` 为准。识别受握持姿势、壳厚、横竖屏与是否接触其他物体影响，仅部分机型支持。资料：[获取用户动作开发指导](https://developer.huawei.com/consumer/cn/doc/doccenter-capabilities/motion-guidelines.md)。
 
 ## 为云同步保留的边界
 
@@ -235,8 +237,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 3. 系统文件选择器导出时的 URI 权限、写入与持久访问。
 4. 杀进程、闪退、导入中断下的恢复行为。
 5. 鸿蒙应用数据备份恢复与换机迁移框架能否、如何接入（见[待决定事项](product.md#待决定事项)）。
-6. 智感握姿：API 20 起可用 `@kit.MultimodalAwarenessKit` 的 `motion.on('holdingHandChanged')`。本机 SDK 26 声明确认：`HoldingHandStatus` 为 `NOT_HELD`=0、`LEFT_HAND_HELD`=1、`RIGHT_HAND_HELD`=2、`BOTH_HANDS_HELD`=3、`UNKNOWN_STATUS`=16；所需权限为 `ohos.permission.ACTIVITY_MOTION` 或 `ohos.permission.DETECT_GESTURE`。仅部分机型支持（否则 801），识别受握持姿势、壳厚、横竖屏与是否接触其他物体影响。待核验：权限是否需用户动态授权、关怀模式下的行为、HDS 组件是否自带握姿适配。资料：[获取用户动作开发指导](https://developer.huawei.com/consumer/cn/doc/doccenter-capabilities/motion-guidelines.md)。
-7. 霞鹜文楷子集（ADR-025）在应用内注册后的显示、字表外的字是否自动回落到系统字体、打包后的体积，以及 OFL 许可声明的放置位置。
+6. 霞鹜文楷子集（ADR-025）在应用内注册后的显示、字表外的字是否自动回落到系统字体、打包后的体积，以及 OFL 许可声明的放置位置。
 
 相关官方资料：[ArkData 常见问题](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/data-faq)、[ArkData API 变更清单](https://developer.huawei.com/consumer/cn/doc/doccenter-release-notes/js-apidiff-arkdata-b123sp18)、[数据存储方案如何选择](https://developer.huawei.com/consumer/cn/doc/doccenter-dev-faq/faqs-local-database-management-38)。
 
@@ -266,7 +267,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | ADR-018 | Accepted 2026-11-05，计划 A 落实 | 业务规则唯一可执行版本在 `entry/src/main/ets/domain/`，原参考实现已删除；domain 与 application 用不依赖平台的 `.ts`，在 Node 上直接测试；ArkTS 编译只覆盖页面可达的文件，所以这两层由检查脚本用 SDK 自带 TypeScript 做严格类型检查；黄金样例保留在 `tests/fixtures/` |
 | ADR-019 | Accepted 2026-11-05 | 只有其他已有日期的推定起始段变化才要求重新确认；修改基线时所有已有日期都参与比较。理由是只变部数不会重新解释用户读过哪些段 |
 | ADR-020 | Accepted 2026-11-05（用户选定），2026-11-06 修订（用户选定） | 界面采用“念佛记数图”视觉方向，记数圈为唯一标志性元素，今日最多10圈并按目标换算（能整除时每圈一样多）、长期目标用108瓣重瓣莲花（原为莲花轮廓内的108圈点阵，用户认为不美观）；系统骨架用鸿蒙原生组件，品牌体现在配色、字体与记数圈。替代 v0.3 原型。理由：最贴近居士手填记数图的习惯；固定圈数解决上万声无法画圈的问题 |
-| ADR-021 | Accepted 2026-11-05（用户决定），2026-11-06 修订（用户决定） | 单手操作支持智感握姿跟随，兜底为固定右手（默认）；不提供固定左手，设置只有一个“智感握姿”开关。只在用户开启跟随时申请权限。理由：单手够不着右上角；能力仅部分机型支持 |
+| ADR-021 | Accepted 2026-11-05（用户决定），2026-11-06 修订（用户决定） | 单手操作支持智感握姿跟随，兜底为固定右手（默认）；不提供固定左手，设置只有一个“智感握姿”开关。只在用户开启跟随时订阅握姿事件（权限为系统授权）。理由：单手够不着右上角；能力仅部分机型支持。2026-11-08 修订（用户决定）：SDK 无判断关怀模式的接口，去掉关怀模式下隐藏开关的条件 |
 | ADR-022 | Accepted 2026-11-05（设备核验发现） | ArkData 的查询走读连接、`createTransaction` 事务跑在单独连接上，`PRAGMA foreign_keys` 只作用于写连接，事务内不执行外键。处理：事务提交前执行 `PRAGMA foreign_key_check`，违规回滚并报约束错误；电脑端事务用 `defer_foreign_keys` 使报错时机一致；结构不用 `ON DELETE CASCADE`，子记录由服务显式删除；初始化以试写孤儿记录确认外键。代价：事务内外键错误在提交时才报告；旧式 `beginTransaction` 事务内读不到自己的写入，不采用 |
 | ADR-023 | Accepted 2026-11-06（用户确认） | 新增 `presentation/` 层承载显示文案与界面判断，页面只摆放与绑定。理由：页面代码在电脑上跑不了测试，逻辑写进页面只能靠真机界面测试，慢且覆盖弱；放进 `application/` 又会把界面文案混进用例 |
 | ADR-024 | Accepted 2026-11-06（用户确认） | 数据库调用由包在数据库端口外的一层统一排队、依次执行，页面不自行保证先后。理由：数据库同一时刻只允许一个事务（含只读短事务），同时发出时第二个会失败，电脑端已复现；由一处排队比要求每个页面串行可靠。代价：前提是服务不在事务回调里再直接调用数据库，否则互相等待 |
@@ -289,7 +290,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 数据库端口与初始化 | `application/SqlPort.ts`、`application/DatabaseSetup.ts` `prepareDatabase` | 已实现 |
 | ArkData 实现 | `infrastructure/RdbDatabase.ets` `RdbDatabase.open/run/update/query/transaction` | 已实现（ArkData 已核验） |
 | 数据库结构 | `domain/Schema.ts` `SCHEMA_STATEMENTS`、`SCHEMA_VERSION` | 已实现（ArkData 已核验） |
-| 握持侧适配 | `GripSideAdapter` | 未实现 |
+| 握持侧适配 | `presentation/GripSide.ts`（规则）；`infrastructure/GripSideAdapter.ets` `sync`、`hold`/`release`、`probe` | 已实现 |
 | 设置与修习日 | `application/SettingsService.ts` `getSettings`、`setDayStartHour`、`setColorMode`、`setOneHandMode`、`today` | 已实现 |
 | 经典与分段 | `domain/Scripture.ts`；`application/ScriptureService.ts` `createScripture`、`updateScripture`、`deleteScripture`、`getScripture`、`listScriptures`；`deleteScripture` 在一个事务里复查引用（日课含已归档、自由选品），被引用即拒绝，否则先删品目再删经典 | 已实现 |
 | 任务管理 | `domain/TaskRules.ts` `validateTaskDefinition`、`checkStartDate`；`domain/Goals.ts` `goalChangeEffects`、`rebaseGoalVersions`；`application/TaskService.ts` | 已实现 |

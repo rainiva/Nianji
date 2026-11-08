@@ -129,6 +129,8 @@ export struct HistoryPage {
   pageHead(): void {
     Row() {
       Text('历史').fontFamily(FONT_KAI).fontSize(FS_TITLE).fontColor($r('app.color.text')).layoutWeight(1)
+        .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TITLE)
+        .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
       Button({ type: ButtonType.Normal }) { Icon({ path: ICON_BACK }) }
         .id(this.expanded ? 'history-prev-month' : 'history-prev-week').width(MIN_TOUCH).height(MIN_TOUCH)
         .backgroundColor(Color.Transparent).enabled(this.selected !== '' && this.today !== '' && !this.busy)

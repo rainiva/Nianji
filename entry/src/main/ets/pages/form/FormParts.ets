@@ -1,3 +1,4 @@
+import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NOTE, FS_VALUE, RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION
 } from '../Theme';
@@ -56,6 +57,18 @@ export struct FormField {
   @Param numeric: boolean = false;
   @Param suffix: string = '';
   @Event onInput: (value: string) => void = (value: string): void => {};
+  private gripToken: number | null = null;
+
+  private releaseGrip(): void {
+    if (this.gripToken === null) return;
+    gripSideAdapter.release(this.gripToken);
+    this.gripToken = null;
+  }
+
+  aboutToDisappear(): void {
+    // 条件字段被移除时不依赖失焦回调；只释放本字段持有的冻结。
+    this.releaseGrip();
+  }
 
   build() {
     Row() {
@@ -67,6 +80,10 @@ export struct FormField {
         .padding(0)
         .layoutWeight(1)
         .height('100%')
+        .onFocus((): void => {
+          if (this.gripToken === null) this.gripToken = gripSideAdapter.hold();
+        })
+        .onBlur((): void => this.releaseGrip())
         .onChange((value: string): void => this.onInput(value))
       if (this.suffix !== '') {
         Text(this.suffix).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ left: 8 })
