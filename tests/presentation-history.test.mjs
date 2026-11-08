@@ -157,3 +157,11 @@ test('history accessibility keeps progress and target information and appends ar
   assert.match(reached.accessibilityText, /目标 3,000 声/);
   assert.ok(reached.accessibilityText.endsWith('，已归档'));
 });
+
+test('re-reading keeps the last day on screen instead of a loading placeholder', () => {
+  const day = { date: '2026-11-06', tasks: [], freeDays: [], summary: { recorded: 0, total: 0, reached: 0, targeted: 0 } };
+  assert.equal(history.historyBody(null, null), 'LOADING');
+  assert.equal(history.historyBody(null, day), 'DAY');
+  assert.equal(history.historyBody('读取失败', day), 'ERROR');
+  assert.equal(history.historyBody('读取失败', null), 'ERROR');
+});

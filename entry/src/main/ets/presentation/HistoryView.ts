@@ -138,6 +138,14 @@ export function monthGrid(selected: LocalDate, today: LocalDate, recordedDates: 
   return grid;
 }
 
+export type HistoryBody = 'ERROR' | 'LOADING' | 'DAY';
+
+/** 重读期间仍显示上一次读到的那天，只有第一次读到之前显示“正在读取…”，切换日期不闪屏。 */
+export function historyBody(loadError: string | null, view: DayView | null): HistoryBody {
+  if (loadError !== null) return 'ERROR';
+  return view === null ? 'LOADING' : 'DAY';
+}
+
 export function dayTitle(date: LocalDate, today: LocalDate): string {
   const base = `${monthDay(date)} ${weekday(date)}`;
   return date === today ? `${base} · 今天` : base;

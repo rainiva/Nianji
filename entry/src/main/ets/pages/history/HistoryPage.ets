@@ -4,7 +4,7 @@ import { saveVibration } from '../../infrastructure/Feedback';
 import { errorMessage } from '../../presentation/Errors';
 import { freeSummaryLine } from '../../presentation/FreePanel';
 import {
-  dayTitle, historyRow, historyTasks, HistoryRead, HistoryReadPort, HistoryRowModel, maxNavigableDate, shiftMonth, shiftWeek, weekRange, weekStrip
+  dayTitle, historyBody, historyRow, historyTasks, HistoryRead, HistoryReadPort, HistoryRowModel, maxNavigableDate, shiftMonth, shiftWeek, weekRange, weekStrip
 } from '../../presentation/HistoryView';
 import { daySummary } from '../../presentation/TodayView';
 import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND, ICON_SETTINGS } from '../Icon';
@@ -166,7 +166,7 @@ export struct HistoryPage {
   @Builder
   dayContent(): void {
     if (this.view !== null) {
-      Text(dayTitle(this.selected, this.today)).fontFamily(FONT_KAI).fontSize(FS_SECTION)
+      Text(dayTitle(this.view.date, this.today)).fontFamily(FONT_KAI).fontSize(FS_SECTION)
         .id('history-day-title').fontColor($r('app.color.text')).margin({ top: 18, bottom: 8 })
       if (daySummary(this.view).line !== null) {
         Text(daySummary(this.view).line ?? '').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ bottom: 14 })
@@ -191,7 +191,7 @@ export struct HistoryPage {
             .width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 10, bottom: 10 })
             .accessibilityText(freeSummaryLine(line)).onClick((): void => this.openFree(line.scriptureId))
         }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
-        if (this.selected <= this.today) {
+        if (this.view.date <= this.today) {
           Button('＋ 补记自由选品').id('history-free-add').fontSize(FS_BODY).fontColor($r('app.color.ink'))
             .constraintSize({ minHeight: MIN_TOUCH }).backgroundColor(Color.Transparent)
             .enabled(!this.busy).onClick((): void => this.openFree(null))
@@ -211,11 +211,11 @@ export struct HistoryPage {
       }).padding({ left: GUTTER, right: GUTTER })
       Scroll() {
         Column() {
-          if (this.loadError !== null) {
+          if (historyBody(this.loadError, this.view) === 'ERROR') {
             Text(this.loadError).fontSize(FS_BODY).fontColor($r('app.color.danger'))
             Button('重试').height(MIN_TOUCH).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
               .onClick((): void => { this.reload(); })
-          } else if (this.loading) {
+          } else if (historyBody(this.loadError, this.view) === 'LOADING') {
             Text('正在读取…').fontSize(FS_BODY).fontColor($r('app.color.muted'))
           } else {
             this.dayContent()
