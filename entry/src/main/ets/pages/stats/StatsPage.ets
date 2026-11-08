@@ -5,7 +5,7 @@ import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { LatestRead } from '../../presentation/LatestRead';
 import { StatsPageModel, statsPage } from '../../presentation/StatsSections';
-import { StatsListRow, statsListRows, STATS_NOTE_LOTUS_SIZE } from '../../presentation/StatsListRows';
+import { StatsListRow, statsListRows } from '../../presentation/StatsListRows';
 import { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_CHEVRON } from '../Icon';
 import { PressFeedback, pressFeedback } from '../PressFeedback';
@@ -14,7 +14,6 @@ import type { StatsTableParam } from './StatsTablePage';
 import { FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE,
   FS_VALUE, GUTTER, MIN_TOUCH } from '../Theme';
 import { LotusMark } from '../today/LotusMark';
-import { LotusChart } from './LotusChart';
 
 const INFO: string = 'M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 M12 7 L12 7.5 M12 11 L12 17';
 const circlePressFeedback: PressFeedback = new PressFeedback(MIN_TOUCH / 2);
@@ -37,14 +36,8 @@ struct StatsListItem {
       Column({ space: 5 }) {
         Text(this.row.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
         if (this.row.note !== '') {
-          Row({ space: 4 }) {
-            if (this.row.lotusFilled !== null) {
-              LotusChart({ filled: this.row.lotusFilled, reached: this.row.noteGold,
-                chartSize: STATS_NOTE_LOTUS_SIZE }).accessibilityLevel('no').flexShrink(0)
-            }
-            Text(this.row.note).fontSize(FS_NOTE).flexShrink(1)
-              .fontColor(this.row.noteGold ? $r('app.color.gold_text') : $r('app.color.muted'))
-          }.width('100%').alignItems(VerticalAlign.Center)
+          Text(this.row.note).fontSize(FS_NOTE).flexShrink(1)
+            .fontColor(this.row.noteGold ? $r('app.color.gold_text') : $r('app.color.muted'))
         }
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       if (this.row.value !== '') {
