@@ -19,6 +19,7 @@
   --muted: #6F6A60;        /* 次要文字，对纸色 4.6 */
   --rule: #E2DCCD;         /* 分隔线 */
   --control: #8F8774;      /* 控件边框，对面板 3.4 */
+  --lotus-empty: #C9C0AC;  /* 莲花未填花瓣：只作底纹，进度以文字为准 */
   --danger: #A2412F;
   --notice: #EFE6CF;
   --knob: #FFFFFF;
@@ -52,6 +53,7 @@
   --muted: #A7A196;
   --rule: #2C3431;
   --control: #66736D;
+  --lotus-empty: #3F4844;
   --danger: #E08A76;
   --notice: #2B2A20;
   --knob: #D9D4C8;

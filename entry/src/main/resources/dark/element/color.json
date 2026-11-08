@@ -12,6 +12,7 @@
     { "name": "muted", "value": "#A7A196" },
     { "name": "rule", "value": "#2C3431" },
     { "name": "control", "value": "#66736D" },
+    { "name": "lotus_empty", "value": "#3F4844" },
     { "name": "danger", "value": "#E08A76" },
     { "name": "notice", "value": "#2B2A20" },
     { "name": "knob", "value": "#D9D4C8" },
