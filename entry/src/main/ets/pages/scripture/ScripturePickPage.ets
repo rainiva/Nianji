@@ -2,9 +2,9 @@ import type { ChapterRecord, ScriptureRecord } from '../../application/Scripture
 import type { ScriptureView } from '../../application/ScriptureService';
 import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
-import { FieldNote } from '../form/FormParts';
+import { FieldNote, OutlineWideButton } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
-import { BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, RADIUS_FIELD, TOUCH_REGION } from '../Theme';
+import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
 import type { ScriptureEditParam } from './ScriptureEditPage';
 
 export interface ScripturePickParam {
@@ -127,34 +127,30 @@ export struct ScripturePickPage {
                     .fontSize(FS_BODY).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
                     .onClick((): void => this.edit(view.scripture.id))
                 }
-                .width('100%').constraintSize({ minHeight: 56 }).padding({ left: 16, right: 8, top: 10, bottom: 10 })
+                .width('100%').constraintSize({ minHeight: 56 }).padding({ left: 0, right: 8, top: 10, bottom: 10 })
                 .onClick((): void => this.choose(view.scripture))
                 if (this.expandedId === view.scripture.id) {
                   ForEach(view.scripture.chapters, (chapter: ChapterRecord): void => {
                     Text(`第${chapter.ordinal}${view.scripture.segmentUnit} ${chapter.title}`)
                       .id(`chapter-${chapter.ordinal}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
                       .width('100%').constraintSize({ minHeight: MIN_TOUCH })
-                      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+                      .padding({ left: 0, right: 16, top: 12, bottom: 12 })
                       .onClick((): void => this.finish(view.scripture, chapter))
                   }, (chapter: ChapterRecord): string => chapter.id)
                 }
               }
               .width('100%').alignItems(HorizontalAlign.Start)
-              .backgroundColor($r('app.color.surface'))
               .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
             }
           }, (view: ScriptureView): string => `${this.listVersion}:${view.scripture.id}`)
           ListItem() {
-            Button('＋ 新建经典').id('scripture-new').height(BUTTON_HEIGHT)
-              .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
-              .backgroundColor(Color.Transparent).responseRegion(TOUCH_REGION)
+            OutlineWideButton({ label: '＋ 新建经典', buttonId: 'scripture-new',
+              onTap: (): void => this.edit(null) })
               .margin({ top: 16, bottom: 28 })
-              .onClick((): void => this.edit(null))
           }
         }
         .id('scripture-list').layoutWeight(1).width('100%').scrollBar(BarState.Off)
         .padding({ left: GUTTER, right: GUTTER })
-        .borderRadius(RADIUS_FIELD)
       }
       .width('100%').height('100%')
       .alignItems(HorizontalAlign.Start)
