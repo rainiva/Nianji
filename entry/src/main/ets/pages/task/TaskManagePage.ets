@@ -3,7 +3,7 @@ import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
 import { manageModel, ManageRow, moveItem, reorderedIds } from '../../presentation/TaskManage';
 import { Icon, ICON_BACK, ICON_DRAG_HANDLE } from '../Icon';
-import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
+import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, RADIUS_FIELD } from '../Theme';
 import type { TaskEditParam } from './TaskEditPage';
 
 /** 行的输入随排序更新；导航和取消归档始终绑定业务 id，不绑定旧的数组位置。 */
@@ -13,6 +13,7 @@ struct ManageTaskRow {
   @Param index: number = 0;
   @Param archived: boolean = false;
   @Param busy: boolean = false;
+  @Param lifted: boolean = false;
   @Event onOpen: () => void = (): void => {};
   @Event onUnarchive: () => void = (): void => {};
 
@@ -37,7 +38,7 @@ struct ManageTaskRow {
         Icon({ path: ICON_DRAG_HANDLE, color: $r('app.color.muted') })
       }
     }.id(`task-manage-row-${this.index}`).width('100%').padding({ top: 12, bottom: 12 })
-      .border({ width: { bottom: 1 }, color: $r('app.color.rule') }).enabled(!this.busy)
+      .border({ width: { bottom: this.lifted ? 0 : 1 }, color: $r('app.color.rule') }).enabled(!this.busy)
   }
 }
 
@@ -48,6 +49,7 @@ export struct TaskManagePage {
   @Local activeRows: ManageRow[] = [];
   @Local archivedRows: ManageRow[] = [];
   @Local busy: boolean = false;
+  @Local draggingId: string = '';
   @Local failure: string | null = null;
   private tasks: TaskRecord[] = [];
   private today: string = '';
@@ -101,6 +103,7 @@ export struct TaskManagePage {
   }
 
   private async reorder(from: number, to: number): Promise<void> {
+    this.draggingId = '';
     if (this.busy) return;
     const order = moveItem(this.activeRows.map((row: ManageRow): string => row.taskId), from, to);
     // ForEach 的落位动画要求行内容不变，只移动原有行对象。
@@ -116,6 +119,15 @@ export struct TaskManagePage {
       // 拒绝后按当前真源还原排列，保留提示供用户再次调整。
       await this.reload();
     } finally { this.busy = false; }
+  }
+
+  private dragEvents(): ItemDragEventHandler {
+    const dragEvents: ItemDragEventHandler = {
+      onLongPress: (index: number): void => { this.draggingId = this.activeRows[index].taskId; },
+      onDragStart: (index: number): void => { this.draggingId = this.activeRows[index].taskId; },
+      onDrop: (index: number): void => { this.draggingId = ''; }
+    };
+    return dragEvents;
   }
 
   build() {
@@ -140,11 +152,17 @@ export struct TaskManagePage {
             ListItem() {
               ManageTaskRow({ row: this.activeRow(row.taskId),
                 index: this.activeRows.findIndex((item: ManageRow): boolean => item.taskId === row.taskId), busy: this.busy,
+                lifted: this.draggingId === row.taskId,
                 onOpen: (): void => this.edit(row.taskId),
                 onUnarchive: (): void => { this.unarchive(row.taskId); } })
             }
+              // 拖动中的行显示为圆角卡片（与页面同色，靠圆角与系统阴影区分），左右内缩 12 留出圆角；放下后复原。
+              .borderRadius(this.draggingId === row.taskId ? RADIUS_FIELD : 0)
+              .backgroundColor(this.draggingId === row.taskId ? $r('app.color.paper') : Color.Transparent)
+              .clip(this.draggingId === row.taskId)
+              .padding({ left: this.draggingId === row.taskId ? 12 : 0, right: this.draggingId === row.taskId ? 12 : 0 })
           }, (row: ManageRow): string => row.taskId)
-            .onMove(this.busy ? undefined : (from: number, to: number): void => { this.reorder(from, to); })
+            .onMove(this.busy ? undefined : (from: number, to: number): void => { this.reorder(from, to); }, this.dragEvents())
           if (this.archivedRows.length > 0) {
             ListItem() {
               Text('已归档').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.muted'))
