@@ -37,7 +37,7 @@ export struct HistoryPage {
     this.reload();
   }
 
-  @Monitor('signals.foregrounds')
+  @Monitor('signals.foregrounds', 'signals.dataVersion')
   onForeground(): void {
     this.reload();
   }

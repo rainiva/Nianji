@@ -9,6 +9,10 @@ import { DayQueryService } from '../../entry/src/main/ets/application/DayQuerySe
 import { StatsService } from '../../entry/src/main/ets/application/StatsService.ts';
 import { TaskService } from '../../entry/src/main/ets/application/TaskService.ts';
 import { openNodeDatabase } from './node-sql.mjs';
+import { SerialDatabase } from '../../entry/src/main/ets/application/SerialDatabase.ts';
+import { BackupService } from '../../entry/src/main/ets/application/BackupService.ts';
+import { MemoryBackupStore } from './memory-backup-store.mjs';
+import { createHash } from 'node:crypto';
 
 export function sequenceIds(prefix = 'id') {
   let count = 0;
@@ -28,14 +32,14 @@ export function fixedClock(local = { year: 2026, month: 11, day: 5, hour: 10 }) 
   };
 }
 
-export async function openPreparedDatabase(path = ':memory:') {
+export async function openPreparedDatabase(path = ':memory:', datasetPrefix = 'dataset') {
   const db = openNodeDatabase(path);
-  await prepareDatabase(db, sequenceIds('dataset'));
+  await prepareDatabase(db, sequenceIds(datasetPrefix));
   return db;
 }
 
 // 包一层数据库：事务内第 n 次执行含 fragment 的语句时失败，用来验证服务的写入整笔回滚。
-export function failingAt(db, fragment, n) {
+export function failingAt(db, fragment, n, options = {}) {
   return {
     ...db,
     async transaction(work) {
@@ -43,7 +47,11 @@ export function failingAt(db, fragment, n) {
       return db.transaction(tx => work({
         ...tx,
         async run(sql, args) {
-          if (sql.includes(fragment) && ++seen === n) throw new Error('INJECTED');
+          if (sql.includes(fragment) && ++seen === n) {
+            // Emulate a lost transaction: the adapter's actual subsequent ROLLBACK fails.
+            if (options.rollbackFailure) await tx.run('ROLLBACK');
+            throw new Error('INJECTED');
+          }
           return tx.run(sql, args);
         },
       }));
@@ -51,13 +59,20 @@ export function failingAt(db, fragment, n) {
   };
 }
 
-export async function openServices(local) {
-  const db = await openPreparedDatabase();
+export async function openServices(local, datasetPrefix = 'dataset') {
+  const raw = await openPreparedDatabase(':memory:', datasetPrefix);
+  const serial = new SerialDatabase(raw);
+  // Keep own methods so existing fault wrappers can copy this test port safely.
+  const db = { query: serial.query.bind(serial), run: serial.run.bind(serial), update: serial.update.bind(serial),
+    transaction: serial.transaction.bind(serial), close: () => raw.close() };
   const ids = sequenceIds();
   const clock = fixedClock(local);
   const settings = new SettingsService(db, clock);
+  const digest = { async sha256Hex(text) { return createHash('sha256').update(text).digest('hex'); } };
+  const backupStore = new MemoryBackupStore();
   return {
-    db, ids, clock, settings,
+    db, ids, clock, settings, digest, backupStore,
+    backups: new BackupService(db, digest, backupStore),
     scriptures: new ScriptureService(db, ids, clock),
     tasks: new TaskService(db, ids, clock, settings),
     records: new DailyRecordService(db, ids, clock, settings),

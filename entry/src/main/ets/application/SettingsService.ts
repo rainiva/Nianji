@@ -26,6 +26,23 @@ export interface Settings {
 const DAY_START_KEY: string = 'day_start_hour';
 const ONE_HAND_KEY: string = 'one_hand_mode';
 const COLOR_MODE_KEY: string = 'color_mode';
+export const SETTING_KEYS: string[] = [DAY_START_KEY, ONE_HAND_KEY, COLOR_MODE_KEY];
+
+/** A restore validates settings without calling the outer database from its queued transaction. */
+export function parseSettings(entries: Record<string, string>): Settings {
+  for (const key of Object.keys(entries)) {
+    if (SETTING_KEYS.indexOf(key) < 0 || typeof entries[key] !== 'string') throw new Error(`Unknown setting: ${key}`);
+  }
+  const hour = entries[DAY_START_KEY];
+  const mode = entries[ONE_HAND_KEY];
+  const color = entries[COLOR_MODE_KEY];
+  if (hour !== undefined && (!/^\d+$/.test(hour) || !isValidDayStartHour(Number(hour)))) throw new Error(`Stored day_start_hour is invalid: ${hour}`);
+  if (mode !== undefined && !isOneHandMode(mode)) throw new Error(`Stored one_hand_mode is invalid: ${mode}`);
+  if (color !== undefined && !isColorMode(color)) throw new Error(`Stored color_mode is invalid: ${color}`);
+  return { dayStartHour: hour === undefined ? DEFAULT_DAY_START_HOUR : Number(hour),
+    oneHandMode: mode === undefined ? DEFAULT_ONE_HAND_MODE : mode as OneHandMode,
+    colorMode: color === undefined ? DEFAULT_COLOR_MODE : color as ColorMode };
+}
 
 function isColorMode(value: string): boolean {
   return value === 'SYSTEM' || value === 'DARK' || value === 'LIGHT';
@@ -41,11 +58,16 @@ async function readMeta(sql: SqlExecutor, key: string): Promise<string | null> {
 }
 
 // 先 UPDATE，没有该行再 INSERT；不用 REPLACE（见技术设计“事务与幂等”）。
-async function writeMeta(db: SqlDatabase, key: string, value: string): Promise<void> {
+export async function writeMeta(db: SqlDatabase, key: string, value: string): Promise<void> {
   await db.transaction(async (tx): Promise<void> => {
-    const changed = await tx.update('UPDATE app_meta SET value = ? WHERE key = ?', [value, key]);
-    if (changed === 0) await tx.run('INSERT INTO app_meta(key, value) VALUES (?, ?)', [key, value]);
+    await writeMetaIn(tx, key, value);
   });
+}
+
+/** Shared metadata upsert for settings and backup metadata, including inside restore's single transaction. */
+export async function writeMetaIn(tx: SqlExecutor, key: string, value: string): Promise<void> {
+  const changed = await tx.update('UPDATE app_meta SET value = ? WHERE key = ?', [value, key]);
+  if (changed === 0) await tx.run('INSERT INTO app_meta(key, value) VALUES (?, ?)', [key, value]);
 }
 
 export class SettingsService {
@@ -58,20 +80,12 @@ export class SettingsService {
   }
 
   async getSettings(): Promise<Settings> {
-    const hour = await readMeta(this.db, DAY_START_KEY);
-    if (hour !== null && (!/^\d+$/.test(hour) || !isValidDayStartHour(Number(hour)))) {
-      throw new Error(`Stored day_start_hour is invalid: ${hour}`);
+    const entries: Record<string, string> = {};
+    for (const key of SETTING_KEYS) {
+      const value = await readMeta(this.db, key);
+      if (value !== null) entries[key] = value;
     }
-    const mode = await readMeta(this.db, ONE_HAND_KEY);
-    if (mode !== null && !isOneHandMode(mode)) throw new Error(`Stored one_hand_mode is invalid: ${mode}`);
-    const colorMode = await readMeta(this.db, COLOR_MODE_KEY);
-    if (colorMode !== null && !isColorMode(colorMode)) throw new Error(`Stored color_mode is invalid: ${colorMode}`);
-    const settings: Settings = {
-      dayStartHour: hour === null ? DEFAULT_DAY_START_HOUR : Number(hour),
-      oneHandMode: mode === null ? DEFAULT_ONE_HAND_MODE : mode as OneHandMode,
-      colorMode: colorMode === null ? DEFAULT_COLOR_MODE : colorMode as ColorMode,
-    };
-    return settings;
+    return parseSettings(entries);
   }
 
   /** 只影响之后的新记录；已有记录的日期不变。 */

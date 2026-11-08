@@ -4,12 +4,27 @@
  * 记录面板的通用失败旁边有“重试”按钮（设计稿 sheet-error），所以 RECORD 的通用提示不再写“请重试”。
  */
 import { RuleViolation } from '../domain/DailyRecord';
+import { BackupRollbackError } from '../application/BackupService';
 import { DAY_START_HOUR_MAX } from '../domain/LocalDate';
 import { MAX_CHAPTERS, MAX_DAILY_QUANTITY } from '../domain/Sequential';
 import { grouped } from './Format';
 
-/** RECORD：日记录；TASK：新建日课；TASK_EDIT：编辑、归档、删除与排序；SCRIPTURE：经典；SETTINGS：设置；LOAD：读取。 */
-export type ErrorContext = 'RECORD' | 'TASK' | 'TASK_EDIT' | 'SCRIPTURE' | 'SETTINGS' | 'LOAD';
+/** BACKUP 的通用错误只用于服务已确认回滚的失败；提交后失败必须使用专门错误码。 */
+export type ErrorContext = 'RECORD' | 'TASK' | 'TASK_EDIT' | 'SCRIPTURE' | 'SETTINGS' | 'LOAD' | 'BACKUP';
+
+const BACKUP_MESSAGES: Map<string, string> = new Map<string, string>([
+  ['BACKUP_NOT_JSON', '文件不是有效的 JSON，原数据没有改动。请选择完整的念迹备份'],
+  ['BACKUP_NOT_NIANJI', '这个文件不是念迹备份，原数据没有改动。请重新选择'],
+  ['BACKUP_TOO_NEW', '这份备份由更新的念迹导出，原数据没有改动。请更新念迹后重试'],
+  ['BACKUP_DAMAGED', '备份校验不一致，文件可能已损坏，原数据没有改动。请选择其他备份'],
+  ['BACKUP_INVALID', '备份格式或设置无效，原数据没有改动。请选择其他备份'],
+  ['BACKUP_INCONSISTENT', '备份数据不一致，原数据没有改动。请选择其他备份'],
+  ['BACKUP_SAVE_CURRENT_FAILED', '未能另存当前数据，原数据没有改动。请重试'],
+  ['BACKUP_ROLLBACK_FAILED', '恢复中断，数据可能不完整；恢复前的数据已另存，可在设置里还原'],
+  ['BACKUP_PROMOTE_FAILED', '数据已恢复，恢复前备份尚未整理完成，请重新打开念迹后核对'],
+  ['BACKUP_APPLY_SETTINGS_FAILED', '数据已恢复，外观或握姿设置暂未生效，请重新打开念迹'],
+  ['BACKUP_EXPORT_FAILED', '导出没有完成，这个文件可能不完整，请重新导出'],
+]);
 
 const RECORD_MESSAGES: Map<string, string> = new Map<string, string>([
   ['STALE_PREVIEW', '这条记录刚在别处更新过，请重新查看影响'],
@@ -82,11 +97,17 @@ const FALLBACKS: Map<ErrorContext, string> = new Map<ErrorContext, string>([
   ['SCRIPTURE', '没有保存成功，经典没有改动。请重试'],
   ['SETTINGS', '没有保存成功，设置没有改动。请重试'],
   ['LOAD', '没有读取成功，记录没有改动。请重试'],
+  ['BACKUP', '没有完成，原数据没有改动。请重试'],
 ]);
 
 export function errorMessage(error: Error, context: ErrorContext): string {
   const fallback = FALLBACKS.get(context) as string;
+  // 回滚与另存同时失败时，不能沿用“已另存”的提示；仍明确数据状态未知。
+  if (context === 'BACKUP' && error instanceof BackupRollbackError && !error.recoverySaved) {
+    return '恢复中断，数据可能不完整；恢复前的数据也未能另存，请保留已有备份并核对数据';
+  }
   if (!(error instanceof RuleViolation) || context === 'LOAD') return fallback;
+  if (context === 'BACKUP') return BACKUP_MESSAGES.get((error as RuleViolation).code) ?? fallback;
   if (context === 'TASK_EDIT') return taskEditMessage((error as RuleViolation).code) ?? fallback;
   if (context === 'SETTINGS') return SETTINGS_MESSAGES.get((error as RuleViolation).code) ?? fallback;
   const messages = context === 'RECORD' ? RECORD_MESSAGES : (context === 'SCRIPTURE' ? SCRIPTURE_MESSAGES : TASK_MESSAGES);

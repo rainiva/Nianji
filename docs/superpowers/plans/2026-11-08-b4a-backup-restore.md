@@ -160,3 +160,11 @@ test('exporting records the time but the time is not part of the backup', async 
 - [ ] 技术设计：备份与恢复一节补“快照、替换与暂存在同一事务、提交后替换恢复前备份、启动补救”“经典按 `list_position` 插入”“`last_export_at` 为本机元数据不进备份”“业务层校验在 `domain/DatasetCheck`”“头部只接受版本 1，旧版本出现时再写迁移”；导出一句的“失败不覆盖已有文件”改为“写后读回核对，失败提示文件可能不完整”；事实目录的数据集身份一行加写者 `BackupService.restore`；事实目录加 `last_export_at`；规范入口“备份与恢复”改为已实现；平台待核验第 3 项（选择器 URI 权限与写入）按实测改写；I12 守护补测试名。
 - [ ] 质量：AC-30～AC-32、AC-35 的守护列填上；工作清单删掉 B4 里已完成的部分与“经典顺序”一句，留 B4b。
 - [ ] 完整检查；设备 `ServicesOnArkData`（新增两条）与 `SettingsUi`、`TodayUi` 各一次；通过即提交：`git commit -m "新增手动备份与恢复：导出、校验、整库恢复与恢复前备份、还原；设置页上次导出"`。
+
+---
+
+## 执行偏差
+
+- `BackupService` 按职责拆为 `BackupFormat`（格式与表映射）、`BackupInspect`（解析与逐行校验）、`BackupDataset`（读回数据交给 `domain/DatasetCheck`）与 `BackupService`（导出、恢复编排）。
+- 两处 ArkTS 编译错误（无类型的导航参数、无类型的重新抛出）在本机编译时修正。
+- 选择器流程在真机测试库上手动核对：导出到“下载”、按扩展名选择、确认页摘要、恢复后设置页“已恢复”与“还原到恢复前”、还原后回到恢复前的数据。

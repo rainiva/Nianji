@@ -231,7 +231,7 @@ export struct StatsPage {
     if (this.active) this.reload();
   }
 
-  @Monitor('signals.foregrounds')
+  @Monitor('signals.foregrounds', 'signals.dataVersion')
   onForeground(): void {
     this.reload();
   }

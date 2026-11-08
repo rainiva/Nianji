@@ -1,16 +1,19 @@
 import { bundleManager, common } from '@kit.AbilityKit';
+import { picker } from '@kit.CoreFileKit';
 import { ColorMode, DEFAULT_COLOR_MODE, DEFAULT_ONE_HAND_MODE, OneHandMode } from '../../application/SettingsService';
 import { DEFAULT_DAY_START_HOUR } from '../../domain/LocalDate';
-import { appServices } from '../../infrastructure/AppServices';
+import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { applyColorMode } from '../../infrastructure/Appearance';
 import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage } from '../../presentation/Errors';
+import { backupFileName, backupTimestamp, beforeRestoreLine, lastExportLine } from '../../presentation/BackupView';
 import { manageModel } from '../../presentation/TaskManage';
 import { AppearanceSwitch, appearanceSwitches, nextColorMode, dayStartExample, dayStartLabel,
   taskSummary, scriptureSummary } from '../../presentation/SettingsView';
 import { Icon, ICON_BACK, ICON_CHEVRON } from '../Icon';
 import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
 import { ScripturePickParam } from '../scripture/ScripturePickPage';
+import { openBackupRestore } from './BackupFlow';
 
 /** 行尾摘要是响应式输入，不能通过带参数的 Builder 捕获初次读取的值。 */
 @ComponentV2
@@ -50,6 +53,7 @@ struct SettingsGroupTitle {
 @ComponentV2
 export struct SettingsPage {
   @Param stack: NavPathStack = new NavPathStack();
+  @Local signals: AppSignals = appSignals;
   @Local mode: ColorMode = DEFAULT_COLOR_MODE;
   @Local oneHandMode: OneHandMode = DEFAULT_ONE_HAND_MODE;
   @Local grip: GripSideAdapter = gripSideAdapter;
@@ -63,6 +67,17 @@ export struct SettingsPage {
   @Local appearanceFailure: string | null = null;
   @Local gripFailure: string | null = null;
   @Local switchRevision: number = 0;
+  @Local exportLine: string = '';
+  @Local undoLine: string | null = null;
+  @Local exportConfirm: boolean = false;
+  @Local backupBusy: boolean = false;
+  @Local backupNote: string = '';
+  @Local backupReadFailure: string | null = null;
+
+  @Monitor('signals.foregrounds', 'signals.dataVersion')
+  onDataChanged(): void {
+    this.reload();
+  }
 
   private async reload(): Promise<void> {
     this.busy = true;
@@ -83,12 +98,23 @@ export struct SettingsPage {
       this.scriptures = scriptureSummary(scriptures.length);
       this.version = version;
       this.loaded = true;
+      // 备份文件读取失败只影响数据组，不挡住其他设置与已有记录。
+      this.backupReadFailure = null;
+      try {
+        this.exportLine = lastExportLine(await services.backups.lastExport(), today);
+        const before = await services.backupStore.readBeforeRestore();
+        this.undoLine = before === null ? null : beforeRestoreLine((await services.backups.inspect(before)).exportedAt);
+      } catch (_) {
+        this.undoLine = null;
+        // 读取失败与刚完成的恢复无关，不能覆盖恢复结果或声称原数据未变。
+        this.backupReadFailure = '备份信息暂时无法读取，请重新打开念迹后核对';
+      }
     } catch (error) { this.loadFailure = errorMessage(error as Error, 'LOAD'); }
     finally { this.busy = false; }
   }
 
   private async changeAppearance(which: AppearanceSwitch, on: boolean): Promise<void> {
-    if (this.busy) {
+    if (this.busy || this.backupBusy) {
       // 原生开关已切换；拒绝本次写入时仍须按有效 mode 还原，避免界面与设置分离。
       this.switchRevision++;
       return;
@@ -119,7 +145,7 @@ export struct SettingsPage {
     const next: OneHandMode = on ? 'FOLLOW_GRIP' : 'FIXED_RIGHT';
     // 重建原生开关时也可能回调；相同值不写设置、不再次重建。
     if (next === this.oneHandMode) return;
-    if (this.busy) {
+    if (this.busy || this.backupBusy) {
       this.switchRevision++;
       return;
     }
@@ -138,7 +164,7 @@ export struct SettingsPage {
   }
 
   private open(route: string): void {
-    if (this.busy) return;
+    if (this.busy || this.backupBusy) return;
     if (route === 'scripture-pick') {
       const param: ScripturePickParam = { mode: 'MANAGE' };
       this.stack.pushPathByName(route, param);
@@ -147,12 +173,46 @@ export struct SettingsPage {
     }
   }
 
+  private async exportBackup(): Promise<void> {
+    if (this.busy || this.backupBusy) return;
+    this.backupBusy = true;
+    this.exportConfirm = false;
+    this.backupNote = '';
+    try {
+      const services = await appServices();
+      const context = this.getUIContext().getHostContext() as common.Context;
+      const options: picker.DocumentSaveOptions = { newFileNames: [backupFileName(await services.settings.today())] };
+      const uris = await new picker.DocumentViewPicker(context).save(options);
+      if (uris.length === 0) return;
+      const at = backupTimestamp(new Date());
+      const text = await services.backups.exportBackup(at);
+      await services.backupStore.writeUserFile(uris[0], text);
+      await services.backups.markExported(at);
+      this.backupNote = '已导出';
+      await this.reload();
+    } catch (error) { this.backupNote = errorMessage(error as Error, 'BACKUP'); }
+    finally { this.backupBusy = false; }
+  }
+
+  private async restoreBackup(beforeRestore: boolean = false): Promise<void> {
+    if (this.busy || this.backupBusy) return;
+    this.backupBusy = true;
+    this.backupNote = '';
+    this.exportConfirm = false;
+    try {
+      await openBackupRestore(this.getUIContext().getHostContext() as common.Context, this.stack,
+        (note: string): void => { this.backupNote = note; this.reload(); }, beforeRestore);
+    } catch (error) { this.backupNote = errorMessage(error as Error, 'BACKUP'); }
+    finally { this.backupBusy = false; }
+  }
+
   build() {
     NavDestination() {
       Column() {
         Row({ space: 4 }) {
           Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
+            .enabled(!this.backupBusy)
             .onClick((): void => { this.stack.pop('back'); })
           Text('设置').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
@@ -216,17 +276,52 @@ export struct SettingsPage {
                   Text(this.gripFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
                 }
               }
+              SettingsGroupTitle({ title: '数据' })
+              SettingsLink({ rowId: 'settings-export', title: '导出备份', note: this.exportLine,
+                onOpen: (): void => { this.exportConfirm = true; this.backupNote = ''; } })
+              if (this.exportConfirm) {
+                Column({ space: 8 }) {
+                  Text('备份文件含你的修习记录，未加密，请妥善保管')
+                    .fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%')
+                  Row({ space: 16 }) {
+                    Button('继续导出').id('settings-export-continue').height(MIN_TOUCH).fontSize(FS_BODY)
+                      .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+                      .onClick((): void => { this.exportBackup(); })
+                    Button('取消').height(MIN_TOUCH).fontSize(FS_BODY)
+                      .fontColor($r('app.color.muted')).backgroundColor(Color.Transparent)
+                      .onClick((): void => { this.exportConfirm = false; })
+                  }
+                }.alignItems(HorizontalAlign.Start).width('100%')
+              }
+              SettingsLink({ rowId: 'settings-restore', title: '从备份恢复', note: '恢复前会自动保存当前数据',
+                onOpen: (): void => { this.restoreBackup(); } })
+              if (this.undoLine !== null) {
+                SettingsLink({ rowId: 'settings-undo-restore', title: this.undoLine,
+                  onOpen: (): void => { this.restoreBackup(true); } })
+              }
+              if (this.backupNote !== '') {
+                Text(this.backupNote).fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
+              }
+              if (this.backupReadFailure !== null) {
+                Text(this.backupReadFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
+              }
               SettingsGroupTitle({ title: '关于' })
               SettingsLink({ rowId: 'settings-about', title: '关于与隐私', detail: this.version,
                 onOpen: (): void => this.open('about') })
               Text('念迹只在本机保存记录，不联网、不需要账号。').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                 .width('100%').padding({ top: 24, bottom: 28 })
-            }.padding({ left: GUTTER, right: GUTTER }).width('100%').alignItems(HorizontalAlign.Start).enabled(!this.busy)
+            }.padding({ left: GUTTER, right: GUTTER }).width('100%').alignItems(HorizontalAlign.Start)
+              .enabled(!this.busy && !this.backupBusy)
           }.id('settings-list').width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
         }
       }.width('100%').height('100%')
     }.hideTitleBar(true).backgroundColor($r('app.color.paper'))
+      .onReady((context: NavDestinationContext): void => {
+        // 今日空态恢复后也落到设置，保留这次恢复结果供核对与还原。
+        const note: Object | undefined = context.pathInfo.param as Object | undefined;
+        if (typeof note === 'string') this.backupNote = note as string;
+      })
       .onShown((): void => { this.reload(); })
-      .onBackPressed((): boolean => { this.stack.pop('back'); return true; })
+      .onBackPressed((): boolean => { if (!this.backupBusy) this.stack.pop('back'); return true; })
   }
 }

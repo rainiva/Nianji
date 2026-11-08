@@ -42,7 +42,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 经典与分段 | `ScriptureService` | 有引用后锁定结构；读取（`getScripture`、`listScriptures`）也由该服务提供 |
 | 日界时间 | `SettingsService.setDayStartHour` | 只影响之后的新记录；“今天”是哪个修习日由 `SettingsService.today` 求得 |
 | 单手操作方式 | `SettingsService.setOneHandMode` | 跟随握姿时由 `GripSideAdapter` 提供左右侧，见[单手操作与握姿](#单手操作与握姿) |
-| 备份与恢复 | `BackupService.export` / `restore` | 见[备份与恢复](#备份与恢复) |
+| 备份与恢复 | `BackupService.exportBackup` / `inspect` / `restore` | 见[备份与恢复](#备份与恢复) |
 | 今日与历史某日 | `DayQueryService.dayView`、`recordedDates` | 只读，现算，整份在一个短事务里读完；今日页即“今天”这一天，与历史页共用同一个查询；子项按当日配置顺序，有记录的子项名称取保存时的快照；顺序任务列出锚点冲突的日期，供页面“查看哪几天”；顺序任务与固定品带出所属经典（`scriptureId`），固定品带出经名、品序与品名（`fixedChapter`）；记录面板的预填也取自这里 |
 | 统计查询 | `StatsService.overview` | 只读，现算（已保存的记录），整份在一个短事务里读完 |
 
@@ -62,9 +62,10 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 经典结构与分段单位 | `scripture`、`scripture_chapter` | `ScriptureService` | 顺序任务的单位取自经典，`task.unit` 为空 |
 | 日界时间 | `app_meta.day_start_hour`；缺行取 `DEFAULT_DAY_START_HOUR` | `SettingsService` | 默认值只在代码常量一处 |
 | 外观 | `app_meta.color_mode`（跟随系统／深色／浅色）；缺行为跟随系统 | `SettingsService` | 由 `infrastructure/Appearance` 套用到应用，见 ADR-026 |
+| 上次导出时间 | `app_meta.last_export_at`（本机元数据） | `BackupService.markExported` | 不进备份，恢复后保留本机原值 |
 | 单手操作方式 | `app_meta.one_hand_mode`（跟随握姿／固定右手）；缺行为固定右手 | `SettingsService` | 当前握持侧是运行时状态，不持久化 |
 | 当前握持侧 | 系统握持手事件，经 `GripSideAdapter` 防抖 | `GripSideAdapter` | 页面只读它给出的左右侧 |
-| 数据集身份与结构版本 | `app_meta.dataset_id`、`schema_version` | `prepareDatabase`（启动初始化，迁移出现后含迁移） | 备份头中的同名字段是导出时的快照 |
+| 数据集身份与结构版本 | `app_meta.dataset_id`、`schema_version` | `prepareDatabase`（启动初始化，迁移出现后含迁移）；`dataset_id` 另由 `BackupService.restore` 换成备份的值 | 备份头中的同名字段是导出时的快照 |
 | 界面状态 | 页面状态 | 页面 | 只读投影，保存成功后从仓储重读 |
 
 不设持久化统计缓存。日后若为性能加缓存，缓存只能从上表权威来源重算，可整体丢弃，不得反写。
@@ -190,8 +191,11 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 
 - 规范化：对象键按字典序、数组按主键排序、UTF-8、无多余空白，再计算摘要。摘要只发现意外损坏，不防篡改，也不是加密。
 - `settings` 收录 `app_meta` 中的用户设置（目前为日界时间、外观与单手操作方式）。
-- **导出**：一致性读取全部表 → 规范化序列化 → 计算摘要 → 写入用户选定文件；失败不覆盖已有文件。
-- **恢复**：解析 → 格式与版本校验（比当前新的版本拒绝；旧版本先按迁移步骤升级 payload）→ UUID、日期、数量、引用、分段连续性校验 → 用顺序引擎核验每个顺序任务可计算、锚点无冲突 → 展示备份日期、任务数、记录数并确认 → **自动导出当前数据为一份恢复前备份** → 停止其他写入 → 在一个可回滚的事务内替换全部逻辑行 → 提交后重载各页面。任何一步失败，原数据保持可用。
+- **导出**：一致性读取全部表 → 规范化序列化 → 计算摘要 → 写入用户在系统选择器中选定的文件 → 读回核对。用户文件 URI 打开即被清空，不能做沙箱式原子替换，所以写入失败或读回不一致时提示“这个文件可能不完整，请重新导出”，并且不更新“上次导出”（`app_meta.last_export_at`，本机元数据，不进备份，恢复后保留本机原值）。
+- 经典另带 `list_position`（按 `rowid` 的名次），恢复按它插入，保持列表先后。头部只接受格式版本与结构版本 1；出现旧版本时再写迁移。
+- **恢复**：解析与头部、摘要、逐行字段校验（`BackupInspect`，设置值经 `SettingsService.parseSettings`）→ 展示备份日期、日课数、记录数并确认 → 一个排队事务（`BackupService.restore`）：读当前数据快照 → 子先父后删除全部业务行 → 父先子后插入、写设置与 `dataset_id` → 整库一致性核对（`domain/DatasetCheck`：经典品目连续、任务与目标版本、记录区间与模式、子任务明细归属、自由选品、顺序锚点）→ 把快照写入暂存文件 → 提交 → 用暂存替换应用内唯一一份“恢复前备份”。任何一步失败整笔回滚、删除暂存，原数据与原有的恢复前备份不动；回滚本身失败时保留暂存并升为恢复前备份、提示数据状态需要核对。启动时若有遗留暂存，比较其摘要与当前数据：相同则删除，不同则升为恢复前备份。提交后重读各页、重新套用外观与握姿订阅。
+- **还原到恢复前**走同一个 `restore`，于是恢复前备份与当前数据互换，可来回切换。
+- 恢复只能从设置页与今日空状态进入，此时没有打开的记录面板或编辑页；恢复带回备份里的行 ID 与 `row_revision`，所以不靠版本号识别旧表单，而靠这一入口约束。
 - 首版是整库覆盖，不做合并。
 
 ## 界面展示规则
@@ -234,7 +238,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 
 1. ArkData 事务与连接：`createTransaction`（IMMEDIATE）的提交与回滚、提交前外键检查（ADR-022）、UPDATE/DELETE 返回受影响行数，已于 2026-11-05 在 MIA-AL00（HarmonyOS 7.0.0.109）上由 `entry/src/ohosTest/ets/test/Database.test.ets` 验证通过。
 2. 约束行为：直接写入路径的外键（`PRAGMA foreign_keys=ON` 只作用于写连接）、复合外键、`RESTRICT`、`CHECK (date(x, '+0 days') IS x)`（设备 SQLite 3.44.4 上不带修饰符的 `date(x)` 放过不存在的日期）、`UNIQUE(task_id, local_date)` 在 ArkData 上与 SQLite 参考一致，同上验证。查询结果的列顺序不保证与 SQL 书写顺序一致（实测按列名字母序），代码与测试一律按列名取值。提交或回滚本身失败的路径难以在设备上人为制造，暂无自动化覆盖。
-3. 系统文件选择器导出时的 URI 权限、写入与持久访问。
+3. 系统文件选择器的持久访问（2026-11-08 MIA-AL00 已核实：`DocumentViewPicker.save` 返回的 URI 可在本次会话内写入并读回，`select` 只列出 `.json` 并可读；是否能跨重启再次访问同一 URI 未核实，目前也不需要）。
 4. 杀进程、闪退、导入中断下的恢复行为。
 5. 鸿蒙应用数据备份恢复与换机迁移框架能否、如何接入（见[待决定事项](product.md#待决定事项)）。
 6. 霞鹜文楷子集（ADR-025）在应用内注册后的显示、字表外的字是否自动回落到系统字体、打包后的体积，以及 OFL 许可声明的放置位置。
@@ -299,7 +303,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 顺序记录与顺序基线 | `domain/TaskRules.ts` `checkSequentialBaseline`；`application/SequenceService.ts` `previewDay`、`previewBaseline`、`confirmEdit` | 已实现 |
 | 今日与历史某日 | `application/DayQueryService.ts` `dayView`、`recordedDates`；顺序历史读取：`application/SequenceService.ts` 导出的 `readSequence` | 已实现 |
 | 统计查询 | `domain/Sequential.ts` `bookCompletions`；`application/StatsService.ts` `overview` | 已实现 |
-| 页面、备份 | — | 未实现 |
+| 备份与恢复 | `application/BackupService.ts` `exportBackup`、`markExported`、`inspect`、`restore`、`settlePendingSnapshot`；`domain/DatasetCheck.ts` | 已实现（接入系统备份见 B4b） |
 
 ## 关键不变量
 
@@ -318,7 +322,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | I09 | 顺序历史修改先预览、确认、比对 revision 后提交；取消或冲突不改数据 | `compareHistory`、`SequenceService` | 预览：`tests/sequential.test.mjs`；确认、取消不变与冲突：`tests/sequence-service.test.mjs`、设备 `Services.test.ets` |
 | I10 | 提示保存成功的数据在重启或崩溃后可读；失败不半提交 | 事务 | 无 |
 | I11 | 同一原始数据在所有页面得出相同统计 | 统计只走规则函数 | 结构保证 |
-| I12 | 备份恢复后统计与导出前相同；失败不破坏原库；恢复前自动备份 | `BackupService` | 无 |
+| I12 | 备份恢复后统计与导出前相同；失败不破坏原库；恢复前自动备份 | `BackupService` | `backup-service`、`backup-dataset`、`backup-format`；设备 `Services.test.ets`（往返与损坏文件） |
 | I13 | 记录模式与任务类型匹配 | `normalizeEntry` | `tests/daily-rules.test.mjs` |
 | I14 | 记录日期是真实日期、不在未来、在 [开始日, 归档日) 内 | `checkRecordDate` + 数据库 CHECK | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs` |
 | I15 | 子项键属于当日生效的子任务配置 | `normalizeEntry` | `tests/daily-rules.test.mjs`；按记录日取配置：`tests/daily-record-service.test.mjs` |

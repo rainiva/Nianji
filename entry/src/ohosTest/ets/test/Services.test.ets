@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from '@ohos/hypium';
 import { relationalStore } from '@kit.ArkData';
+import { fileIo } from '@kit.CoreFileKit';
+import { AppServices } from '../../../main/ets/infrastructure/AppServices';
+import { canonicalJson } from '../../../main/ets/application/BackupFormat';
+import type { BackupSummary } from '../../../main/ets/application/BackupFormat';
 import type { common } from '@kit.AbilityKit';
 import { RdbDatabase } from '../../../main/ets/infrastructure/RdbDatabase';
 import { UuidGenerator } from '../../../main/ets/infrastructure/UuidGenerator';
@@ -26,6 +30,7 @@ import type { ScriptureSpec } from '../../../main/ets/domain/Scripture';
 import type { TaskDefinition } from '../../../main/ets/domain/TaskRules';
 
 const TEST_DB: string = 'nianji-services-test.db';
+const RESTORE_DB: string = 'nianji-backup-restore-test.db';
 
 // 固定在 2026-11-05 10:00，使“今天”与断言中的日期一致。
 class FixedClock implements Clock {
@@ -98,7 +103,9 @@ async function rowsText(db: RdbDatabase, sql: string, columns: string[]): Promis
 export default function servicesTests(context: common.UIAbilityContext): void {
   describe('ServicesOnArkData', (): void => {
     let db: RdbDatabase | undefined;
+    let restoreDb: RdbDatabase | undefined;
     const clock: FixedClock = new FixedClock();
+    const backupFilesDir: string = `${context.filesDir}/services-backup-test`;
 
     // ArkTS 不支持嵌套函数声明，用箭头函数。
     const open = async (): Promise<RdbDatabase> => {
@@ -108,14 +115,30 @@ export default function servicesTests(context: common.UIAbilityContext): void {
       return opened;
     };
 
+    const clearBackupFiles = (): void => {
+      // 测试快照使用独立目录，不能覆盖应用自己的“恢复前备份”。
+      const backupFiles: string[] = ['roundtrip.json', 'backups/before-restore.json',
+        'backups/before-restore.pending.json', 'backups/before-restore.pending.json.tmp'];
+      for (const name of backupFiles) {
+        const path = `${backupFilesDir}/${name}`;
+        if (fileIo.accessSync(path)) fileIo.unlinkSync(path);
+      }
+    };
+
     beforeEach(async (): Promise<void> => {
       await relationalStore.deleteRdbStore(context, TEST_DB);
+      await relationalStore.deleteRdbStore(context, RESTORE_DB);
+      clearBackupFiles();
     });
 
     afterEach(async (): Promise<void> => {
       if (db !== undefined) await db.close();
       db = undefined;
+      if (restoreDb !== undefined) await restoreDb.close();
+      restoreDb = undefined;
       await relationalStore.deleteRdbStore(context, TEST_DB);
+      await relationalStore.deleteRdbStore(context, RESTORE_DB);
+      clearBackupFiles();
     });
 
     it('settingsPersistAcrossReopen', 0, async (): Promise<void> => {
@@ -335,6 +358,66 @@ export default function servicesTests(context: common.UIAbilityContext): void {
         .assertEqual('1@2026-11-05');
       const first = view.scriptures[0].chapters[0];
       expect(`${first.sequential}/${first.fixed}/${first.free}/${first.total}/${view.scriptures[0].freeInstances}`).assertEqual('1/0/2/3/2');
+    });
+
+    it('backupFileRoundTripRestoresOverviewIntoFreshDatabase', 0, async (): Promise<void> => {
+      if (!fileIo.accessSync(backupFilesDir)) fileIo.mkdirSync(backupFilesDir, true);
+      const source = new AppServices(new SerialDatabase(await open()), backupFilesDir);
+      const today = await source.settings.today();
+      const chant = await source.tasks.createTask(newTask(definition('COUNT', 0), today, 500, null));
+      const reading = await source.tasks.createTask(newTask(definition('SEQUENTIAL', 0), today, null, scriptureSpec(8)));
+      const scriptureId = (await source.tasks.getTask(reading)).task.definition.scriptureId as string;
+      const chapters = (await source.scriptures.getScripture(scriptureId)).scripture.chapters;
+      const record: RecordTarget = { taskId: chant, date: today, expected: null };
+      await source.records.setDailyQuantity(record, 700);
+      await source.sequences.confirmEdit(await source.sequences.previewDay(reading, today, 8), false);
+      const items: FreeItemInput[] = [{ chapterId: chapters[0].id, repeatCount: 2 }];
+      const free: FreeDayTarget = { scriptureId: scriptureId, date: today, expected: null };
+      await source.freeDays.replaceFreeChapterDay(free, items);
+      await source.settings.setColorMode('DARK');
+      const expected = canonicalJson(await source.stats.overview());
+      const exportedAt = '2026-11-08T10:20:00+08:00';
+      const text = await source.backups.exportBackup(exportedAt);
+      const path = `${backupFilesDir}/roundtrip.json`;
+      try {
+        // 使用真实文件端口，避免只验证内存文本往返而漏掉设备读写与摘要实现。
+        await source.backupStore.writeUserFile(path, text);
+        const stored = await source.backupStore.readUserFile(path);
+        expect(stored).assertEqual(text);
+        expect((await source.backups.inspect(stored)).recordCount).assertEqual(3);
+        const opened = await RdbDatabase.open(context, RESTORE_DB);
+        restoreDb = opened;
+        await prepareDatabase(opened, new UuidGenerator());
+        const target = new AppServices(new SerialDatabase(opened), backupFilesDir);
+        expect((await target.stats.overview()).tasks.length).assertEqual(0);
+        await target.backups.restore(stored);
+        expect(canonicalJson(await target.stats.overview())).assertEqual(expected);
+        expect(await target.backups.exportBackup(exportedAt)).assertEqual(text);
+      } finally {
+        if (fileIo.accessSync(path)) fileIo.unlinkSync(path);
+      }
+    });
+
+    it('backupInspectRejectsOneChangedByteWithoutChangingAnyDatabaseRow', 0, async (): Promise<void> => {
+      const services = new AppServices(new SerialDatabase(await open()), backupFilesDir);
+      const today = await services.settings.today();
+      const taskId = await services.tasks.createTask(newTask(definition('COUNT', 0), today, 500, null));
+      const record: RecordTarget = { taskId: taskId, date: today, expected: null };
+      await services.records.setDailyQuantity(record, 700);
+      await services.settings.setColorMode('DARK');
+      await services.backups.markExported('2026-11-08T10:00:00+08:00');
+      const exportedAt = '2026-11-08T10:20:00+08:00';
+      const before = await services.backups.exportBackup(exportedAt);
+      const metaBefore = await rowsText(db as RdbDatabase, 'SELECT key, value FROM app_meta ORDER BY key', ['key', 'value']);
+      const marker = '"actual_quantity":700';
+      const index = before.indexOf(marker);
+      expect(index >= 0).assertTrue();
+      const offset = index + marker.length - 1;
+      // 只替换一个 ASCII 字节，JSON 与字段类型仍合法，必须由摘要核对拒绝。
+      const damaged = before.slice(0, offset) + '1' + before.slice(offset + 1);
+      expect(await violationCode((): Promise<BackupSummary> => services.backups.inspect(damaged))).assertEqual('BACKUP_DAMAGED');
+      expect(await services.backups.exportBackup(exportedAt)).assertEqual(before);
+      expect(await rowsText(db as RdbDatabase, 'SELECT key, value FROM app_meta ORDER BY key', ['key', 'value'])).assertEqual(metaBefore);
     });
 
     // 服务在事务前先读设置，同时发出时谁先进事务不确定：并发阶段只断言都成功，保存后的结果之后依次读出。

@@ -26,55 +26,62 @@ export class GripSideAdapter {
   // 探测不复用正式回调，取消探测时绝不影响有效订阅。
   private readonly probeCallback = (_status: motion.HoldingHandStatus): void => {};
 
-  /** 前后台与设置保存后的唯一启停入口；旧读取不能在退后台后重新订阅。 */
-  async sync(): Promise<void> {
+  /** 前后台与设置保存后的唯一启停入口；返回是否正常套用，旧读取不能在退后台后重新订阅。 */
+  async sync(): Promise<boolean> {
     const generation = ++this.generation;
     if (!this.foreground) {
-      this.stop();
-      return;
+      return this.stop();
     }
     try {
       const services = await appServices();
       const settings = await services.settings.getSettings();
-      if (generation !== this.generation || !this.foreground) return;
+      // 被新请求取代或已经退后台不算套用失败；最新请求负责最终状态。
+      if (generation !== this.generation || !this.foreground) return true;
       this.wanted = settings.oneHandMode === 'FOLLOW_GRIP';
-      if (this.foreground && this.wanted) this.start();
-      else this.stop();
+      if (this.foreground && this.wanted) return this.start();
+      return this.stop();
     } catch (error) {
-      if (generation !== this.generation || !this.foreground) return;
+      if (generation !== this.generation || !this.foreground) return true;
       this.wanted = false;
       this.stop();
       hilog.error(0x0000, 'Nianji', 'grip settings failed: %{public}s', (error as Error).message);
+      return false;
     }
   }
 
-  private start(): void {
-    if (this.subscribed || this.supported === false) return;
+  private start(): boolean {
+    if (this.subscribed || this.supported === false) return true;
     try {
       motion.on('holdingHandChanged', this.callback);
       this.supported = true;
       this.subscribed = true;
+      return true;
     } catch (error) {
       if ((error as BusinessError).code === 801) this.supported = false;
       else hilog.error(0x0000, 'Nianji', 'grip subscribe failed: %{public}s', (error as Error).message);
       this.rule.reset();
       this.applySide('RIGHT');
       this.clearTimer();
+      // 不支持的设备使用右侧是正常降级；其他订阅错误需让恢复页提示设置尚未生效。
+      return (error as BusinessError).code === 801;
     }
   }
 
-  private stop(): void {
+  private stop(): boolean {
+    let success: boolean = true;
     if (this.subscribed) {
       this.subscribed = false;
       try {
         motion.off('holdingHandChanged', this.callback);
       } catch (error) {
+        success = (error as BusinessError).code === 801;
         hilog.error(0x0000, 'Nianji', 'grip unsubscribe failed: %{public}s', (error as Error).message);
       }
     }
     this.rule.reset();
     this.applySide('RIGHT');
     this.clearTimer();
+    return success;
   }
 
   private clearTimer(): void {

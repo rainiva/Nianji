@@ -1,3 +1,4 @@
+import type { common } from '@kit.AbilityKit';
 import type { DayTask, DayView, FreeDayLine } from '../../application/DayQueryService';
 import type { RecordTarget } from '../../application/DailyRecordService';
 import { defaultArchiveDate } from '../../domain/TaskRules';
@@ -17,6 +18,7 @@ import { LotusMark } from './LotusMark';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { TaskRow } from './TaskRow';
 import type { TaskEditParam } from '../task/TaskEditPage';
+import { openBackupRestore } from '../settings/BackupFlow';
 
 /**
  * 今日页：页头（标题、日期、日界提示，右上角“＋”与设置）、概览与莲花、记数台账。
@@ -34,6 +36,7 @@ export struct TodayPage {
   @Local rows: TaskRowModel[] = [];
   @Local loadError: string | null = null;
   @Local busy: boolean = false;
+  @Local restoreFailure: string | null = null;
   @Local animateTaskId: string = '';
   @Local menuShown: boolean = false;
   @Local sheetRequest: SheetRequest | null = null;
@@ -55,7 +58,7 @@ export struct TodayPage {
     this.reload();
   }
 
-  @Monitor('signals.foregrounds')
+  @Monitor('signals.foregrounds', 'signals.dataVersion')
   onForeground(): void {
     this.reload();
   }
@@ -170,6 +173,18 @@ export struct TodayPage {
     });
   }
 
+  private async restoreBackup(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.restoreFailure = null;
+    try {
+      await openBackupRestore(this.getUIContext().getHostContext() as common.Context, this.stack,
+        (note: string): void => { this.stack.pushPathByName('settings', note); }, false,
+        (): boolean => this.active);
+    } catch (error) { this.restoreFailure = errorMessage(error as Error, 'BACKUP'); }
+    finally { this.busy = false; }
+  }
+
   private editTask(taskId: string): void {
     const param: TaskEditParam = { taskId: taskId, expandMore: false };
     this.stack.pushPathByName('task-edit', param, (info: PopInfo): void => {
@@ -272,6 +287,7 @@ export struct TodayPage {
       .margin({ top: -6 })
       .backgroundColor(Color.Transparent)
       .accessibilityText('新建')
+      .enabled(!this.busy)
       .onClick((): void => {
         this.menuShown = true;
       })
@@ -288,6 +304,7 @@ export struct TodayPage {
       .id('today-settings').width(MIN_TOUCH).height(MIN_TOUCH)
       .margin({ top: -6, right: -12 }).backgroundColor(Color.Transparent)
       .accessibilityText('设置')
+      .enabled(!this.busy)
       .onClick((): void => {
         this.stack.pushPathByName('settings', '', (info: PopInfo): void => { this.reload(); });
       })
@@ -316,7 +333,14 @@ export struct TodayPage {
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.on_ink'))
         .backgroundColor($r('app.color.ink'))
+        .enabled(!this.busy)
         .onClick((): void => this.createTask())
+      Button('从备份恢复').id('today-restore').width('100%').height(MIN_TOUCH)
+        .fontSize(FS_BODY).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+        .margin({ top: 12 }).enabled(!this.busy).onClick((): void => { this.restoreBackup(); })
+      if (this.restoreFailure !== null) {
+        Text(this.restoreFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
+      }
     }
     .alignItems(HorizontalAlign.Start)
     .padding({ left: 28, right: 28, top: 72 })
