@@ -9,6 +9,7 @@ import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage } from '../../presentation/Errors';
 import { freeSummaryLine } from '../../presentation/FreePanel';
 import { archiveConfirm } from '../../presentation/TaskEditForm';
+import { moveItem, todayReorder } from '../../presentation/TaskManage';
 import { targetRecord, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader, TodayRead, TodayReadPort } from '../../presentation/TodayView';
 import { Icon, ICON_PLUS, ICON_SETTINGS } from '../Icon';
 import {
@@ -19,8 +20,36 @@ import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { TaskRow } from './TaskRow';
 import type { TaskEditParam } from '../task/TaskEditPage';
 import { openBackupRestore } from '../settings/BackupFlow';
-import { LoadFailure, OutlineWideButton } from '../form/FormParts';
+import { LIFTED_CARD, LoadFailure, OutlineWideButton, RESTING_ITEM } from '../form/FormParts';
 import { pressFeedback } from '../PressFeedback';
+
+interface RowHeight {
+  taskId: string;
+  height: number;
+}
+
+/** 滑动菜单的高度与序号由当前状态传入，避免 Builder 首次捕获排序前的值。 */
+@ComponentV2
+struct TodaySwipeActions {
+  @Param index: number = 0;
+  @Param rowHeight: number = MIN_TOUCH;
+  @Param busy: boolean = false;
+  @Event onEdit: () => void = (): void => {};
+  @Event onArchive: () => void = (): void => {};
+
+  build() {
+    Row() {
+      Button('编辑', { type: ButtonType.Normal }).id(`today-swipe-edit-${this.index}`)
+        .width(72).height(this.rowHeight).borderRadius(0).fontSize(FS_BODY)
+        .fontColor($r('app.color.text')).backgroundColor($r('app.color.surface'))
+        .enabled(!this.busy).onClick((): void => this.onEdit())
+      Button('归档', { type: ButtonType.Normal }).id(`today-swipe-archive-${this.index}`)
+        .width(72).height(this.rowHeight).borderRadius(0).fontSize(FS_BODY)
+        .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
+        .enabled(!this.busy).onClick((): void => this.onArchive())
+    }.height(this.rowHeight)
+  }
+}
 
 /**
  * 今日页：页头（标题、日期、日界提示，右上角“＋”与设置）、概览与莲花、记数台账。
@@ -44,10 +73,74 @@ export struct TodayPage {
   @Local animateTaskId: string = '';
   @Local menuShown: boolean = false;
   @Local sheetRequest: SheetRequest | null = null;
+  @Local draggingId: string = '';
+  @Local rowHeights: RowHeight[] = [];
+  private listScroller: ListScroller = new ListScroller();
   private requestId: number = 0;
   private reader: TodayRead = new TodayRead();
   private scrollToken: number | null = null;
   private noticeRead: number = 0;
+
+  private rowIndex(taskId: string): number {
+    return this.rows.findIndex((row: TaskRowModel): boolean => row.taskId === taskId);
+  }
+
+  private currentRow(taskId: string): TaskRowModel {
+    return this.rows[this.rowIndex(taskId)];
+  }
+
+  private rowHeight(taskId: string): number {
+    const measured = this.rowHeights.find((row: RowHeight): boolean => row.taskId === taskId);
+    return measured === undefined ? MIN_TOUCH : measured.height;
+  }
+
+  private measureRow(taskId: string, height: number): void {
+    if (this.rowHeight(taskId) === height) return;
+    const measured: RowHeight = { taskId: taskId, height: height };
+    this.rowHeights = this.rowHeights.filter((row: RowHeight): boolean => row.taskId !== taskId)
+      .concat([measured]);
+  }
+
+  private async reorder(from: number, to: number): Promise<void> {
+    this.draggingId = '';
+    if (this.busy) return;
+    const order = moveItem(this.rows.map((row: TaskRowModel): string => row.taskId), from, to);
+    const rows = this.rows;
+    // 只移动原有对象，保留 ForEach 的落位动画；业务动作另按 id 查当天任务。
+    this.rows = order.map((id: string): TaskRowModel => rows.find((row: TaskRowModel): boolean => row.taskId === id) as TaskRowModel);
+    this.busy = true;
+    try {
+      const services = await appServices();
+      const tasks = await services.tasks.listTasks();
+      const today = await services.settings.today();
+      await services.tasks.reorderTasks(todayReorder(tasks, order, today));
+    } catch (error) {
+      this.toast(errorMessage(error as Error, 'TASK_EDIT'));
+      await this.reload();
+    } finally { this.busy = false; }
+  }
+
+  private dragEvents(): ItemDragEventHandler {
+    const events: ItemDragEventHandler = {
+      onLongPress: (index: number): void => {
+        if (this.busy) return;
+        this.menuShown = false;
+        this.listScroller.closeAllSwipeActions();
+        this.draggingId = this.rows[index].taskId;
+        saveVibration();
+      },
+      onDragStart: (index: number): void => { if (!this.busy) this.draggingId = this.rows[index].taskId; },
+      onDrop: (index: number): void => { this.draggingId = ''; },
+    };
+    return events;
+  }
+
+  @Builder
+  rowActions(taskId: string): void {
+    TodaySwipeActions({ index: this.rowIndex(taskId), rowHeight: this.rowHeight(taskId), busy: this.busy,
+      onEdit: (): void => this.editTask(taskId),
+      onArchive: (): void => { this.requestArchive(taskId); } })
+  }
 
   private releaseScroll(): void {
     if (this.scrollToken === null) return;
@@ -171,25 +264,30 @@ export struct TodayPage {
     return false;
   }
 
-  private async primary(index: number): Promise<void> {
+  private async primary(taskId: string): Promise<void> {
     const view = this.view;
     if (view === null || this.busy) return;
-    const task = view.tasks[index];
-    const action = this.rows[index].primaryAction;
+    const task = view.tasks.find((item: DayTask): boolean => item.taskId === taskId);
+    if (task === undefined) return;
+    this.listScroller.closeAllSwipeActions();
+    const action = this.currentRow(taskId).primaryAction;
     if (!(await this.stillToday(view))) return;
     if (action === 'RECORD_TARGET') await this.recordTarget(task, view.date);
     else this.openSheet(task, view.date);
   }
 
-  private async open(index: number): Promise<void> {
+  private async open(taskId: string): Promise<void> {
     const view = this.view;
     if (view === null || this.busy) return;
-    const task = view.tasks[index];
+    const task = view.tasks.find((item: DayTask): boolean => item.taskId === taskId);
+    if (task === undefined) return;
+    this.listScroller.closeAllSwipeActions();
     if (!(await this.stillToday(view))) return;
     this.openSheet(task, view.date);
   }
 
   private async openFree(scriptureId: string | null): Promise<void> {
+    this.listScroller.closeAllSwipeActions();
     this.menuShown = false;
     const view = this.view;
     if (view === null || this.busy) return;
@@ -203,6 +301,7 @@ export struct TodayPage {
   }
 
   private createTask(): void {
+    this.listScroller.closeAllSwipeActions();
     this.menuShown = false;
     // 第二个参数是传给目的页的参数（类型 Object），新建页不需要，传空字符串。
     this.stack.pushPathByName(this.createRoute, '', (info: PopInfo): void => {
@@ -223,6 +322,8 @@ export struct TodayPage {
   }
 
   private editTask(taskId: string): void {
+    if (this.busy) return;
+    this.listScroller.closeAllSwipeActions();
     const param: TaskEditParam = { taskId: taskId, expandMore: false };
     this.stack.pushPathByName('task-edit', param, (info: PopInfo): void => {
       this.reload();
@@ -230,6 +331,7 @@ export struct TodayPage {
   }
 
   private manageTasks(): void {
+    this.listScroller.closeAllSwipeActions();
     this.stack.pushPathByName('task-manage', '', (info: PopInfo): void => {
       this.reload();
     });
@@ -237,6 +339,7 @@ export struct TodayPage {
 
   private async requestArchive(taskId: string): Promise<void> {
     if (this.busy) return;
+    this.listScroller.closeAllSwipeActions();
     this.busy = true;
     try {
       const services = await appServices();
@@ -326,6 +429,7 @@ export struct TodayPage {
       .accessibilityText('新建')
       .enabled(!this.busy)
       .onClick((): void => {
+        this.listScroller.closeAllSwipeActions();
         this.menuShown = true;
       })
       .bindMenu(this.menuShown, this.addMenu(), {
@@ -343,6 +447,7 @@ export struct TodayPage {
       .accessibilityText('设置')
       .enabled(!this.busy)
       .onClick((): void => {
+        this.listScroller.closeAllSwipeActions();
         this.stack.pushPathByName('settings', '', (info: PopInfo): void => { this.reload(); });
       })
     }
@@ -379,7 +484,7 @@ export struct TodayPage {
       }
     }
     .alignItems(HorizontalAlign.Start)
-    .padding({ left: GUTTER, right: GUTTER, top: 72 })
+    .padding({ top: 72 })
   }
 
   @Builder
@@ -415,39 +520,45 @@ export struct TodayPage {
         .padding({ left: GUTTER, right: GUTTER, bottom: 14 })
       }
       // 页头与概览固定，只让台账及其空态、错误提示占用剩余空间滚动。
-      Scroll() {
-        Column() {
+      List({ scroller: this.listScroller }) {
           if (this.loadError !== null) {
-            LoadFailure({ message: this.loadError, onRetry: (): void => { this.reload(); } })
-            .padding({ left: GUTTER, right: GUTTER })
+            ListItem() {
+              LoadFailure({ message: this.loadError, onRetry: (): void => { this.reload(); } })
+            }
           } else if (this.view !== null && this.view.tasks.length === 0) {
-            this.emptyToday()
+            ListItem() { this.emptyToday() }
           } else {
-            Column() {
-              ForEach(this.rows, (row: TaskRowModel, index: number): void => {
+              ForEach(this.rows, (row: TaskRowModel): void => {
+                ListItem() {
                 TaskRow({
-                  row: this.rows[index],
-                  rowId: `today-row-${index}`,
-                  animate: this.rows[index].taskId === this.animateTaskId,
+                  row: this.currentRow(row.taskId),
+                  rowId: `today-row-${this.rowIndex(row.taskId)}`,
+                  animate: row.taskId === this.animateTaskId,
                   busy: this.busy,
+                  lifted: this.draggingId === row.taskId,
                   onPrimary: (): void => {
-                    this.primary(index);
+                    this.primary(row.taskId);
                   },
                   onOpen: (): void => {
-                    this.open(index);
+                    this.open(row.taskId);
                   },
-                  onLongPress: (): void => { this.menuShown = false; },
                   onEdit: (): void => this.editTask(row.taskId),
                   onOrder: (): void => this.manageTasks(),
                   onArchiveRequest: (): void => { this.requestArchive(row.taskId); },
                 })
+                  .onAreaChange((oldArea: Area, newArea: Area): void => {
+                    this.measureRow(row.taskId, Number(newArea.height));
+                  })
+                }
+                .border({ width: { top: this.rowIndex(row.taskId) === 0 && this.draggingId !== row.taskId ? 1 : 0 }, color: $r('app.color.rule') })
+                .attributeModifier(this.draggingId === row.taskId ? LIFTED_CARD : RESTING_ITEM)
+                .swipeAction({ end: this.rowActions(row.taskId), edgeEffect: SwipeEdgeEffect.None })
               }, (row: TaskRowModel): string => row.taskId)
-            }
-            .margin({ left: GUTTER, right: GUTTER })
-            .border({ width: { top: 1 }, color: $r('app.color.rule') })
+                .onMove(this.busy ? undefined : (from: number, to: number): void => { this.reorder(from, to); }, this.dragEvents())
           }
           // 独立于日课/空态分支：仅有自由选品的日子也显示小结。
           if (this.loadError === null && this.view !== null && this.view.freeDays.length > 0) {
+            ListItem() {
             Column({ space: 8 }) {
               Text('今天的自由选品').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
               ForEach(this.view.freeDays, (line: FreeDayLine, index: number): void => {
@@ -457,25 +568,28 @@ export struct TodayPage {
                   .attributeModifier(pressFeedback)
               }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
             }.width('100%').alignItems(HorizontalAlign.Start)
-              .padding({ left: GUTTER, right: GUTTER, top: 24 })
+              .padding({ top: 24 })
+            }
           }
-        }
-        .width('100%')
-        .padding({ bottom: 24 })
       }
-      .width('100%')
+      .id('today-list').width('100%')
       .layoutWeight(1)
+      .padding({ left: GUTTER, right: GUTTER, bottom: 24 })
+      .clipContent(ContentClipMode.BOUNDARY)
       .scrollBar(BarState.Off)
       .onScrollStart((): void => {
         if (this.scrollToken === null) this.scrollToken = gripSideAdapter.hold();
       })
       .onScrollStop((): void => this.releaseScroll())
-      .align(Alignment.Top)
+      .onTouch((event: TouchEvent): void => {
+        if (event.type === TouchType.Down) this.menuShown = false;
+      })
     }
     .width('100%')
     .height('100%')
     .expandSafeArea([SafeAreaType.KEYBOARD])
     .backgroundColor($r('app.color.paper'))
+    .onClick((): void => this.listScroller.closeAllSwipeActions())
   }
 
   build() {

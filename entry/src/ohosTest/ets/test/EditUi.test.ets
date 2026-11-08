@@ -26,6 +26,7 @@ function rowSelector(prefix: string, name: string): On {
 }
 
 async function taskRow(driver: Driver, prefix: string, name: string): Promise<Component> {
+  if (prefix === 'today-row-') return todayRow(driver, name);
   const id = await (await scrollTo(driver, rowSelector(prefix, name))).getId();
   // scrollSearch 只让行顶入屏；滚到下一行（末行则到底）才读整行或操作行尾按钮。
   // 行号只用来找下一个滚动锚点，任务身份始终按本例专属名称确定。
@@ -39,6 +40,25 @@ async function taskRow(driver: Driver, prefix: string, name: string): Promise<Co
     await (await pageScroll(driver)).scrollSearch(ON.id(next));
   }
   return byId(driver, id);
+}
+
+/** List 只查询有限次可见窗口；每次滚动后重取，避免搜索不存在的末行锚点。 */
+async function todayRow(driver: Driver, name: string): Promise<Component> {
+  await (await byId(driver, 'today-list')).scrollToTop();
+  for (let attempt: number = 0; attempt < 30; attempt++) {
+    const row = await driver.findComponent(rowSelector('today-row-', name));
+    const viewport = await (await byId(driver, 'today-list')).getBounds();
+    if (row !== null && row !== undefined) {
+      const rect = await row.getBounds();
+      if (rect.top >= viewport.top && rect.bottom <= viewport.bottom) return row;
+    }
+    const x = Math.round((viewport.left + viewport.right) / 2);
+    const height = viewport.bottom - viewport.top;
+    await driver.swipe(x, Math.round(viewport.top + height * 0.75),
+      x, Math.round(viewport.top + height * 0.35), 600);
+    await driver.delayMs(300);
+  }
+  throw new Error(`Today row did not become reachable: ${name}`);
 }
 
 async function countTask(driver: Driver, name: string, target: string = '500', goal: string = ''): Promise<void> {
@@ -59,23 +79,28 @@ async function countTask(driver: Driver, name: string, target: string = '500', g
   await taskRow(driver, 'today-row-', name);
 }
 
-async function longPress(driver: Driver, name: string): Promise<void> {
-  await (await taskRow(driver, 'today-row-', name)).longClick();
-  await byId(driver, 'today-menu-edit');
+async function swipeTask(driver: Driver, name: string): Promise<string> {
+  const row = await todayRow(driver, name);
+  const id = await row.getId();
+  const rect = await row.getBounds();
+  const y = Math.round((rect.top + rect.bottom) / 2);
+  await driver.swipe(Math.round(rect.left + (rect.right - rect.left) * 0.8), y,
+    Math.round(rect.left + (rect.right - rect.left) * 0.2), y, 600);
+  return id.slice('today-row-'.length);
 }
 
 async function edit(driver: Driver, name: string): Promise<void> {
-  await longPress(driver, name);
-  await (await byId(driver, 'today-menu-edit')).click();
+  const index = await swipeTask(driver, name);
+  await (await byId(driver, `today-swipe-edit-${index}`)).click();
   await byId(driver, 'task-form');
 }
 
 async function archive(driver: Driver, name: string): Promise<void> {
-  await longPress(driver, name);
-  await (await byId(driver, 'today-menu-archive')).click();
+  const index = await swipeTask(driver, name);
+  await (await byId(driver, `today-swipe-archive-${index}`)).click();
   const message = ON.text(`归档「${name}」？今天起不再出现，历史与统计保留。`);
   await bySelector(driver, message);
-  // 长按菜单已关闭；AlertDialog 的确认入口在真机树中是 Text。
+  // AlertDialog 的确认入口在真机树中是 Text。
   await (await bySelector(driver, ON.text('归档').type('Text'))).click();
   await gone(driver, message);
   // 删除/归档后的旧行可能还留在重读前的模型中，先等当前位置的旧名称退场。
@@ -84,7 +109,7 @@ async function archive(driver: Driver, name: string): Promise<void> {
 
 async function absentToday(driver: Driver, name: string): Promise<void> {
   // 本例新建任务排在末尾；真机长列表中 scrollSearch 搜索不存在的项会长时间阻塞。
-  await (await pageScroll(driver)).scrollToBottom();
+  await (await byId(driver, 'today-list')).scrollToBottom();
   await driver.delayMs(300);
   const found = await driver.findComponent(rowSelector('today-row-', name));
   expect(found === null || found === undefined).assertTrue();
@@ -159,10 +184,116 @@ async function pickerCell(driver: Driver, text: string): Promise<void> {
   await driver.delayMs(600);
 }
 
+async function openTaskManage(driver: Driver): Promise<void> {
+  await backToToday(driver);
+  await (await byId(driver, 'today-settings')).click();
+  await (await byId(driver, 'settings-tasks')).click();
+  await byId(driver, 'task-manage-list');
+}
+
+async function rowName(driver: Driver, id: string): Promise<string> {
+  return (await bySelector(driver, ON.type('Text').within(ON.id(id)))).getText();
+}
+
+/** 两类记录面板都是“日期说明、标题”列与关闭按钮同一行；标题没有独立 id。 */
+async function sheetTitle(driver: Driver): Promise<string> {
+  const close = await (await byId(driver, 'record-close')).getBounds();
+  const texts = await driver.findComponents(ON.type('Text').isBefore(ON.id('record-close')));
+  let title: string = '';
+  let titleTop: number = -1;
+  for (const text of texts) {
+    const rect = await text.getBounds();
+    // 标题在说明下面，且在关闭按钮左侧；不把背后的今日行或下方表单当作标题。
+    if (rect.left < close.left && rect.right <= close.left && rect.top >= close.top &&
+      rect.top <= close.bottom && rect.top > titleTop) {
+      title = await text.getText();
+      titleTop = rect.top;
+    }
+  }
+  if (title === '') throw new Error('No record panel title beside the close button');
+  return title;
+}
+
+/** 管理列表还含未开始的日课，不能把今日位置当成管理位置。 */
+async function manageRowId(driver: Driver, name: string): Promise<string> {
+  await (await byId(driver, 'task-manage-list')).scrollToTop();
+  for (let attempt: number = 0; attempt < 30; attempt++) {
+    const rows = await driver.findComponents(ON.id('task-manage-row-', MatchPattern.STARTS_WITH));
+    for (const row of rows) {
+      const id = await row.getId();
+      const title = await driver.findComponent(ON.type('Text').text(name).within(ON.id(id)));
+      if (title !== null && title !== undefined) return id;
+    }
+    const rect = await (await byId(driver, 'task-manage-list')).getBounds();
+    const x = Math.round((rect.left + rect.right) / 2);
+    const height = rect.bottom - rect.top;
+    await driver.swipe(x, Math.round(rect.top + height * 0.75),
+      x, Math.round(rect.top + height * 0.35), 600);
+    await driver.delayMs(300);
+  }
+  throw new Error(`Management row did not become reachable: ${name}`);
+}
+
 export default function editUiTests(context: common.UIAbilityContext): void {
   describe('EditUi', (): void => {
     beforeAll(async (): Promise<void> => { await initializeUiDatabase(context); });
     afterEach(async (): Promise<void> => { await backToToday(Driver.create()); });
+
+    it('dragTodayPersistsOrderAndKeepsRowIdentity', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      const suffix = Date.now();
+      // 只保证有两项可拖动；共享数据库中真正的前两项按现场名称识别。
+      await countTask(driver, `拖动甲${suffix}`);
+      await countTask(driver, `拖动乙${suffix}`);
+      await (await byId(driver, 'today-list')).scrollToTop();
+      await driver.delayMs(500);
+      const firstName = await rowName(driver, 'today-row-0');
+      const secondName = await rowName(driver, 'today-row-1');
+      expect(firstName !== secondName).assertTrue();
+      // 顺序日课面板显示经名，数量日课显示任务名；先记录实际标题，不猜共享库里的任务种类。
+      await openPanel(driver, 'today-row-1');
+      const secondTitle = await sheetTitle(driver);
+      await (await byId(driver, 'record-close')).click();
+      await gone(driver, ON.id('record-close'));
+      await backToToday(driver);
+      const first = await (await byId(driver, 'today-row-0')).getBounds();
+      const second = await (await byId(driver, 'today-row-1')).getBounds();
+      const viewport = await (await byId(driver, 'today-list')).getBounds();
+      // 拖动目标在第二行中点之后且留在 List 内，不能落进下一块内容或系统手势区。
+      expect(second.bottom < viewport.bottom).assertTrue();
+      const x = Math.round((first.left + first.right) / 2);
+      await driver.drag(x, Math.round((first.top + first.bottom) / 2), x,
+        Math.round(second.top + (second.bottom - second.top) * 0.8), 600);
+      for (let attempt: number = 0; attempt < 20; attempt++) {
+        if (await rowName(driver, 'today-row-0') === secondName &&
+          await rowName(driver, 'today-row-1') === firstName) break;
+        await driver.delayMs(300);
+      }
+      expect(await rowName(driver, 'today-row-0')).assertEqual(secondName);
+      expect(await rowName(driver, 'today-row-1')).assertEqual(firstName);
+      // 排列先乐观更新，保存结束才允许操作；不能把尚在 busy 的点击当成打开身份失败。
+      for (let attempt: number = 0; attempt < 20; attempt++) {
+        if (await (await byId(driver, 'today-settings')).isEnabled()) break;
+        await driver.delayMs(300);
+      }
+      expect(await (await byId(driver, 'today-settings')).isEnabled()).assertTrue();
+      await openPanel(driver, 'today-row-0');
+      expect(await sheetTitle(driver)).assertEqual(secondTitle);
+      await (await byId(driver, 'record-close')).click();
+      await gone(driver, ON.id('record-close'));
+      await backToToday(driver);
+      await openTaskManage(driver);
+      const secondId = await manageRowId(driver, secondName);
+      const firstId = await manageRowId(driver, firstName);
+      expect(Number(secondId.slice('task-manage-row-'.length)) <
+        Number(firstId.slice('task-manage-row-'.length))).assertTrue();
+      // 排序后从当前行打开，表单名称证明回调仍绑定该任务，而非旧位置的任务。
+      const currentSecondId = await manageRowId(driver, secondName);
+      await (await bySelector(driver,
+        ON.type('Text').text(secondName).within(ON.id(currentSecondId)))).click();
+      expect(await (await formField(driver, 'task-name')).getText()).assertEqual(secondName);
+    });
 
     it('editRenamesAndChangesGoalFromTomorrow', 0, async (): Promise<void> => {
       requireTestDatabase();
@@ -194,7 +325,7 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await absentToday(driver, '编辑-改名用例');
     });
 
-    it('archiveFromLongPressHidesTheTaskAndShowsItInStats', 0, async (): Promise<void> => {
+    it('archiveFromSwipeHidesTheTaskAndShowsItInStats', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
       const name = '编辑-归档用例';
@@ -225,14 +356,10 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       requireTestDatabase();
       const driver = Driver.create();
       const name = '编辑-取消归档用例';
-      // 另建本例入口行；单独跑本例时归档后今日仍有一行可以长按。
-      const anchor = '编辑-取消归档入口用例';
-      await countTask(driver, anchor);
       await countTask(driver, name);
       await archive(driver, name);
       await absentToday(driver, name);
-      await longPress(driver, anchor);
-      await (await byId(driver, 'today-menu-order')).click();
+      await openTaskManage(driver);
       const list = await byId(driver, 'task-manage-list');
       const archived = await list.scrollSearch(ON.type('Text').text('已归档'));
       expect(archived === null || archived === undefined).assertFalse();

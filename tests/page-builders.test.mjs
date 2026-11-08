@@ -18,6 +18,7 @@ const ALLOWED = {
   'task/CountTaskFields.ets: label': '固定的字段标题',
   'task/SequenceTaskFields.ets: label': '固定的字段标题',
   'today/RecordSheet.ets: chip': '文字在面板打开期间不变（目标在打开时固定）',
+  'today/TodayPage.ets: rowActions': '参数仅是稳定 taskId；序号、高度与忙碌状态在方法内读取并传入响应式子组件',
 };
 
 function sourceFiles(dir) {

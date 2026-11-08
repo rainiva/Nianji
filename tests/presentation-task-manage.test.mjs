@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { manageModel, moveItem, reorderedIds } from '../entry/src/main/ets/presentation/TaskManage.ts';
+import * as taskManage from '../entry/src/main/ets/presentation/TaskManage.ts';
 
 const today = '2026-11-07';
 function task(id, sortOrder, archivedFrom = null) {
@@ -62,4 +63,38 @@ test('reordering keeps every task with archived tasks following in their origina
   assert.deepEqual(input, before);
   assert.deepEqual(activeOrder, ['b', 'a']);
   assert.deepEqual(reorderedIds([], [], today), []);
+});
+
+test('today reorder replaces only visible slots in sort order without mutating inputs', () => {
+  const future = { ...task('f', 1), activeFrom: '2026-11-08' };
+  const input = [task('c', 4), future, task('a', 0), task('x', 3, today), task('b', 2)];
+  const before = structuredClone(input);
+  const order = ['c', 'a', 'b'];
+  assert.equal(typeof taskManage.todayReorder, 'function');
+  assert.deepEqual(taskManage.todayReorder(input, order, today), ['c', 'f', 'a', 'x', 'b']);
+  assert.deepEqual(input, before);
+  assert.deepEqual(order, ['c', 'a', 'b']);
+});
+
+test('today reorder uses inclusive start and exclusive archive boundaries', () => {
+  const startsToday = { ...task('a', 0), activeFrom: today };
+  const archivesTomorrow = task('b', 2, '2026-11-08');
+  const hidden = task('x', 1, today);
+  assert.deepEqual(taskManage.todayReorder([archivesTomorrow, hidden, startsToday], ['b', 'a'], today),
+    ['b', 'x', 'a']);
+  assert.deepEqual(taskManage.todayReorder([], [], today), []);
+  assert.deepEqual(taskManage.todayReorder([hidden], [], today), ['x']);
+  assert.deepEqual(taskManage.todayReorder([startsToday], ['a'], today), ['a']);
+});
+
+test('today reorder rejects missing, duplicate, extra and invisible ids', () => {
+  const input = [task('a', 0), task('b', 1), task('x', 2, today)];
+  const before = structuredClone(input);
+  for (const order of [['a'], ['a', 'a'], ['a', 'b', 'foreign'], ['a', 'foreign'], ['a', 'x'], []]) {
+    const orderBefore = order.slice();
+    assert.throws(() => taskManage.todayReorder(input, order, today),
+      { name: 'Error', message: 'Today order does not match today tasks' });
+    assert.deepEqual(order, orderBefore);
+  }
+  assert.deepEqual(input, before);
 });

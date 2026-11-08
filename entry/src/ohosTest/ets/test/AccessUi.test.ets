@@ -337,8 +337,13 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         await capture(driver, 'free');
         await closeSheet(driver);
         // 自由记录在台账底部，数量日课在它之前；回滚而不是从底部继续向下搜索。
-        await (await reachable(driver, taskSelector('today-row-', count), '', true)).longClick();
-        await (await byId(driver, 'today-menu-edit')).click();
+        const row = await reachable(driver, taskSelector('today-row-', count), 'today-list', true);
+        const index = (await row.getId()).slice('today-row-'.length);
+        const rect = await row.getBounds();
+        const y = Math.round((rect.top + rect.bottom) / 2);
+        await driver.swipe(Math.round(rect.left + (rect.right - rect.left) * 0.8), y,
+          Math.round(rect.left + (rect.right - rect.left) * 0.2), y, 600);
+        await (await reachable(driver, ON.id(`today-swipe-edit-${index}`), 'today-list')).click();
         await byId(driver, 'task-form');
         await settle(driver);
         await assertOnScreen(driver, 'task-save');

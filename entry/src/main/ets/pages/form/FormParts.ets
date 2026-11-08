@@ -23,6 +23,25 @@ class FieldFrame implements AttributeModifier<CommonAttribute> {
 export const FIELD_FRAME_REST: FieldFrame = new FieldFrame(false);
 export const FIELD_FRAME_FOCUSED: FieldFrame = new FieldFrame(true);
 
+/** 拖动行只切换外观，拖动状态仍由各页面按业务 id 持有。 */
+class LiftedItemFrame implements AttributeModifier<CommonAttribute> {
+  private lifted: boolean;
+
+  constructor(lifted: boolean) { this.lifted = lifted; }
+
+  applyNormalAttribute(instance: CommonAttribute): void {
+    instance.borderRadius(this.lifted ? RADIUS_FIELD : 0)
+      .backgroundColor(this.lifted ? $r('app.color.surface') : Color.Transparent)
+      .padding({ left: this.lifted ? 12 : 0, right: this.lifted ? 12 : 0 })
+      // 阴影需要越过行边界；外层不裁剪，否则拖动卡片的阴影会被自身切掉。
+      .clip(false)
+      .shadow({ radius: this.lifted ? 12 : 0, color: $r('app.color.shadow'), offsetY: this.lifted ? 3 : 0 });
+  }
+}
+
+export const LIFTED_CARD: LiftedItemFrame = new LiftedItemFrame(true);
+export const RESTING_ITEM: LiftedItemFrame = new LiftedItemFrame(false);
+
 /** 取消始终位于拇指侧，确认或删除留在远侧；业务状态和动作仍由调用页持有。 */
 @ComponentV2
 export struct ConfirmActions {

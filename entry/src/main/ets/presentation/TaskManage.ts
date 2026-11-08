@@ -1,5 +1,5 @@
 /** 日课管理的分组、类型与归档说明、拖动排序；归档状态沿用领域规则。 */
-import { isArchivedBy } from '../domain/DailyRecord';
+import { isArchivedBy, isEffectiveOn } from '../domain/DailyRecord';
 import type { LocalDate } from '../domain/LocalDate';
 import type { TaskRecord } from '../application/TaskRepository';
 import { windowOf } from '../application/TaskService';
@@ -48,6 +48,20 @@ export function reorderedIds(tasks: TaskRecord[], activeOrder: string[], today: 
     .filter((task: TaskRecord): boolean => isArchivedBy(windowOf(task), today))
     .map((task: TaskRecord): string => task.id);
   return activeOrder.concat(archived);
+}
+
+/** 今日拖动只替换今天可见的槽位，未来生效和已归档日课保留全局排序位置。 */
+export function todayReorder(tasks: TaskRecord[], todayOrder: string[], today: LocalDate): string[] {
+  const sorted: TaskRecord[] = sortedTasks(tasks);
+  const visible: Set<string> = new Set<string>(sorted
+    .filter((task: TaskRecord): boolean => isEffectiveOn(windowOf(task), today))
+    .map((task: TaskRecord): string => task.id));
+  if (todayOrder.length !== visible.size || new Set<string>(todayOrder).size !== visible.size
+    || todayOrder.some((id: string): boolean => !visible.has(id))) {
+    throw new Error('Today order does not match today tasks');
+  }
+  let index: number = 0;
+  return sorted.map((task: TaskRecord): string => visible.has(task.id) ? todayOrder[index++] : task.id);
 }
 
 export function moveItem(ids: string[], from: number, to: number): string[] {

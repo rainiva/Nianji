@@ -21,9 +21,9 @@ export struct TaskRow {
   @Param rowId: string = '';
   @Param animate: boolean = false;
   @Param busy: boolean = false;
+  @Param lifted: boolean = false;
   @Event onPrimary: () => void = (): void => {};
   @Event onOpen: () => void = (): void => {};
-  @Event onLongPress: () => void = (): void => {};
   @Event onEdit: () => void = (): void => {};
   @Event onOrder: () => void = (): void => {};
   @Event onArchiveRequest: () => void = (): void => {};
@@ -31,34 +31,13 @@ export struct TaskRow {
   @Local accessibleMenu: boolean = false;
   @Local grip: GripSideAdapter = gripSideAdapter;
   @Local textScale: TextScaleSignal = textScaleSignal;
-  private menuOpen: boolean = false;
-
-  private beginMenu(): void {
-    this.menuOpen = true;
-    this.onLongPress();
-  }
-
-  private endMenu(): void {
-    this.menuOpen = false;
-    this.accessibleMenu = false;
-  }
-
-  private closeMenu(): void {
-    this.endMenu();
-    this.getUIContext().getContextMenuController().close();
-  }
-
-  // 菜单内容保持固定；先关闭两种菜单入口，再交给页面导航或弹窗，避免局部重绘关闭菜单。
+  // 长按交给列表拖动；读屏仍可通过“更多操作”打开菜单，先收起再导航或弹窗。
   @Builder
   taskMenu(): void {
     Column() {
       Text('编辑').id('today-menu-edit').width('100%').constraintSize({ minHeight: 56 })
         .padding({ left: 16, right: 16 }).fontSize(FS_BODY).fontColor($r('app.color.text'))
-        .onClick((): void => { this.closeMenu(); this.onEdit(); })
-      Text('调整顺序').id('today-menu-order').width('100%').constraintSize({ minHeight: 56 })
-        .padding({ left: 16, right: 16 }).fontSize(FS_BODY).fontColor($r('app.color.text'))
-        .border({ width: { top: 1 }, color: $r('app.color.rule') })
-        .onClick((): void => { this.closeMenu(); this.onOrder(); })
+        .onClick((): void => { this.accessibleMenu = false; this.onEdit(); })
       Column({ space: 2 }) {
         Text('归档').fontSize(FS_BODY).fontColor($r('app.color.text'))
         Text('今后不再出现，历史保留').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
@@ -66,7 +45,11 @@ export struct TaskRow {
         .alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.Center)
         .padding({ left: 16, right: 16, top: 8, bottom: 8 })
         .border({ width: { top: 1 }, color: $r('app.color.rule') })
-        .onClick((): void => { this.closeMenu(); this.onArchiveRequest(); })
+        .onClick((): void => { this.accessibleMenu = false; this.onArchiveRequest(); })
+      Text('调整顺序').id('today-menu-order').width('100%').constraintSize({ minHeight: 56 })
+        .padding({ left: 16, right: 16 }).fontSize(FS_BODY).fontColor($r('app.color.text'))
+        .border({ width: { top: 1 }, color: $r('app.color.rule') })
+        .onClick((): void => { this.accessibleMenu = false; this.onOrder(); })
     }.width(220).alignItems(HorizontalAlign.Start)
       .padding({ top: 6, bottom: 6 }).enabled(!this.busy)
   }
@@ -133,20 +116,13 @@ export struct TaskRow {
       .accessibilityGroup(true)
       .accessibilityText(this.row.accessibilityText)
       .attributeModifier(pressFeedback)
-      .onClick((): void => { if (!this.busy && !this.menuOpen) this.onOpen(); })
-      // 只绑在行主体上：主按钮始终是兄弟节点，不参与长按菜单手势或整句分组。
-      .bindContextMenu(this.taskMenu(), ResponseType.LongPress, {
-        backgroundColor: $r('app.color.surface'), backgroundBlurStyle: BlurStyle.NONE,
-        aboutToAppear: (): void => this.beginMenu(),
-        onDisappear: (): void => this.endMenu(),
-      })
+      .onClick((): void => { if (!this.busy && !this.lifted && !this.accessibleMenu) this.onOpen(); })
       .accessibilityCustomActions([{ name: '更多操作', onAction: (): void => {
         if (!this.busy) this.accessibleMenu = true;
       } }])
       .bindMenu(this.accessibleMenu, this.taskMenu(), {
         backgroundColor: $r('app.color.surface'), backgroundBlurStyle: BlurStyle.NONE,
-        aboutToAppear: (): void => this.beginMenu(),
-        onDisappear: (): void => this.endMenu(),
+        onDisappear: (): void => { this.accessibleMenu = false; },
       })
 
       if (this.row.primaryLabel !== null) {
@@ -174,11 +150,11 @@ export struct TaskRow {
       Column() { this.rowContent() }
         .alignItems(this.grip.side === 'LEFT' ? HorizontalAlign.Start : HorizontalAlign.End)
         .width('100%')
-        .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
+        .border({ width: { bottom: this.lifted ? 0 : 1 }, color: $r('app.color.rule') })
     } else {
       Stack({ alignContent: this.grip.side === 'LEFT' ? Alignment.BottomStart : Alignment.BottomEnd }) {
         this.rowContent()
-      }.width('100%').border({ width: { bottom: 1 }, color: $r('app.color.rule') })
+      }.width('100%').border({ width: { bottom: this.lifted ? 0 : 1 }, color: $r('app.color.rule') })
     }
   }
 }

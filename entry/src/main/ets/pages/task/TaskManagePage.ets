@@ -3,9 +3,9 @@ import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
 import { manageModel, ManageRow, moveItem, reorderedIds } from '../../presentation/TaskManage';
 import { Icon, ICON_BACK, ICON_DRAG_HANDLE } from '../Icon';
-import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, RADIUS_FIELD } from '../Theme';
+import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
 import type { TaskEditParam } from './TaskEditPage';
-import { LoadFailure } from '../form/FormParts';
+import { LIFTED_CARD, LoadFailure, RESTING_ITEM } from '../form/FormParts';
 import { pressFeedback } from '../PressFeedback';
 
 /** 行的输入随排序更新；导航和取消归档始终绑定业务 id，不绑定旧的数组位置。 */
@@ -156,11 +156,7 @@ export struct TaskManagePage {
                 onOpen: (): void => this.edit(row.taskId),
                 onUnarchive: (): void => { this.unarchive(row.taskId); } })
             }
-              // 拖动中的行显示为圆角卡片（与页面同色，靠圆角与系统阴影区分），左右内缩 12 留出圆角；放下后复原。
-              .borderRadius(this.draggingId === row.taskId ? RADIUS_FIELD : 0)
-              .backgroundColor(this.draggingId === row.taskId ? $r('app.color.paper') : Color.Transparent)
-              .clip(this.draggingId === row.taskId)
-              .padding({ left: this.draggingId === row.taskId ? 12 : 0, right: this.draggingId === row.taskId ? 12 : 0 })
+              .attributeModifier(this.draggingId === row.taskId ? LIFTED_CARD : RESTING_ITEM)
           }, (row: ManageRow): string => row.taskId)
             .onMove(this.busy ? undefined : (from: number, to: number): void => { this.reorder(from, to); }, this.dragEvents())
           if (this.archivedRows.length > 0) {
