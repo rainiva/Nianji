@@ -9,15 +9,14 @@ import {
 
 type NoteTone = 'HELP' | 'INK' | 'ERROR';
 
-/** 输入框外框：平时细边；聚焦时墨绿细边加一圈浅绿外环（双环）。所有输入框共用这两种。 */
+/** 输入框外框：平时 0.5 细边；聚焦时墨绿 1 边，不加外环。所有输入框共用这两种。 */
 class FieldFrame implements AttributeModifier<CommonAttribute> {
   private focused: boolean;
 
   constructor(focused: boolean) { this.focused = focused; }
 
   applyNormalAttribute(instance: CommonAttribute): void {
-    instance.border({ width: 1, color: this.focused ? $r('app.color.ink') : $r('app.color.control'), radius: RADIUS_FIELD });
-    instance.outline({ width: this.focused ? 3 : 0, color: $r('app.color.ink_soft'), radius: RADIUS_FIELD + 3 });
+    instance.border({ width: this.focused ? 1 : 0.5, color: this.focused ? $r('app.color.ink') : $r('app.color.control'), radius: RADIUS_FIELD });
   }
 }
 
@@ -207,7 +206,7 @@ export struct UnitChip {
       .fontWeight(this.selected ? FontWeight.Medium : FontWeight.Normal)
       .fontColor(this.selected ? $r('app.color.ink') : $r('app.color.text'))
       .backgroundColor(this.selected ? $r('app.color.ink_soft') : $r('app.color.surface'))
-      .border({ width: 1, color: this.selected ? $r('app.color.ink') : $r('app.color.control'), radius: RADIUS_PILL })
+      .border({ width: this.selected ? 1 : 0.5, color: this.selected ? $r('app.color.ink') : $r('app.color.control'), radius: RADIUS_PILL })
       .responseRegion(TOUCH_REGION)
       .accessibilityText(this.selected ? `${this.label}，已选中` : this.label)
       .onClick((): void => this.onSelect())
