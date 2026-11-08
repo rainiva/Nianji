@@ -9,6 +9,21 @@ import {
 
 type NoteTone = 'HELP' | 'INK' | 'ERROR';
 
+/** 输入框外框：平时细边；聚焦时墨绿细边加一圈浅绿外环（双环）。所有输入框共用这两种。 */
+class FieldFrame implements AttributeModifier<CommonAttribute> {
+  private focused: boolean;
+
+  constructor(focused: boolean) { this.focused = focused; }
+
+  applyNormalAttribute(instance: CommonAttribute): void {
+    instance.border({ width: 1, color: this.focused ? $r('app.color.ink') : $r('app.color.control'), radius: RADIUS_FIELD });
+    instance.outline({ width: this.focused ? 3 : 0, color: $r('app.color.ink_soft'), radius: RADIUS_FIELD + 3 });
+  }
+}
+
+export const FIELD_FRAME_REST: FieldFrame = new FieldFrame(false);
+export const FIELD_FRAME_FOCUSED: FieldFrame = new FieldFrame(true);
+
 /** 取消始终位于拇指侧，确认或删除留在远侧；业务状态和动作仍由调用页持有。 */
 @ComponentV2
 export struct ConfirmActions {
@@ -115,7 +130,7 @@ export struct SegmentSwitch {
         Row()
           .width(`${100 / this.options.length}%`).height(42).borderRadius(RADIUS_PILL)
           .backgroundColor($r('app.color.seg_thumb'))
-          .shadow({ radius: 6, color: '#29000000', offsetY: 1 })
+          .shadow({ radius: 6, color: $r('app.color.shadow'), offsetY: 1 })
           // 百分比位移以滑块自身宽度为基准，首帧就落在选中格；测量后几何位置保持一致。
           .translate({ x: this.innerWidth === 0 ? `${this.selectedIndex() * 100}%`
             : this.selectedIndex() * this.innerWidth / this.options.length })
@@ -199,7 +214,7 @@ export struct UnitChip {
   }
 }
 
-// 输入框外观：面板底色、控件灰边框、12 圆角；suffix 为框内右侧的单位。
+// 输入框使用共用聚焦外框与面板底色；suffix 为框内右侧的单位。
 @ComponentV2
 export struct FormField {
   @Require @Param fieldId: string;
@@ -207,10 +222,12 @@ export struct FormField {
   @Param placeholder: string = '';
   @Param numeric: boolean = false;
   @Param suffix: string = '';
+  @Local focused: boolean = false;
   @Event onInput: (value: string) => void = (value: string): void => {};
   private gripToken: number | null = null;
 
   private releaseGrip(): void {
+    this.focused = false;
     if (this.gripToken === null) return;
     gripSideAdapter.release(this.gripToken);
     this.gripToken = null;
@@ -232,6 +249,7 @@ export struct FormField {
         .layoutWeight(1)
         .height('100%')
         .onFocus((): void => {
+          this.focused = true;
           if (this.gripToken === null) this.gripToken = gripSideAdapter.hold();
         })
         .onBlur((): void => this.releaseGrip())
@@ -243,6 +261,6 @@ export struct FormField {
     .height(FIELD_HEIGHT)
     .padding({ left: 14, right: 14 })
     .backgroundColor($r('app.color.surface'))
-    .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+    .attributeModifier(this.focused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
   }
 }

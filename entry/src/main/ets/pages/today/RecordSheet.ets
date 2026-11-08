@@ -13,7 +13,7 @@ import {
 } from '../../presentation/RecordPanel';
 import type { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_ALERT, ICON_CLOSE } from '../Icon';
-import { ConfirmActions, SegmentSwitch } from '../form/FormParts';
+import { ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, SegmentSwitch } from '../form/FormParts';
 import { appearEffect } from '../Motion';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FONT_KAI, FS_BODY, FS_INPUT, FS_NAME, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
@@ -39,6 +39,7 @@ export struct RecordSheet {
   @Local mode: EntryMode = 'DIRECT';
   @Local grip: GripSideAdapter = gripSideAdapter;
   @Local quantityText: string = '';
+  @Local focusedInput: string | null = null;
   @Local subtaskTexts: string[] = [];
   @Local pendingMode: EntryMode | null = null;
   @Local confirmDelete: boolean = false;
@@ -61,6 +62,7 @@ export struct RecordSheet {
   }
 
   private releaseSheet(): void {
+    this.focusedInput = null;
     this.inputHolds.forEach((token: number): void => gripSideAdapter.release(token));
     this.inputHolds.clear();
     if (this.sheetHold !== null) {
@@ -87,10 +89,13 @@ export struct RecordSheet {
   }
 
   private focusInput(key: string): void {
+    this.focusedInput = key;
     if (!this.inputHolds.has(key)) this.inputHolds.set(key, gripSideAdapter.hold());
   }
 
   private releaseInput(key: string): void {
+    // 旧输入框的失焦或移除回调不能清掉新输入框的聚焦状态。
+    if (this.focusedInput === key) this.focusedInput = null;
     const token = this.inputHolds.get(key);
     if (token === undefined) return;
     gripSideAdapter.release(token);
@@ -205,7 +210,7 @@ export struct RecordSheet {
     .padding({ left: 18, right: 18 })
     .borderRadius(RADIUS_FIELD)
     .backgroundColor($r('app.color.paper'))
-    .border({ width: 1.5, color: $r('app.color.ink'), radius: RADIUS_FIELD })
+    .attributeModifier(this.focusedInput === 'quantity' ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
     if (parseQuantity(this.quantityText, this.task.actual !== null).error !== null) {
       Text(parseQuantity(this.quantityText, this.task.actual !== null).error ?? '')
         .fontSize(FS_NOTE).fontColor($r('app.color.danger')).margin({ top: 6 })
@@ -246,7 +251,7 @@ export struct RecordSheet {
           .fontWeight(FontWeight.Medium)
           .borderRadius(RADIUS_FIELD)
           .backgroundColor($r('app.color.paper'))
-          .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+          .attributeModifier(this.focusedInput === line.key ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
           .onFocus((): void => this.focusInput(line.key))
           .onBlur((): void => this.releaseInput(line.key))
           .onDisAppear((): void => this.releaseInput(line.key))

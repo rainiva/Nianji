@@ -27,6 +27,7 @@
   --notice: #EFE6CF;
   --knob: #FFFFFF;
   --scrim: rgba(43, 42, 39, .38);
+  --shadow: rgba(43, 42, 39, 0.16);
   --float: 0 -6px 24px rgba(0, 0, 0, .10);
   color-scheme: light;
 
@@ -64,6 +65,7 @@
   --notice: #2B2A20;
   --knob: #D9D4C8;
   --scrim: rgba(0, 0, 0, .55);
+  --shadow: rgba(0, 0, 0, 0.32);
   --float: 0 -6px 24px rgba(0, 0, 0, .40);
   color-scheme: dark;
 }

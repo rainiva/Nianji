@@ -7,7 +7,9 @@ import {
   buildScriptureSpec, ChapterDraft, lockHint, pastedTitles, pasteMismatch, resizeTitles,
   scriptureDeleteConfirm, ScriptureField, ScriptureFieldError, SEGMENT_UNITS
 } from '../../presentation/ScriptureForm';
-import { ConfirmActions, FieldNote, FormField, LinkRow, LoadFailure, OutlineWideButton, UnitChip } from '../form/FormParts';
+import {
+  ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, FieldNote, FormField, LinkRow, LoadFailure, OutlineWideButton, UnitChip
+} from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
 import {
   BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
@@ -33,6 +35,7 @@ export struct ScriptureEditPage {
   @Local busy: boolean = false;
   @Local pasteShown: boolean = false;
   @Local pasteText: string = '';
+  @Local pasteFocused: boolean = false;
   @Local pasteError: string | null = null;
   @Local fieldError: ScriptureFieldError | null = null;
   @Local failure: string | null = null;
@@ -40,6 +43,7 @@ export struct ScriptureEditPage {
   private pasteGripToken: number | null = null;
 
   private releasePasteGrip(): void {
+    this.pasteFocused = false;
     if (this.pasteGripToken === null) return;
     gripSideAdapter.release(this.pasteGripToken);
     this.pasteGripToken = null;
@@ -233,8 +237,9 @@ export struct ScriptureEditPage {
                   .id('scripture-paste-input').width('100%').height(160)
                   .barState(BarState.Off)
                   .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor($r('app.color.surface'))
-                  .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+                  .attributeModifier(this.pasteFocused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
                   .onFocus((): void => {
+                    this.pasteFocused = true;
                     if (this.pasteGripToken === null) this.pasteGripToken = gripSideAdapter.hold();
                   })
                   .onBlur((): void => this.releasePasteGrip())

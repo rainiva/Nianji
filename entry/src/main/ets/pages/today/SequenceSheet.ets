@@ -14,7 +14,7 @@ import { SequenceSheetFlow, SequenceSheetState, SheetView } from '../../presenta
 import { Icon, ICON_ALERT, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import { appearEffect } from '../Motion';
-import { ConfirmActions } from '../form/FormParts';
+import { ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST } from '../form/FormParts';
 import {
   BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_INPUT, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
   RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
@@ -35,6 +35,7 @@ export struct SequenceSheet {
     (date: string, scriptureId: string, session: number): void => {};
   @Local view: SheetView = 'EDIT';
   @Local quantityText: string = '';
+  @Local inputFocused: boolean = false;
   @Local conflicts: string[] = [];
   @Local busy: boolean = false;
   @Local failure: string | null = null;
@@ -124,10 +125,12 @@ export struct SequenceSheet {
   }
 
   private focusInput(): void {
+    this.inputFocused = true;
     if (this.inputHold === null) this.inputHold = gripSideAdapter.hold();
   }
 
   private releaseInput(): void {
+    this.inputFocused = false;
     if (this.inputHold === null) return;
     gripSideAdapter.release(this.inputHold);
     this.inputHold = null;
@@ -141,6 +144,7 @@ export struct SequenceSheet {
       .height(stackedAt(textScaleSignal.fontScale) ? FS_INPUT * textScaleSignal.fontScale + 24 : 64)
       .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
       .accessibilityText(`当天${this.task.unit}数`)
+      .attributeModifier(this.inputFocused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
       .onFocus((): void => this.focusInput())
       .onBlur((): void => this.releaseInput())
       .onDisAppear((): void => this.releaseInput())

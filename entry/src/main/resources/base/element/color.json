@@ -18,6 +18,7 @@
     { "name": "danger", "value": "#A2412F" },
     { "name": "notice", "value": "#EFE6CF" },
     { "name": "knob", "value": "#FFFFFF" },
-    { "name": "scrim", "value": "#612B2A27" }
+    { "name": "scrim", "value": "#612B2A27" },
+    { "name": "shadow", "value": "#292B2A27" }
   ]
 }
