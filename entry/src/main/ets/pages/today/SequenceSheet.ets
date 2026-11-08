@@ -5,10 +5,11 @@ import { appServices } from '../../infrastructure/AppServices';
 import { monthDay } from '../../presentation/Format';
 import { deleteWarning, SaveAction } from '../../presentation/RecordPanel';
 import {
-  ImpactRow, ImpactView, parseChapters, ReadingLines
+  ImpactView, parseChapters, ReadingLines
 } from '../../presentation/SequencePanel';
 import { SequenceSheetFlow, SequenceSheetState, SheetView } from '../../presentation/SequenceSheetFlow';
 import { Icon, ICON_ALERT, ICON_CLOSE, ICON_PLUS } from '../Icon';
+import { ImpactPreview } from '../record/ImpactPreview';
 import {
   BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_INPUT, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
   RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
@@ -218,39 +219,7 @@ export struct SequenceSheet {
       }.padding(14).borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice')).margin({ bottom: 14 })
     }
     if (this.impact() !== null) {
-      Column({ space: 12 }) {
-        Text(this.impact()?.heading ?? '').fontSize(FS_BODY).fontColor($r('app.color.text'))
-        if (this.impact()?.count !== null) {
-          Text(this.impact()?.count ?? '').fontSize(FS_BODY).fontColor($r('app.color.text'))
-        }
-        Row({ space: 8 }) {
-          Text('日期').width(72).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-          Text(`${this.task.unit}数`).width(36).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-          Text(`起始${this.task.unit}`).layoutWeight(1).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-          Text('完成').layoutWeight(1).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-        }.width('100%')
-        ForEach(this.impact()?.rows ?? [], (row: ImpactRow): void => {
-          Row({ space: 8 }) {
-            Column({ space: 2 }) {
-              Text(row.date).fontSize(FS_BODY).fontColor($r('app.color.text'))
-              if (row.edited) { Text('所改').fontSize(FS_NOTE).fontColor($r('app.color.ink')) }
-            }.width(72).alignItems(HorizontalAlign.Start)
-            Text(row.quantity).width(36).fontSize(FS_BODY).fontColor($r('app.color.text'))
-            Text(row.start).layoutWeight(1).fontSize(FS_BODY).fontColor($r('app.color.text'))
-            Text(row.books).layoutWeight(1).fontSize(FS_BODY).fontColor($r('app.color.text'))
-          }.width('100%').alignItems(VerticalAlign.Top)
-            .padding({ bottom: 10 }).border({ width: { bottom: 1 }, color: $r('app.color.rule') })
-        }, (row: ImpactRow): string => `${row.date}:${row.start}:${row.books}:${row.quantity}`)
-        Text(this.impact()?.books ?? '').fontSize(FS_BODY).fontColor($r('app.color.text'))
-        ForEach(this.impact()?.completions ?? [], (text: string): void => {
-          Text(text).fontSize(FS_BODY).fontColor($r('app.color.text'))
-        }, (text: string): string => text)
-        Text(this.impact()?.progress ?? '').fontSize(FS_BODY).fontColor($r('app.color.text'))
-        if (this.impact()?.needsReaffirmation) {
-          Text('只有这些日子确实是按新的顺序读的，才确认。如果并非按顺序读，请返回修改。')
-            .fontSize(FS_BODY).fontColor($r('app.color.text'))
-        }
-      }.width('100%').alignItems(HorizontalAlign.Start).opacity(this.view === 'STALE' ? 0.45 : 1)
+      ImpactPreview({ impact: this.renderedImpact as ImpactView, unit: this.task.unit, dimmed: this.view === 'STALE' })
       Row({ space: 12 }) {
         Button(this.impact()?.needsReaffirmation ? '确认调整记录' : '保存').id('impact-confirm')
           .layoutWeight(1).height(WIDE_BUTTON_HEIGHT).fontSize(FS_BODY).fontColor($r('app.color.ink'))

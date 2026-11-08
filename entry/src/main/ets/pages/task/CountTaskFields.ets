@@ -26,6 +26,7 @@ export struct CountTaskFields {
   @Param customUnit: boolean = false;
   @Param more: boolean = false;
   @Param fixed: boolean = false;
+  @Param startNote: string | null = null;
   @Event onInput: (field: TaskField, value: string) => void = (field: TaskField, value: string): void => {};
   @Event onUnit: (custom: boolean, unit: string) => void = (custom: boolean, unit: string): void => {};
   @Event onMore: () => void = (): void => {};
@@ -130,6 +131,7 @@ export struct CountTaskFields {
       .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
       .onClick((): void => this.onStartDate())
       FieldNote({ text: '可以提前，用于补记建日课之前的日子', tone: 'HELP' })
+      FieldNote({ text: this.startNote, tone: 'HELP' })
       FieldNote({ text: this.errorFor('activeFrom'), tone: 'ERROR' })
     }
     .alignItems(HorizontalAlign.Start)

@@ -15,6 +15,10 @@ export struct SequenceTaskFields {
   @Param names: string[] = [];
   @Param errors: FieldError[] = [];
   @Param more: boolean = false;
+  @Param editMode: boolean = false;
+  @Param baselineDirty: boolean = false;
+  @Param startNote: string | null = null;
+  @Event onBaselinePreview: () => void = (): void => {};
   @Event onInput: (field: string, value: string) => void = (field: string, value: string): void => {};
   @Event onPick: () => void = (): void => {};
   @Event onMore: () => void = (): void => {};
@@ -65,6 +69,11 @@ export struct SequenceTaskFields {
       .alignItems(VerticalAlign.Top)
       FieldNote({ text: `这一轮已读几${this.form.segmentUnit}，0 表示从第1${this.form.segmentUnit}开始`, tone: 'HELP' })
       FieldNote({ text: this.errorFor('baseline'), tone: 'ERROR' })
+      if (this.editMode && this.baselineDirty) {
+        Button('预览影响').id('task-baseline-preview').height(44).fontSize(FS_BODY)
+          .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+          .onClick((): void => this.onBaselinePreview())
+      }
     }
     .alignItems(HorizontalAlign.Start)
     .margin({ bottom: 16 })
@@ -83,6 +92,7 @@ export struct SequenceTaskFields {
       .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
       .onClick((): void => this.onStartDate())
       FieldNote({ text: '可以提前，用于补记建日课之前的日子', tone: 'HELP' })
+      FieldNote({ text: this.startNote, tone: 'HELP' })
       FieldNote({ text: this.errorFor('activeFrom'), tone: 'ERROR' })
     }
     .alignItems(HorizontalAlign.Start)
@@ -103,9 +113,9 @@ export struct SequenceTaskFields {
         .width('100%')
         .constraintSize({ minHeight: FIELD_HEIGHT })
         .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-        .backgroundColor($r('app.color.surface'))
-        .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
-        .onClick((): void => this.onPick())
+        .backgroundColor(this.editMode ? Color.Transparent : $r('app.color.surface'))
+        .border({ width: this.editMode ? 0 : 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+        .onClick((): void => { if (!this.editMode) this.onPick(); })
         FieldNote({ text: this.errorFor('scripture'), tone: 'ERROR' })
       }
       .alignItems(HorizontalAlign.Start)

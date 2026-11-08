@@ -56,8 +56,8 @@
 | AC-17 | 给旧日加整整一轮 | 展示部数变化，不要求重新确认 | L1 | `sequential`、`sequence-service` |
 | AC-18 | 预览后另一处已提交修改 | 本次确认返回 `STALE_PREVIEW`，不保存 | L1/L2 | `sequence-service`、设备 `Services.test.ets` |
 | AC-19 | 昨天目标500，改为明天起800 | 昨天达标判定不变 | L1 | `daily-rules`、`day-query-service` |
-| AC-20 | 归档任务；归档日早于最后记录 | 之后不出现、历史可查；后者被拒绝 | L1/L2 | 规则：`daily-rules`；服务：`task-service`；显示：`day-query-service`（今日不含已过归档日的、历史含当天仍生效的并标已归档）、`presentation-stats`（统计页收在已归档一节）；界面：待实现（归档入口随 C5） |
-| AC-21 | 提前开始日期补记旧日；删除有记录的任务 | 补记成功；删除被拒绝，只能归档 | L1/L2 | 规则：`daily-rules`；服务：`task-service`（提前开始日期、拒绝删除有记录的任务）、`daily-record-service`（提前开始日期后补记旧日）；设备：`Services.test.ets` 只覆盖提前开始日期与删除无记录任务；界面：待实现 |
+| AC-20 | 归档任务；归档日早于最后记录 | 之后不出现、历史可查；后者被拒绝 | L1/L2 | 规则：`daily-rules`；服务：`task-service`；显示：`day-query-service`（今日不含已过归档日的、历史含当天仍生效的并标已归档）、`presentation-stats`（统计页收在已归档一节）；默认归档日：`daily-rules`、`task-service`；界面：设备 `EditUi.test.ets`（长按归档后今日不再显示、统计页已归档一节出现；日课管理页取消归档） |
+| AC-21 | 提前开始日期补记旧日；删除有记录的任务 | 补记成功；删除被拒绝，只能归档 | L1/L2 | 规则：`daily-rules`；服务：`task-service`（提前开始日期、拒绝删除有记录的任务）、`daily-record-service`（提前开始日期后补记旧日）；设备：`Services.test.ets` 只覆盖提前开始日期与删除无记录任务；界面：设备 `EditUi.test.ets`（编辑页把开始日期提前一天后历史页可补记；没有记录的才有删除，删除后今日不再显示） |
 | AC-22 | 经典已被使用后改段数 | 被阻止，只能另建经典 | L1/L2 | `scripture-service`、`task-service`、设备 `Services.test.ets` |
 | AC-23 | 连续快速点击保存 | 不产生重复记录 | L1/L2 | 唯一约束：`schema`；重复保存视为成功：`daily-record-service`、`free-chapter-service`、设备 `Services.test.ets`；界面：待实现 |
 | AC-24 | 记录未来日期、不存在的日期、早于开始日期 | 拒绝 | L1 | `daily-rules`、`schema` |

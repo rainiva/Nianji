@@ -8,6 +8,7 @@ import {
 } from '../../presentation/StatsSections';
 import { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
+import type { TaskEditParam } from '../task/TaskEditPage';
 import { FONT_KAI, FS_BODY, FS_INPUT, FS_META, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE,
   FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD } from '../Theme';
 import { LotusMark } from '../today/LotusMark';
@@ -86,6 +87,16 @@ struct StatsTaskSection {
   @Param tablesOpen: string[] = [];
   @Event onCompletions: () => void = (): void => {};
   @Event onTable: (id: string) => void = (id: string): void => {};
+  @Event onNewGoal: () => void = (): void => {};
+
+  @Builder
+  newGoalButton(): void {
+    if (this.section.newGoalAction) {
+      Button('设定新目标').id(`stats-new-goal-${this.section.taskId}`).height(MIN_TOUCH)
+        .padding({ left: 0, right: 8 }).fontSize(FS_BODY).fontColor($r('app.color.ink'))
+        .backgroundColor(Color.Transparent).onClick((): void => this.onNewGoal())
+    }
+  }
 
   @Builder
   value(): void {
@@ -107,6 +118,7 @@ struct StatsTaskSection {
     if (this.section.reachedText !== '') {
       Text(this.section.reachedText).fontSize(FS_NOTE).fontColor($r('app.color.gold_text')).margin({ top: 6 })
     }
+    this.newGoalButton()
   }
 
   @Builder
@@ -147,6 +159,7 @@ struct StatsTaskSection {
         if (this.section.reachedText !== '') {
           Text(this.section.reachedText).fontSize(FS_NOTE).fontColor($r('app.color.gold_text'))
         }
+        this.newGoalButton()
         GoalCircles({ circles: this.section.sequence.circles, filled: this.section.sequence.filled,
           reached: false, label: this.section.sequence.accessibility })
           .id(`stats-round-${this.section.taskId}`).margin({ top: 6, bottom: 4 })
@@ -199,6 +212,7 @@ struct StatsTaskSection {
 /** 统计页只读服务投影；展开状态按业务 id 保留，不随前台或标签刷新重置。 */
 @ComponentV2
 export struct StatsPage {
+  @Param stack: NavPathStack = new NavPathStack();
   @Param active: boolean = false;
   @Local signals: AppSignals = appSignals;
   @Local model: StatsPageModel | null = null;
@@ -247,6 +261,13 @@ export struct StatsPage {
       ? this.openTables.filter((open: string): boolean => open !== id) : this.openTables.concat(id);
   }
 
+  private newGoal(taskId: string): void {
+    const param: TaskEditParam = { taskId: taskId, expandMore: true };
+    this.stack.pushPathByName('task-edit', param, (info: PopInfo): void => {
+      this.reload();
+    });
+  }
+
   @Builder
   content(): void {
     if (this.model !== null) {
@@ -275,7 +296,8 @@ export struct StatsPage {
           StatsTaskSection({ section: this.model!.sections[index],
             completionsOpen: this.openCompletions.includes(section.taskId), tablesOpen: this.openTables,
             onCompletions: (): void => this.toggleCompletions(section.taskId),
-            onTable: (id: string): void => this.toggleTable(id) })
+            onTable: (id: string): void => this.toggleTable(id),
+            onNewGoal: (): void => this.newGoal(section.taskId) })
         }, (section: TaskSection): string => section.taskId)
         ForEach(this.model.tables, (table: ChapterTable, index: number): void => {
           StatsChapterTable({ table: this.model!.tables[index], expanded: this.openTables.includes(table.scriptureId),

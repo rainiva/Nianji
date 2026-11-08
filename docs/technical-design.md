@@ -38,6 +38,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 顺序记录、补记、删除、改基线 | `SequenceService.previewDay`（某日段数，0 即删除该日）、`previewBaseline` → `confirmEdit` | 一律先预览，确认执行的正是预览里的修改；见[历史更正与影响预览](#历史更正与影响预览) |
 | 自由选品 | `FreeChapterService.replaceFreeChapterDay` / `deleteFreeChapterDay` | 同经同日整体替换 |
 | 任务创建、改资料、排序、改目标、改开始日期、归档、取消归档、删除 | `TaskService.createTask`、`updateDetails`、`reorderTasks`、`changeGoal`、`changeActiveFrom`、`archiveTask`、`unarchiveTask`、`deleteTask` | 规则见[目标、基线、开始日期与归档](#目标基线开始日期与归档)；编辑页所需读取（`getTask`、`listTasks`）也由该服务提供 |
+| 编辑日课（一次保存） | `TaskService.editTask` | 详情、开始日期、新目标在同一事务内依次写入，任一步被拒整笔回滚；与上一行的单项方法共用事务内函数，规则不另写。顺序通读的使用前进度不在此事务内，写者仍是 `SequenceService.confirmEdit`（编辑页单独预览并确认） |
 | 经典与分段 | `ScriptureService` | 有引用后锁定结构；读取（`getScripture`、`listScriptures`）也由该服务提供 |
 | 日界时间 | `SettingsService.setDayStartHour` | 只影响之后的新记录；“今天”是哪个修习日由 `SettingsService.today` 求得 |
 | 单手操作方式 | `SettingsService.setOneHandMode` | 跟随握姿时由 `GripSideAdapter` 提供左右侧，见[单手操作与握姿](#单手操作与握姿) |
@@ -203,6 +204,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 - **顺序记录面板**：会话状态、异步请求与影响确认由纯展示层 `SequenceSheetFlow` 持有，`SequenceSheet` 只绑定状态和渲染。品数每变一次就经 `SequenceService.previewDay` 取推定结果（只读事务，经 `SerialDatabase` 排队），页面不推算品目；改动品数立即作废旧预览，确认时只用与当前输入一致的那份（`previewFits`）。只改当天且之后没有日子时直接保存；之后日期的起始品、完成部数或完成日期会变时先在面板内显示影响（`showsBookChange`、`impactView`）。`ANCHOR_CONFLICT` 不带日期，面板重读当天视图列出冲突。
 - **滚动条**：所有可滚动容器（Scroll、List、Grid、WaterFlow）一律隐藏滚动条（`scrollBar(BarState.Off)`），由 `tests/scrollbars.test.mjs` 守护。
 - **统计页**：显示模型归 `presentation/StatsSections`（各节文字与读屏整句、各品次数表挂在哪一节、已归档与空状态的判断），瓣数与圈数仍由 `domain/CountCircles` 换算；108瓣的螺旋排布是确定性规则，归 `presentation/LotusLayout`，由测试逐瓣与 `docs/design/stats.html` 比对守护，输出预先换算成 px 的两条路径（已填、未填），绘制同上条“矢量图形”。`StatsService` 的任务统计带归档日与所属经典，只供页面摆放，不参与计算。页面切回与回到前台时重读，重读期间保留已显示的内容。
+- **编辑页与日课管理页**：编辑表单的带入、改动对比、改单位确认、归档与删除确认归 `presentation/TaskEditForm`；默认归档日是规则，归 `domain/TaskRules.defaultArchiveDate`；日课管理的分组与排序结果归 `presentation/TaskManage`（交给 `reorderTasks` 的是全部任务的排列）。今日页长按菜单内容固定，点“归档”先关菜单再由今日页弹确认框（菜单内切换内容会被系统关掉菜单，2026-11-07 真机实测）。编辑页与日课管理页无论保存还是返回都带结果出栈，调用方据此重读（导航的出栈回调只在带结果时触发）。
 - **底部标签栏**：栏高不含系统手势条安全区，图标与文字贴近栏底，避免文字下方与安全区连成一大段空白。
 
 ## 单手操作与握姿

@@ -15,7 +15,51 @@ export struct TaskRow {
   @Param busy: boolean = false;
   @Event onPrimary: () => void = (): void => {};
   @Event onOpen: () => void = (): void => {};
+  @Event onLongPress: () => void = (): void => {};
+  @Event onEdit: () => void = (): void => {};
+  @Event onOrder: () => void = (): void => {};
+  @Event onArchiveRequest: () => void = (): void => {};
   @Local buttonWidth: number = 0;
+  @Local accessibleMenu: boolean = false;
+  private menuOpen: boolean = false;
+
+  private beginMenu(): void {
+    this.menuOpen = true;
+    this.onLongPress();
+  }
+
+  private endMenu(): void {
+    this.menuOpen = false;
+    this.accessibleMenu = false;
+  }
+
+  private closeMenu(): void {
+    this.endMenu();
+    this.getUIContext().getContextMenuController().close();
+  }
+
+  // 菜单内容保持固定；先关闭两种菜单入口，再交给页面导航或弹窗，避免局部重绘关闭菜单。
+  @Builder
+  taskMenu(): void {
+    Column() {
+      Text('编辑').id('today-menu-edit').width('100%').constraintSize({ minHeight: 56 })
+        .padding({ left: 16, right: 16 }).fontSize(FS_BODY).fontColor($r('app.color.text'))
+        .onClick((): void => { this.closeMenu(); this.onEdit(); })
+      Text('调整顺序').id('today-menu-order').width('100%').constraintSize({ minHeight: 56 })
+        .padding({ left: 16, right: 16 }).fontSize(FS_BODY).fontColor($r('app.color.text'))
+        .border({ width: { top: 1 }, color: $r('app.color.rule') })
+        .onClick((): void => { this.closeMenu(); this.onOrder(); })
+      Column({ space: 2 }) {
+        Text('归档').fontSize(FS_BODY).fontColor($r('app.color.text'))
+        Text('今后不再出现，历史保留').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+      }.id('today-menu-archive').width('100%').constraintSize({ minHeight: 56 })
+        .alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.Center)
+        .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+        .border({ width: { top: 1 }, color: $r('app.color.rule') })
+        .onClick((): void => { this.closeMenu(); this.onArchiveRequest(); })
+    }.width(220).alignItems(HorizontalAlign.Start)
+      .padding({ top: 6, bottom: 6 }).enabled(!this.busy)
+  }
 
   private valueColor(): ResourceColor {
     if (this.row.valueTone === 'GOLD') return $r('app.color.gold_text');
@@ -67,7 +111,21 @@ export struct TaskRow {
       .padding({ top: 14, bottom: 12 })
       .accessibilityGroup(true)
       .accessibilityText(this.row.accessibilityText)
-      .onClick((): void => this.onOpen())
+      .onClick((): void => { if (!this.busy && !this.menuOpen) this.onOpen(); })
+      // 只绑在行主体上：右下主按钮是 Stack 的兄弟节点，不参与长按菜单手势。
+      .bindContextMenu(this.taskMenu(), ResponseType.LongPress, {
+        backgroundColor: $r('app.color.surface'), backgroundBlurStyle: BlurStyle.NONE,
+        aboutToAppear: (): void => this.beginMenu(),
+        onDisappear: (): void => this.endMenu(),
+      })
+      .accessibilityCustomActions([{ name: '更多操作', onAction: (): void => {
+        if (!this.busy) this.accessibleMenu = true;
+      } }])
+      .bindMenu(this.accessibleMenu, this.taskMenu(), {
+        backgroundColor: $r('app.color.surface'), backgroundBlurStyle: BlurStyle.NONE,
+        aboutToAppear: (): void => this.beginMenu(),
+        onDisappear: (): void => this.endMenu(),
+      })
 
       if (this.row.primaryLabel !== null) {
         Button(this.row.primaryLabel)

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  chapterCountText, conflictLines, impactView, parseChapters, previewFits, readingLines, sequencePrefill, sequenceSaveAction,
+  baselineImpactView, chapterCountText, conflictLines, impactView, parseChapters, previewFits, readingLines, sequencePrefill, sequenceSaveAction,
   showsBookChange, stepChapters
 } from '../entry/src/main/ets/presentation/SequencePanel.ts';
 
@@ -13,6 +13,22 @@ const day = (changes = {}) => ({
 });
 const projection = (days, changes = {}) => ({ totalBooks: 5, newBooksDuringApp: 5, progressChapters: 4, nextChapter: 5, days, ...changes });
 const task = (changes = {}) => ({ actual: null, target: 2, unit: '品', ...changes });
+
+test('baseline impact has a baseline heading and shares day rows without an edited date', () => {
+  const before = { completedBooks: 3, progressChapters: 6 };
+  const after = { completedBooks: 4, progressChapters: 1 };
+  const preview = { edit: { taskId: 't', date: null, quantity: 0, baseline: after }, impact: {
+    before: projection([day()]), after: projection([day()]), requiresReaffirmation: true,
+    changedDays: [{ date: D, oldStart: 3, newStart: 6, startChanged: true, oldDailyBooks: 0, newDailyBooks: 0, oldBooksAfter: 5, newBooksAfter: 5 }],
+  } };
+  const result = baselineImpactView(preview, '法华经', titles, '品', before, after);
+  assert.equal(result.heading, '使用前进度 · 法华经 · 已完成 3 部、读到第 7 品 → 已完成 4 部、读到第 2 品');
+  assert.equal(result.count, '之后 1 天推定读到的品目会变');
+  assert.deepEqual(result.rows, [{ date: '11月7日', quantity: '2', start: '第3品 譬喻品 → 第6品 授记品', books: '—', edited: false }]);
+  preview.impact.changedDays = []; preview.impact.before = projection([]); preview.impact.after = projection([]);
+  assert.deepEqual(baselineImpactView(preview, '法华经', titles, '品', before, after).rows, []);
+  assert.equal(baselineImpactView(preview, '法华经', titles, '品', before, after).count, null);
+});
 
 test('reading, impact and conflict lines use default chapter names only once', () => {
   const defaults = ['第1卷', '第2卷'];

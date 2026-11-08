@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=390">
+<title>日课管理</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="design.css">
+<style>
+.body { padding: 4px var(--gutter) 0; }
+.item { display: flex; align-items: center; min-height: 64px; border-bottom: 1px solid var(--rule); gap: 12px; }
+.item .name { font: 400 var(--fs-name) var(--kai); flex: 1; }
+.item .note { display: block; font: var(--fs-note) var(--sans); color: var(--muted); }
+.item .handle { color: var(--muted); display: grid; place-items: center; width: 48px; height: 48px; }
+.item.dragging { background: var(--surface); box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.group { font: 400 var(--fs-section) var(--kai); margin: 22px 0 6px; }
+.archived .name { color: var(--muted); }</style>
+</head><body>
+<div class="status"><span>21:38</span><span>5G 84%</span></div><div class="page-head"><span class="icon-btn" aria-label="返回"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></span><h2>日课管理</h2></div><div class="body"><div class="item"><span class="name">念佛</span><span class="handle" aria-label="拖动排序"><svg class="icon" viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></span></div><div class="item dragging"><span class="name">拜佛</span><span class="handle" aria-label="拖动排序"><svg class="icon" viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></span></div><div class="item"><span class="name">大悲咒<span class="note">11月8日起归档</span></span><span class="btn text">取消归档</span><span class="handle" aria-label="拖动排序"><svg class="icon" viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></span></div><p class="group">已归档</p><div class="item archived"><span class="name">绕佛<span class="note">11月5日起</span></span><span class="btn text">取消归档</span></div></div>
+</body></html>

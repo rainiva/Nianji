@@ -34,6 +34,7 @@ export interface SequenceForm {
 }
 
 export interface SubtaskRow {
+  key: string | null; // 编辑时沿用原键；键随行移动，过滤空行也不会错配。
   name: string;
   target: string;
 }
@@ -79,7 +80,8 @@ function fieldError(field: TaskField, message: string): FieldError {
   return error;
 }
 
-export function buildNewTask(form: TaskForm): FormResult {
+/** 新建与编辑共用文字解析；业务规则仍由 TaskService 校验。 */
+export function parseCountForm(form: TaskForm): FormResult {
   const errors: FieldError[] = [];
   const dailyTarget = parseOptional(form.dailyTarget);
   if (dailyTarget === undefined) errors.push(fieldError('dailyTarget', NOT_WHOLE));
@@ -98,7 +100,7 @@ export function buildNewTask(form: TaskForm): FormResult {
       subtaskError = true;
       continue;
     }
-    const input: SubtaskInput = { key: null, name: row.name, target: target };
+    const input: SubtaskInput = { key: row.key, name: row.name, target: target };
     subtasks.push(input);
   }
   if (subtaskError) errors.push(fieldError('subtasks', '子项目标请填写整数'));
@@ -121,7 +123,12 @@ export function buildNewTask(form: TaskForm): FormResult {
   return result;
 }
 
-export function buildSequenceTask(form: SequenceForm): FormResult {
+export function buildNewTask(form: TaskForm): FormResult {
+  return parseCountForm(form);
+}
+
+/** 顺序表单共用解析；编辑保存不把解析出的基线写入 TaskEdit。 */
+export function parseSequenceForm(form: SequenceForm): FormResult {
   if (form.scriptureId === null) return failedForm('scripture', '请选择经典');
   const errors: FieldError[] = [];
   const dailyTarget = parseOptional(form.dailyTarget);
@@ -159,6 +166,11 @@ export function buildSequenceTask(form: SequenceForm): FormResult {
   };
   const result: FormResult = { task: task, errors: [] };
   return result;
+}
+
+/** 新建顺序通读沿用共用的文字解析与基线校验。 */
+export function buildSequenceTask(form: SequenceForm): FormResult {
+  return parseSequenceForm(form);
 }
 
 /** 固定品与普通日课字段相同，只是多绑定经与品。 */

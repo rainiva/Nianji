@@ -1,0 +1,154 @@
+/** 编辑页的输入与确认文字；详情保存和顺序基线确认各自持有独立的已保存值。 */
+import type { ScriptureView } from '../application/ScriptureService';
+import type { GoalInput, GoalStart, TaskEdit, TaskView } from '../application/TaskService';
+import type { TaskKind } from '../domain/DailyRecord';
+import { addDays, type LocalDate } from '../domain/LocalDate';
+import type { Baseline } from '../domain/Sequential';
+import { monthDay } from './Format';
+import { parseCountForm, parseSequenceForm, type FieldError, type FormResult, type SequenceForm, type SubtaskRow, type TaskForm } from './TaskForm';
+
+export interface EditInitial {
+  kind: TaskKind;
+  count: TaskForm | null;
+  sequence: SequenceForm | null;
+  recordCount: number;
+}
+
+export interface EditDraft {
+  initial: EditInitial;
+  count: TaskForm | null;
+  sequence: SequenceForm | null;
+  goalStart: GoalStart; // 页面默认 TOMORROW。
+  unitConfirmed: boolean;
+}
+
+export interface EditResult {
+  edit: TaskEdit | null;
+  errors: FieldError[];
+  unitConfirmLine: string | null;
+  showGoalStart: boolean;
+}
+
+export interface EditActions {
+  archive: boolean;
+  unarchive: boolean;
+  delete: boolean;
+}
+
+function optionalText(value: number | null): string {
+  return value === null ? '' : String(value);
+}
+
+export function editInitial(view: TaskView, scripture: ScriptureView | null): EditInitial {
+  const definition = view.task.definition;
+  const latest = view.goals[view.goals.length - 1];
+  const initial: EditInitial = { kind: definition.kind, count: null, sequence: null, recordCount: view.recordCount };
+  if (definition.kind === 'SEQUENTIAL') {
+    const form: SequenceForm = {
+      name: definition.name, scriptureId: definition.scriptureId,
+      chapterCount: scripture === null ? 0 : scripture.scripture.chapters.length,
+      segmentUnit: scripture === null ? '' : scripture.scripture.segmentUnit,
+      dailyTarget: optionalText(latest.dailyTarget), longGoal: optionalText(definition.longGoal),
+      baselineBooks: String(definition.baselineBooks), baselineProgress: String(definition.baselineProgress), activeFrom: view.task.activeFrom,
+    };
+    initial.sequence = form;
+  } else {
+    const form: TaskForm = {
+      name: definition.name, unit: definition.unit as string, dailyTarget: optionalText(latest.dailyTarget),
+      longGoal: optionalText(definition.longGoal), baseline: String(definition.baselineQuantity), activeFrom: view.task.activeFrom,
+      subtasks: latest.subtasks.map((subtask): SubtaskRow => {
+        const row: SubtaskRow = { key: subtask.key, name: subtask.name, target: String(subtask.target) };
+        return row;
+      }),
+    };
+    initial.count = form;
+  }
+  return initial;
+}
+
+function sameGoal(left: GoalInput, right: GoalInput): boolean {
+  return left.dailyTarget === right.dailyTarget && left.subtasks.length === right.subtasks.length
+    && left.subtasks.every((row, index: number): boolean => {
+      const other = right.subtasks[index];
+      return row.key === other.key && row.name.trim() === other.name.trim() && row.target === other.target;
+    });
+}
+
+export function buildTaskEdit(draft: EditDraft, today: LocalDate): EditResult {
+  // 生效日由服务按最新日界决定；此处只收集用户所选 TODAY/TOMORROW，避免复制日期校验。
+  // 基线另走预览确认；未保存的基线输入（包括尚未填完的数字）不参与详情保存。
+  const savedSequence = draft.initial.sequence;
+  const baseline: Baseline = {
+    completedBooks: savedSequence === null ? 0 : Number(savedSequence.baselineBooks),
+    progressChapters: savedSequence === null ? 0 : Number(savedSequence.baselineProgress),
+  };
+  const parsed: FormResult = draft.count !== null ? parseCountForm(draft.count)
+    : parseSequenceForm(withBaseline(draft.sequence as SequenceForm, baseline));
+  const original: FormResult = draft.initial.count !== null ? parseCountForm(draft.initial.count) : parseSequenceForm(draft.initial.sequence as SequenceForm);
+  const result: EditResult = { edit: null, errors: parsed.errors, unitConfirmLine: null, showGoalStart: false };
+  if (parsed.task === null || original.task === null) return result;
+  result.showGoalStart = !sameGoal(parsed.task.goal, original.task.goal);
+  if (draft.count !== null && draft.initial.count !== null && draft.initial.recordCount > 0
+    && draft.count.unit.trim() !== draft.initial.count.unit.trim() && !draft.unitConfirmed) {
+    result.unitConfirmLine = `已有 ${draft.initial.recordCount} 天记录，单位从「${draft.initial.count.unit}」改为「${draft.count.unit}」只改显示，不换算数量`;
+    return result;
+  }
+  const definition = parsed.task.definition;
+  const edit: TaskEdit = {
+    details: { name: definition.name, unit: definition.unit, longGoal: definition.longGoal, baselineQuantity: definition.baselineQuantity },
+    activeFrom: parsed.task.activeFrom === original.task.activeFrom ? null : parsed.task.activeFrom,
+    goal: result.showGoalStart ? { goal: parsed.task.goal, start: draft.goalStart } : null,
+  };
+  result.edit = edit;
+  return result;
+}
+
+export function startDateNote(activeFrom: LocalDate, initialActiveFrom: LocalDate): string | null {
+  return activeFrom === initialActiveFrom ? null : `使用前累计将表示 ${monthDay(activeFrom)} 之前的累计`;
+}
+
+export function baselineChanged(draft: EditDraft): boolean {
+  if (draft.sequence === null || draft.initial.sequence === null) return false;
+  return Number(draft.sequence.baselineBooks) !== Number(draft.initial.sequence.baselineBooks)
+    || Number(draft.sequence.baselineProgress) !== Number(draft.initial.sequence.baselineProgress);
+}
+
+export function archiveConfirm(name: string, archivedFrom: LocalDate, today: LocalDate, lastRecordDate: LocalDate | null): string {
+  if (archivedFrom === today) return `归档「${name}」？今天起不再出现，历史与统计保留。`;
+  if (archivedFrom === addDays(today, 1)) {
+    return lastRecordDate === today ? '今天已有记录，明天起不再出现，历史与统计保留。' : '明天起不再出现，历史与统计保留。';
+  }
+  return `${monthDay(archivedFrom)}起不再出现，历史与统计保留。`;
+}
+
+export function deleteConfirm(name: string): string {
+  return `删除「${name}」？这项日课没有记录，删除后不能恢复。`;
+}
+
+export function editActions(view: TaskView): EditActions {
+  const scheduled = view.task.archivedFrom !== null;
+  const actions: EditActions = { archive: !scheduled, unarchive: scheduled, delete: view.recordCount === 0 };
+  return actions;
+}
+
+function withBaseline(form: SequenceForm, baseline: Baseline): SequenceForm {
+  const updated: SequenceForm = {
+    name: form.name, scriptureId: form.scriptureId, chapterCount: form.chapterCount, segmentUnit: form.segmentUnit,
+    dailyTarget: form.dailyTarget, longGoal: form.longGoal, activeFrom: form.activeFrom,
+    baselineBooks: String(baseline.completedBooks), baselineProgress: String(baseline.progressChapters),
+  };
+  return updated;
+}
+
+/** 只确认使用前进度，不把其他尚未保存的字段当成已保存。 */
+export function afterBaselineSaved(draft: EditDraft, baseline: Baseline): EditDraft {
+  const initial: EditInitial = {
+    kind: draft.initial.kind, count: draft.initial.count, recordCount: draft.initial.recordCount,
+    sequence: draft.initial.sequence === null ? null : withBaseline(draft.initial.sequence, baseline),
+  };
+  const updated: EditDraft = {
+    initial: initial, count: draft.count, sequence: draft.sequence === null ? null : withBaseline(draft.sequence, baseline),
+    goalStart: draft.goalStart, unitConfirmed: draft.unitConfirmed,
+  };
+  return updated;
+}

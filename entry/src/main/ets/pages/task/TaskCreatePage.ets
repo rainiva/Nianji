@@ -18,6 +18,7 @@ type CreateKind = 'COUNT' | 'SEQUENTIAL' | 'FIXED';
 /** id 保持删除中间行后其余输入框的身份。字段修改统一由页面接收事件。 */
 @ObservedV2
 class FormRow implements CountFormRow {
+  key: string | null = null;
   readonly id: number;
   @Trace name: string = '';
   @Trace target: string = '';

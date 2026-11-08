@@ -18,6 +18,26 @@ const reading = (changes = {}) => taskStats({
   name: '法华经', kind: 'SEQUENTIAL', unit: '品', scriptureId: 'lotus', sequence: sequenceStats(), ...changes,
 });
 
+test('only active tasks that reached their long goal offer a new goal', () => {
+  const page = statsPage(view({ tasks: [
+    taskStats({ taskId: 'count-done', total: 6, longGoal: 5 }),
+    reading({ taskId: 'sequence-done', total: 5, longGoal: 5 }),
+    taskStats({ taskId: 'fixed-done', scriptureId: 'lotus', unit: '遍', total: 10, longGoal: 10 }),
+    taskStats({ taskId: 'count-pending', total: 4, longGoal: 5 }),
+    reading({ taskId: 'sequence-pending', total: 4, longGoal: 5 }),
+    taskStats({ taskId: 'count-no-goal', total: 100 }),
+    reading({ taskId: 'sequence-no-goal', total: 100 }),
+    taskStats({ taskId: 'scheduled', total: 5, longGoal: 5, archivedFrom: '2026-11-10' }),
+    taskStats({ taskId: 'archived', total: 5, longGoal: 5, archived: true, archivedFrom: '2026-11-05' }),
+  ] }));
+  assert.deepEqual(page.sections.map(section => [section.taskId, section.newGoalAction]), [
+    ['count-done', true], ['sequence-done', true], ['fixed-done', true],
+    ['count-pending', false], ['sequence-pending', false],
+    ['count-no-goal', false], ['sequence-no-goal', false], ['scheduled', true],
+  ]);
+  assert.deepEqual(page.archived.map(line => line.taskId), ['archived']);
+});
+
 test('a large long goal is a lotus with the exact figures beside it', () => {
   const page = statsPage(view({ recordedDays: 126, reachedDays: 98,
     tasks: [taskStats({ baseline: 120000, total: 425400, longGoal: 1000000 })] }));

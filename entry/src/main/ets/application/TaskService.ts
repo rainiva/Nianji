@@ -54,10 +54,23 @@ export interface TaskView {
   task: TaskRecord;
   goals: GoalVersion[]; // 按生效日升序
   recordCount: number;  // 为 0 时编辑页才显示“删除”
+  lastRecordDate: LocalDate | null; // 默认归档日由此推出
 }
 
 /** 改目标默认从明天起生效，用户确认后可从今天起。 */
 export type GoalStart = 'TODAY' | 'TOMORROW';
+
+export interface GoalChange {
+  goal: GoalInput;
+  start: GoalStart;
+}
+
+/** 编辑页一次保存的内容；goal、activeFrom 为 null 表示不改。 */
+export interface TaskEdit {
+  details: TaskDetails;
+  activeFrom: LocalDate | null;
+  goal: GoalChange | null;
+}
 
 export async function requireTask(sql: SqlExecutor, id: string): Promise<TaskRecord> {
   const task = await findTask(sql, id);
@@ -166,7 +179,10 @@ export class TaskService {
 
   async getTask(id: string): Promise<TaskView> {
     const task = await requireTask(this.db, id);
-    const view: TaskView = { task: task, goals: await goalVersions(this.db, id), recordCount: (await recordSpan(this.db, id)).count };
+    const span = await recordSpan(this.db, id);
+    const view: TaskView = {
+      task: task, goals: await goalVersions(this.db, id), recordCount: span.count, lastRecordDate: span.last,
+    };
     return view;
   }
 
@@ -179,10 +195,26 @@ export class TaskService {
   async updateDetails(id: string, details: TaskDetails): Promise<void> {
     const nowMs = this.clock.epochMs();
     await this.db.transaction(async (tx): Promise<void> => {
-      const task = await requireTask(tx, id);
-      const definition = withDetails(task.definition, details);
-      const valid = validateTaskDefinition(definition, await chapterCountFor(tx, definition));
-      await updateTaskDetails(tx, id, valid, nowMs);
+      await this.applyDetails(tx, await requireTask(tx, id), details, nowMs);
+    });
+  }
+
+  /**
+   * 编辑页一次保存：详情、开始日期、新目标在同一事务内依次写入，任何一步被拒整笔回滚。
+   * 先改开始日期再改目标，目标的生效日检查以新的开始日期为准。顺序通读的使用前进度不在此，走 SequenceService 的预览。
+   */
+  async editTask(id: string, edit: TaskEdit): Promise<void> {
+    const today = await this.settings.today();
+    const nowMs = this.clock.epochMs();
+    await this.db.transaction(async (tx): Promise<void> => {
+      await this.applyDetails(tx, await requireTask(tx, id), edit.details, nowMs);
+      if (edit.activeFrom !== null) {
+        await this.applyActiveFrom(tx, await requireTask(tx, id), edit.activeFrom, today, nowMs);
+      }
+      if (edit.goal !== null) {
+        const effectiveFrom = edit.goal.start === 'TODAY' ? today : addDays(today, 1);
+        await this.applyGoal(tx, await requireTask(tx, id), edit.goal.goal, effectiveFrom, nowMs);
+      }
     });
   }
 
@@ -206,16 +238,7 @@ export class TaskService {
     const effectiveFrom = start === 'TODAY' ? today : addDays(today, 1);
     const nowMs = this.clock.epochMs();
     await this.db.transaction(async (tx): Promise<void> => {
-      const task = await requireTask(tx, id);
-      const version = this.goalVersion(task.definition.kind, effectiveFrom, goal);
-      await checkRecordsFit(tx, task, version);
-      const change = goalChangeEffects(await goalVersions(tx, id), effectiveFrom);
-      for (const date of change.dropped) await deleteGoalVersion(tx, id, date);
-      if (change.overwrite) {
-        await replaceGoalVersion(tx, id, version);
-      } else {
-        await insertGoalVersion(tx, this.ids.next(), id, version, nowMs);
-      }
+      await this.applyGoal(tx, await requireTask(tx, id), goal, effectiveFrom, nowMs);
     });
   }
 
@@ -224,12 +247,7 @@ export class TaskService {
     const today = await this.settings.today();
     const nowMs = this.clock.epochMs();
     await this.db.transaction(async (tx): Promise<void> => {
-      const task = await requireTask(tx, id);
-      checkActiveFromChange(windowOf(task), newActiveFrom, (await recordSpan(tx, id)).first, today);
-      const rebase = rebaseGoalVersions(await goalVersions(tx, id), newActiveFrom);
-      for (const date of rebase.dropped) await deleteGoalVersion(tx, id, date);
-      if (rebase.moved !== null) await moveGoalVersion(tx, id, rebase.moved.from, rebase.moved.to);
-      await setActiveFrom(tx, id, newActiveFrom, nowMs);
+      await this.applyActiveFrom(tx, await requireTask(tx, id), newActiveFrom, today, nowMs);
     });
   }
 
@@ -259,6 +277,37 @@ export class TaskService {
       await deleteGoalVersions(tx, id);
       await deleteTaskRow(tx, id);
     });
+  }
+
+  private async applyDetails(tx: SqlExecutor, task: TaskRecord, details: TaskDetails, nowMs: number): Promise<void> {
+    const definition = withDetails(task.definition, details);
+    const valid = validateTaskDefinition(definition, await chapterCountFor(tx, definition));
+    await updateTaskDetails(tx, task.id, valid, nowMs);
+  }
+
+  private async applyActiveFrom(
+    tx: SqlExecutor, task: TaskRecord, newActiveFrom: LocalDate, today: LocalDate, nowMs: number
+  ): Promise<void> {
+    if (newActiveFrom === task.activeFrom) return;
+    checkActiveFromChange(windowOf(task), newActiveFrom, (await recordSpan(tx, task.id)).first, today);
+    const rebase = rebaseGoalVersions(await goalVersions(tx, task.id), newActiveFrom);
+    for (const date of rebase.dropped) await deleteGoalVersion(tx, task.id, date);
+    if (rebase.moved !== null) await moveGoalVersion(tx, task.id, rebase.moved.from, rebase.moved.to);
+    await setActiveFrom(tx, task.id, newActiveFrom, nowMs);
+  }
+
+  private async applyGoal(
+    tx: SqlExecutor, task: TaskRecord, goal: GoalInput, effectiveFrom: LocalDate, nowMs: number
+  ): Promise<void> {
+    const version = this.goalVersion(task.definition.kind, effectiveFrom, goal);
+    await checkRecordsFit(tx, task, version);
+    const change = goalChangeEffects(await goalVersions(tx, task.id), effectiveFrom);
+    for (const date of change.dropped) await deleteGoalVersion(tx, task.id, date);
+    if (change.overwrite) {
+      await replaceGoalVersion(tx, task.id, version);
+    } else {
+      await insertGoalVersion(tx, this.ids.next(), task.id, version, nowMs);
+    }
   }
 
   private goalVersion(kind: TaskKind, effectiveFrom: LocalDate, goal: GoalInput): GoalVersion {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultChapterTitles } from '../entry/src/main/ets/domain/Scripture.ts';
+import * as TaskRules from '../entry/src/main/ets/domain/TaskRules.ts';
 import { openServices } from './support/fixture.mjs';
 
 const violation = code => error => error.code === code;
@@ -266,4 +267,72 @@ test('changing the day start moves no existing records', async () => {
   await settings.setDayStartHour(5);
   assert.equal(await settings.today(), '2026-11-05');
   assert.deepEqual(await db.query('SELECT local_date FROM daily_record WHERE task_id = ?', [id]), [{ local_date: '2026-11-06' }]);
+});
+
+test('a task view carries its last record date', async () => {
+  const { tasks, records } = await openServices();
+  const id = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-01' }));
+  assert.equal((await tasks.getTask(id)).lastRecordDate, null);
+  await records.setDailyQuantity({ taskId: id, date: '2026-11-03', expected: null }, 100);
+  assert.equal((await tasks.getTask(id)).lastRecordDate, '2026-11-03');
+});
+
+test('the default archive date is accepted with no records, today records and a later day start', async () => {
+  for (const scenario of ['empty', 'today-record', 'later-day-start', 'later-day-start-record']) {
+    const { tasks, records, settings } = await openServices({ year: 2026, month: 11, day: 5, hour: 4 });
+    const id = await tasks.createTask(newTask(countDef()));
+    if (scenario === 'today-record' || scenario === 'later-day-start-record') {
+      await records.setDailyQuantity({ taskId: id, date: '2026-11-05', expected: null }, 100);
+    }
+    if (scenario.startsWith('later-day-start')) await settings.setDayStartHour(6);
+    const today = await settings.today();
+    assert.equal(today, scenario.startsWith('later-day-start') ? '2026-11-04' : '2026-11-05');
+    const view = await tasks.getTask(id);
+    const date = TaskRules.defaultArchiveDate(view.lastRecordDate, today, view.task.activeFrom);
+    assert.equal(date, scenario.endsWith('record') ? '2026-11-06' : '2026-11-05');
+    await tasks.archiveTask(id, date);
+    assert.equal((await tasks.getTask(id)).task.archivedFrom, date);
+  }
+});
+
+test('an edit saves details, start date and goal together', async () => {
+  const { tasks } = await openServices();
+  const id = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-03', goal: goal(500) }));
+  await tasks.editTask(id, {
+    details: { name: '念佛号', unit: '声', longGoal: 1000000, baselineQuantity: 3000 },
+    activeFrom: '2026-11-01',
+    goal: { goal: goal(800), start: 'TOMORROW' },
+  });
+  const view = await tasks.getTask(id);
+  assert.deepEqual([view.task.definition.name, view.task.definition.longGoal, view.task.definition.baselineQuantity],
+    ['念佛号', 1000000, 3000]);
+  assert.equal(view.task.activeFrom, '2026-11-01');
+  assert.deepEqual(targets(view), [['2026-11-01', 500], ['2026-11-06', 800]]);
+});
+
+test('a refused goal change leaves the whole edit unsaved', async () => {
+  const { tasks, records } = await openServices();
+  const id = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-01', goal: morningEvening }));
+  const [morning, evening] = (await tasks.getTask(id)).goals[0].subtasks;
+  await records.replaceDailySubtasks({ taskId: id, date: '2026-11-05', expected: null },
+    [{ key: morning.key, quantity: 200 }, { key: evening.key, quantity: 300 }]);
+  const before = await tasks.getTask(id);
+  await assert.rejects(tasks.editTask(id, {
+    details: { name: '新名字', unit: '声', longGoal: null, baselineQuantity: 0 },
+    activeFrom: '2026-10-25',
+    goal: { goal: goal(300), start: 'TODAY' },
+  }), violation('RECORDS_INCOMPATIBLE'));
+  const after = await tasks.getTask(id);
+  assert.deepEqual([after.task, after.goals], [before.task, before.goals]);
+});
+
+test('an edit without goal or start date changes only the details', async () => {
+  const { tasks } = await openServices();
+  const id = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-02', goal: goal(500) }));
+  await tasks.editTask(id, {
+    details: { name: '念佛', unit: '遍', longGoal: null, baselineQuantity: 0 }, activeFrom: null, goal: null,
+  });
+  const view = await tasks.getTask(id);
+  assert.deepEqual([view.task.definition.unit, view.task.activeFrom, targets(view)],
+    ['遍', '2026-11-02', [['2026-11-02', 500]]]);
 });

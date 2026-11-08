@@ -7,8 +7,8 @@ import { RuleViolation } from '../domain/DailyRecord';
 import { MAX_CHAPTERS, MAX_DAILY_QUANTITY } from '../domain/Sequential';
 import { grouped } from './Format';
 
-/** RECORD：保存或删除日记录；TASK：新建日课（返回字段级的问题）；SCRIPTURE：新建或编辑经典；LOAD：读取页面数据。 */
-export type ErrorContext = 'RECORD' | 'TASK' | 'SCRIPTURE' | 'LOAD';
+/** RECORD：日记录；TASK：新建日课；TASK_EDIT：编辑、归档、删除与排序；SCRIPTURE：经典；LOAD：读取。 */
+export type ErrorContext = 'RECORD' | 'TASK' | 'TASK_EDIT' | 'SCRIPTURE' | 'LOAD';
 
 const RECORD_MESSAGES: Map<string, string> = new Map<string, string>([
   ['STALE_PREVIEW', '这条记录刚在别处更新过，请重新查看影响'],
@@ -47,9 +47,30 @@ const SCRIPTURE_MESSAGES: Map<string, string> = new Map<string, string>([
   ['SCRIPTURE_LOCKED', '这部经已有记录引用，段数与分段单位不能再改，只能改名称'],
 ]);
 
+const TASK_EDIT_MESSAGES: Map<string, string> = new Map<string, string>([
+  ['HAS_RECORDS', '这项日课已有记录，只能归档，原记录未改动'],
+  ['RECORDS_INCOMPATIBLE', '新目标生效那天已有的分项记录对不上新的子任务，原记录未改动。请先改那天的记录，或换一个生效日'],
+  ['AFTER_ARCHIVED', '开始日期不能晚于归档日，原记录未改动'],
+  ['RECORDS_AFTER_ARCHIVE', '归档日须晚于最后一条记录，原记录未改动'],
+  ['RECORDS_BEFORE_ACTIVE', '开始日期不能晚于第一条记录，原记录未改动'],
+  ['TASK_LIST_CHANGED', '日课列表刚在别处改过，已重新载入，原记录未改动。请再调整一次'],
+]);
+
+function taskEditMessage(code: string): string | undefined {
+  const specific = TASK_EDIT_MESSAGES.get(code);
+  if (specific !== undefined) return specific;
+  // 使用前进度也走顺序预览；复用相同提示，不把记录日期等错误混入详情编辑。
+  if (code === 'STALE_PREVIEW' || code === 'ANCHOR_CONFLICT' || code === 'REAFFIRMATION_REQUIRED') {
+    return RECORD_MESSAGES.get(code);
+  }
+  const field = TASK_MESSAGES.get(code);
+  return field === undefined ? undefined : `${field}，原记录未改动`;
+}
+
 const FALLBACKS: Map<ErrorContext, string> = new Map<ErrorContext, string>([
   ['RECORD', '没有保存成功，原记录未改动'],
   ['TASK', '没有保存成功，日课没有建立。请重试'],
+  ['TASK_EDIT', '没有保存成功，日课未改动'],
   ['SCRIPTURE', '没有保存成功，经典没有改动。请重试'],
   ['LOAD', '没有读取成功，记录没有改动。请重试'],
 ]);
@@ -57,11 +78,14 @@ const FALLBACKS: Map<ErrorContext, string> = new Map<ErrorContext, string>([
 export function errorMessage(error: Error, context: ErrorContext): string {
   const fallback = FALLBACKS.get(context) as string;
   if (!(error instanceof RuleViolation) || context === 'LOAD') return fallback;
+  if (context === 'TASK_EDIT') return taskEditMessage((error as RuleViolation).code) ?? fallback;
   const messages = context === 'RECORD' ? RECORD_MESSAGES : (context === 'SCRIPTURE' ? SCRIPTURE_MESSAGES : TASK_MESSAGES);
   return messages.get((error as RuleViolation).code) ?? fallback;
 }
 
-/** 规则拒绝（如记录刚在别处更新过）重试也一样，不提供“重试”；其余失败（如读写出错）可以原样再试一次。 */
-export function retryable(error: Error): boolean {
-  return !(error instanceof RuleViolation);
+/** 规则拒绝通常须先改输入；编辑上下文未识别的错误与读写失败一样允许重试。 */
+export function retryable(error: Error, context: ErrorContext = 'RECORD'): boolean {
+  if (!(error instanceof RuleViolation)) return true;
+  // 编辑中未知的规则错误也走通用失败；已识别的拒绝须先修改输入再试。
+  return context === 'TASK_EDIT' && taskEditMessage((error as RuleViolation).code) === undefined;
 }

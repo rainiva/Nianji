@@ -6,6 +6,7 @@ import {
 } from '../entry/src/main/ets/domain/DailyRecord.ts';
 import { validateGoalVersion, goalOn, dayStatus, goalChangeEffects, rebaseGoalVersions } from '../entry/src/main/ets/domain/Goals.ts';
 import { countTotal, practiceDayStats, todaySummary, totalAfterSave } from '../entry/src/main/ets/domain/Stats.ts';
+import * as TaskRules from '../entry/src/main/ets/domain/TaskRules.ts';
 import {
   checkArchiveDate, checkActiveFromChange, checkTaskDeletable, checkStartDate, validateTaskDefinition, checkSequentialBaseline
 } from '../entry/src/main/ets/domain/TaskRules.ts';
@@ -136,6 +137,15 @@ test('recorded and reached days follow the documented definitions', () => {
     { date: '2026-11-05', tasks: [{ target: 500, actual: null }], freeChapterInstances: 0 },
   ]);
   assert.deepEqual(stats, { recordedDays: 4, reachedDays: 1 });
+});
+
+test('archiving defaults to today, or the day after the last record when one exists today or later', () => {
+  assert.equal(TaskRules.defaultArchiveDate(null, '2026-11-07', '2026-11-01'), '2026-11-07');
+  assert.equal(TaskRules.defaultArchiveDate('2026-11-06', '2026-11-07', '2026-11-01'), '2026-11-07');
+  assert.equal(TaskRules.defaultArchiveDate('2026-11-07', '2026-11-07', '2026-11-01'), '2026-11-08');
+  assert.equal(TaskRules.defaultArchiveDate('2026-11-08', '2026-11-07', '2026-11-01'), '2026-11-09');
+  assert.equal(TaskRules.defaultArchiveDate(null, '2026-11-04', '2026-11-05'), '2026-11-05');
+  assert.equal(TaskRules.defaultArchiveDate('2026-11-05', '2026-11-04', '2026-11-05'), '2026-11-06');
 });
 
 test('archive, start date and deletion follow the lifecycle rules', () => {

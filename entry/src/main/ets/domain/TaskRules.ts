@@ -2,7 +2,7 @@
  * 任务定义的校验，以及开始日期、归档与删除的前置条件。
  * lastRecordDate / firstRecordDate 为该任务已有日记录的最晚 / 最早日期，没有记录时为 null。
  */
-import { isValidLocalDate, type LocalDate } from './LocalDate';
+import { addDays, isValidLocalDate, type LocalDate } from './LocalDate';
 import { checkNotFutureDate, RuleViolation, type TaskKind, type TaskWindow } from './DailyRecord';
 import type { Baseline } from './Sequential';
 
@@ -84,6 +84,16 @@ export function validateTaskDefinition(definition: TaskDefinition, chapterCount:
 /** 开始日期须是真实日期且不晚于今天（修习日）。 */
 export function checkStartDate(date: LocalDate, today: LocalDate): void {
   checkNotFutureDate(date, today);
+}
+
+/**
+ * 默认归档日：今天与开始日期中较晚的一天；若那天及以后已有记录，则为最后一条记录的次日。
+ * 结果总能通过 checkArchiveDate（不早于开始日期、晚于最后一条记录）。
+ */
+export function defaultArchiveDate(lastRecordDate: LocalDate | null, today: LocalDate, activeFrom: LocalDate): LocalDate {
+  const earliest = activeFrom > today ? activeFrom : today;
+  if (lastRecordDate === null || lastRecordDate < earliest) return earliest;
+  return addDays(lastRecordDate, 1);
 }
 
 /**

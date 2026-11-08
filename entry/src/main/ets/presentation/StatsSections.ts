@@ -59,6 +59,7 @@ export interface TaskSection {
   value: string;
   unit: string;
   reachedText: string;
+  newGoalAction: boolean;
   goal: GoalPart | null;
   sequence: SequencePart | null;
   chapters: ChapterTable | null;
@@ -164,7 +165,7 @@ function taskSection(task: TaskStats): TaskSection {
   }
   const section: TaskSection = {
     taskId: task.taskId, name: task.name, headNote: headNote, value: grouped(task.total), unit: unit,
-    reachedText: reached ? REACHED_TEXT : '', goal: goal, sequence: sequence, chapters: null,
+    reachedText: reached ? REACHED_TEXT : '', newGoalAction: reached, goal: goal, sequence: sequence, chapters: null,
   };
   return section;
 }

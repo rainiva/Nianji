@@ -7,6 +7,8 @@ import { TodayPage } from './today/TodayPage';
 import { HistoryPage } from './history/HistoryPage';
 import { StatsPage } from './stats/StatsPage';
 import { TaskCreatePage } from './task/TaskCreatePage';
+import { TaskEditPage } from './task/TaskEditPage';
+import { TaskManagePage } from './task/TaskManagePage';
 import { ScripturePickPage } from './scripture/ScripturePickPage';
 import { ScriptureEditPage } from './scripture/ScriptureEditPage';
 
@@ -34,6 +36,10 @@ struct Index {
   destinations(name: string): void {
     if (name === TASK_CREATE) {
       TaskCreatePage({ stack: this.stack })
+    } else if (name === 'task-edit') {
+      TaskEditPage({ stack: this.stack })
+    } else if (name === 'task-manage') {
+      TaskManagePage({ stack: this.stack })
     } else if (name === 'scripture-pick') {
       ScripturePickPage({ stack: this.stack })
     } else if (name === 'scripture-edit') {
@@ -96,7 +102,7 @@ struct Index {
           }.tabBar(this.tabItem('历史', ICON_HISTORY, ICON_HISTORY_SELECTED, 1))
           TabContent() {
             Column() {
-              StatsPage({ active: this.tab === 2 })
+              StatsPage({ stack: this.stack, active: this.tab === 2 })
             }.opacity(this.tab === 2 ? 1 : 0).animation(this.fadeAnimation())
           }.tabBar(this.tabItem('统计', ICON_STATS, ICON_STATS_SELECTED, 2))
         }

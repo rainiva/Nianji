@@ -5,7 +5,7 @@
 import type { SequencePreview } from '../application/SequenceService';
 import type { LocalDate } from '../domain/LocalDate';
 import {
-  MAX_DAILY_QUANTITY, type AnchorConflict, type ChangedDay, type DayProjection, type SequentialProjection
+  MAX_DAILY_QUANTITY, type AnchorConflict, type Baseline, type ChangedDay, type DayProjection, type SequentialProjection
 } from '../domain/Sequential';
 import { amount, chapterLabel, grouped, monthDay } from './Format';
 import { clearLabel, type ParsedQuantity, type SaveAction } from './RecordPanel';
@@ -173,13 +173,27 @@ export function impactView(preview: SequencePreview, scriptureTitle: string, tit
   const newQuantity = preview.edit.quantity;
   const change = newQuantity === 0 ? '删除这天的记录'
     : (oldQuantity === 0 ? `新增 ${amount(newQuantity, unit)}` : `从 ${amount(oldQuantity, unit)}改为 ${amount(newQuantity, unit)}`);
+  return impactDetails(preview, `${monthDay(date)} · ${scriptureTitle} · ${change}`, titles, unit, date);
+}
+
+/** 基线没有所改当天；与日记录预览共用各日行、部数及进度的绘制数据。 */
+export function baselineImpactView(
+  preview: SequencePreview, scriptureTitle: string, titles: string[], unit: string, before: Baseline, after: Baseline
+): ImpactView {
+  const heading = `使用前进度 · ${scriptureTitle} · 已完成 ${before.completedBooks} 部、读到第 ${before.progressChapters + 1} ${unit}`
+    + ` → 已完成 ${after.completedBooks} 部、读到第 ${after.progressChapters + 1} ${unit}`;
+  return impactDetails(preview, heading, titles, unit, null);
+}
+
+function impactDetails(preview: SequencePreview, heading: string, titles: string[], unit: string, date: LocalDate | null): ImpactView {
+  const impact = preview.impact;
   const moved = impact.changedDays.filter((day: ChangedDay): boolean => day.date !== date && day.startChanged).length;
   const count = titles.length;
   const books = impact.before.totalBooks === impact.after.totalBooks
     ? `完整部数不变，共 ${impact.after.totalBooks} 部`
     : `完整部数 ${impact.before.totalBooks} 部 → ${impact.after.totalBooks} 部`;
   const view: ImpactView = {
-    heading: `${monthDay(date)} · ${scriptureTitle} · ${change}`,
+    heading: heading,
     count: moved === 0 ? null : (moved > 10 ? `共影响 ${moved} 天` : `之后 ${moved} 天推定读到的品目会变`),
     rows: impact.changedDays.map((day: ChangedDay): ImpactRow => {
       const row: ImpactRow = {

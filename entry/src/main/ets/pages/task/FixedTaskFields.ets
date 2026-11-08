@@ -14,6 +14,8 @@ export struct FixedTaskFields {
   @Param errors: FieldError[] = [];
   @Param customUnit: boolean = false;
   @Param more: boolean = false;
+  @Param editMode: boolean = false;
+  @Param startNote: string | null = null;
   @Event onInput: (field: TaskField, value: string) => void = (field: TaskField, value: string): void => {};
   @Event onUnit: (custom: boolean, unit: string) => void = (custom: boolean, unit: string): void => {};
   @Event onPick: () => void = (): void => {};
@@ -36,13 +38,13 @@ export struct FixedTaskFields {
         }
         .id('task-scripture').width('100%').constraintSize({ minHeight: FIELD_HEIGHT })
         .padding({ left: 14, right: 14, top: 10, bottom: 10 })
-        .backgroundColor($r('app.color.surface'))
-        .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
-        .onClick((): void => this.onPick())
+        .backgroundColor(this.editMode ? Color.Transparent : $r('app.color.surface'))
+        .border({ width: this.editMode ? 0 : 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+        .onClick((): void => { if (!this.editMode) this.onPick(); })
         FieldNote({ text: this.scriptureError(), tone: 'ERROR' })
       }.alignItems(HorizontalAlign.Start).width('100%').margin({ bottom: 16 })
       CountTaskFields({ form: this.form, today: this.today, names: this.names, errors: this.errors,
-        customUnit: this.customUnit, more: this.more, fixed: true,
+        customUnit: this.customUnit, more: this.more, fixed: true, startNote: this.startNote,
         onInput: (field: TaskField, value: string): void => this.onInput(field, value),
         onUnit: (custom: boolean, unit: string): void => this.onUnit(custom, unit),
         onMore: (): void => this.onMore(), onStartDate: (): void => this.onStartDate() })

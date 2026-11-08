@@ -320,6 +320,8 @@ export function moveItem(ids: string[], from: number, to: number): string[];
 
 ---
 
+- **执行时改动（2026-11-07 真机核对）**：菜单内切换成确认行时，系统会把长按菜单直接关掉，归档无法确认。改为菜单内容固定，点“归档”先关菜单，再由今日页用 `showAlertDialog` 弹确认（文字仍由 `archiveConfirm` 生成，按钮“取消／归档”）。另外，导航的出栈回调只在带结果出栈时触发：日课管理页与编辑页的返回箭头和系统返回都改为 `pop('back')`，调用方无条件重读。
+
 ### Task 7: 日课管理页
 
 **Files:**

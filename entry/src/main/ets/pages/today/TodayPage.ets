@@ -1,10 +1,12 @@
 import type { DayTask, DayView, FreeDayLine } from '../../application/DayQueryService';
 import type { RecordTarget } from '../../application/DailyRecordService';
+import { defaultArchiveDate } from '../../domain/TaskRules';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { motionReduced, saveVibration } from '../../infrastructure/Feedback';
 import { clockReading } from '../../infrastructure/SystemClock';
 import { errorMessage } from '../../presentation/Errors';
 import { freeSummaryLine } from '../../presentation/FreePanel';
+import { archiveConfirm } from '../../presentation/TaskEditForm';
 import { targetRecord, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader, TodayRead, TodayReadPort } from '../../presentation/TodayView';
 import { Icon, ICON_PLUS } from '../Icon';
 import {
@@ -13,6 +15,7 @@ import {
 import { LotusMark } from './LotusMark';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { TaskRow } from './TaskRow';
+import type { TaskEditParam } from '../task/TaskEditPage';
 
 /**
  * 今日页：页头（标题、日期、日界提示，右上角“＋”）、概览与莲花、记数台账。
@@ -152,6 +155,53 @@ export struct TodayPage {
     this.stack.pushPathByName(this.createRoute, '', (info: PopInfo): void => {
       this.reload();
     });
+  }
+
+  private editTask(taskId: string): void {
+    const param: TaskEditParam = { taskId: taskId, expandMore: false };
+    this.stack.pushPathByName('task-edit', param, (info: PopInfo): void => {
+      this.reload();
+    });
+  }
+
+  private manageTasks(): void {
+    this.stack.pushPathByName('task-manage', '', (info: PopInfo): void => {
+      this.reload();
+    });
+  }
+
+  private async requestArchive(taskId: string): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      const services = await appServices();
+      const view = await services.tasks.getTask(taskId);
+      const today = await services.settings.today();
+      const date = defaultArchiveDate(view.lastRecordDate, today, view.task.activeFrom);
+      const message = archiveConfirm(view.task.definition.name, date, today, view.lastRecordDate);
+      // 菜单已关闭；等待弹窗结果期间也保持忙碌。Promise 只结算一次，连点确认不会重复写入。
+      const confirmed = await new Promise<boolean>((resolve: (confirmed: boolean) => void): void => {
+        this.getUIContext().showAlertDialog({
+          message: message,
+          primaryButton: {
+            value: '取消', fontColor: $r('app.color.muted'),
+            action: (): void => resolve(false),
+          },
+          secondaryButton: {
+            value: '归档', fontColor: $r('app.color.ink'),
+            action: (): void => resolve(true),
+          },
+          cancel: (): void => resolve(false),
+        });
+      });
+      if (!confirmed) return;
+      await services.tasks.archiveTask(taskId, date);
+      await this.reload();
+    } catch (error) {
+      this.toast(errorMessage(error as Error, 'TASK_EDIT'));
+    } finally {
+      this.busy = false;
+    }
   }
 
   // 记录从统一宿主打开，建日课仍导航到统一的新建入口。
@@ -302,6 +352,10 @@ export struct TodayPage {
                   onOpen: (): void => {
                     this.open(index);
                   },
+                  onLongPress: (): void => { this.menuShown = false; },
+                  onEdit: (): void => this.editTask(row.taskId),
+                  onOrder: (): void => this.manageTasks(),
+                  onArchiveRequest: (): void => { this.requestArchive(row.taskId); },
                 })
               }, (row: TaskRowModel): string => row.taskId)
             }

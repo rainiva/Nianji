@@ -72,11 +72,11 @@ export async function gone(driver: Driver, selector: On): Promise<void> {
   throw new Error('Component remained visible after the operation');
 }
 
-export async function saveTask(driver: Driver): Promise<void> {
+export async function saveTask(driver: Driver, afterSaveId: string = 'today-add'): Promise<void> {
   await (await byId(driver, 'task-save')).click();
-  // 表单退场前仍有自己的 Scroll，必须等它消失后才能操作今日列表。
+  // 表单退场前仍有自己的 Scroll；编辑也可能返回统计或管理页，须等原页恢复。
   await gone(driver, ON.id('task-form'));
-  await byId(driver, 'today-add');
+  await byId(driver, afterSaveId);
 }
 
 // 表单或经典列表里的控件可能在屏幕外：先在所属滚动容器里滚到可见。
@@ -118,29 +118,74 @@ export async function openPanel(driver: Driver, rowId: string): Promise<void> {
 // 历史是主标签，返回键未必切回今日；先关面板/表单，再显式选择今日标签。
 export async function backToToday(driver: Driver): Promise<void> {
   for (let attempt = 0; attempt <= 5; attempt++) {
-    const sheet = await driver.waitForComponent(ON.id('record-close'), 300);
-    const entry = await driver.waitForComponent(ON.id('today-add'), 300);
-    if ((sheet === null || sheet === undefined) && entry !== null && entry !== undefined) return;
-    const history = await driver.waitForComponent(ON.id('history-month'), 300);
-    if ((sheet === null || sheet === undefined) && history !== null && history !== undefined) {
-      await tapText(driver, '今日');
-      await byId(driver, 'today-add');
-      return;
+    const layers: On[] = [
+      ON.id('today-menu-edit'),
+      ON.text('起不再出现，历史与统计保留。', MatchPattern.ENDS_WITH)
+    ];
+    let overlay: On | null = null;
+    for (const selector of layers) {
+      const found = await driver.findComponent(selector);
+      if (found !== null && found !== undefined) {
+        overlay = selector;
+        break;
+      }
     }
-    const statsDays = await driver.waitForComponent(ON.id('stats-days'), 300);
-    const statsEmpty = await driver.waitForComponent(ON.id('stats-empty'), 300);
-    // 统计页滚离页头时，只能通过当前可见的任务节识别标签。
-    const statsSection = await driver.waitForComponent(ON.id('stats-section-', MatchPattern.STARTS_WITH), 300);
-    if ((sheet === null || sheet === undefined) &&
-      ((statsDays !== null && statsDays !== undefined) || (statsEmpty !== null && statsEmpty !== undefined) ||
-        (statsSection !== null && statsSection !== undefined))) {
-      await tapText(driver, '今日');
-      await byId(driver, 'today-add');
-      return;
+    // 仅菜单和归档弹窗会浮在仍可查到的今日入口上；导航页交给下方等待逻辑处理。
+    if (overlay !== null) {
+      if (attempt < 5) {
+        await driver.triggerKey(KeyCode.KEYCODE_BACK);
+        // 退场动画中仍可查到原层；等它消失或超时后才允许再次返回，避免弹出今日根页。
+        for (let poll = 0; poll < 30; poll++) {
+          const remaining = await driver.findComponent(overlay);
+          if (remaining === null || remaining === undefined) break;
+          await driver.delayMs(100);
+        }
+        continue;
+      }
+      break;
+    }
+    let sheetOpen: boolean = false;
+    // 退场后目标页可能尚未出现；先等可识别标记，避免在今日根页误按返回退出应用。
+    const settleUntil = Date.now() + 2500;
+    while (true) {
+      const sheet = await driver.findComponent(ON.id('record-close'));
+      if (sheet !== null && sheet !== undefined) {
+        sheetOpen = true;
+        break;
+      }
+      const entry = await driver.findComponent(ON.id('today-add'));
+      if (entry !== null && entry !== undefined) return;
+      // 统计页滚离页头时，通过任务节或已归档说明识别标签。
+      const destinations: On[] = [
+        ON.id('history-month'),
+        ON.id('stats-days'),
+        ON.id('stats-empty'),
+        ON.id('stats-section-', MatchPattern.STARTS_WITH),
+        ON.text('起已归档', MatchPattern.CONTAINS)
+      ];
+      for (const selector of destinations) {
+        const found = await driver.findComponent(selector);
+        if (found !== null && found !== undefined) {
+          await tapText(driver, '今日');
+          await byId(driver, 'today-add');
+          return;
+        }
+      }
+      if (Date.now() >= settleUntil) break;
+      await driver.delayMs(150);
     }
     if (attempt < 5) {
       await driver.triggerKey(KeyCode.KEYCODE_BACK);
-      await driver.delayMs(300);
+      if (sheetOpen) {
+        // 面板也可能在首轮查询后才出现；同样等待其退场。
+        for (let poll = 0; poll < 30; poll++) {
+          const remaining = await driver.findComponent(ON.id('record-close'));
+          if (remaining === null || remaining === undefined) break;
+          await driver.delayMs(100);
+        }
+      } else {
+        await driver.delayMs(300);
+      }
     }
   }
   throw new Error('Could not return to today after five back presses');

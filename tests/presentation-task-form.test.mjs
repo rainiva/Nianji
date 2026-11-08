@@ -10,7 +10,7 @@ import { openServices } from './support/fixture.mjs';
 const form = (changes = {}) => ({
   name: '念佛', unit: '声', dailyTarget: '500', longGoal: '', baseline: '', activeFrom: '2026-11-05', subtasks: [], ...changes,
 });
-const rows = (...pairs) => pairs.map(([name, target]) => ({ name, target }));
+const rows = (...pairs) => pairs.map(([name, target]) => ({ key: null, name, target }));
 
 test('daily targets above the record limit show a field error and no circle hint', () => {
   for (const target of ['1000001', '5000000']) {

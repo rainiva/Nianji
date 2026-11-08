@@ -5,6 +5,33 @@ import { RuleViolation } from '../entry/src/main/ets/domain/DailyRecord.ts';
 
 const rule = code => new RuleViolation(code, 'internal message');
 
+test('baseline editing preserves the sequence preview guidance in the edit context', () => {
+  for (const code of ['STALE_PREVIEW', 'ANCHOR_CONFLICT', 'REAFFIRMATION_REQUIRED']) {
+    assert.equal(errorMessage(rule(code), 'TASK_EDIT'), errorMessage(rule(code), 'RECORD'), code);
+    assert.equal(retryable(rule(code), 'TASK_EDIT'), false, code);
+  }
+});
+
+test('editing has its own unchanged-data fallback and specific rule messages', () => {
+  for (const error of [new Error('disk'), rule('UNKNOWN_CODE')]) {
+    assert.equal(errorMessage(error, 'TASK_EDIT'), '没有保存成功，日课未改动');
+    assert.equal(retryable(error, 'TASK_EDIT'), true);
+  }
+  const cases = [
+    ['HAS_RECORDS', '这项日课已有记录，只能归档，原记录未改动'],
+    ['RECORDS_INCOMPATIBLE', '新目标生效那天已有的分项记录对不上新的子任务，原记录未改动。请先改那天的记录，或换一个生效日'],
+    ['AFTER_ARCHIVED', '开始日期不能晚于归档日，原记录未改动'],
+    ['RECORDS_AFTER_ARCHIVE', '归档日须晚于最后一条记录，原记录未改动'],
+    ['RECORDS_BEFORE_ACTIVE', '开始日期不能晚于第一条记录，原记录未改动'],
+    ['TASK_LIST_CHANGED', '日课列表刚在别处改过，已重新载入，原记录未改动。请再调整一次'],
+  ];
+  for (const [code, text] of cases) {
+    assert.equal(errorMessage(rule(code), 'TASK_EDIT'), text);
+    assert.equal(retryable(rule(code), 'TASK_EDIT'), false);
+  }
+  assert.equal(errorMessage(rule('EMPTY_NAME'), 'TASK_EDIT'), '请填写名称，原记录未改动');
+});
+
 test('quantity and goal errors explain the single-day limit', () => {
   assert.equal(errorMessage(rule('INVALID_QUANTITY'), 'RECORD'), '数量须是 1 到 1,000,000 之间的整数，原记录未改动');
   assert.equal(errorMessage(rule('INVALID_GOAL'), 'TASK'), '每日目标须是不超过 1,000,000 的正整数；设了子任务时，各子项须有名称、目标是正整数，且合计等于每日目标');
