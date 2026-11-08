@@ -10,6 +10,7 @@ import { Icon, ICON_BACK } from '../Icon';
 import { CountTaskFields, CountFieldsForm, CountFormRow } from './CountTaskFields';
 import { SequenceTaskFields } from './SequenceTaskFields';
 import { FixedTaskFields } from './FixedTaskFields';
+import { SegmentSwitch } from '../form/FormParts';
 import type { ScripturePickParam, ScripturePickResult } from '../scripture/ScripturePickPage';
 import { FONT_KAI, FS_BODY, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT } from '../Theme';
 
@@ -179,16 +180,6 @@ export struct TaskCreatePage {
     } finally { this.busy = false; }
   }
 
-  @Builder
-  kindItem(label: string, kind: CreateKind, id: string): void {
-    Text(label).id(id).layoutWeight(1).height(42).textAlign(TextAlign.Center).borderRadius(RADIUS_PILL)
-      .fontSize(FS_BODY).fontWeight(this.kind === kind ? FontWeight.Medium : FontWeight.Normal)
-      .fontColor(this.kind === kind ? $r('app.color.on_ink') : $r('app.color.muted'))
-      .backgroundColor(this.kind === kind ? $r('app.color.ink') : Color.Transparent)
-      .accessibilityText(this.kind === kind ? `${label}，已选中` : label)
-      .onClick((): void => { this.kind = kind; this.errors = []; this.failure = null; })
-  }
-
   build() {
     NavDestination() {
       Column() {
@@ -200,13 +191,15 @@ export struct TaskCreatePage {
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
         Scroll() {
           Column() {
-            Row() {
-              this.kindItem('普通日课', 'COUNT', 'task-kind-count')
-              this.kindItem('顺序通读', 'SEQUENTIAL', 'task-kind-sequence')
-              this.kindItem('固定品', 'FIXED', 'task-kind-fixed')
-            }.width('100%').padding(3).borderRadius(RADIUS_PILL).backgroundColor($r('app.color.paper'))
-              .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_PILL }).margin({ bottom: 20 })
-              .enabled(!this.busy)
+            SegmentSwitch({
+              options: [
+                { label: '普通日课', value: 'COUNT', id: 'task-kind-count' },
+                { label: '顺序通读', value: 'SEQUENTIAL', id: 'task-kind-sequence' },
+                { label: '固定品', value: 'FIXED', id: 'task-kind-fixed' }
+              ],
+              selected: this.kind, canSelect: !this.busy,
+              onSelect: (value: string): void => { this.kind = value as CreateKind; this.errors = []; this.failure = null; }
+            }).margin({ bottom: 20 })
             if (this.kind === 'COUNT') {
               CountTaskFields({ form: this.count, today: this.today, names: this.names, errors: this.errors,
                 customUnit: this.count.customUnit, more: this.count.more,

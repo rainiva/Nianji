@@ -13,6 +13,7 @@ import {
 } from '../../presentation/RecordPanel';
 import type { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_ALERT, ICON_CLOSE } from '../Icon';
+import { SegmentSwitch } from '../form/FormParts';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FONT_KAI, FS_BODY, FS_INPUT, FS_NAME, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
   RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
@@ -155,22 +156,6 @@ export struct RecordSheet {
   private retry(): void {
     if (this.lastWrite === 'DELETE') this.remove();
     else this.save();
-  }
-
-  @Builder
-  modeItem(label: string, mode: EntryMode, id: string): void {
-    Text(label)
-      .id(id)
-      .layoutWeight(1)
-      .height(42)
-      .textAlign(TextAlign.Center)
-      .borderRadius(RADIUS_PILL)
-      .fontSize(FS_BODY)
-      .fontWeight(this.mode === mode ? FontWeight.Medium : FontWeight.Normal)
-      .fontColor(this.mode === mode ? $r('app.color.on_ink') : $r('app.color.muted'))
-      .backgroundColor(this.mode === mode ? $r('app.color.ink') : Color.Transparent)
-      .accessibilityText(this.mode === mode ? `${label}，已选中` : label)
-      .onClick((): void => this.requestMode(mode))
   }
 
   @Builder
@@ -319,16 +304,14 @@ export struct RecordSheet {
   @Builder
   body(): void {
       if (this.task.subtasks.length > 0) {
-        Row() {
-          this.modeItem('分项填写', 'SUBTASK', 'record-mode-subtask')
-          this.modeItem('直接填总量', 'DIRECT', 'record-mode-direct')
-        }
-        .width('100%')
-        .padding(3)
-        .borderRadius(RADIUS_PILL)
-        .backgroundColor($r('app.color.paper'))
-        .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_PILL })
-        .enabled(!this.busy && !this.confirmDelete)
+        SegmentSwitch({
+          options: [
+            { label: '分项填写', value: 'SUBTASK', id: 'record-mode-subtask' },
+            { label: '直接填总量', value: 'DIRECT', id: 'record-mode-direct' }
+          ],
+          selected: this.mode, canSelect: !this.busy && !this.confirmDelete,
+          onSelect: (value: string): void => this.requestMode(value as EntryMode)
+        })
         if (this.pendingMode !== null) {
           Row({ space: 10 }) {
             Text(switchWarning(this.task.mode, this.pendingMode, this.date, this.today) ?? '')

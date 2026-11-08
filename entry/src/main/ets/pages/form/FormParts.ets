@@ -1,9 +1,63 @@
 import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
+import { motionReduced } from '../../infrastructure/Feedback';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION
 } from '../Theme';
 
 type NoteTone = 'HELP' | 'INK' | 'ERROR';
+
+export interface SegmentOption {
+  label: string;
+  value: string;
+  id: string;
+}
+
+/** 只呈现选择状态；页面保有选择及切换确认的所有权。 */
+@ComponentV2
+export struct SegmentSwitch {
+  @Require @Param options: SegmentOption[];
+  @Require @Param selected: string;
+  @Param canSelect: boolean = true;
+  @Event onSelect: (value: string) => void = (value: string): void => {};
+  @Local innerWidth: number = 0;
+
+  private selectedIndex(): number {
+    return Math.max(0, this.options.findIndex((option: SegmentOption): boolean => option.value === this.selected));
+  }
+
+  private duration(): number {
+    return this.innerWidth === 0 || motionReduced() ? 0 : 220;
+  }
+
+  build() {
+    Row() {
+      Stack({ alignContent: Alignment.Start }) {
+        Row()
+          .width(`${100 / this.options.length}%`).height(42).borderRadius(RADIUS_PILL)
+          .backgroundColor($r('app.color.seg_thumb'))
+          .shadow({ radius: 6, color: '#29000000', offsetY: 1 })
+          // 百分比位移以滑块自身宽度为基准，首帧就落在选中格；测量后几何位置保持一致。
+          .translate({ x: this.innerWidth === 0 ? `${this.selectedIndex() * 100}%`
+            : this.selectedIndex() * this.innerWidth / this.options.length })
+          .animation({ duration: this.duration(), curve: Curve.FastOutSlowIn })
+        Row() {
+          ForEach(this.options, (option: SegmentOption): void => {
+            Text(option.label).id(option.id).layoutWeight(1).height(42).textAlign(TextAlign.Center)
+              .fontSize(FS_BODY)
+              .fontWeight(this.selected === option.value ? FontWeight.Medium : FontWeight.Normal)
+              .fontColor(this.selected === option.value ? $r('app.color.ink') : $r('app.color.muted'))
+              .animation({ duration: this.duration(), curve: Curve.FastOutSlowIn })
+              .backgroundColor(Color.Transparent)
+              .accessibilityText(this.selected === option.value ? `${option.label}，已选中` : option.label)
+              .onClick((): void => this.onSelect(option.value))
+          }, (option: SegmentOption): string => option.id)
+        }.width('100%')
+      }.width('100%').height(42)
+        .onAreaChange((oldArea: Area, newArea: Area): void => { this.innerWidth = Number(newArea.width); })
+    }.width('100%').padding(3).borderRadius(RADIUS_PILL)
+      .backgroundColor($r('app.color.seg_track')).enabled(this.canSelect)
+  }
+}
 
 /** 通栏次要入口共用描边样式，避免历史补记与新建经典的外观分叉。 */
 @ComponentV2

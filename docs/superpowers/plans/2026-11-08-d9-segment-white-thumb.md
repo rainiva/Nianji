@@ -61,3 +61,8 @@
 - 覆盖：两处分段（Task 2）、深浅两套色值（Task 1、Task 3 真机）、设计规范（Task 3）。
 - 单一真源：样式只在 `SegmentSwitch` 一处；颜色只在 `design.css` 一处定义。
 - 不含：单位胶囊的选中样式（保持浅绿底、墨绿边）。
+
+## 追加（用户 2026-11-08 确认）：编辑日课页“从明天起 / 从今天起”
+
+- [ ] `entry/src/main/ets/pages/task/TaskEditPage.ets` `footer()` 里两颗按钮（`task-goal-start-tomorrow`、`task-goal-start-today`，选中为实心墨绿，紧挨“保存”）改用 `SegmentSwitch`，选项文字改为对称的“从明天起 / 从今天起”，id、`goalStart` 取值与“以前的日子不变”说明不变。设备测试若按旧文字“新目标从明天起”查找，改按 id。产品规划“新建与编辑日课”一节若引用按钮文字，同步。
+- [ ] 完整检查（看清两次编译均 BUILD SUCCESSFUL）后提交 `git commit -m "编辑日课页目标起始日改用白色滑块分段"`。

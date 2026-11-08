@@ -19,6 +19,9 @@
   --muted: #6F6A60;        /* 次要文字，对纸色 4.6 */
   --rule: #E2DCCD;         /* 分隔线 */
   --control: #8F8774;      /* 控件边框，对面板 3.4 */
+  /* 分段切换的轨道与选中滑块 */
+  --seg-track: #E2DCCD;
+  --seg-thumb: #FBF8F1;
   --lotus-empty: #C9C0AC;  /* 莲花未填花瓣：只作底纹，进度以文字为准 */
   --danger: #A2412F;
   --notice: #EFE6CF;
@@ -53,6 +56,9 @@
   --muted: #A7A196;
   --rule: #2C3431;
   --control: #66736D;
+  /* 分段切换的轨道与选中滑块 */
+  --seg-track: #1C2220;
+  --seg-thumb: #34403B;
   --lotus-empty: #3F4844;
   --danger: #E08A76;
   --notice: #2B2A20;
@@ -166,9 +172,9 @@ svg.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-w
 .input .suffix { margin-left: auto; color: var(--muted); font-size: var(--fs-body); }
 .field .help { font-size: var(--fs-note); color: var(--muted); margin-top: 6px; }
 .field .error { font-size: var(--fs-note); color: var(--danger); margin-top: 6px; }
-.seg { display: flex; background: var(--paper); border-radius: var(--r-pill); padding: 3px; border: 1px solid var(--control); }
+.seg { display: flex; background: var(--seg-track); border-radius: var(--r-pill); padding: 3px; border: 0; }
 .seg span { flex: 1; height: 42px; border-radius: var(--r-pill); display: grid; place-items: center; font-size: var(--fs-body); color: var(--muted); }
-.seg .on { background: var(--ink); color: var(--on-ink); font-weight: 600; }
+.seg .on { background: var(--seg-thumb); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.16); }
 .notice { background: var(--notice); border-radius: var(--r-field); padding: 12px 14px; font-size: var(--fs-body); display: flex; align-items: center; gap: 10px; }
 .notice .grow { flex: 1; }
 .stepper { display: flex; align-items: center; justify-content: center; gap: 18px; }

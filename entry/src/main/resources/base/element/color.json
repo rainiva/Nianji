@@ -12,6 +12,8 @@
     { "name": "muted", "value": "#6F6A60" },
     { "name": "rule", "value": "#E2DCCD" },
     { "name": "control", "value": "#8F8774" },
+    { "name": "seg_track", "value": "#E2DCCD" },
+    { "name": "seg_thumb", "value": "#FBF8F1" },
     { "name": "lotus_empty", "value": "#C9C0AC" },
     { "name": "danger", "value": "#A2412F" },
     { "name": "notice", "value": "#EFE6CF" },
