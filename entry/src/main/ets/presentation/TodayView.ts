@@ -259,7 +259,7 @@ export function taskRow(task: DayTask): TaskRowModel {
   let primaryLabel: string | null = null;
   let primaryAction: RowAction | null = null;
   if (task.actual === null) {
-    primaryLabel = task.kind === 'SEQUENTIAL' ? `记录${task.unit}数` : target === null ? '记录' : `按目标记录 ${amount(target, task.unit)}`;
+    primaryLabel = task.kind === 'SEQUENTIAL' ? `记录${task.unit}数` : target === null ? '记录' : `记 ${amount(target, task.unit)}`;
     primaryAction = task.kind === 'SEQUENTIAL' || target === null ? 'OPEN_PANEL' : 'RECORD_TARGET';
   } else if (reached) {
     valueText = `${amount(task.actual, task.unit)} · 已达标`;

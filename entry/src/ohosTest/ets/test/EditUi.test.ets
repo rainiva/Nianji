@@ -182,12 +182,12 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       expect((await row.getText()).includes('编辑-改名后')).assertTrue();
       const bounds = await row.getBounds();
       // 主按钮是行主体的兄弟节点，不能 within(row)；按行的纵向范围匹配，避免别条 500 日课误命中。
-      const buttons = await driver.findComponents(ON.type('Button').text('按目标记录 500 声'));
+      const buttons = await driver.findComponents(ON.type('Button').text('记 500 声'));
       let matched: boolean = false;
       for (const button of buttons) {
         const rect = await button.getBounds();
         if (rect.top >= bounds.top && rect.bottom <= bounds.bottom) {
-          expect(await button.getText()).assertEqual('按目标记录 500 声');
+          expect(await button.getText()).assertEqual('记 500 声');
           matched = true;
         }
       }

@@ -68,7 +68,7 @@ test('an unrecorded row with a goal offers recording the goal', () => {
   assert.deepEqual(taskRow(task()), {
     taskId: 't1', name: '念佛', nameNote: null, valueText: '未记录', valueSuffix: null, valueTone: 'MUTED',
     circles: { segments: [{ startIndex: 0, fills: fills(10, 0) }], overflowText: null, gold: false },
-    note: '每圈 300 声', primaryLabel: '按目标记录 3,000 声', primaryAction: 'RECORD_TARGET',
+    note: '每圈 300 声', primaryLabel: '记 3,000 声', primaryAction: 'RECORD_TARGET',
     accessibilityText: '念佛，进度 0 圈，共 10 圈，未记录，目标 3,000 声',
   });
 });
@@ -135,7 +135,7 @@ test('subtask circles are split by each part\'s goal and the note lists the part
   const direct = taskRow(dabei({ mode: 'DIRECT', actual: 35, status: 'RECORDED' }));
   assert.deepEqual([direct.circles.segments.length, direct.note], [1, '直接填总量 · 每圈 7 遍']);
   const fresh = taskRow(dabei());
-  assert.deepEqual([fresh.note, fresh.primaryLabel], ['每圈 7 遍', '按目标记录 49 遍']);
+  assert.deepEqual([fresh.note, fresh.primaryLabel], ['每圈 7 遍', '记 49 遍']);
 });
 
 test('recording only the morning part fills the morning segment and leaves the evening one empty (AC-37)', () => {
@@ -154,7 +154,7 @@ test('split circles that cannot divide evenly do not name a last circle', () => 
 
 test('large goals group the numbers', () => {
   const row = taskRow(task({ target: 30000 }));
-  assert.deepEqual([row.note, row.primaryLabel], ['每圈 3,000 声', '按目标记录 30,000 声']);
+  assert.deepEqual([row.note, row.primaryLabel], ['每圈 3,000 声', '记 30,000 声']);
 });
 
 const sequenceState = (changes = {}) => ({

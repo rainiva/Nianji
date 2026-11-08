@@ -23,7 +23,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await closeKeyboard(driver, 'task-save');
       expect(await shows(driver, '10 圈，每圈 50 声')).assertTrue();
       await saveTask(driver);
-      await tapText(driver, '按目标记录 500 声');
+      await tapText(driver, '记 500 声');
       expect(await shows(driver, '500 声 · 已达标')).assertTrue();
       await openPanel(driver, 'today-row-0');
       await type(await byId(driver, 'record-input'), '700');
@@ -34,7 +34,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await (await byId(driver, 'record-input')).clearText();
       await (await byId(driver, 'record-save')).click();
       await (await byId(driver, 'record-delete-confirm')).click();
-      expect(await shows(driver, '按目标记录 500 声')).assertTrue();
+      expect(await shows(driver, '记 500 声')).assertTrue();
     });
 
     // AC-37 的界面路径：只记早课时晚课为“未填”；再用“全部按目标”记满。圈的分段由 presentation-today 守护。
@@ -114,7 +114,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       expect(await (await formField(driver, 'task-target')).getText()).assertEqual('1');
       await saveTask(driver);
       expect(await shows(driver, '界面测试经 第2品 · 每圈 1 遍')).assertTrue();
-      await tapText(driver, '按目标记录 1 遍');
+      await tapText(driver, '记 1 遍');
       expect(await shows(driver, '1 遍 · 已达标')).assertTrue();
     });
   });
