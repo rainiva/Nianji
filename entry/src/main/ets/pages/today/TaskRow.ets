@@ -68,16 +68,26 @@ export struct TaskRow {
         Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
           alignItems: stackedAt(this.textScale.fontScale) ? ItemAlign.Start : ItemAlign.End,
           space: { main: LengthMetrics.vp(stackedAt(this.textScale.fontScale) ? 0 : 12) } }) {
-          Row({ space: 8 }) {
-            Text(this.row.name)
-              .fontFamily(this.fonts.name).fontSize(FS_NAME)
-              .fontColor(this.row.recorded ? $r('app.color.muted') : $r('app.color.text')).maxLines(2)
-              .flexShrink(1)
-            if (this.row.nameNote !== null) {
-              Text(this.row.nameNote).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(1)
-            }
-          }.layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1).alignItems(VerticalAlign.Bottom)
-            .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
+          if (stackedAt(this.textScale.fontScale)) {
+            Column() {
+              Text(this.row.name)
+                .fontFamily(this.fonts.name).fontSize(FS_NAME)
+                .fontColor(this.row.recorded ? $r('app.color.muted') : $r('app.color.text')).maxLines(2)
+              if (this.row.nameNote !== null) {
+                Text(this.row.nameNote).fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%')
+              }
+            }.width('100%').alignItems(HorizontalAlign.Start)
+          } else {
+            Row({ space: 8 }) {
+              Text(this.row.name)
+                .fontFamily(this.fonts.name).fontSize(FS_NAME)
+                .fontColor(this.row.recorded ? $r('app.color.muted') : $r('app.color.text')).maxLines(2)
+                .flexShrink(1)
+              if (this.row.nameNote !== null) {
+                Text(this.row.nameNote).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(1)
+              }
+            }.layoutWeight(1).alignItems(VerticalAlign.Bottom)
+          }
           Row({ space: 4 }) {
             Text(this.row.valueText)
               .fontSize(FS_VALUE)

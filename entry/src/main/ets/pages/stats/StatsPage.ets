@@ -1,4 +1,6 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
+import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { CHROME_MAX_FONT_SCALE, stackedAt } from '../../presentation/TextScale';
 import { StatsView } from '../../application/StatsService';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
@@ -22,6 +24,7 @@ const circlePressFeedback: PressFeedback = new PressFeedback(MIN_TOUCH / 2);
 @ComponentV2
 struct StatsListItem {
   @Local fonts: FontSignal = fontSignal;
+  @Local textScale: TextScaleSignal = textScaleSignal;
   @Require @Param row: StatsListRow;
   @Event onOpen: () => void = (): void => {};
 
@@ -33,8 +36,25 @@ struct StatsListItem {
 
   build() {
     Row({ space: 8 }) {
+      if (stackedAt(this.textScale.fontScale)) {
+        Column({ space: 5 }) {
+          Text(this.row.title).id(`stats-row-name-${this.row.taskId || this.row.kind}`)
+            .fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text')).width('100%')
+          if (this.row.value !== '') {
+            Text(this.row.value).id(`stats-row-value-${this.row.taskId || this.row.kind}`)
+              .fontSize(FS_VALUE).width('100%').maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_VALUE)
+              .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
+              .fontColor(this.row.valueGold ? $r('app.color.gold_text') : $r('app.color.text'))
+          }
+          if (this.row.note !== '') {
+            Text(this.row.note).fontSize(FS_NOTE).width('100%')
+              .fontColor(this.row.noteGold ? $r('app.color.gold_text') : $r('app.color.muted'))
+          }
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+      } else {
       Column({ space: 5 }) {
         Text(this.row.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
+          .id(`stats-row-name-${this.row.taskId || this.row.kind}`)
         if (this.row.note !== '') {
           Text(this.row.note).fontSize(FS_NOTE).flexShrink(1)
             .fontColor(this.row.noteGold ? $r('app.color.gold_text') : $r('app.color.muted'))
@@ -44,6 +64,7 @@ struct StatsListItem {
         Text(this.row.value).id(`stats-row-value-${this.row.taskId || this.row.kind}`)
           .fontSize(FS_VALUE).textAlign(TextAlign.End).constraintSize({ maxWidth: '45%' }).flexShrink(1)
           .fontColor(this.row.valueGold ? $r('app.color.gold_text') : $r('app.color.text'))
+      }
       }
       Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') })
         .accessibilityLevel('no').flexShrink(0)
@@ -61,6 +82,7 @@ struct StatsListItem {
 @ComponentV2
 export struct StatsPage {
   @Local fonts: FontSignal = fontSignal;
+  @Local textScale: TextScaleSignal = textScaleSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Param active: boolean = false;
   @Local signals: AppSignals = appSignals;
@@ -119,20 +141,20 @@ export struct StatsPage {
   days(): void {
     if (this.model !== null) {
       Row() {
-        Row() {
+        Text() {
           ForEach(this.model.daysText, (part: TextPart): void => {
-            Text(part.text).fontSize(FS_VALUE).fontColor($r('app.color.text'))
+            Span(part.text).fontSize(FS_VALUE).fontColor($r('app.color.text'))
               .fontWeight(part.strong ? FontWeight.Bold : FontWeight.Normal)
           }, (part: TextPart, index: number): string => `${index}-${part.text}`)
-        }.id('stats-days').accessibilityGroup(true).flexShrink(1)
+        }.id('stats-days').accessibilityGroup(true).layoutWeight(1)
         Button({ type: ButtonType.Circle }) {
           Icon({ path: INFO, iconSize: 18, color: $r('app.color.muted') })
-        }.width(MIN_TOUCH).height(MIN_TOUCH).stateEffect(false).attributeModifier(circlePressFeedback)
+        }.width(MIN_TOUCH).height(MIN_TOUCH).flexShrink(0).stateEffect(false).attributeModifier(circlePressFeedback)
           .accessibilityText('口径说明')
           .onClick((): void => { this.showExplanation = !this.showExplanation; })
           .bindPopup(this.showExplanation, { message: this.model.explanation,
             onStateChange: (event: PopupStateChangeParam): void => { this.showExplanation = event.isVisible; } })
-      }.width('100%')
+      }.width('100%').alignItems(VerticalAlign.Center)
     }
   }
 
@@ -158,6 +180,7 @@ export struct StatsPage {
       Column() {
         Row() {
           Text('统计').fontFamily(this.fonts.title).fontSize(FS_TITLE).fontColor($r('app.color.text')).layoutWeight(1)
+            .maxFontScale(CHROME_MAX_FONT_SCALE)
             .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TITLE)
             .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
         }.width('100%').padding({ top: 12, bottom: 12 })

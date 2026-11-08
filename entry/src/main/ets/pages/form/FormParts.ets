@@ -1,4 +1,6 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
+import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { CHROME_MAX_FONT_SCALE, stackedAt } from '../../presentation/TextScale';
 import { LengthMetrics } from '@kit.ArkUI';
 import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { motionReduced } from '../../infrastructure/Feedback';
@@ -80,6 +82,7 @@ export struct ConfirmActions {
 @ComponentV2
 export struct LinkRow {
   @Local fonts: FontSignal = fontSignal;
+  @Local textScale: TextScaleSignal = textScaleSignal;
   @Require @Param rowId: string;
   @Require @Param title: string;
   @Param note: string = '';
@@ -95,9 +98,17 @@ export struct LinkRow {
         if (this.note !== '') {
           Text(this.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         }
+        if (stackedAt(this.textScale.fontScale) && this.detail !== '') {
+          Text(this.detail).fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%')
+            .maxLines(1).minFontSize(FS_NOTE / 2).maxFontSize(FS_NOTE)
+            .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
+        }
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      Text(this.detail).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+      if (!stackedAt(this.textScale.fontScale)) {
+        Text(this.detail).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+      }
       Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') })
+        .flexShrink(0)
     }.id(this.rowId).width('calc(100% + 20vp)').margin({ left: -10, right: -10 })
       .constraintSize({ minHeight: MIN_TOUCH })
       // 显式加宽后补回内边距，文字位置不变；仅负外边距不会扩大按下底色。
@@ -162,12 +173,17 @@ export struct SegmentSwitch {
           .animation({ duration: this.duration(), curve: Curve.FastOutSlowIn })
         Row() {
           ForEach(this.options, (option: SegmentOption): void => {
-            Text(option.label).id(option.id).layoutWeight(1).height(42).textAlign(TextAlign.Center)
-              .fontSize(FS_BODY)
-              .fontWeight(this.selected === option.value ? FontWeight.Medium : FontWeight.Normal)
-              .fontColor(this.selected === option.value ? $r('app.color.ink') : $r('app.color.muted'))
-              .animation({ duration: this.duration(), curve: Curve.FastOutSlowIn })
-              .backgroundColor(Color.Transparent)
+            Row() {
+              Text(option.label).id(option.id).width('100%').textAlign(TextAlign.Center)
+                .fontSize(FS_BODY)
+                .maxFontScale(CHROME_MAX_FONT_SCALE).maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
+                .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
+                .fontWeight(this.selected === option.value ? FontWeight.Medium : FontWeight.Normal)
+                .fontColor(this.selected === option.value ? $r('app.color.ink') : $r('app.color.muted'))
+                .animation({ duration: this.duration(), curve: Curve.FastOutSlowIn })
+                .backgroundColor(Color.Transparent)
+            }.id(`${option.id}-capsule`).layoutWeight(1).height(42).alignItems(VerticalAlign.Center)
+              .accessibilityGroup(true)
               .accessibilityText(this.selected === option.value ? `${option.label}，已选中` : option.label)
               .onClick((): void => this.onSelect(option.value))
           }, (option: SegmentOption): string => option.id)

@@ -1,4 +1,6 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
+import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { CHROME_MAX_FONT_SCALE, stackedAt } from '../../presentation/TextScale';
 import type { common } from '@kit.AbilityKit';
 import type { DayTask, DayView, FreeDayLine } from '../../application/DayQueryService';
 import type { RecordTarget } from '../../application/DailyRecordService';
@@ -34,6 +36,7 @@ interface RowHeight {
 /** 滑动菜单的高度与序号由当前状态传入，避免 Builder 首次捕获排序前的值。 */
 @ComponentV2
 struct TodaySwipeActions {
+  @Local textScale: TextScaleSignal = textScaleSignal;
   @Param index: number = 0;
   @Param rowHeight: number = MIN_TOUCH;
   @Param busy: boolean = false;
@@ -43,11 +46,15 @@ struct TodaySwipeActions {
   build() {
     Row() {
       Button('编辑', { type: ButtonType.Normal }).id(`today-swipe-edit-${this.index}`)
-        .width(72).height(this.rowHeight).borderRadius(0).fontSize(FS_BODY)
+        .width(stackedAt(this.textScale.fontScale) ? 96 : 72).height(this.rowHeight).borderRadius(0).fontSize(FS_BODY)
+        .maxFontScale(CHROME_MAX_FONT_SCALE)
+        .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
         .fontColor($r('app.color.text')).backgroundColor($r('app.color.surface'))
         .enabled(!this.busy).onClick((): void => this.onEdit())
       Button('归档', { type: ButtonType.Normal }).id(`today-swipe-archive-${this.index}`)
-        .width(72).height(this.rowHeight).borderRadius(0).fontSize(FS_BODY)
+        .width(stackedAt(this.textScale.fontScale) ? 96 : 72).height(this.rowHeight).borderRadius(0).fontSize(FS_BODY)
+        .maxFontScale(CHROME_MAX_FONT_SCALE)
+        .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
         .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
         .enabled(!this.busy).onClick((): void => this.onArchive())
     }.height(this.rowHeight)
@@ -419,6 +426,7 @@ export struct TodayPage {
       Column({ space: 2 }) {
         Text(this.header === null ? '今日日课' : this.header.title)
           .fontFamily(this.fonts.title).fontSize(FS_TITLE).fontColor($r('app.color.text'))
+          .maxFontScale(CHROME_MAX_FONT_SCALE)
           .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TITLE)
           .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
         if (this.header !== null) {
@@ -435,6 +443,7 @@ export struct TodayPage {
       }
       .id('today-add')
       .width(MIN_TOUCH)
+      .flexShrink(0)
       .height(MIN_TOUCH)
       .margin({ top: -6 })
       .backgroundColor(Color.Transparent)
@@ -455,6 +464,7 @@ export struct TodayPage {
         Icon({ path: ICON_SETTINGS, color: $r('app.color.ink') })
       }
       .id('today-settings').width(MIN_TOUCH).height(MIN_TOUCH)
+      .flexShrink(0)
       .margin({ top: -6, right: -12 }).backgroundColor(Color.Transparent)
       .accessibilityText('设置')
       .enabled(!this.busy)
@@ -466,6 +476,7 @@ export struct TodayPage {
     .width('100%')
     .alignItems(VerticalAlign.Top)
     .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 12 })
+    .backgroundColor($r('app.color.paper'))
   }
 
   @Builder
@@ -513,6 +524,7 @@ export struct TodayPage {
             .enabled(!this.dismissingNotice).onClick((): void => { this.dismissSystemRestoreNotice(); })
         }.width('100%').alignItems(VerticalAlign.Top)
           .padding({ left: GUTTER, right: GUTTER, bottom: 10 })
+          .backgroundColor($r('app.color.paper'))
       }
       if (this.header !== null && this.header.lotus !== null && this.header.summaryLine !== null) {
         Row({ space: 10 }) {
@@ -530,6 +542,7 @@ export struct TodayPage {
         }
         .width('100%')
         .padding({ left: GUTTER, right: GUTTER, bottom: 14 })
+        .backgroundColor($r('app.color.paper'))
       }
       // 页头与概览固定，只让台账及其空态、错误提示占用剩余空间滚动。
       List({ scroller: this.listScroller }) {

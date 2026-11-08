@@ -1,4 +1,5 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
+import { CHROME_MAX_FONT_SCALE } from '../../presentation/TextScale';
 import { DayTask, DayView, FreeDayLine } from '../../application/DayQueryService';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { saveVibration } from '../../infrastructure/Feedback';
@@ -134,11 +135,14 @@ export struct HistoryPage {
   @Builder
   pageHead(): void {
     Row() {
-      Text('历史').fontFamily(this.fonts.title).fontSize(FS_TITLE).fontColor($r('app.color.text')).layoutWeight(1)
+      Text('历史').fontFamily(this.fonts.title).fontSize(FS_TITLE).fontColor($r('app.color.text')).flexShrink(0)
+        .maxFontScale(CHROME_MAX_FONT_SCALE)
         .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TITLE)
         .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
+      Blank()
       Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK }) }
         .id(this.expanded ? 'history-prev-month' : 'history-prev-week').width(MIN_TOUCH).height(MIN_TOUCH)
+        .flexShrink(0)
         .stateEffect(false).attributeModifier(circlePressFeedback)
         .enabled(this.selected !== '' && this.today !== '' && !this.busy)
         .accessibilityText(this.expanded ? '上一月' : '上一周').onClick((): void => this.shift(-1))
@@ -146,6 +150,7 @@ export struct HistoryPage {
         Row({ space: 4 }) {
           Text(this.selected === '' ? '月份' : weekStrip(this.selected, this.today, this.recordedDates).monthTitle)
             .id('history-month-title').fontSize(FS_BODY).fontColor($r('app.color.text')).flexShrink(1)
+            .maxFontScale(CHROME_MAX_FONT_SCALE)
             .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
             .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
           Icon({ path: this.expanded ? ICON_COLLAPSE : ICON_EXPAND, iconSize: 18 })
@@ -158,11 +163,13 @@ export struct HistoryPage {
       .onClick((): void => { this.expanded = !this.expanded; this.reload(); })
       Button({ type: ButtonType.Circle }) { Icon({ path: ICON_CHEVRON }) }
         .id(this.expanded ? 'history-next-month' : 'history-next-week').width(MIN_TOUCH).height(MIN_TOUCH)
+        .flexShrink(0)
         .stateEffect(false).attributeModifier(circlePressFeedback)
         .enabled(this.nextEnabled()).opacity(this.nextEnabled() ? 1 : 0.35)
         .accessibilityText(this.expanded ? '下一月' : '下一周').onClick((): void => this.shift(1))
     }
     .width('100%').padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 12 })
+    .backgroundColor($r('app.color.paper'))
   }
 
   @Builder
@@ -213,7 +220,7 @@ export struct HistoryPage {
         selected: this.selected, today: this.today, recordedDates: this.recordedDates, expanded: this.expanded,
         onSelect: (date: string): void => this.select(date),
         onShift: (weeks: number): void => this.shift(weeks),
-      }).padding({ left: GUTTER, right: GUTTER })
+      }).padding({ left: GUTTER, right: GUTTER }).backgroundColor($r('app.color.paper'))
       Scroll() {
         Column() {
           if (historyBody(this.loadError, this.view) === 'ERROR') {

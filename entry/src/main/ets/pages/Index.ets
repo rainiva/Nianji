@@ -1,4 +1,6 @@
 import { FontSignal, fontSignal } from '../infrastructure/FontSignal';
+import { TextScaleSignal, textScaleSignal } from '../infrastructure/TextScaleSignal';
+import { CHROME_MAX_FONT_SCALE, tabBarHeight } from '../presentation/TextScale';
 import { KeyboardAvoidMode } from '@kit.ArkUI';
 import { appServices } from '../infrastructure/AppServices';
 import { motionReduced } from '../infrastructure/Feedback';
@@ -29,6 +31,7 @@ const TASK_CREATE: string = 'task-create';
 @ComponentV2
 struct Index {
   @Local fonts: FontSignal = fontSignal;
+  @Local textScale: TextScaleSignal = textScaleSignal;
   @Local ready: boolean = false;
   @Local failed: boolean = false;
   @Local tab: number = 0;
@@ -90,12 +93,15 @@ struct Index {
         color: this.tab === index ? $r('app.color.ink') : $r('app.color.control')
       })
       Text(label)
+        .id(`tab-label-${index}`)
         .fontSize(FS_META)
+        .maxFontScale(CHROME_MAX_FONT_SCALE).maxLines(1)
         .fontColor(this.tab === index ? $r('app.color.ink') : $r('app.color.muted'))
         .fontWeight(this.tab === index ? FontWeight.Medium : FontWeight.Normal)
     }
     .width('100%')
-    .height(TABBAR_HEIGHT)
+    .id(`tab-bar-item-${index}`)
+    .height(tabBarHeight(TABBAR_HEIGHT, FS_META, this.textScale.fontScale))
     .justifyContent(FlexAlign.End)
     .padding({ bottom: 2 })
     .backgroundColor($r('app.color.paper'))
@@ -138,7 +144,7 @@ struct Index {
             }.opacity(this.tab === 2 ? 1 : 0).animation(this.fadeAnimation())
           }.tabBar(this.tabItem('统计', ICON_STATS, ICON_STATS_SELECTED, 2))
         }
-        .barHeight(TABBAR_HEIGHT)
+        .barHeight(tabBarHeight(TABBAR_HEIGHT, FS_META, this.textScale.fontScale))
         .scrollable(false)
         .animationDuration(0)
         .barBackgroundColor($r('app.color.paper'))

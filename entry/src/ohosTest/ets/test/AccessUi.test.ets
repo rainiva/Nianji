@@ -3,6 +3,8 @@ import { common } from '@kit.AbilityKit';
 import { KeyCode } from '@kit.InputKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Component, Driver, MatchPattern, ON, On } from '@kit.TestKit';
+import { appServices } from '../../../main/ets/infrastructure/AppServices';
+import { FS_BODY, FS_INPUT } from '../../../main/ets/pages/Theme';
 import { monthDay } from '../../../main/ets/presentation/Format';
 import { startDateText } from '../../../main/ets/presentation/TaskForm';
 import { historyDates, HistoryDates } from './HistoryDates';
@@ -77,6 +79,21 @@ async function capture(driver: Driver, state: string): Promise<void> {
   const path = `/data/storage/el2/base/cache/size-${state}.png`;
   expect(await driver.screenCap(path)).assertTrue();
   hilog.info(0x0000, 'ACCESSUI', '%{public}s: %{public}s', state, path);
+}
+
+async function assertInside(driver: Driver, childId: string, parentId: string): Promise<void> {
+  const child = await (await byId(driver, childId)).getBounds();
+  const parent = await (await byId(driver, parentId)).getBounds();
+  const size = await driver.getDisplaySize();
+  expect(child.right > child.left && child.bottom > child.top && child.left >= 0 && child.top >= 0 &&
+    child.right <= size.x && child.bottom <= size.y && child.left >= parent.left &&
+    child.right <= parent.right && child.top >= parent.top && child.bottom <= parent.bottom).assertTrue();
+}
+
+async function assertTabLabels(driver: Driver): Promise<void> {
+  for (let index: number = 0; index < 3; index++) {
+    await assertInside(driver, `tab-label-${index}`, `tab-bar-item-${index}`);
+  }
 }
 
 async function newTask(driver: Driver): Promise<void> {
@@ -316,6 +333,7 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         await selectDay(driver, day.yesterday, day.today);
         await openTask(driver, 'history-row-', sequence);
         await (await reachable(driver, ON.id('sequence-minus'), 'sequence-scroll', false, 'sequence-minus')).click();
+        await settle(driver);
         await (await reachable(driver, ON.id('sequence-save'), 'sequence-scroll', false, 'sequence-save')).click();
         await assertOnScreen(driver, 'impact-confirm', 'sequence-scroll');
         await assertOnScreen(driver, 'impact-back', 'sequence-scroll');
@@ -355,6 +373,83 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         await capture(driver, 'settings');
         await assertOnScreen(driver, 'settings-grip', 'settings-list');
         await capture(driver, 'settings-grip');
+      } catch (error) { caseFailed = true; throw error as Error; }
+    });
+
+    it('largeTextKeepsListAndChromeBounds', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      caseFailed = false;
+      const driver = Driver.create();
+      try {
+        context.getApplicationContext().setFontSizeScale(1);
+        await driver.delayMs(1000);
+        const name = `排版${Date.now() % 100000}`;
+        await newTask(driver);
+        await type(await formField(driver, 'task-name'), name);
+        await closeKeyboard(driver, 'task-save');
+        await (await formField(driver, 'task-unit-0')).click();
+        await type(await formField(driver, 'task-target'), '100000');
+        await closeKeyboard(driver, 'task-save');
+        await (await formField(driver, 'task-more')).click();
+        await type(await formField(driver, 'task-long-goal'), '100000');
+        await closeKeyboard(driver, 'task-save');
+        await saveTask(driver);
+        await settle(driver);
+        await openTask(driver, 'today-row-', name);
+        await type(await byId(driver, 'record-input'), '100000');
+        await closeKeyboard(driver, 'record-save');
+        await saveSheet(driver, 'record-save');
+
+        context.getApplicationContext().setFontSizeScale(2);
+        await driver.delayMs(1000);
+        await assertTabLabels(driver);
+        await history(driver);
+        // 上个用例可能停在昨天；日期取应用修习日，不能用设备日历日猜测。
+        const today = await (await appServices()).settings.today();
+        await selectDay(driver, today, today);
+        await assertTabLabels(driver);
+        const historyId = await (await reachable(driver, taskSelector('history-row-', name))).getId();
+        await assertOnScreen(driver, `${historyId}-value`);
+        // 滚动会使旧句柄失效；最终位置重新读取两个矩形，验证上下排布。
+        const historyName = await (await byId(driver, `${historyId}-name`)).getBounds();
+        const historyValue = await (await byId(driver, `${historyId}-value`)).getBounds();
+        expect(historyName.bottom <= historyValue.top).assertTrue();
+
+        await backToToday(driver);
+        await (await byId(driver, 'tab-bar-item-2')).click();
+        await byId(driver, 'stats-list-scroll');
+        await settle(driver);
+        await assertTabLabels(driver);
+        const statsName = await reachable(driver,
+          ON.id('stats-row-name-', MatchPattern.STARTS_WITH).text(name), 'stats-list-scroll');
+        const taskId = (await statsName.getId()).slice('stats-row-name-'.length);
+        await assertOnScreen(driver, `stats-row-value-${taskId}`, 'stats-list-scroll');
+        const nameRect = await (await byId(driver, `stats-row-name-${taskId}`)).getBounds();
+        const valueRect = await (await byId(driver, `stats-row-value-${taskId}`)).getBounds();
+        expect(nameRect.bottom <= valueRect.top).assertTrue();
+        // 本例名称保证一行；两行数值的高度会达到名称行高的两倍。
+        expect(valueRect.bottom - valueRect.top < 2 * (nameRect.bottom - nameRect.top)).assertTrue();
+        await (await byId(driver, `stats-row-${taskId}`)).click();
+        await byId(driver, 'stats-detail-scroll');
+        await settle(driver);
+        await assertOnScreen(driver, `stats-detail-number-${taskId}`, 'stats-detail-scroll');
+        await assertInside(driver, `stats-value-${taskId}`, `stats-detail-number-${taskId}`);
+        await assertInside(driver, `stats-unit-${taskId}`, `stats-detail-number-${taskId}`);
+        const detailValue = await (await byId(driver, `stats-value-${taskId}`)).getBounds();
+        const detailUnit = await (await byId(driver, `stats-unit-${taskId}`)).getBounds();
+        // 单位是一行正文；按源码字号比估计数字行高，两行未缩小的数字必须失败。
+        expect(detailValue.bottom - detailValue.top <
+          2 * FS_INPUT / FS_BODY * (detailUnit.bottom - detailUnit.top)).assertTrue();
+        const lotus = await (await byId(driver, `stats-lotus-${taskId}`)).getBounds();
+        const number = await (await byId(driver, `stats-detail-number-${taskId}`)).getBounds();
+        expect(lotus.bottom <= number.top).assertTrue();
+
+        await newTask(driver);
+        for (const kind of ['count', 'sequence', 'fixed']) {
+          await reachable(driver, ON.id(`task-kind-${kind}`), 'task-form');
+          await assertInside(driver, `task-kind-${kind}`, `task-kind-${kind}-capsule`);
+        }
+        await capture(driver, 'layout-bounds');
       } catch (error) { caseFailed = true; throw error as Error; }
     });
 

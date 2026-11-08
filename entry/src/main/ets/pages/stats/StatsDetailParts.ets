@@ -1,4 +1,7 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
+import { LengthMetrics } from '@kit.ArkUI';
+import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { stackedAt } from '../../presentation/TextScale';
 import { grouped } from '../../presentation/Format';
 import {
   ArchivedLine, ChapterRow, ChapterTable, CompletionLine, TaskSection
@@ -65,6 +68,7 @@ export struct StatsChapterTable {
 @ComponentV2
 export struct StatsTaskSection {
   @Local fonts: FontSignal = fontSignal;
+  @Local textScale: TextScaleSignal = textScaleSignal;
   @Require @Param section: TaskSection;
   @Event onNewGoal: () => void = (): void => {};
 
@@ -81,10 +85,17 @@ export struct StatsTaskSection {
   value(): void {
     Row({ space: 6 }) {
       Text(this.section.value).id(`stats-value-${this.section.taskId}`).fontSize(FS_INPUT).fontWeight(FontWeight.Medium)
+        .maxLines(stackedAt(this.textScale.fontScale) ? 1 : undefined)
+        .minFontSize(stackedAt(this.textScale.fontScale) ? FS_NOTE : undefined)
+        .maxFontSize(stackedAt(this.textScale.fontScale) ? FS_INPUT : undefined)
+        .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
         .fontColor(this.section.sequence !== null && this.section.sequence.reached
           ? $r('app.color.gold_text') : $r('app.color.text')).flexShrink(1)
       Text(this.section.unit).id(`stats-unit-${this.section.taskId}`).fontSize(FS_BODY).fontColor($r('app.color.muted'))
-    }.alignItems(VerticalAlign.Bottom)
+        .maxLines(stackedAt(this.textScale.fontScale) ? 1 : undefined)
+        .flexShrink(0)
+    }.id(`stats-detail-number-${this.section.taskId}`).alignItems(VerticalAlign.Bottom)
+      .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
   }
 
   @Builder
@@ -104,13 +115,17 @@ export struct StatsTaskSection {
   quantity(): void {
     if (this.section.goal !== null) {
       if (this.section.goal.figure === 'LOTUS') {
-        Row({ space: 14 }) {
+        // 莲花在大字号时让出整行，数字自适应只占扣除单位后的剩余宽度。
+        Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+          alignItems: stackedAt(this.textScale.fontScale) ? ItemAlign.Start : ItemAlign.Center,
+          space: { main: LengthMetrics.vp(14) } }) {
           LotusChart({ filled: this.section.goal.filled, reached: this.section.goal.reached,
             label: this.section.goal.accessibility }).id(`stats-lotus-${this.section.taskId}`)
           Column() {
             this.value()
             this.facts()
-          }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+          }.alignItems(HorizontalAlign.Start).layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+            .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
         }.width('100%').margin({ top: 8 })
       } else {
         Column() {

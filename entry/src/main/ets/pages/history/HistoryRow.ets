@@ -1,4 +1,7 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
+import { LengthMetrics } from '@kit.ArkUI';
+import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { stackedAt } from '../../presentation/TextScale';
 import type { HistoryRowModel } from '../../presentation/HistoryView';
 import { pressFeedback } from '../PressFeedback';
 import { FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_PILL } from '../Theme';
@@ -7,6 +10,7 @@ import { FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_PILL } from '../
 @ComponentV2
 export struct HistoryRow {
   @Local fonts: FontSignal = fontSignal;
+  @Local textScale: TextScaleSignal = textScaleSignal;
   @Require @Param row: HistoryRowModel;
   @Param rowId: string = '';
   @Event onOpen: () => void = (): void => {};
@@ -21,25 +25,37 @@ export struct HistoryRow {
     // 分隔线留在原宽度的外层，不随按下区域向两侧延长。
     Column() {
       Column() {
-        Row({ space: 12 }) {
+        Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+          alignItems: stackedAt(this.textScale.fontScale) ? ItemAlign.Start : ItemAlign.Center,
+          space: { main: LengthMetrics.vp(12) } }) {
           Row({ space: 8 }) {
             Text(this.row.name)
+              .id(`${this.rowId}-name`)
               .fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text')).maxLines(2).flexShrink(1)
             if (this.row.archivedTag !== null) {
               Text(this.row.archivedTag).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(1)
             }
-          }.layoutWeight(1).alignItems(VerticalAlign.Bottom)
+          }.layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+            .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined).alignItems(VerticalAlign.Bottom)
           if (this.row.backfill) {
             // 只是入口标记：不单独可点、不单独朗读，点击与读屏都在整行上。
             Text(this.row.valueText)
+              .id(`${this.rowId}-pill`)
               .fontSize(FS_BODY).fontColor($r('app.color.ink'))
-              .height(30).padding({ left: 14, right: 14 })
+              .height(stackedAt(this.textScale.fontScale) ? undefined : 30)
+              .constraintSize({ minHeight: 30 }).padding({ left: 14, right: 14 })
+              .maxLines(stackedAt(this.textScale.fontScale) ? 1 : undefined)
               .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
           } else {
             Text(this.row.valueText).fontSize(FS_VALUE).fontColor(this.valueColor())
+              .id(`${this.rowId}-value`).width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
+              .maxLines(stackedAt(this.textScale.fontScale) ? 1 : undefined)
+              .minFontSize(stackedAt(this.textScale.fontScale) ? FS_NOTE : undefined)
+              .maxFontSize(stackedAt(this.textScale.fontScale) ? FS_VALUE : undefined)
+              .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
               .fontWeight(this.row.valueTone === 'MUTED' ? FontWeight.Normal : FontWeight.Medium).flexShrink(1)
           }
-        }.width('100%').alignItems(VerticalAlign.Center)
+        }.width('100%')
         if (this.row.note !== null) {
           Text(this.row.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
             .width('100%').margin({ top: 6 })
