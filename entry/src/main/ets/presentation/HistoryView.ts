@@ -38,6 +38,7 @@ export interface HistoryRowModel {
   valueText: string;
   valueTone: ValueTone;
   note: string | null;
+  backfill: boolean; // 当天没有记录：行尾画“补记”胶囊；整行仍是唯一点击区
   accessibilityText: string;
 }
 
@@ -219,6 +220,7 @@ export function historyRow(task: DayTask): HistoryRowModel {
     valueTone: row.valueTone,
     // 部次放到第二行，给名称与当日数量留出首行空间。
     note: task.kind === 'SEQUENTIAL' ? `${row.nameNote} · ${row.note}` : null,
+    backfill: task.actual === null,
     accessibilityText: task.archived ? `${spoken}，已归档` : spoken,
     archivedTag: task.archived ? '已归档' : null,
   };

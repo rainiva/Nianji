@@ -121,9 +121,15 @@ test('unrecorded history rows show muted back-filling text with no secondary not
   const row = historyRow(task());
   assert.deepEqual(row, {
     taskId: 't1', name: '念佛', archivedTag: null,
-    valueText: '补记', valueTone: 'MUTED', note: null,
+    valueText: '补记', valueTone: 'MUTED', note: null, backfill: true,
     accessibilityText: '念佛，进度 0 圈，共 10 圈，未记录，目标 3,000 声',
   });
+});
+
+test('only a row without a record is a back-fill row', () => {
+  assert.equal(historyRow(task()).backfill, true);
+  assert.equal(historyRow(task({ mode: 'DIRECT', actual: 1800, status: 'RECORDED' })).backfill, false);
+  assert.equal(historyRow(task({ mode: 'DIRECT', actual: 3000, status: 'REACHED' })).backfill, false);
 });
 
 test('compact history values keep gold reached text and combine actual, goal and unit', () => {

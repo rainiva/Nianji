@@ -7,6 +7,7 @@ import {
   dayTitle, historyBody, historyRow, historyTasks, HistoryRead, HistoryReadPort, HistoryRowModel, maxNavigableDate, shiftMonth, shiftWeek, weekRange, weekStrip
 } from '../../presentation/HistoryView';
 import { daySummary } from '../../presentation/TodayView';
+import { OutlineWideButton } from '../form/FormParts';
 import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH } from '../Theme';
@@ -184,9 +185,10 @@ export struct HistoryPage {
             .accessibilityText(freeSummaryLine(line)).onClick((): void => this.openFree(line.scriptureId))
         }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
         if (this.view.date <= this.today) {
-          Button('＋ 补记自由选品').id('history-free-add').fontSize(FS_BODY).fontColor($r('app.color.ink'))
-            .constraintSize({ minHeight: MIN_TOUCH }).backgroundColor(Color.Transparent)
-            .enabled(!this.busy).onClick((): void => this.openFree(null))
+          OutlineWideButton({
+            label: '＋ 补记自由选品', buttonId: 'history-free-add', enabled: !this.busy,
+            onTap: (): void => this.openFree(null),
+          })
         }
       }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: 24 })
     }

@@ -5,6 +5,7 @@ import { stackedAt } from '../../presentation/TextScale';
 import { FreeSheetFlow, FreeSheetState, FreeSheetView } from '../../presentation/FreeSheetFlow';
 import { chapterLabel, monthDay } from '../../presentation/Format';
 import { SaveAction } from '../../presentation/RecordPanel';
+import { OutlineWideButton } from '../form/FormParts';
 import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
   BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
@@ -196,9 +197,10 @@ export struct FreeSheet {
       if (this.empty) {
         Text(FREE_EMPTY_LIBRARY)
           .fontSize(FS_BODY).fontColor($r('app.color.muted'))
-        Button('新建经典').id('free-create-scripture').height(MIN_TOUCH).fontSize(FS_BODY)
-          .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-          .onClick((): void => { this.releaseSheet(); this.onCreateScripture(this.session); })
+        OutlineWideButton({
+          label: '＋ 新建经典', buttonId: 'free-create-scripture',
+          onTap: (): void => { this.releaseSheet(); this.onCreateScripture(this.session); },
+        })
       } else if (this.scriptures.length > 0) {
         this.scriptureChoices()
         this.chapterChoices()

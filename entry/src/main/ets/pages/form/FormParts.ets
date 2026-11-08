@@ -1,9 +1,26 @@
 import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import {
-  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NOTE, FS_VALUE, RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION
+  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION
 } from '../Theme';
 
 type NoteTone = 'HELP' | 'INK' | 'ERROR';
+
+/** 通栏次要入口共用描边样式，避免历史补记与新建经典的外观分叉。 */
+@ComponentV2
+export struct OutlineWideButton {
+  @Require @Param label: string;
+  @Require @Param buttonId: string;
+  @Param enabled: boolean = true;
+  @Event onTap: () => void = (): void => {};
+
+  build() {
+    Button(this.label).id(this.buttonId).type(ButtonType.Capsule)
+      .width('100%').height(MIN_TOUCH).fontSize(FS_BODY).fontColor($r('app.color.ink'))
+      .backgroundColor(Color.Transparent)
+      .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
+      .enabled(this.enabled).onClick((): void => this.onTap())
+  }
+}
 
 /** 字段下方的一行小字；text 为 null 时不显示。用子组件而不是带参数的 @Builder：按值传给 @Builder 的参数变了不会刷新界面（2026-11-06 设备实测）。 */
 @ComponentV2

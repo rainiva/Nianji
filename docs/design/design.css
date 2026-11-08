@@ -6,7 +6,7 @@
 }
 
 :root {
-  /* 颜色：墨绿只给记数圈、实心主按钮与选中态；金色只表示已达标与超额 */
+  /* 颜色：墨绿用于记数圈、主按钮、次要入口描边与选中态；金色只表示已达标与超额 */
   --paper: #F3EEE2;        /* 宣纸底 */
   --surface: #FBF8F1;      /* 面板、输入框 */
   --ink: #3D7563;          /* 墨绿 */
@@ -123,6 +123,8 @@ svg.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-w
 .btn::after, .chip::after { content: ""; position: absolute; inset: -6px -2px; }
 .btn.solid { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
 .btn.text { border-color: transparent; padding: 0 8px; color: var(--ink); }
+.btn.line { border-color: var(--ink); color: var(--ink); height: 30px; }
+.btn.line.full { width: 100%; height: 48px; justify-content: center; }
 .btn.danger { border-color: transparent; color: var(--danger); padding: 0 6px; }
 .btn.wide { width: 100%; height: 52px; font-size: var(--fs-value); }
 .btn.wide::after { inset: 0; }

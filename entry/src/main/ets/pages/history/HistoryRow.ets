@@ -1,5 +1,5 @@
 import type { HistoryRowModel } from '../../presentation/HistoryView';
-import { FONT_KAI, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH } from '../Theme';
+import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_PILL } from '../Theme';
 
 /** 历史行只有一个交互与读屏焦点；补记文字与已记录数值都通过整行打开同一面板。 */
 @ComponentV2
@@ -24,9 +24,17 @@ export struct HistoryRow {
             Text(this.row.archivedTag).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(1)
           }
         }.layoutWeight(1).alignItems(VerticalAlign.Bottom)
-        Text(this.row.valueText).fontSize(FS_VALUE).fontColor(this.valueColor())
-          .fontWeight(this.row.valueTone === 'MUTED' ? FontWeight.Normal : FontWeight.Medium).flexShrink(1)
-      }.width('100%').alignItems(VerticalAlign.Bottom)
+        if (this.row.backfill) {
+          // 只是入口标记：不单独可点、不单独朗读，点击与读屏都在整行上。
+          Text(this.row.valueText)
+            .fontSize(FS_BODY).fontColor($r('app.color.ink'))
+            .height(30).padding({ left: 14, right: 14 })
+            .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
+        } else {
+          Text(this.row.valueText).fontSize(FS_VALUE).fontColor(this.valueColor())
+            .fontWeight(this.row.valueTone === 'MUTED' ? FontWeight.Normal : FontWeight.Medium).flexShrink(1)
+        }
+      }.width('100%').alignItems(VerticalAlign.Center)
       if (this.row.note !== null) {
         Text(this.row.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
           .width('100%').margin({ top: 6 })
