@@ -34,7 +34,8 @@ class LiftedItemFrame implements AttributeModifier<CommonAttribute> {
   constructor(lifted: boolean) { this.lifted = lifted; }
 
   applyNormalAttribute(instance: CommonAttribute): void {
-    instance.borderRadius(this.lifted ? RADIUS_FIELD : 0)
+    // The system drag shadow seems to capture the shape at long-press, before lifted applies, so keep the radius at rest.
+    instance.borderRadius(RADIUS_FIELD)
       .backgroundColor(this.lifted ? $r('app.color.paper') : Color.Transparent)
       .padding({ left: this.lifted ? 12 : 0, right: this.lifted ? 12 : 0 })
       .clip(this.lifted);
