@@ -174,9 +174,9 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await closeKeyboard(driver, 'task-save');
       await type(await formField(driver, 'task-target'), '800');
       await closeKeyboard(driver, 'task-save');
-      expect(await (await byId(driver, 'task-goal-start-tomorrow')).getText()).assertEqual('新目标从明天起');
+      expect(await (await byId(driver, 'task-goal-start-tomorrow')).getText()).assertEqual('从明天起');
       expect(await (await byId(driver, 'task-goal-start-today')).getText()).assertEqual('从今天起');
-      // 页面只用颜色表示选中；不点选项，靠保存后今天仍为 500 证明默认从明天生效。
+      // 不点选项，靠保存后今天仍为 500 证明默认从明天生效。
       await saveTask(driver);
       const row = await taskRow(driver, 'today-row-', '编辑-改名后');
       expect((await row.getText()).includes('编辑-改名后')).assertTrue();

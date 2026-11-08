@@ -17,7 +17,7 @@ import {
 import {
   FieldError, parseSequenceForm, SequenceForm, SubtaskRow, TaskField, TaskForm, taskErrorField, UNIT_CHOICES
 } from '../../presentation/TaskForm';
-import { FieldNote } from '../form/FormParts';
+import { FieldNote, SegmentSwitch } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
@@ -365,16 +365,14 @@ export struct TaskEditPage {
   footer(): void {
     if (this.view !== null && this.initial !== null) {
       if (this.result().showGoalStart) {
-        Row() {
-          Button('新目标从明天起').id('task-goal-start-tomorrow').layoutWeight(1)
-            .fontColor(this.goalStart === 'TOMORROW' ? $r('app.color.on_ink') : $r('app.color.ink'))
-            .backgroundColor(this.goalStart === 'TOMORROW' ? $r('app.color.ink') : Color.Transparent)
-            .onClick((): void => { this.goalStart = 'TOMORROW'; })
-          Button('从今天起').id('task-goal-start-today').layoutWeight(1)
-            .fontColor(this.goalStart === 'TODAY' ? $r('app.color.on_ink') : $r('app.color.ink'))
-            .backgroundColor(this.goalStart === 'TODAY' ? $r('app.color.ink') : Color.Transparent)
-            .onClick((): void => { this.goalStart = 'TODAY'; })
-        }.width('100%')
+        SegmentSwitch({
+          options: [
+            { label: '从明天起', value: 'TOMORROW', id: 'task-goal-start-tomorrow' },
+            { label: '从今天起', value: 'TODAY', id: 'task-goal-start-today' },
+          ],
+          selected: this.goalStart,
+          onSelect: (value: string): void => { this.goalStart = value as GoalStart; },
+        })
         FieldNote({ text: '以前的日子不变', tone: 'HELP' })
       }
       if (this.confirmLine !== null) {
