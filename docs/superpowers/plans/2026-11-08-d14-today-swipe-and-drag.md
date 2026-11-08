@@ -29,7 +29,7 @@
 
 ### Task 2: 拖起卡片样式共用
 
-- [ ] 把 `TaskManagePage.ets` 里拖起时 `ListItem` 的样式（圆角 `RADIUS_FIELD`、`paper` 底、`clip`、左右内缩 12，及配套的 `draggingId` 判断）抽成 `pages/form/FormParts.ets` 里的一个 `AttributeModifier`（如 `LIFTED_CARD` / `RESTING_ITEM` 两个实例），日课管理页改为引用，外观与行为不变。`scripts/check.ps1` 后提交 `git commit -m "拖起卡片样式抽为共用"`。
+- [ ] 把 `TaskManagePage.ets` 里拖起时 `ListItem` 的样式（圆角 `RADIUS_FIELD`、`clip`、左右内缩 12，及配套的 `draggingId` 判断）抽成 `pages/form/FormParts.ets` 里的一个 `AttributeModifier`（如 `LIFTED_CARD` / `RESTING_ITEM` 两个实例），日课管理页改为引用。外观按用户 2026-11-08 比稿选“乙”调整：拿起的卡片底色由 `paper` 改为亮一档的 `surface`，并加阴影（`shadow` 色，参照 `FormParts.ets` 已有的 `.shadow({ radius: 6, color: $r('app.color.shadow'), offsetY: 1 })`，可略加大）；核对 `clip` 不把阴影切掉（切掉就把阴影挂到不裁剪的外层）。两页共用，日课管理页的拖起外观随之一起变。`scripts/check.ps1` 后提交 `git commit -m "拖起卡片样式抽为共用：亮一档底色加阴影"`。
 
 ### Task 3: 今日台账改为 List
 
