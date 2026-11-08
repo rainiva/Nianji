@@ -286,9 +286,7 @@ export struct SettingsPage {
               Divider().strokeWidth(1).color($r('app.color.rule'))
               LinkRow({ rowId: 'settings-about', title: '关于与隐私', detail: this.version,
                 onOpen: (): void => this.open('about') })
-              Text('念迹只在本机保存记录，不需要账号。').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-                .width('100%').padding({ top: 24, bottom: 28 })
-            }.padding({ left: GUTTER, right: GUTTER }).width('100%').alignItems(HorizontalAlign.Start)
+            }.padding({ left: GUTTER, right: GUTTER, bottom: 28 }).width('100%').alignItems(HorizontalAlign.Start)
               .enabled(!this.busy && !this.backupBusy)
           }.id('settings-list').width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
         }
