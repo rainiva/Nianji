@@ -166,9 +166,14 @@ export async function backToToday(driver: Driver): Promise<void> {
       for (const selector of destinations) {
         const found = await driver.findComponent(selector);
         if (found !== null && found !== undefined) {
-          await tapText(driver, '今日');
-          await byId(driver, 'today-add');
-          return;
+          const today = await driver.findComponent(ON.text('今日'));
+          if (today !== null && today !== undefined) {
+            await today.click();
+            await byId(driver, 'today-add');
+            return;
+          }
+          // 标签栏被整页遮住时查不到“今日”：交给下方按返回，先退出该页。
+          break;
         }
       }
       if (Date.now() >= settleUntil) break;
