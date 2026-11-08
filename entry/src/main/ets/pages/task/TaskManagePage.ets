@@ -161,6 +161,8 @@ export struct TaskManagePage {
             }, (row: ManageRow): string => row.taskId)
           }
         }.id('task-manage-list').width('100%').layoutWeight(1).scrollBar(BarState.Off)
+          // 拖动时行会略微放大，裁剪放到含内边距的外框，左侧文字不被切掉。
+          .clipContent(ContentClipMode.BOUNDARY)
           .padding({ left: GUTTER, right: GUTTER, bottom: 24 })
       }.width('100%').height('100%')
     }.hideTitleBar(true).backgroundColor($r('app.color.paper'))
