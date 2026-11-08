@@ -207,6 +207,18 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       expect(remove === null || remove === undefined).assertTrue();
     });
 
+    it('feedbackOpensAndReturnsToSettings', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      await openSettings(driver);
+      await (await settingsField(driver, 'settings-feedback')).click();
+      expect(await (await byId(driver, 'feedback-title')).getText()).assertEqual('问题反馈');
+      // Assert only native navigation: form content and loading depend on the network.
+      await driver.triggerKey(KeyCode.KEYCODE_BACK);
+      await gone(driver, ON.id('feedback-title'));
+      await settingsField(driver, 'settings-feedback');
+    });
+
     it('aboutShowsVersionAndLicense', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();

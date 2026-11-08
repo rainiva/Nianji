@@ -15,6 +15,7 @@ import { SettingsPage } from './settings/SettingsPage';
 import { RestoreConfirmPage } from './settings/RestoreConfirmPage';
 import { DayStartPage } from './settings/DayStartPage';
 import { AboutPage } from './settings/AboutPage';
+import { FeedbackPage } from './settings/FeedbackPage';
 import { LicensePage } from './settings/LicensePage';
 
 const TASK_CREATE: string = 'task-create';
@@ -55,6 +56,8 @@ struct Index {
       RestoreConfirmPage({ stack: this.stack })
     } else if (name === 'day-start') {
       DayStartPage({ stack: this.stack })
+    } else if (name === 'feedback') {
+      FeedbackPage({ stack: this.stack })
     } else if (name === 'about') {
       AboutPage({ stack: this.stack })
     } else if (name === 'license') {

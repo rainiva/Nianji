@@ -281,9 +281,12 @@ export struct SettingsPage {
                 Text(this.backupReadFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
               }
               SettingsGroupTitle({ title: '关于' })
+              LinkRow({ rowId: 'settings-feedback', title: '问题反馈', note: '联网打开飞书表单',
+                onOpen: (): void => this.open('feedback') })
+              Divider().strokeWidth(1).color($r('app.color.rule'))
               LinkRow({ rowId: 'settings-about', title: '关于与隐私', detail: this.version,
                 onOpen: (): void => this.open('about') })
-              Text('念迹只在本机保存记录，不联网、不需要账号。').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+              Text('念迹只在本机保存记录，不需要账号。').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                 .width('100%').padding({ top: 24, bottom: 28 })
             }.padding({ left: GUTTER, right: GUTTER }).width('100%').alignItems(HorizontalAlign.Start)
               .enabled(!this.busy && !this.backupBusy)

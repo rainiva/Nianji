@@ -33,7 +33,7 @@ export struct AboutPage {
             if (this.failure !== null) {
               LoadFailure({ message: this.failure, onRetry: (): void => this.load() })
             }
-            Text('念迹只在本机保存记录，不联网、不需要账号，不收集任何数据。')
+            Text('记录只保存在本机，不需要账号，念迹不收集数据。“问题反馈”会联网打开飞书表单，表单页面由飞书提供，提交的只有你填写的内容和版本号。')
               .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%').padding({ top: 12, bottom: 24 })
             Row({ space: 8 }) {
               Column({ space: 6 }) {
