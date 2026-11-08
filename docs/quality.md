@@ -56,7 +56,7 @@
 | AC-17 | 给旧日加整整一轮 | 展示部数变化，不要求重新确认 | L1 | `sequential`、`sequence-service` |
 | AC-18 | 预览后另一处已提交修改 | 本次确认返回 `STALE_PREVIEW`，不保存 | L1/L2 | `sequence-service`、设备 `Services.test.ets` |
 | AC-19 | 昨天目标500，改为明天起800 | 昨天达标判定不变 | L1 | `daily-rules`、`day-query-service` |
-| AC-20 | 归档任务；归档日早于最后记录 | 之后不出现、历史可查；后者被拒绝 | L1/L2 | 规则：`daily-rules`；服务：`task-service`；显示：`day-query-service`（今日不含已过归档日的、历史含当天仍生效的并标已归档）、`presentation-stats`（统计页收在已归档一节）；默认归档日：`daily-rules`、`task-service`；界面：设备 `EditUi.test.ets`（今日页左滑归档后今日不再显示、统计页已归档一节出现；日课管理页取消归档） |
+| AC-20 | 归档任务；归档日早于最后记录 | 之后不出现、历史可查；后者被拒绝 | L1/L2 | 规则：`daily-rules`；服务：`task-service`；显示：`day-query-service`（今日不含已过归档日的、历史含当天仍生效的并标已归档）、`presentation-stats`（统计列表提供已归档入口，进入归档详情查看）；默认归档日：`daily-rules`、`task-service`；界面：设备 `EditUi.test.ets`（今日页左滑归档后今日不再显示、统计列表进入已归档详情可见；日课管理页取消归档） |
 | AC-21 | 提前开始日期补记旧日；删除有记录的任务 | 补记成功；删除被拒绝，只能归档 | L1/L2 | 规则：`daily-rules`；服务：`task-service`（提前开始日期、拒绝删除有记录的任务）、`daily-record-service`（提前开始日期后补记旧日）；设备：`Services.test.ets` 只覆盖提前开始日期与删除无记录任务；界面：设备 `EditUi.test.ets`（编辑页把开始日期提前一天后历史页可补记；没有记录的才有删除，删除后今日不再显示） |
 | AC-22 | 经典已被使用后改段数 | 被阻止，只能另建经典 | L1/L2 | `scripture-service`、`task-service`、设备 `Services.test.ets` |
 | AC-23 | 连续快速点击保存 | 不产生重复记录 | L1/L2 | 唯一约束：`schema`；重复保存视为成功：`daily-record-service`、`free-chapter-service`、设备 `Services.test.ets`；界面：待实现 |
@@ -66,7 +66,7 @@
 | AC-27 | 修改日界时间 | 已有记录日期不变 | L2 | L1：`task-service`；L2：待实现 |
 | AC-43 | 日界改晚后，已有记录落在“明天” | 可修改、清空、删除；那天不能新建记录 | L1 | `daily-record-service`、`free-chapter-service` |
 | AC-44 | 同一部经有顺序、固定品、自由选品记录，固定品有使用前累计 | 各品三种来源分列，都不含使用前累计，合计为三者之和 | L1/L2 | `stats-service`；设备 `Services.test.ets` 只覆盖顺序与自由两种来源；显示：`presentation-stats`；界面：设备 `StatsUi.test.ets`（顺序来源的各品次数表） |
-| AC-45 | 使用前已完成2部，之后一天读完两部 | 各部完成日期按部序列出，序号接着使用前的部数 | L1/L2 | `sequential`、`stats-service`；设备 `Services.test.ets` 只覆盖无使用前部数、一天完成一部；显示：`presentation-stats`（从新到旧、先列两条） |
+| AC-45 | 使用前已完成2部，之后一天读完两部 | 日课详情列出全部各部完成日期，序号接着使用前的部数 | L1/L2 | `sequential`、`stats-service`；设备 `Services.test.ets` 只覆盖无使用前部数、一天完成一部；显示：`presentation-stats`（从新到旧、全部列出）；界面：设备 `StatsUi.test.ets`（从统计列表进入详情） |
 | AC-46 | 新建日课时每日目标填超过单日上限的数；记录面板填超过上限的数 | 新建被拒并在每日目标下提示上限，不建日课；面板提示“单日最多 …”，保存按钮不可用 | L1/L2 | 规则：`daily-rules`；服务：`task-service`；提示：`presentation-task-form`、`presentation-record-panel`、`presentation-errors`；界面：2026-11-07 真机手动核对 |
 | AC-47 | 已有记录时清空面板里的数字（数量与子任务两种面板） | 主按钮变为红色描边的删除、小字显示删除后累计；点后面板内出一行确认（写明累计减少多少），点“删除”才删，点“取消”不变；确认期间不能保存。没有记录时清空数字，按钮仍为不可点的“填写数量后保存” | L1/L2 | 按钮与文字：`presentation-record-panel`；删除路径：设备 `TodayUi.test.ets`；取消不变：真机手动核对 |
 | AC-48 | 新建顺序通读：新建 3 品经并逐个命名，每日目标 2 品；记 2 品，再改为 3 品 | 今日行为“第 1 部 · 0/3 品”、记后“第1～2品 · 下次第3品 丙品”；改为 3 品时面板显示这天读完一部，保存后行上“读完一部”、名称旁“第 2 部 · 0/3 品”；只改当天不额外弹影响预览 | L1/L2 | 显示：`presentation-today`、`presentation-sequence-panel`；界面：设备 `TodayUi.test.ets` |
@@ -89,7 +89,7 @@
 | AC-41 | 字号放大到上限（2倍）、深色模式 | 主按钮与确认按钮不被遮挡；文字不截断；记数圈与文字对比度达标 | L1/L2/L3 | 阈值：`presentation-text-scale`；按钮落在屏内与截图：设备 `AccessUi.test.ets`（应用内 `setFontSizeScale(2)`，截图人工核对）；深色对比度：真机手动核对 |
 | AC-42 | 读屏朗读今日卡片 | 一组记数圈读成一句完整进度，不逐圈朗读 | L1/L3 | 整句：`presentation-today` 等；真机读屏：待用户按清单核对 |
 | AC-28 | 《华严经》按卷建经典并顺序通读 | 单位显示为卷，计算同品 | L1/L2 | 单位来源：`schema`；统计页显示：`presentation-stats`（本轮圈、这一段与各卷次数按卷）；其他页面显示：待核对 |
-| AC-29 | 记录天数与达标天数 | 符合[产品口径](product.md#p-09-统计) | L1/L2 | `daily-rules`、`stats-service`、设备 `Services.test.ets`；界面：设备 `StatsUi.test.ets` |
+| AC-29 | 记录天数与达标天数；从统计列表进入日课详情，再设定新目标并返回 | 天数符合[产品口径](product.md#p-09-统计)；列表与详情累计一致，编辑返回后重读并显示最新目标与进度 | L1/L2 | `daily-rules`、`stats-service`、设备 `Services.test.ets`；显示：`presentation-stats`；界面：设备 `StatsUi.test.ets`（列表与详情一致、编辑返回刷新） |
 | AC-30 | 整库备份后恢复到空库 | 全部数据恢复，重算的部数、进度与合计与导出前一致 | L1/L2 | `backup-service`（统计、各日视图、设置、经典顺序一致）；设备 `Services.test.ets`（ArkData 往返）；选择器导出与恢复：2026-11-08 真机手动核对（测试库） |
 | AC-31 | 恢复无效或不兼容的备份 | 报错，原数据完整可用 | L1/L2 | 解析与头部：`backup-service`、`backup-format`；整库一致性：`backup-dataset`；设备 `Services.test.ets`（改一个字节被拒、原库不变） |
 | AC-32 | 恢复任意备份 | 恢复前自动生成当前数据的备份；失败的恢复不破坏已有的恢复前备份；可来回还原 | L1/L2 | `backup-service`（暂存、提交后替换、启动补救、回滚失败）；还原来回切换：2026-11-08 真机手动核对（测试库） |

@@ -31,11 +31,8 @@ export interface SequencePart {
   circles: number;
   filled: number;
   windowText: string;
-  roundText: string;
   accessibility: string;
-  completions: CompletionLine[]; // 全部完成记录，从新到旧；页面自行切换展开状态。
-  foldedCount: number;
-  expandText: string;
+  completions: CompletionLine[]; // 详情页完整展示，从新到旧。
 }
 
 export interface ChapterRow {
@@ -145,11 +142,8 @@ function sequencePart(task: TaskStats, sequence: SequenceStats): SequencePart {
     firstOrdinal: counts.firstOrdinal, circles: counts.circles, filled: counts.filled,
     windowText: counts.circles < sequence.chapterCount
       ? `这一段：第${counts.firstOrdinal}～${counts.firstOrdinal + counts.circles - 1}${task.unit}` : '',
-    roundText: `${round} · ${next}`,
     accessibility: `${round}，${next}`,
     completions: completions,
-    foldedCount: Math.min(2, completions.length),
-    expandText: completions.length > 2 ? `展开全部 ${grouped(completions.length)} 条` : '',
   };
   return part;
 }

@@ -63,7 +63,7 @@ test('a goal of 30 or less is a row of circles, and reaching it turns gold', () 
   assert.deepEqual([none.goal.circles, none.goal.filled, none.goal.reached, none.goal.accessibility], [0, 0, false, '']);
 });
 
-test('a sequential task shows books, the round and the latest two completions', () => {
+test('a sequential detail shows books, current progress and every completion newest first', () => {
   const completions = [
     { book: 3, date: '2026-09-01' }, { book: 4, date: '2026-10-09' }, { book: 5, date: '2026-11-03' },
   ];
@@ -72,12 +72,12 @@ test('a sequential task shows books, the round and the latest two completions', 
   assert.deepEqual([s.headNote, s.value, s.unit], ['顺序通读 · 28 品 · 长期目标 10 部', '5', '部']);
   assert.deepEqual([s.sequence.split, s.sequence.goalText, s.sequence.reached], ['使用前 2 部 + 本应用 3 部', '已完成 5 / 10 部', false]);
   assert.deepEqual([s.sequence.firstOrdinal, s.sequence.circles, s.sequence.filled, s.sequence.windowText], [1, 28, 7, '']);
-  assert.equal(s.sequence.roundText, '第 6 部读到 7/28 品 · 下次第8品 五百弟子受记品');
+  assert.equal(s.sequence.detailHeading, '第 6 部 · 本轮进度');
+  assert.equal(s.sequence.detailProgressText, '7 / 28 品 · 下次第8品 五百弟子受记品');
   assert.equal(s.sequence.accessibility, '第 6 部读到 7/28 品，下次第8品 五百弟子受记品');
   assert.deepEqual(s.sequence.completions, [
     { book: '第 5 部', date: '11月3日 完成' }, { book: '第 4 部', date: '10月9日 完成' }, { book: '第 3 部', date: '9月1日 完成' },
   ]);
-  assert.deepEqual([s.sequence.foldedCount, s.sequence.expandText], [2, '展开全部 3 条']);
   assert.equal(s.goal, null);
   assert.deepEqual(completions.map(c => c.book), [3, 4, 5], 'presentation must not reorder its input');
 });
@@ -88,7 +88,7 @@ test('an 80-volume scripture shows the current ten volumes and uses its segment 
   }) })] })).sections[0];
   assert.deepEqual([s.sequence.firstOrdinal, s.sequence.circles, s.sequence.filled, s.sequence.windowText], [31, 10, 7, '这一段：第31～40卷']);
   assert.equal(s.headNote, '顺序通读 · 80 卷');
-  assert.equal(s.sequence.roundText, '第 1 部读到 37/80 卷 · 下次第38卷');
+  assert.equal(s.sequence.detailProgressText, '37 / 80 卷 · 下次第38卷');
   assert.equal(s.sequence.accessibility, '第 1 部读到 37/80 卷，下次第38卷');
 });
 
@@ -110,7 +110,8 @@ test('baseline alone can reach both book and quantity long goals', () => {
   assert.equal(page.sections[0].sequence.reached, true);
   assert.equal(page.sections[0].reachedText, '已达长期目标，继续累计');
   assert.equal(page.sections[0].sequence.goalText, '已完成 10 / 10 部');
-  assert.equal(page.sections[0].sequence.roundText, '第 11 部读到 0/28 品 · 下次第1品');
+  assert.equal(page.sections[0].sequence.detailHeading, '第 11 部 · 本轮进度');
+  assert.equal(page.sections[0].sequence.detailProgressText, '0 / 28 品 · 下次第1品');
   for (const s of page.sections.slice(1)) {
     assert.equal(s.goal.reached, true);
     assert.equal(s.goal.filled, s.goal.circles);
@@ -119,14 +120,13 @@ test('baseline alone can reach both book and quantity long goals', () => {
   assert.deepEqual(page.sections[2].goal.facts, ['已填 30 / 30 圈 · 累计 30 遍', '含使用前 30 遍']);
 });
 
-test('fewer than three completions never offer expansion, including none', () => {
-  for (let count = 0; count <= 2; count++) {
+test('completion history is complete for empty, short and long histories', () => {
+  for (const count of [0, 1, 2, 3, 108]) {
     const completions = Array.from({ length: count }, (_, i) => ({ book: i + 1, date: '2026-11-03' }));
     const s = statsPage(view({ tasks: [reading({ sequence: sequenceStats({ completions }) })] })).sections[0].sequence;
-    assert.equal(s.expandText, '');
-    assert.equal(s.foldedCount, count);
-    assert.equal(s.completions.length, count);
-    if (count === 0) assert.deepEqual(s.completions, []);
+    assert.deepEqual(s.completions, Array.from({ length: count }, (_, i) => ({
+      book: `第 ${count - i} 部`, date: '11月3日 完成',
+    })));
   }
 });
 

@@ -75,9 +75,9 @@ export struct StatsDetailPage {
       if (this.kind === 'ARCHIVED') {
         StatsArchivedLines({ lines: this.model.archived })
       } else if (this.kind === 'TASK' && this.section !== null) {
-        StatsTaskSection({ section: this.section, detail: true, onNewGoal: (): void => this.newGoal() })
+        StatsTaskSection({ section: this.section, onNewGoal: (): void => this.newGoal() })
       } else if (this.kind === 'TABLE' && this.table !== null) {
-        StatsChapterTable({ table: this.table, detail: true, showTitle: false })
+        StatsChapterTable({ table: this.table, showTitle: false })
       } else {
         Text('这项日课已不存在').id('stats-detail-missing').fontSize(FS_BODY)
           .fontColor($r('app.color.muted')).margin({ top: 24 })

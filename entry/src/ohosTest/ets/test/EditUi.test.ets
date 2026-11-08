@@ -10,7 +10,9 @@ import {
 } from './UiHelpers';
 
 async function pageScroll(driver: Driver): Promise<Component> {
-  const scroll = await driver.waitForComponent(ON.type('Scroll'), 5000);
+  const detail = await driver.findComponent(ON.id('stats-detail-scroll'));
+  const scroll = detail !== null && detail !== undefined ? detail
+    : await driver.waitForComponent(ON.type('Scroll'), 5000);
   if (scroll === null || scroll === undefined) throw new Error('No page scroll container');
   return scroll;
 }
@@ -127,24 +129,30 @@ async function record(driver: Driver, name: string, value: string): Promise<void
 async function stats(driver: Driver): Promise<void> {
   await backToToday(driver);
   await tapText(driver, '统计');
-  // 标签保留上次滚动位置，不能直接等屏幕外的 stats-days。
-  await scrollTo(driver, ON.id('stats-days'));
+  await byId(driver, 'stats-days');
 }
 
 async function sectionId(driver: Driver, name: string): Promise<string> {
   for (let attempt = 0; attempt < 10; attempt++) {
     const title = await (await pageScroll(driver)).scrollSearch(
-      ON.type('Text').text(name).within(ON.id('stats-section-', MatchPattern.STARTS_WITH)));
+      ON.type('Text').text(name).within(ON.id('stats-row-', MatchPattern.STARTS_WITH)));
     if (title !== null && title !== undefined) {
-      const sections = await driver.findComponents(ON.id('stats-section-', MatchPattern.STARTS_WITH));
+      const sections = await driver.findComponents(ON.id('stats-row-', MatchPattern.STARTS_WITH));
       for (const section of sections) {
+        let id: string;
         try {
-          const id = await section.getId();
-          const found = await driver.findComponent(ON.type('Text').text(name).within(ON.id(id)));
-          if (found !== null && found !== undefined) return id;
+          id = await section.getId();
         } catch {
-          // 同 StatsUi：滚出屏幕的节句柄会失效，下一轮重取当前节。
+          // 只跳过滚出屏幕的旧行句柄；点击与导航失败必须直接暴露。
           continue;
+        }
+        const found = await driver.findComponent(ON.type('Text').text(name).within(ON.id(id)));
+        if (found !== null && found !== undefined) {
+          await (await byId(driver, id)).click();
+          await byId(driver, 'stats-detail-scroll');
+          const detailId = `stats-section-${id.slice('stats-row-'.length)}`;
+          await byId(driver, detailId);
+          return detailId;
         }
       }
     }
@@ -341,7 +349,8 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await archive(driver, name);
       await absentToday(driver, name);
       await stats(driver);
-      expect(await (await scrollTo(driver, ON.type('Text').text('已归档'))).getText()).assertEqual('已归档');
+      await (await scrollTo(driver, ON.id('stats-archived-row'))).click();
+      await byId(driver, 'stats-detail-scroll');
       await scrollTo(driver, ON.type('Text').text(name));
       // 新建日课排在末尾；归档行无 id，滚到底后重取名称与其下方的说明，避免仅看到了行顶。
       await (await pageScroll(driver)).scrollToBottom();

@@ -3,22 +3,66 @@ import { appServices, appSignals, AppSignals } from '../../infrastructure/AppSer
 import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { LatestRead } from '../../presentation/LatestRead';
-import {
-  ChapterTable, StatsPageModel, statsPage, TaskSection
-} from '../../presentation/StatsSections';
+import { StatsPageModel, statsPage } from '../../presentation/StatsSections';
+import { StatsListRow, statsListRows, STATS_NOTE_LOTUS_SIZE } from '../../presentation/StatsListRows';
 import { TextPart } from '../../presentation/TodayView';
-import { Icon } from '../Icon';
-import { PressFeedback } from '../PressFeedback';
-import type { TaskEditParam } from '../task/TaskEditPage';
-import { FONT_KAI, FS_BODY, FS_SECTION, FS_TITLE,
+import { Icon, ICON_CHEVRON } from '../Icon';
+import { PressFeedback, pressFeedback } from '../PressFeedback';
+import type { StatsTaskParam } from './StatsTaskPage';
+import type { StatsTableParam } from './StatsTablePage';
+import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE,
   FS_VALUE, GUTTER, MIN_TOUCH } from '../Theme';
 import { LotusMark } from '../today/LotusMark';
-import { StatsChapterTable, StatsTaskSection, StatsArchivedLines } from './StatsDetailParts';
+import { LotusChart } from './LotusChart';
 
 const INFO: string = 'M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 M12 7 L12 7.5 M12 11 L12 17';
 const circlePressFeedback: PressFeedback = new PressFeedback(MIN_TOUCH / 2);
 
-/** 统计页只读服务投影；展开状态按业务 id 保留，不随前台或标签刷新重置。 */
+/** 用响应式行参数接住重读结果；业务 key 保持不变时数值与说明仍更新。 */
+@ComponentV2
+struct StatsListItem {
+  @Require @Param row: StatsListRow;
+  @Event onOpen: () => void = (): void => {};
+
+  private rowId(): string {
+    if (this.row.kind === 'TASK') return `stats-row-${this.row.taskId}`;
+    if (this.row.kind === 'TABLE') return `stats-table-row-${this.row.scriptureId}`;
+    return 'stats-archived-row';
+  }
+
+  build() {
+    Row({ space: 8 }) {
+      Column({ space: 5 }) {
+        Text(this.row.title).fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text'))
+        if (this.row.note !== '') {
+          Row({ space: 4 }) {
+            if (this.row.lotusFilled !== null) {
+              LotusChart({ filled: this.row.lotusFilled, reached: this.row.noteGold,
+                chartSize: STATS_NOTE_LOTUS_SIZE }).accessibilityLevel('no').flexShrink(0)
+            }
+            Text(this.row.note).fontSize(FS_NOTE).flexShrink(1)
+              .fontColor(this.row.noteGold ? $r('app.color.gold_text') : $r('app.color.muted'))
+          }.width('100%').alignItems(VerticalAlign.Center)
+        }
+      }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+      if (this.row.value !== '') {
+        Text(this.row.value).id(`stats-row-value-${this.row.taskId || this.row.kind}`)
+          .fontSize(FS_VALUE).textAlign(TextAlign.End).constraintSize({ maxWidth: '45%' }).flexShrink(1)
+          .fontColor(this.row.valueGold ? $r('app.color.gold_text') : $r('app.color.text'))
+      }
+      Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') })
+        .accessibilityLevel('no').flexShrink(0)
+    }.id(this.rowId()).width('calc(100% + 20vp)').margin({ left: -10, right: -10 })
+      .constraintSize({ minHeight: MIN_TOUCH })
+      // 与 LinkRow 相同：加宽按下底色，再补内边距，名称仍与页头对齐。
+      .padding({ left: 10, right: 10, top: 12, bottom: 12 })
+      .attributeModifier(pressFeedback).onClick((): void => this.onOpen())
+      .accessibilityGroup(true)
+      .accessibilityText([this.row.title, this.row.value, this.row.note].filter((part: string): boolean => part !== '').join('，'))
+  }
+}
+
+/** 固定纸色页头下只呈现只读列表；详情按 id 读取，返回时重新投影。 */
 @ComponentV2
 export struct StatsPage {
   @Param stack: NavPathStack = new NavPathStack();
@@ -27,9 +71,12 @@ export struct StatsPage {
   @Local model: StatsPageModel | null = null;
   @Local loadError: string | null = null;
   @Local showExplanation: boolean = false;
-  @Local openCompletions: string[] = [];
-  @Local openTables: string[] = [];
   private reader: LatestRead<StatsView> = new LatestRead<StatsView>();
+
+  @Computed
+  get rows(): StatsListRow[] {
+    return this.model === null ? [] : statsListRows(this.model);
+  }
 
   aboutToAppear(): void {
     this.reload();
@@ -60,25 +107,20 @@ export struct StatsPage {
     }
   }
 
-  private toggleCompletions(id: string): void {
-    this.openCompletions = this.openCompletions.includes(id)
-      ? this.openCompletions.filter((open: string): boolean => open !== id) : this.openCompletions.concat(id);
-  }
-
-  private toggleTable(id: string): void {
-    this.openTables = this.openTables.includes(id)
-      ? this.openTables.filter((open: string): boolean => open !== id) : this.openTables.concat(id);
-  }
-
-  private newGoal(taskId: string): void {
-    const param: TaskEditParam = { taskId: taskId, expandMore: true };
-    this.stack.pushPathByName('task-edit', param, (info: PopInfo): void => {
-      this.reload();
-    });
+  private openRow(row: StatsListRow): void {
+    if (row.kind === 'TASK') {
+      const param: StatsTaskParam = { taskId: row.taskId };
+      this.stack.pushPathByName('stats-task', param, (info: PopInfo): void => { this.reload(); });
+    } else if (row.kind === 'TABLE') {
+      const param: StatsTableParam = { scriptureId: row.scriptureId };
+      this.stack.pushPathByName('stats-table', param, (info: PopInfo): void => { this.reload(); });
+    } else {
+      this.stack.pushPathByName('stats-archived', undefined, (info: PopInfo): void => { this.reload(); });
+    }
   }
 
   @Builder
-  content(): void {
+  days(): void {
     if (this.model !== null) {
       Row() {
         Row() {
@@ -95,6 +137,12 @@ export struct StatsPage {
           .bindPopup(this.showExplanation, { message: this.model.explanation,
             onStateChange: (event: PopupStateChangeParam): void => { this.showExplanation = event.isVisible; } })
       }.width('100%')
+    }
+  }
+
+  @Builder
+  content(): void {
+    if (this.model !== null) {
       if (this.model.empty) {
         Column({ space: 20 }) {
           LotusMark({ state: 'EMPTY', markSize: 72, label: '' }).accessibilityLevel('no')
@@ -102,41 +150,32 @@ export struct StatsPage {
             .fontSize(FS_BODY).fontColor($r('app.color.muted')).textAlign(TextAlign.Center)
         }.id('stats-empty').width('100%').padding({ top: 80, bottom: 80, left: 24, right: 24 })
       } else {
-        ForEach(this.model.sections, (section: TaskSection, index: number): void => {
-          StatsTaskSection({ section: this.model!.sections[index],
-            completionsOpen: this.openCompletions.includes(section.taskId), tablesOpen: this.openTables,
-            onCompletions: (): void => this.toggleCompletions(section.taskId),
-            onTable: (id: string): void => this.toggleTable(id),
-            onNewGoal: (): void => this.newGoal(section.taskId) })
-        }, (section: TaskSection): string => section.taskId)
-        ForEach(this.model.tables, (table: ChapterTable, index: number): void => {
-          StatsChapterTable({ table: this.model!.tables[index], expanded: this.openTables.includes(table.scriptureId),
-            onToggle: (): void => this.toggleTable(table.scriptureId) })
-        }, (table: ChapterTable): string => table.scriptureId)
-        if (this.model.archived.length > 0) {
-          Column({ space: 12 }) {
-            Text('已归档').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text'))
-            StatsArchivedLines({ lines: this.model.archived })
-          }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: 18 }).padding({ top: 14 })
-            .border({ width: { top: 1 }, color: $r('app.color.rule') })
-        }
+        ForEach(this.rows, (row: StatsListRow, index: number): void => {
+          StatsListItem({ row: this.rows[index], onOpen: (): void => this.openRow(row) })
+        }, (row: StatsListRow): string => row.key)
       }
     }
   }
 
   build() {
-    Scroll() {
+    Column() {
       Column() {
         Row() {
           Text('统计').fontFamily(FONT_KAI).fontSize(FS_TITLE).fontColor($r('app.color.text')).layoutWeight(1)
             .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TITLE)
             .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
         }.width('100%').padding({ top: 12, bottom: 12 })
-        if (this.loadError !== null) {
-          LoadFailure({ message: this.loadError, onRetry: (): void => { this.reload(); } })
-        }
-        this.content()
-      }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, bottom: 24 })
-    }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.Top).backgroundColor($r('app.color.paper'))
+        this.days()
+      }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER })
+        .backgroundColor($r('app.color.paper'))
+      Scroll() {
+        Column() {
+          if (this.loadError !== null) {
+            LoadFailure({ message: this.loadError, onRetry: (): void => { this.reload(); } })
+          }
+          this.content()
+        }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, bottom: 24 })
+      }.id('stats-list-scroll').width('100%').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
+    }.width('100%').height('100%').backgroundColor($r('app.color.paper'))
   }
 }
