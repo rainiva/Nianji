@@ -376,7 +376,7 @@ export struct TaskEditPage {
         FieldNote({ text: '以前的日子不变', tone: 'HELP' })
       }
       if (this.confirmLine !== null) {
-        Text(this.confirmLine).fontSize(FS_BODY).fontColor($r('app.color.text'))
+        Text(this.confirmLine).fontSize(FS_BODY).fontColor($r('app.color.text')).margin({ top: 12 })
         Row({ space: 12 }) {
           Button('取消').backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
             .onClick((): void => { this.action = 'NONE'; this.confirmLine = null; })
