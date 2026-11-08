@@ -242,7 +242,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 2. 约束行为：直接写入路径的外键（`PRAGMA foreign_keys=ON` 只作用于写连接）、复合外键、`RESTRICT`、`CHECK (date(x, '+0 days') IS x)`（设备 SQLite 3.44.4 上不带修饰符的 `date(x)` 放过不存在的日期）、`UNIQUE(task_id, local_date)` 在 ArkData 上与 SQLite 参考一致，同上验证。查询结果的列顺序不保证与 SQL 书写顺序一致（实测按列名字母序），代码与测试一律按列名取值。提交或回滚本身失败的路径难以在设备上人为制造，暂无自动化覆盖。
 3. 系统文件选择器的持久访问（2026-11-08 MIA-AL00 已核实：`DocumentViewPicker.save` 返回的 URI 可在本次会话内写入并读回，`select` 只列出 `.json` 并可读；是否能跨重启再次访问同一 URI 未核实，目前也不需要）。
 4. 杀进程、闪退、导入中断下的恢复行为。
-5. 系统“备份和恢复”与手机克隆的真实流程：已按 `BackupExtensionAbility` 接入（本机没有 `backup_tool`，扩展回调未在设备上触发过）；`backupDir/restore/` 下的实际子路径、扩展回调时机待用户用系统界面实测后核实。
+5. 系统“备份和恢复”与手机克隆的真实流程：已按 `BackupExtensionAbility` 接入。2026-11-08 用户在 MIA-AL00 的“备份和恢复”里看不到念迹；日志显示华为云备份模块先查应用是否声明允许备份（念迹通过，未声明的应用在此被排除，`allToBackup = false`），再按它自己的支持清单判断，念迹为 `isSupportAppBackup = false`、`isSupportAppDataBackup = false`。推断该清单只收录经应用市场上架的应用，开发签名的念迹进不去（未找到官方说明）。手机克隆的规则可能不同，缺第二台手机，未验证；扩展回调与 `backupDir/restore/` 的实际子路径因此仍未在设备上触发过。上架后再验证。
 6. 霞鹜文楷子集（ADR-025）在应用内注册后的显示、字表外的字是否自动回落到系统字体、打包后的体积，以及 OFL 许可声明的放置位置。
 
 相关官方资料：[ArkData 常见问题](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/data-faq)、[ArkData API 变更清单](https://developer.huawei.com/consumer/cn/doc/doccenter-release-notes/js-apidiff-arkdata-b123sp18)、[数据存储方案如何选择](https://developer.huawei.com/consumer/cn/doc/doccenter-dev-faq/faqs-local-database-management-38)。
