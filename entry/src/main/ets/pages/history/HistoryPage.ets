@@ -7,7 +7,7 @@ import {
   dayTitle, historyBody, historyRow, historyTasks, HistoryRead, HistoryReadPort, HistoryRowModel, maxNavigableDate, shiftMonth, shiftWeek, weekRange, weekStrip
 } from '../../presentation/HistoryView';
 import { daySummary } from '../../presentation/TodayView';
-import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND, ICON_SETTINGS } from '../Icon';
+import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH } from '../Theme';
 import { HistoryRow } from './HistoryRow';
@@ -151,14 +151,6 @@ export struct HistoryPage {
         .id(this.expanded ? 'history-next-month' : 'history-next-week').width(MIN_TOUCH).height(MIN_TOUCH)
         .backgroundColor(Color.Transparent).enabled(this.nextEnabled()).opacity(this.nextEnabled() ? 1 : 0.35)
         .accessibilityText(this.expanded ? '下一月' : '下一周').onClick((): void => this.shift(1))
-      Button({ type: ButtonType.Circle }) {
-        Icon({ path: ICON_SETTINGS, color: $r('app.color.ink') })
-      }
-      .id('history-settings').width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent)
-      .accessibilityText('设置')
-      .onClick((): void => {
-        this.stack.pushPathByName('settings', '', (info: PopInfo): void => { this.reload(); });
-      })
     }
     .width('100%').padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 12 })
   }

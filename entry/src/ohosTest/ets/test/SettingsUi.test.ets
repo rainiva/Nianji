@@ -106,21 +106,21 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await backToToday(driver);
     });
 
-    it('gearOpensSettingsFromEveryTab', 0, async (): Promise<void> => {
+    it('settingsIsOnlyReachedFromTodayTab', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
       await backToToday(driver);
-      const tabs: string[] = ['今日', '历史', '统计'];
-      const gears: string[] = ['today-settings', 'history-settings', 'stats-settings'];
-      for (let index: number = 0; index < tabs.length; index++) {
-        await tapText(driver, tabs[index]);
-        await (await byId(driver, gears[index])).click();
-        await byId(driver, 'settings-dark');
-        await driver.triggerKey(KeyCode.KEYCODE_BACK);
-        await gone(driver, ON.id('settings-dark'));
-        // 导航页遮住主标签；返回后原标签独有的齿轮重新出现，证明未跳到别页。
-        await byId(driver, gears[index]);
-      }
+      await tapText(driver, '今日');
+      await (await byId(driver, 'today-settings')).click();
+      await byId(driver, 'settings-dark');
+      await driver.triggerKey(KeyCode.KEYCODE_BACK);
+      await gone(driver, ON.id('settings-dark'));
+      await byId(driver, 'today-settings');
+      await tapText(driver, '历史');
+      await gone(driver, ON.id('history-settings'));
+      await tapText(driver, '统计');
+      await gone(driver, ON.id('stats-settings'));
+      await tapText(driver, '今日');
     });
 
     it('appearanceSwitchesAreExclusive', 0, async (): Promise<void> => {
