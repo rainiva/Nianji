@@ -41,6 +41,17 @@ test('SYSTEM leaves platform following untouched until a fixed scale was applied
   assert.equal(h.signal.fontScale, 1.6);
 });
 
+test('following the system is paused only after a fixed scale was applied in this process', () => {
+  const h = harness();
+  assert.equal(h.api.systemFollowPaused(), false);
+  h.api.applyFontScale(h.context, 'SYSTEM');
+  assert.equal(h.api.systemFollowPaused(), false);
+  h.api.applyFontScale(h.context, 'LARGE');
+  assert.equal(h.api.systemFollowPaused(), false);
+  h.api.applyFontScale(h.context, 'SYSTEM');
+  assert.equal(h.api.systemFollowPaused(), true);
+});
+
 test('fixed scales replace system scale; SYSTEM restores the original capture', () => {
   const h = harness();
   for (const [choice, multiplier] of Object.entries(FONT_SCALE_MULTIPLIERS)) {

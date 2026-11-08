@@ -16,6 +16,8 @@ export function fontFamilies(style: FontStyle): FontFamilies {
     name: style === 'KAI' ? FONT_KAI : FONT_SYSTEM };
 }
 
+export const FOLLOW_RESTART_NOTE: string = '手机字号再变化时，重新打开念迹后生效';
+
 export interface FontScaleLevel {
   value: FontScale;
   multiplier: number;

@@ -2,8 +2,8 @@ import { common } from '@kit.AbilityKit';
 import { DEFAULT_FONT_SCALE, DEFAULT_FONT_STYLE, FontScale, FontStyle } from '../../domain/FontPreferences';
 import { appServices } from '../../infrastructure/AppServices';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
-import { applyFontScale } from '../../infrastructure/FontScaleAdapter';
-import { fontScaleLevels, FontScaleLevel } from '../../presentation/FontPrefs';
+import { applyFontScale, systemFollowPaused } from '../../infrastructure/FontScaleAdapter';
+import { FOLLOW_RESTART_NOTE, fontScaleLevels, FontScaleLevel } from '../../presentation/FontPrefs';
 import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK, ICON_CHECK } from '../Icon';
@@ -18,6 +18,7 @@ export struct FontPage {
   @Local chosenScale: FontScale = DEFAULT_FONT_SCALE;
   @Local loaded: boolean = false;
   @Local busy: boolean = false;
+  @Local followPaused: boolean = false;
   @Local revision: number = 0;
   @Local loadFailure: string | null = null;
   @Local saveFailure: string | null = null;
@@ -31,6 +32,7 @@ export struct FontPage {
       const settings = await services.settings.getSettings();
       this.style = settings.fontStyle;
       this.chosenScale = settings.fontScale;
+      this.followPaused = systemFollowPaused();
       this.loaded = true;
     } catch (error) { this.loadFailure = errorMessage(error as Error, 'LOAD'); }
     finally { this.busy = false; }
@@ -62,6 +64,7 @@ export struct FontPage {
         // A platform failure follows a successful commit: keep the saved choice visible.
         this.saveFailure = '字号已保存，暂未套用。请重新打开念迹。';
       }
+      this.followPaused = systemFollowPaused();
     } catch (error) { this.saveFailure = errorMessage(error as Error, 'SETTINGS'); }
     finally {
       this.revision++;
@@ -143,6 +146,10 @@ export struct FontPage {
               Text('字体大小').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
                 .margin({ top: 28, bottom: 6 })
               this.scaleRow(true, '跟随系统', '随手机设置里的字体大小变化')
+              if (this.chosenScale === 'SYSTEM' && this.followPaused) {
+                Text(FOLLOW_RESTART_NOTE).id('font-follow-restart-note').fontSize(FS_NOTE)
+                  .fontColor($r('app.color.muted')).margin({ bottom: 8 })
+              }
               Divider().strokeWidth(1).color($r('app.color.rule'))
               this.scaleRow(false, '自选', '')
               if (this.chosenScale !== 'SYSTEM') {

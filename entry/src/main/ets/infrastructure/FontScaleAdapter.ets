@@ -27,9 +27,14 @@ export function applyFontScale(context: common.Context, choice: FontScale): void
   if (systemScale === null) throw new Error('System font scale must be captured before applying preferences');
   const scale = choice === 'SYSTEM' ? systemScale : FONT_SCALE_MULTIPLIERS[choice];
   context.getApplicationContext().setFontSizeScale(scale);
-  // Publish only after a successful platform call. Returning to SYSTEM restores the startup value;
-  // whether later system changes resume delivery still requires device verification.
+  // Publish only after a successful platform call. Returning to SYSTEM restores the startup value, but the
+  // platform stops delivering system font-size changes until the process restarts (verified on device).
   hasAppliedScale = true;
   currentChoice = choice;
   textScaleSignal.fontScale = Math.min(scale, FONT_SCALE_MULTIPLIERS['MAXIMUM']);
+}
+
+/** True when the user went back to SYSTEM after a fixed choice in this process: system changes arrive only after a restart. */
+export function systemFollowPaused(): boolean {
+  return hasAppliedScale && currentChoice === 'SYSTEM';
 }

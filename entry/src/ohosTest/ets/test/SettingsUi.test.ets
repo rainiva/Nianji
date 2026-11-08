@@ -233,6 +233,18 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       restoreFont = false;
     });
 
+    it('returningToSystemScaleShowsRestartNote', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      await openSettings(driver);
+      restoreFont = true;
+      await (await fontField(driver, 'settings-font', 'settings-list')).click();
+      await (await fontField(driver, 'font-scale-custom')).click();
+      await fontField(driver, 'font-scale-current');
+      await (await fontField(driver, 'font-scale-system')).click();
+      await fontField(driver, 'font-follow-restart-note');
+    });
+
     it('onlyUnreferencedScripturesCanBeDeleted', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
