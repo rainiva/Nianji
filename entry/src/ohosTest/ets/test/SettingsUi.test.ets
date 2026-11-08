@@ -28,17 +28,19 @@ async function openSettings(driver: Driver): Promise<void> {
   await byId(driver, 'settings-dark');
 }
 
-async function appearanceState(driver: Driver, dark: boolean, followSystem: boolean): Promise<void> {
+async function appearanceState(driver: Driver, dark: boolean, followSystem: boolean, darkEnabled: boolean): Promise<void> {
   // 每次重取：外观切换会重建原生 Toggle，旧句柄不能跨重读或切色使用。
   for (let attempt = 0; attempt < 20; attempt++) {
     const actualDark = await (await byId(driver, 'settings-dark')).isChecked();
     const actualFollow = await (await byId(driver, 'settings-follow-system')).isChecked();
+    const actualDarkEnabled = await (await byId(driver, 'settings-dark')).isEnabled();
     const enabled = await (await byId(driver, 'settings-follow-system')).isEnabled();
-    if (actualDark === dark && actualFollow === followSystem && enabled) return;
+    if (actualDark === dark && actualFollow === followSystem && actualDarkEnabled === darkEnabled && enabled) return;
     await driver.delayMs(150);
   }
   expect(await (await byId(driver, 'settings-dark')).isChecked()).assertEqual(dark);
   expect(await (await byId(driver, 'settings-follow-system')).isChecked()).assertEqual(followSystem);
+  expect(await (await byId(driver, 'settings-dark')).isEnabled()).assertEqual(darkEnabled);
   expect(await (await byId(driver, 'settings-follow-system')).isEnabled()).assertTrue();
 }
 
@@ -88,7 +90,7 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
             if (!await (await byId(driver, 'settings-follow-system')).isChecked()) {
               await (await byId(driver, 'settings-follow-system')).click();
             }
-            await appearanceState(driver, false, true);
+            await appearanceState(driver, false, true, false);
           }
           if (restoreDayStart) {
             await (await settingsField(driver, 'settings-day-start')).click();
@@ -123,21 +125,23 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await tapText(driver, '今日');
     });
 
-    it('appearanceSwitchesAreExclusive', 0, async (): Promise<void> => {
+    it('darkModeIsLockedWhileFollowingSystem', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
       await openSettings(driver);
       restoreAppearance = true;
+      if (!await (await byId(driver, 'settings-follow-system')).isChecked()) {
+        await (await byId(driver, 'settings-follow-system')).click();
+      }
+      await appearanceState(driver, false, true, false);   // 默认跟随系统，深色置灰
+      await (await byId(driver, 'settings-follow-system')).click();
+      await appearanceState(driver, false, false, true);   // 关掉跟随后为浅色，深色可选
       await (await byId(driver, 'settings-dark')).click();
-      await appearanceState(driver, true, false);
+      await appearanceState(driver, true, false, true);
       await openSettings(driver);
-      await appearanceState(driver, true, false);
+      await appearanceState(driver, true, false, true);    // 重进后保留
       await (await byId(driver, 'settings-follow-system')).click();
-      await appearanceState(driver, false, true);
-      await (await byId(driver, 'settings-follow-system')).click();
-      await appearanceState(driver, false, false);
-      await (await byId(driver, 'settings-follow-system')).click();
-      await appearanceState(driver, false, true);
+      await appearanceState(driver, false, true, false);   // 打开跟随，深色又置灰
     });
 
     it('dayStartIsSavedFromItsPage', 0, async (): Promise<void> => {

@@ -39,7 +39,7 @@ test('confirmation contains local export time, grouped counts and replacement ex
     '日课 6 项，记录 1,234 条',
     '恢复会替换本机全部念迹数据；恢复前会自动另存当前数据，之后可以还原',
   ]);
-  assert.equal(view.beforeRestoreLine(stamp), `还原到恢复前（${md} ${hm} 的数据）`);
+  assert.equal(view.beforeRestoreLine(stamp), `回到 ${md} ${hm} 恢复前的数据`);
 });
 
 test('backup refusals identify the reason and say original data is unchanged', () => {

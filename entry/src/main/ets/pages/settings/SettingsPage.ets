@@ -35,7 +35,7 @@ struct SettingsLink {
       Text(this.detail).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') })
     }.id(this.rowId).width('100%').constraintSize({ minHeight: MIN_TOUCH })
-      .padding({ top: 14, bottom: 14 }).onClick((): void => this.onOpen())
+      .padding({ top: 8, bottom: 8 }).onClick((): void => this.onOpen())
   }
 }
 
@@ -227,15 +227,19 @@ export struct SettingsPage {
         if (this.loaded) {
           Scroll() {
             Column() {
-              SettingsGroupTitle({ title: '外观' })
+              SettingsGroupTitle({ title: '日课' })
+              SettingsLink({ rowId: 'settings-tasks', title: '日课管理', note: '排序、已归档、取消归档', detail: this.tasks,
+                onOpen: (): void => this.open('task-manage') })
+              Divider().strokeWidth(1).color($r('app.color.rule'))
+              SettingsLink({ rowId: 'settings-scriptures', title: '经典', detail: this.scriptures,
+                onOpen: (): void => this.open('scripture-pick') })
+              Divider().strokeWidth(1).color($r('app.color.rule'))
+              SettingsLink({ rowId: 'settings-day-start', title: '日界时间',
+                note: dayStartExample(this.dayStartHour), detail: dayStartLabel(this.dayStartHour),
+                onOpen: (): void => this.open('day-start') })
+              SettingsGroupTitle({ title: '显示与操作' })
               ForEach([this.switchRevision], (revision: number): void => {
                 Column() {
-                  Row() {
-                    Text('深色模式').fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text')).layoutWeight(1)
-                    Toggle({ type: ToggleType.Switch, isOn: appearanceSwitches(this.mode).dark })
-                      .id('settings-dark').accessibilityText('深色模式').selectedColor($r('app.color.ink'))
-                      .onChange((on: boolean): void => { this.changeAppearance('DARK', on); })
-                  }.width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 12, bottom: 12 })
                   Row() {
                     Column({ space: 5 }) {
                       Text('跟随系统').fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text'))
@@ -244,22 +248,24 @@ export struct SettingsPage {
                     Toggle({ type: ToggleType.Switch, isOn: appearanceSwitches(this.mode).followSystem })
                       .id('settings-follow-system').accessibilityText('跟随系统').selectedColor($r('app.color.ink'))
                       .onChange((on: boolean): void => { this.changeAppearance('FOLLOW_SYSTEM', on); })
-                  }.width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 12, bottom: 12 })
+                  }.width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 8, bottom: 8 })
+                  Divider().strokeWidth(1).color($r('app.color.rule'))
+                  Row() {
+                    Text('深色模式').fontFamily(FONT_KAI).fontSize(FS_NAME)
+                      .fontColor(appearanceSwitches(this.mode).darkEnabled ? $r('app.color.text') : $r('app.color.muted'))
+                      .layoutWeight(1)
+                    Toggle({ type: ToggleType.Switch, isOn: appearanceSwitches(this.mode).dark })
+                      .id('settings-dark').accessibilityText('深色模式').selectedColor($r('app.color.ink'))
+                      .enabled(appearanceSwitches(this.mode).darkEnabled)
+                      .onChange((on: boolean): void => { this.changeAppearance('DARK', on); })
+                  }.width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 8, bottom: 8 })
                 }
               }, (revision: number): string => String(revision))
               if (this.appearanceFailure !== null) {
                 Text(this.appearanceFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
               }
-              SettingsGroupTitle({ title: '日课' })
-              SettingsLink({ rowId: 'settings-tasks', title: '日课管理', note: '排序、已归档、取消归档', detail: this.tasks,
-                onOpen: (): void => this.open('task-manage') })
-              SettingsLink({ rowId: 'settings-scriptures', title: '经典', detail: this.scriptures,
-                onOpen: (): void => this.open('scripture-pick') })
-              SettingsGroupTitle({ title: '记录' })
-              SettingsLink({ rowId: 'settings-day-start', title: '日界时间',
-                note: dayStartExample(this.dayStartHour), detail: dayStartLabel(this.dayStartHour),
-                onOpen: (): void => this.open('day-start') })
               if (this.grip.supported !== false) {
+                Divider().strokeWidth(1).color($r('app.color.rule'))
                 ForEach([this.switchRevision], (revision: number): void => {
                   Row({ space: 8 }) {
                     Column({ space: 5 }) {
@@ -270,7 +276,7 @@ export struct SettingsPage {
                       .accessibilityText('智感握姿').selectedColor($r('app.color.ink'))
                       .onChange((on: boolean): void => { this.changeGrip(on); })
                   }.id('settings-grip').width('100%').constraintSize({ minHeight: MIN_TOUCH })
-                    .padding({ top: 12, bottom: 12 })
+                    .padding({ top: 8, bottom: 8 })
                 }, (revision: number): string => String(revision))
                 if (this.gripFailure !== null) {
                   Text(this.gripFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
@@ -293,10 +299,12 @@ export struct SettingsPage {
                   }
                 }.alignItems(HorizontalAlign.Start).width('100%')
               }
+              Divider().strokeWidth(1).color($r('app.color.rule'))
               SettingsLink({ rowId: 'settings-restore', title: '从备份恢复', note: '恢复前会自动保存当前数据',
                 onOpen: (): void => { this.restoreBackup(); } })
               if (this.undoLine !== null) {
-                SettingsLink({ rowId: 'settings-undo-restore', title: this.undoLine,
+                Divider().strokeWidth(1).color($r('app.color.rule'))
+                SettingsLink({ rowId: 'settings-undo-restore', title: '还原到恢复前', note: this.undoLine,
                   onOpen: (): void => { this.restoreBackup(true); } })
               }
               if (this.backupNote !== '') {

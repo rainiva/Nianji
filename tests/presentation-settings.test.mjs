@@ -6,18 +6,18 @@ import {
 } from '../entry/src/main/ets/presentation/SettingsView.ts';
 
 test('the two appearance switches show the saved mode and are never both on', () => {
-  assert.deepEqual(appearanceSwitches('SYSTEM'), { dark: false, followSystem: true });
-  assert.deepEqual(appearanceSwitches('DARK'), { dark: true, followSystem: false });
-  assert.deepEqual(appearanceSwitches('LIGHT'), { dark: false, followSystem: false });
+  assert.deepEqual(appearanceSwitches('SYSTEM'), { dark: false, darkEnabled: false, followSystem: true });
+  assert.deepEqual(appearanceSwitches('DARK'), { dark: true, darkEnabled: true, followSystem: false });
+  assert.deepEqual(appearanceSwitches('LIGHT'), { dark: false, darkEnabled: true, followSystem: false });
 });
 
-test('turning one switch on turns the other off; turning either off means light', () => {
-  assert.equal(nextColorMode('SYSTEM', 'DARK', true), 'DARK');
-  assert.equal(nextColorMode('DARK', 'FOLLOW_SYSTEM', true), 'SYSTEM');
-  assert.equal(nextColorMode('LIGHT', 'FOLLOW_SYSTEM', true), 'SYSTEM');
+test('dark mode can only be turned on after following the system is turned off', () => {
+  assert.equal(nextColorMode('SYSTEM', 'DARK', true), 'SYSTEM'); // 置灰时忽略
+  assert.equal(nextColorMode('SYSTEM', 'FOLLOW_SYSTEM', false), 'LIGHT');
   assert.equal(nextColorMode('LIGHT', 'DARK', true), 'DARK');
   assert.equal(nextColorMode('DARK', 'DARK', false), 'LIGHT');
-  assert.equal(nextColorMode('SYSTEM', 'FOLLOW_SYSTEM', false), 'LIGHT');
+  assert.equal(nextColorMode('LIGHT', 'FOLLOW_SYSTEM', true), 'SYSTEM');
+  assert.equal(nextColorMode('DARK', 'FOLLOW_SYSTEM', true), 'SYSTEM');
 });
 
 test('a switch event that matches the current state changes nothing', () => {

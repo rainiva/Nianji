@@ -4,17 +4,19 @@ export type AppearanceSwitch = 'DARK' | 'FOLLOW_SYSTEM';
 
 export interface AppearanceSwitches {
   dark: boolean;
+  darkEnabled: boolean; // 跟随系统时置灰；先关掉跟随系统才能选深色
   followSystem: boolean;
 }
 
 export function appearanceSwitches(mode: ColorMode): AppearanceSwitches {
-  const result: AppearanceSwitches = { dark: mode === 'DARK', followSystem: mode === 'SYSTEM' };
+  const result: AppearanceSwitches = { dark: mode === 'DARK', darkEnabled: mode !== 'SYSTEM', followSystem: mode === 'SYSTEM' };
   return result;
 }
 
-/** 打开一个即关掉另一个；关掉任一个为浅色；与当前状态相同的回调不改变状态。 */
+/** 跟随系统时深色模式不可选；关掉任一个为浅色；打开跟随系统为跟随；与当前状态相同的回调不改变状态。 */
 export function nextColorMode(current: ColorMode, changed: AppearanceSwitch, on: boolean): ColorMode {
   const switches = appearanceSwitches(current);
+  if (changed === 'DARK' && !switches.darkEnabled) return current;
   const wasOn = changed === 'DARK' ? switches.dark : switches.followSystem;
   if (wasOn === on) return current;
   if (!on) return 'LIGHT';

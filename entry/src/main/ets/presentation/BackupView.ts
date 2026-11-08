@@ -45,5 +45,5 @@ export function restoreSummary(summary: BackupSummary): string[] {
 
 export function beforeRestoreLine(iso: string): string {
   const date = new Date(iso);
-  return `还原到恢复前（${monthDay(date)} ${time(date)} 的数据）`;
+  return `回到 ${monthDay(date)} ${time(date)} 恢复前的数据`;
 }
