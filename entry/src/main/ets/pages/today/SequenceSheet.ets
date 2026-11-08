@@ -13,6 +13,7 @@ import {
 import { SequenceSheetFlow, SequenceSheetState, SheetView } from '../../presentation/SequenceSheetFlow';
 import { Icon, ICON_ALERT, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
+import { appearEffect } from '../Motion';
 import {
   BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_INPUT, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
   RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
@@ -260,6 +261,7 @@ export struct SequenceSheet {
           .responseRegion(TOUCH_REGION).enabled(!this.busy).onClick((): void => { this.remove(); })
       }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 }).margin({ top: 12 })
         .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
+        .transition(appearEffect())
     }
   }
 
@@ -273,6 +275,7 @@ export struct SequenceSheet {
           .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent).enabled(!this.busy)
           .onClick((): void => { this.refresh(); })
       }.padding(14).borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice')).margin({ bottom: 14 })
+        .transition(appearEffect())
     }
     if (this.impact() !== null) {
       ImpactPreview({ impact: this.renderedImpact as ImpactView, unit: this.task.unit, dimmed: this.view === 'STALE' })
@@ -327,6 +330,7 @@ export struct SequenceSheet {
         }
       }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 }).margin({ top: 14 })
         .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
+        .transition(appearEffect())
     }
   }
 

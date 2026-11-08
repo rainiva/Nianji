@@ -14,6 +14,7 @@ import {
 import type { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_ALERT, ICON_CLOSE } from '../Icon';
 import { SegmentSwitch } from '../form/FormParts';
+import { appearEffect } from '../Motion';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FONT_KAI, FS_BODY, FS_INPUT, FS_NAME, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
   RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
@@ -346,6 +347,7 @@ export struct RecordSheet {
           .margin({ top: 12, bottom: 4 })
           .borderRadius(RADIUS_FIELD)
           .backgroundColor($r('app.color.notice'))
+          .transition(appearEffect())
         }
       }
 
@@ -385,6 +387,7 @@ export struct RecordSheet {
         .margin({ top: 14 })
         .borderRadius(RADIUS_FIELD)
         .backgroundColor($r('app.color.notice'))
+        .transition(appearEffect())
       }
 
       Button(this.saveAction().label)
@@ -449,6 +452,7 @@ export struct RecordSheet {
           .margin({ top: 12 })
           .borderRadius(RADIUS_FIELD)
           .backgroundColor($r('app.color.notice'))
+          .transition(appearEffect())
         }
       }
   }

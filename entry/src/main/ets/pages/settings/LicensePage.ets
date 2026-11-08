@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
 import { errorMessage } from '../../presentation/Errors';
+import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
 import { FONT_KAI, FS_BODY, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
 
@@ -29,11 +30,8 @@ export struct LicensePage {
           Text('字体许可').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
         if (this.failure !== null) {
-          Row({ space: 8 }) {
-            Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).layoutWeight(1)
-            Button('重试').height(MIN_TOUCH).backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
-              .onClick((): void => this.load())
-          }.padding({ left: GUTTER, right: GUTTER })
+          LoadFailure({ message: this.failure, onRetry: (): void => this.load() })
+            .padding({ left: GUTTER, right: GUTTER })
         }
         Scroll() {
           Text(this.license).id('license-text').fontSize(FS_BODY).fontColor($r('app.color.text'))

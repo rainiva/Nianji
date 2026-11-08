@@ -64,14 +64,19 @@ test('the subtask line checks the sum against the daily goal as the user types',
 });
 
 test('the daily goal line shows how the goal turns into circles', () => {
-  assert.equal(targetHint('49', '遍', []), '7 圈，每圈 7 遍');
-  assert.equal(targetHint('13', '遍', []), '7 圈，每圈 2 遍，末圈 1 遍');
-  assert.equal(targetHint('30000', '声', []), '10 圈，每圈 3,000 声');
-  assert.equal(targetHint('49', '遍', rows(['早课', '21'], ['晚课', '28'])), '7 圈，每圈 7 遍');
-  assert.equal(targetHint('14', '遍', rows(['早课', '7'], ['晚课', '7'])), '8 圈，每圈 2 遍');
-  assert.equal(targetHint('49', '遍', rows(['早课', '21'], ['晚课', '21'])), '7 圈，每圈 7 遍', 'parts that do not add up yet use the daily goal');
-  assert.equal(targetHint('49', '', []), '7 圈，每圈 7');
+  assert.equal(targetHint('49', '遍', []), '49 遍 · 7 圈，每圈 7 遍');
+  assert.equal(targetHint('13', '遍', []), '13 遍 · 7 圈，每圈 2 遍，末圈 1 遍');
+  assert.equal(targetHint('30000', '声', []), '30,000 声 · 10 圈，每圈 3,000 声');
+  assert.equal(targetHint('49', '遍', rows(['早课', '21'], ['晚课', '28'])), '49 遍 · 7 圈，每圈 7 遍');
+  assert.equal(targetHint('14', '遍', rows(['早课', '7'], ['晚课', '7'])), '14 遍 · 8 圈，每圈 2 遍');
+  assert.equal(targetHint('49', '遍', rows(['早课', '21'], ['晚课', '21'])), '49 遍 · 7 圈，每圈 7 遍', 'parts that do not add up yet use the daily goal');
+  assert.equal(targetHint('49', '', []), '49  · 7 圈，每圈 7');
   for (const empty of ['', '0', 'abc']) assert.equal(targetHint(empty, '遍', []), null, empty);
+});
+
+test('the daily goal hint includes a grouped reading and trims the unit', () => {
+  assert.equal(targetHint('20000', '声', []), '20,000 声 · 10 圈，每圈 2,000 声');
+  assert.equal(targetHint('20000', ' 声 ', []), '20,000 声 · 10 圈，每圈 2,000 声');
 });
 
 test('a duplicate name is allowed but pointed out', () => {

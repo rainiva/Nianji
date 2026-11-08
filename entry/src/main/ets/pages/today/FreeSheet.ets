@@ -6,6 +6,7 @@ import { FreeSheetFlow, FreeSheetState, FreeSheetView } from '../../presentation
 import { chapterLabel, monthDay } from '../../presentation/Format';
 import { SaveAction } from '../../presentation/RecordPanel';
 import { OutlineWideButton } from '../form/FormParts';
+import { appearEffect } from '../Motion';
 import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
   BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
@@ -186,6 +187,7 @@ export struct FreeSheet {
           .responseRegion(TOUCH_REGION).enabled(!this.busy).onClick((): void => { this.flow?.confirmDelete(); })
       }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 }).margin({ top: 12 })
         .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
+        .transition(appearEffect())
     }
   }
 
@@ -228,6 +230,7 @@ export struct FreeSheet {
               .onClick((): void => { this.flow?.retry(); })
           }
         }.width('100%').margin({ top: 12 })
+          .transition(appearEffect())
       }
   }
 

@@ -1,6 +1,7 @@
 import { DAY_START_HOUR_MAX, DEFAULT_DAY_START_HOUR } from '../../domain/LocalDate';
 import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
+import { LoadFailure } from '../form/FormParts';
 import { DAY_START_NOTE, dayStartExplanation, dayStartLabel } from '../../presentation/SettingsView';
 import { Icon, ICON_BACK, ICON_CHECK } from '../Icon';
 import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
@@ -54,11 +55,8 @@ export struct DayStartPage {
           Text('日界时间').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
         if (this.loadFailure !== null) {
-          Row({ space: 8 }) {
-            Text(this.loadFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).layoutWeight(1)
-            Button('重试').height(MIN_TOUCH).backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
-              .enabled(!this.busy).onClick((): void => { this.reload(); })
-          }.padding({ left: GUTTER, right: GUTTER })
+          LoadFailure({ message: this.loadFailure, canRetry: !this.busy,
+            onRetry: (): void => { this.reload(); } }).padding({ left: GUTTER, right: GUTTER })
         }
         if (this.loaded) {
           Scroll() {

@@ -17,7 +17,7 @@ import {
 import {
   FieldError, parseSequenceForm, SequenceForm, SubtaskRow, TaskField, TaskForm, taskErrorField, UNIT_CHOICES
 } from '../../presentation/TaskForm';
-import { FieldNote, SegmentSwitch } from '../form/FormParts';
+import { FieldNote, LoadFailure, SegmentSwitch } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
@@ -401,10 +401,10 @@ export struct TaskEditPage {
       }.width('100%')
       FieldNote({ text: this.unitLine, tone: 'HELP' })
     }
-    FieldNote({ text: this.failure, tone: 'ERROR' })
     if (this.failure !== null && this.canRetry) {
-      Button('重试').height(MIN_TOUCH).backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
-        .onClick((): void => this.retry())
+      LoadFailure({ message: this.failure, onRetry: (): void => this.retry() })
+    } else {
+      FieldNote({ text: this.failure, tone: 'ERROR' })
     }
     Button(this.unitLine === null ? '保存' : '仍然保存').id('task-save').width('100%').height(WIDE_BUTTON_HEIGHT)
       .fontSize(FS_VALUE).fontWeight(FontWeight.Medium).borderRadius(RADIUS_PILL)

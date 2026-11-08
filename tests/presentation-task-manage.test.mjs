@@ -17,7 +17,7 @@ test('management sorts tasks and separates effective archives from scheduled arc
   const before = structuredClone(input);
   assert.deepEqual(manageModel(input, today), {
     active: [
-      { taskId: 'a', name: '日课a', note: '', canUnarchive: false },
+      { taskId: 'a', name: '日课a', note: '普通日课 · 遍 · 11月1日开始', canUnarchive: false },
       { taskId: 'b', name: '日课b', note: '11月8日起归档', canUnarchive: true },
     ],
     archived: [
@@ -27,6 +27,21 @@ test('management sorts tasks and separates effective archives from scheduled arc
   });
   assert.deepEqual(input, before);
   assert.deepEqual(manageModel([], today), { active: [], archived: [] });
+});
+
+test('active rows distinguish same names by kind, unit and start date', () => {
+  const count = task('count', 0);
+  count.definition.name = '念佛';
+  count.definition.unit = '声';
+  count.activeFrom = '2026-11-05';
+  const sequence = task('sequence', 1);
+  sequence.definition = { ...sequence.definition, name: '念佛', kind: 'SEQUENTIAL', unit: null, scriptureId: 's1' };
+  sequence.activeFrom = '2026-11-06';
+  const fixed = task('fixed', 2);
+  fixed.definition = { ...fixed.definition, name: '念佛', scriptureId: 's1', fixedChapterId: 'c1' };
+  assert.deepEqual(manageModel([count, sequence, fixed], today).active.map(row => row.note), [
+    '普通日课 · 声 · 11月5日开始', '顺序通读 · 11月6日开始', '固定品 · 遍 · 11月1日开始',
+  ]);
 });
 
 test('moving a row returns the requested order without changing its input', () => {

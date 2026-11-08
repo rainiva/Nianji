@@ -26,7 +26,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await (await formField(driver, 'task-unit-0')).click();
       await type(await formField(driver, 'task-target'), '500');
       await closeKeyboard(driver, 'task-save');
-      expect(await shows(driver, '10 圈，每圈 50 声')).assertTrue();
+      expect(await shows(driver, '500 声 · 10 圈，每圈 50 声')).assertTrue();
       await saveTask(driver);
       const before: number = await rowHeight(driver, 'today-row-0');
       await tapText(driver, '记 500 声');

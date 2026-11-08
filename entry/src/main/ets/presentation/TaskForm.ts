@@ -205,7 +205,7 @@ export function subtaskSumHint(dailyTarget: string, rows: SubtaskRow[]): string 
   return `子项合计 ${grouped(sum)}，与每日目标一致`;
 }
 
-/** 每日目标下方的实时提示：“7 圈，每圈 7 遍”。子项已填齐且合计等于目标时按分段换算；目标空、不是正整数或超过单日上限为 null。 */
+/** 每日目标下方的实时提示：“49 遍 · 7 圈，每圈 7 遍”。子项已填齐且合计等于目标时按分段换算；目标空、不是正整数或超过单日上限为 null。 */
 export function targetHint(dailyTarget: string, unit: string, rows: SubtaskRow[]): string | null {
   const target = parseOptional(dailyTarget);
   if (target === null || target === undefined || target === 0 || target > MAX_DAILY_QUANTITY) return null;
@@ -221,7 +221,7 @@ export function targetHint(dailyTarget: string, unit: string, rows: SubtaskRow[]
     ? subtaskCircles(parts, parts.map((): number | null => null))
     : dailyCircles(target, null);
   const count = circles.segments.reduce((total: number, segment: CircleSegment): number => total + segment.circles, 0);
-  return [`${count} 圈`].concat(circleParts(circles, unit.trim())).join('，');
+  return `${amount(target, unit.trim())} · ` + [`${count} 圈`].concat(circleParts(circles, unit.trim())).join('，');
 }
 
 /** 同名允许但提示。 */

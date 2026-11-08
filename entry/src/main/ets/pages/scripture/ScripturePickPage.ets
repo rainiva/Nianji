@@ -2,7 +2,8 @@ import type { ChapterRecord, ScriptureRecord } from '../../application/Scripture
 import type { ScriptureView } from '../../application/ScriptureService';
 import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
-import { FieldNote, OutlineWideButton } from '../form/FormParts';
+import { LoadFailure, OutlineWideButton } from '../form/FormParts';
+import { pressFeedback } from '../PressFeedback';
 import { Icon, ICON_BACK } from '../Icon';
 import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
 import type { ScriptureEditParam } from './ScriptureEditPage';
@@ -101,11 +102,7 @@ export struct ScripturePickPage {
         List() {
           if (this.failure !== null) {
             ListItem() {
-              Column() {
-                FieldNote({ text: this.failure, tone: 'ERROR' })
-                Button('重试').height(MIN_TOUCH).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-                  .onClick((): void => { this.load(); })
-              }.alignItems(HorizontalAlign.Start)
+              LoadFailure({ message: this.failure, onRetry: (): void => { this.load(); } })
             }
           } else if (this.loaded && this.scriptures.length === 0) {
             ListItem() {
@@ -129,6 +126,7 @@ export struct ScripturePickPage {
                 }
                 .width('100%').constraintSize({ minHeight: 56 }).padding({ left: 0, right: 8, top: 10, bottom: 10 })
                 .onClick((): void => this.choose(view.scripture))
+                .attributeModifier(pressFeedback)
                 if (this.expandedId === view.scripture.id) {
                   ForEach(view.scripture.chapters, (chapter: ChapterRecord): void => {
                     Text(`第${chapter.ordinal}${view.scripture.segmentUnit} ${chapter.title}`)
@@ -136,6 +134,7 @@ export struct ScripturePickPage {
                       .width('100%').constraintSize({ minHeight: MIN_TOUCH })
                       .padding({ left: 0, right: 16, top: 12, bottom: 12 })
                       .onClick((): void => this.finish(view.scripture, chapter))
+                      .attributeModifier(pressFeedback)
                   }, (chapter: ChapterRecord): string => chapter.id)
                 }
               }

@@ -1,5 +1,6 @@
 import { bundleManager } from '@kit.AbilityKit';
 import { errorMessage } from '../../presentation/Errors';
+import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK, ICON_CHEVRON } from '../Icon';
 import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH } from '../Theme';
 
@@ -30,9 +31,7 @@ export struct AboutPage {
             Text('念迹').fontFamily(FONT_KAI).fontSize(FS_TITLE).fontColor($r('app.color.text')).width('100%')
             Text(this.version).fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%')
             if (this.failure !== null) {
-              Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
-              Button('重试').height(MIN_TOUCH).backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
-                .onClick((): void => this.load())
+              LoadFailure({ message: this.failure, onRetry: (): void => this.load() })
             }
             Text('念迹只在本机保存记录，不联网、不需要账号，不收集任何数据。')
               .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%').padding({ top: 12, bottom: 24 })

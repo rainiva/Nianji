@@ -7,7 +7,8 @@ import {
   dayTitle, historyBody, historyRow, historyTasks, HistoryRead, HistoryReadPort, HistoryRowModel, maxNavigableDate, shiftMonth, shiftWeek, weekRange, weekStrip
 } from '../../presentation/HistoryView';
 import { daySummary } from '../../presentation/TodayView';
-import { OutlineWideButton } from '../form/FormParts';
+import { LoadFailure, OutlineWideButton } from '../form/FormParts';
+import { pressFeedback } from '../PressFeedback';
 import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH } from '../Theme';
@@ -183,6 +184,7 @@ export struct HistoryPage {
           Text(freeSummaryLine(line)).id(`history-free-${index}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
             .width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 10, bottom: 10 })
             .accessibilityText(freeSummaryLine(line)).onClick((): void => this.openFree(line.scriptureId))
+            .attributeModifier(pressFeedback)
         }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
         if (this.view.date <= this.today) {
           OutlineWideButton({
@@ -206,9 +208,7 @@ export struct HistoryPage {
       Scroll() {
         Column() {
           if (historyBody(this.loadError, this.view) === 'ERROR') {
-            Text(this.loadError).fontSize(FS_BODY).fontColor($r('app.color.danger'))
-            Button('重试').height(MIN_TOUCH).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-              .onClick((): void => { this.reload(); })
+            LoadFailure({ message: this.loadError ?? '', onRetry: (): void => { this.reload(); } })
           } else if (historyBody(this.loadError, this.view) === 'LOADING') {
             Text('正在读取…').fontSize(FS_BODY).fontColor($r('app.color.muted'))
           } else {

@@ -19,6 +19,8 @@ import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { TaskRow } from './TaskRow';
 import type { TaskEditParam } from '../task/TaskEditPage';
 import { openBackupRestore } from '../settings/BackupFlow';
+import { LoadFailure } from '../form/FormParts';
+import { pressFeedback } from '../PressFeedback';
 
 /**
  * 今日页：页头（标题、日期、日界提示，右上角“＋”与设置）、概览与莲花、记数台账。
@@ -378,7 +380,7 @@ export struct TodayPage {
       }
     }
     .alignItems(HorizontalAlign.Start)
-    .padding({ left: 28, right: 28, top: 72 })
+    .padding({ left: GUTTER, right: GUTTER, top: 72 })
   }
 
   @Builder
@@ -417,17 +419,7 @@ export struct TodayPage {
       Scroll() {
         Column() {
           if (this.loadError !== null) {
-            Column({ space: 8 }) {
-              Text(this.loadError).fontSize(FS_BODY).fontColor($r('app.color.danger'))
-              Button('重试')
-                .height(MIN_TOUCH)
-                .fontColor($r('app.color.ink'))
-                .backgroundColor(Color.Transparent)
-                .onClick((): void => {
-                  this.reload();
-                })
-            }
-            .alignItems(HorizontalAlign.Start)
+            LoadFailure({ message: this.loadError, onRetry: (): void => { this.reload(); } })
             .padding({ left: GUTTER, right: GUTTER })
           } else if (this.view !== null && this.view.tasks.length === 0) {
             this.emptyToday()
@@ -463,6 +455,7 @@ export struct TodayPage {
                 Text(freeSummaryLine(line)).id(`today-free-${index}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
                   .width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 10, bottom: 10 })
                   .onClick((): void => { this.openFree(line.scriptureId); })
+                  .attributeModifier(pressFeedback)
               }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
             }.width('100%').alignItems(HorizontalAlign.Start)
               .padding({ left: GUTTER, right: GUTTER, top: 24 })

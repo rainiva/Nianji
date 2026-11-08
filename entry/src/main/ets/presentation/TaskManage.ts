@@ -1,4 +1,4 @@
-/** 日课管理的分组、归档说明与拖动排序；归档状态沿用领域规则。 */
+/** 日课管理的分组、类型与归档说明、拖动排序；归档状态沿用领域规则。 */
 import { isArchivedBy } from '../domain/DailyRecord';
 import type { LocalDate } from '../domain/LocalDate';
 import type { TaskRecord } from '../application/TaskRepository';
@@ -26,10 +26,14 @@ export function manageModel(tasks: TaskRecord[], today: LocalDate): ManageModel 
   for (const task of sortedTasks(tasks)) {
     const archived: boolean = isArchivedBy(windowOf(task), today);
     const date: LocalDate | null = task.archivedFrom;
+    const kind: string = task.definition.kind === 'SEQUENTIAL' ? '顺序通读'
+      : task.definition.fixedChapterId !== null ? '固定品' : '普通日课';
+    const unit: string = task.definition.kind === 'COUNT' ? ` · ${task.definition.unit}` : '';
     const row: ManageRow = {
       taskId: task.id,
       name: task.definition.name,
-      note: date === null ? '' : `${monthDay(date)}起${archived ? '' : '归档'}`,
+      note: date === null ? `${kind}${unit} · ${monthDay(task.activeFrom)}开始`
+        : `${monthDay(date)}起${archived ? '' : '归档'}`,
       canUnarchive: date !== null,
     };
     if (archived) model.archived.push(row);

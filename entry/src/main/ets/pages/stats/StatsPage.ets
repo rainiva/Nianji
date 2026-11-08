@@ -1,6 +1,7 @@
 import { StatsView } from '../../application/StatsService';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
+import { LoadFailure } from '../form/FormParts';
 import { grouped } from '../../presentation/Format';
 import { LatestRead } from '../../presentation/LatestRead';
 import {
@@ -331,9 +332,7 @@ export struct StatsPage {
             .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
         }.width('100%').padding({ top: 12, bottom: 12 })
         if (this.loadError !== null) {
-          Text(this.loadError).fontSize(FS_BODY).fontColor($r('app.color.danger'))
-          Button('重试').height(MIN_TOUCH).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-            .onClick((): void => { this.reload(); })
+          LoadFailure({ message: this.loadError, onRetry: (): void => { this.reload(); } })
         }
         this.content()
       }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, bottom: 24 })

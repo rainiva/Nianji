@@ -5,6 +5,8 @@ import { manageModel, ManageRow, moveItem, reorderedIds } from '../../presentati
 import { Icon, ICON_BACK, ICON_DRAG_HANDLE } from '../Icon';
 import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, RADIUS_FIELD } from '../Theme';
 import type { TaskEditParam } from './TaskEditPage';
+import { LoadFailure } from '../form/FormParts';
+import { pressFeedback } from '../PressFeedback';
 
 /** 行的输入随排序更新；导航和取消归档始终绑定业务 id，不绑定旧的数组位置。 */
 @ComponentV2
@@ -28,6 +30,7 @@ struct ManageTaskRow {
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
         .constraintSize({ minHeight: MIN_TOUCH }).justifyContent(FlexAlign.Center)
         .onClick((): void => this.onOpen())
+        .attributeModifier(pressFeedback)
       if (this.row.canUnarchive) {
         Button('取消归档').id(`task-manage-unarchive-${this.row.taskId}`)
           .height(MIN_TOUCH).padding({ left: 4, right: 4 }).fontSize(FS_BODY)
@@ -140,12 +143,9 @@ export struct TaskManagePage {
           Text('日课管理').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
         if (this.failure !== null) {
-          Row({ space: 8 }) {
-            Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).layoutWeight(1)
-            Button('重试').height(MIN_TOUCH).fontSize(FS_BODY).fontColor($r('app.color.ink'))
-              .backgroundColor(Color.Transparent).enabled(!this.busy)
-              .onClick((): void => { this.failure = null; this.reload(); })
-          }.width('100%').padding({ left: GUTTER, right: GUTTER })
+          LoadFailure({ message: this.failure, canRetry: !this.busy,
+            onRetry: (): void => { this.failure = null; this.reload(); } })
+            .padding({ left: GUTTER, right: GUTTER })
         }
         List() {
           ForEach(this.activeRows, (row: ManageRow): void => {

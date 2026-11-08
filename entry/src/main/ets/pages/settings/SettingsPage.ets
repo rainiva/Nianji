@@ -14,6 +14,8 @@ import { Icon, ICON_BACK, ICON_CHEVRON } from '../Icon';
 import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
 import { ScripturePickParam } from '../scripture/ScripturePickPage';
 import { openBackupRestore } from './BackupFlow';
+import { LoadFailure } from '../form/FormParts';
+import { pressFeedback } from '../PressFeedback';
 
 /** 行尾摘要是响应式输入，不能通过带参数的 Builder 捕获初次读取的值。 */
 @ComponentV2
@@ -36,6 +38,7 @@ struct SettingsLink {
       Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') })
     }.id(this.rowId).width('100%').constraintSize({ minHeight: MIN_TOUCH })
       .padding({ top: 8, bottom: 8 }).onClick((): void => this.onOpen())
+      .attributeModifier(pressFeedback)
   }
 }
 
@@ -217,12 +220,8 @@ export struct SettingsPage {
           Text('设置').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
         if (this.loadFailure !== null) {
-          Row({ space: 8 }) {
-            Text(this.loadFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).layoutWeight(1)
-            Button('重试').height(MIN_TOUCH).fontSize(FS_BODY).fontColor($r('app.color.ink'))
-              .backgroundColor(Color.Transparent).enabled(!this.busy)
-              .onClick((): void => { this.reload(); })
-          }.padding({ left: GUTTER, right: GUTTER })
+          LoadFailure({ message: this.loadFailure, canRetry: !this.busy,
+            onRetry: (): void => { this.reload(); } }).padding({ left: GUTTER, right: GUTTER })
         }
         if (this.loaded) {
           Scroll() {

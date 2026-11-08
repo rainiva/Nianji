@@ -1,10 +1,31 @@
 import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { motionReduced } from '../../infrastructure/Feedback';
+import { Icon, ICON_ALERT } from '../Icon';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION
 } from '../Theme';
 
 type NoteTone = 'HELP' | 'INK' | 'ERROR';
+
+/** 页面读取失败的统一提示；页面继续持有重试入口及忙碌状态。 */
+@ComponentV2
+export struct LoadFailure {
+  @Require @Param message: string;
+  @Param retryId: string = 'load-retry';
+  @Param canRetry: boolean = true;
+  @Event onRetry: () => void = (): void => {};
+
+  build() {
+    Row({ space: 10 }) {
+      Icon({ path: ICON_ALERT, iconSize: 20, color: $r('app.color.text') })
+      Text(this.message).fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
+      Button('重试').id(this.retryId).height(BUTTON_HEIGHT).fontSize(FS_BODY)
+        .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+        .responseRegion(TOUCH_REGION).enabled(this.canRetry).onClick((): void => this.onRetry())
+    }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 })
+      .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
+  }
+}
 
 export interface SegmentOption {
   label: string;

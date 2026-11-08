@@ -7,7 +7,7 @@ import {
   buildScriptureSpec, ChapterDraft, lockHint, pastedTitles, pasteMismatch, resizeTitles,
   scriptureDeleteConfirm, ScriptureField, ScriptureFieldError, SEGMENT_UNITS
 } from '../../presentation/ScriptureForm';
-import { FieldNote, FormField, UnitChip } from '../form/FormParts';
+import { FieldNote, FormField, LoadFailure, UnitChip } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
 import {
   BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
@@ -265,10 +265,10 @@ export struct ScriptureEditPage {
         .id('scripture-form').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
 
         Column() {
-          FieldNote({ text: this.failure, tone: 'ERROR' })
           if (!this.ready && this.failure !== null) {
-            Button('重试').height(MIN_TOUCH).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-              .onClick((): void => { this.load(); })
+            LoadFailure({ message: this.failure, onRetry: (): void => { this.load(); } })
+          } else {
+            FieldNote({ text: this.failure, tone: 'ERROR' })
           }
           if (this.scriptureId !== null && !this.locked && this.ready) {
             if (this.deleteShown) {

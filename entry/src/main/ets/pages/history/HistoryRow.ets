@@ -1,4 +1,5 @@
 import type { HistoryRowModel } from '../../presentation/HistoryView';
+import { pressFeedback } from '../PressFeedback';
 import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_PILL } from '../Theme';
 
 /** 历史行只有一个交互与读屏焦点；补记文字与已记录数值都通过整行打开同一面板。 */
@@ -47,6 +48,7 @@ export struct HistoryRow {
     .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
     .accessibilityGroup(true)
     .accessibilityText(this.row.accessibilityText)
+    .attributeModifier(pressFeedback)
     .onClick((): void => this.onOpen())
   }
 }
