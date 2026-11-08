@@ -9,7 +9,7 @@ import {
 import { daySummary } from '../../presentation/TodayView';
 import { LoadFailure, OutlineWideButton } from '../form/FormParts';
 import { pillPressFeedback, PressFeedback, pressFeedback } from '../PressFeedback';
-import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
+import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND, ICON_PLUS } from '../Icon';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH } from '../Theme';
 import { HistoryRow } from './HistoryRow';
@@ -195,7 +195,7 @@ export struct HistoryPage {
         }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
         if (this.view.date <= this.today) {
           OutlineWideButton({
-            label: '＋ 补记自由选品', buttonId: 'history-free-add', canTap: !this.busy,
+            label: '补记自由选品', icon: ICON_PLUS, buttonId: 'history-free-add', canTap: !this.busy,
             onTap: (): void => this.openFree(null),
           })
         }

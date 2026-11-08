@@ -20,6 +20,7 @@ export const RADIUS_PILL: number = 999;
 export const GUTTER: number = 20;          // 页面左右留白
 export const MIN_TOUCH: number = 48;       // 可点区域的最小边长
 export const BUTTON_HEIGHT: number = 36;   // 按钮看上去的高度，可点区域用 TOUCH_REGION 外扩到 48
+export const OUTLINE_ICON_SIZE: number = 20;
 export const WIDE_BUTTON_HEIGHT: number = 52;
 export const FIELD_HEIGHT: number = 48;
 export const CIRCLE: number = 16;          // 今日与面板的记数圈直径

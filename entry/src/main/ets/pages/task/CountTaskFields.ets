@@ -2,7 +2,7 @@ import { LengthMetrics } from '@kit.ArkUI';
 import {
   duplicateNameHint, FieldError, startDateText, SubtaskRow, subtaskSumHint, targetHint, TaskField, TaskForm, UNIT_CHOICES
 } from '../../presentation/TaskForm';
-import { Icon, ICON_CLOSE, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
+import { Icon, ICON_CLOSE, ICON_COLLAPSE, ICON_EXPAND, ICON_PLUS } from '../Icon';
 import { FieldNote, FormField, OutlineWideButton, UnitChip } from '../form/FormParts';
 import {
   FIELD_HEIGHT, FS_BODY, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD
@@ -79,7 +79,7 @@ export struct CountTaskFields {
         }, (row: CountFormRow): string => `${row.id}`)
         FieldNote({ text: subtaskSumHint(this.form.dailyTarget, this.form.subtasks), tone: 'HELP' })
         FieldNote({ text: this.errorFor('subtasks'), tone: 'ERROR' })
-        OutlineWideButton({ label: '＋ 添加子项', buttonId: 'subtask-add',
+        OutlineWideButton({ label: '添加子项', icon: ICON_PLUS, buttonId: 'subtask-add',
           onTap: (): void => this.onAddRow() })
       }
       .alignItems(HorizontalAlign.Start)

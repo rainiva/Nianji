@@ -4,7 +4,7 @@ import { motionReduced } from '../../infrastructure/Feedback';
 import { Icon, ICON_ALERT, ICON_CHEVRON } from '../Icon';
 import { pressFeedback } from '../PressFeedback';
 import {
-  BUTTON_HEIGHT, FIELD_HEIGHT, FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION
+  BUTTON_HEIGHT, FIELD_HEIGHT, FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, OUTLINE_ICON_SIZE, RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION
 } from '../Theme';
 
 type NoteTone = 'HELP' | 'INK' | 'ERROR';
@@ -182,15 +182,30 @@ export struct SegmentSwitch {
 export struct OutlineWideButton {
   @Require @Param label: string;
   @Require @Param buttonId: string;
+  @Param icon: string = '';
   @Param canTap: boolean = true;
   @Event onTap: () => void = (): void => {};
 
   build() {
-    Button(this.label).id(this.buttonId).type(ButtonType.Capsule)
-      .width('100%').height(MIN_TOUCH).fontSize(FS_BODY).fontColor($r('app.color.ink'))
-      .backgroundColor(Color.Transparent)
-      .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
-      .enabled(this.canTap).onClick((): void => this.onTap())
+    if (this.icon !== '') {
+      Button({ type: ButtonType.Capsule }) {
+        Row({ space: 6 }) {
+          Icon({ path: this.icon, iconSize: OUTLINE_ICON_SIZE, color: $r('app.color.ink') })
+          Text(this.label).fontSize(FS_BODY).fontColor($r('app.color.ink'))
+        }.justifyContent(FlexAlign.Center)
+      }.id(this.buttonId).width('100%').height(MIN_TOUCH)
+        .backgroundColor(Color.Transparent)
+        .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
+        // 图标只作装饰，整枚按钮仍以完整标签作为读屏入口。
+        .accessibilityGroup(true).accessibilityText(this.label)
+        .enabled(this.canTap).onClick((): void => this.onTap())
+    } else {
+      Button(this.label).id(this.buttonId).type(ButtonType.Capsule)
+        .width('100%').height(MIN_TOUCH).fontSize(FS_BODY).fontColor($r('app.color.ink'))
+        .backgroundColor(Color.Transparent)
+        .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
+        .enabled(this.canTap).onClick((): void => this.onTap())
+    }
   }
 }
 

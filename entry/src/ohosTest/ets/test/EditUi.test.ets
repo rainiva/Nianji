@@ -186,7 +186,14 @@ async function pickerCell(driver: Driver, text: string): Promise<void> {
 
 async function openTaskManage(driver: Driver): Promise<void> {
   await backToToday(driver);
+  // 归档后的重读可能仍在进行；等齿轮恢复可点，避免点击被 busy 状态忽略。
+  for (let attempt: number = 0; attempt < 20; attempt++) {
+    if (await (await byId(driver, 'today-settings')).isEnabled()) break;
+    await driver.delayMs(250);
+  }
+  expect(await (await byId(driver, 'today-settings')).isEnabled()).assertTrue();
   await (await byId(driver, 'today-settings')).click();
+  await byId(driver, 'settings-list');
   await (await byId(driver, 'settings-tasks')).click();
   await byId(driver, 'task-manage-list');
 }

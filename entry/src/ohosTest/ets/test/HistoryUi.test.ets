@@ -221,7 +221,7 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
           const title = await driver.waitForComponent(ON.id('history-day-title').text(monthDay(date), MatchPattern.STARTS_WITH), 5000);
           if (title === null || title === undefined) throw new Error(`The page did not switch to ${date}`);
           await gone(driver, ON.text('正在读取…'));
-          for (const row of await driver.findComponents(ON.id('history-row-', MatchPattern.STARTS_WITH))) {
+          for (const row of (await driver.findComponents(ON.id('history-row-', MatchPattern.STARTS_WITH))) ?? []) {
             expect((await row.getText()).includes('补记')).assertTrue();
           }
           expect(await driver.findComponent(ON.id('history-free-0')) === null).assertTrue();
@@ -322,7 +322,7 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       expect(await (await byId(driver, 'free-count-3')).getText()).assertEqual('2');
       await saveSheet(driver, 'free-save');
       const summary = '界面测试经 · 3 品次 · 第1品 ×1 · 第3品 ×2';
-      const todayScroll = await driver.waitForComponent(ON.type('Scroll'), 5000);
+      const todayScroll = await driver.waitForComponent(ON.id('today-list'), 5000);
       if (todayScroll === null || todayScroll === undefined) throw new Error('No today scroll');
       const todayLine = await todayScroll.scrollSearch(ON.id('today-free-0'));
       expect(todayLine !== null && todayLine !== undefined).assertTrue();

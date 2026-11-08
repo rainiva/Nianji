@@ -4,7 +4,7 @@ import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure, OutlineWideButton } from '../form/FormParts';
 import { pressFeedback } from '../PressFeedback';
-import { Icon, ICON_BACK } from '../Icon';
+import { Icon, ICON_BACK, ICON_PLUS } from '../Icon';
 import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
 import type { ScriptureEditParam } from './ScriptureEditPage';
 
@@ -146,7 +146,7 @@ export struct ScripturePickPage {
             }
           }, (view: ScriptureView): string => `${this.listVersion}:${view.scripture.id}`)
           ListItem() {
-            OutlineWideButton({ label: '＋ 新建经典', buttonId: 'scripture-new',
+            OutlineWideButton({ label: '新建经典', icon: ICON_PLUS, buttonId: 'scripture-new',
               onTap: (): void => this.edit(null) })
               .width('calc(100% - 20vp)').margin({ left: 10, right: 10, top: 16, bottom: 28 })
           }
