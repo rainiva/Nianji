@@ -10,37 +10,11 @@ import { backupFileName, backupTimestamp, beforeRestoreLine, lastExportLine } fr
 import { manageModel } from '../../presentation/TaskManage';
 import { AppearanceSwitch, appearanceSwitches, nextColorMode, dayStartExample, dayStartLabel,
   taskSummary, scriptureSummary } from '../../presentation/SettingsView';
-import { Icon, ICON_BACK, ICON_CHEVRON } from '../Icon';
+import { Icon, ICON_BACK } from '../Icon';
 import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
 import { ScripturePickParam } from '../scripture/ScripturePickPage';
 import { openBackupRestore } from './BackupFlow';
-import { LoadFailure } from '../form/FormParts';
-import { pressFeedback } from '../PressFeedback';
-
-/** 行尾摘要是响应式输入，不能通过带参数的 Builder 捕获初次读取的值。 */
-@ComponentV2
-struct SettingsLink {
-  @Require @Param rowId: string;
-  @Require @Param title: string;
-  @Param note: string = '';
-  @Param detail: string = '';
-  @Event onOpen: () => void = (): void => {};
-
-  build() {
-    Row({ space: 8 }) {
-      Column({ space: 5 }) {
-        Text(this.title).fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text'))
-        if (this.note !== '') {
-          Text(this.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-        }
-      }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      Text(this.detail).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-      Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') })
-    }.id(this.rowId).width('100%').constraintSize({ minHeight: MIN_TOUCH })
-      .padding({ top: 8, bottom: 8 }).onClick((): void => this.onOpen())
-      .attributeModifier(pressFeedback)
-  }
-}
+import { LinkRow, LoadFailure } from '../form/FormParts';
 
 @ComponentV2
 struct SettingsGroupTitle {
@@ -227,13 +201,13 @@ export struct SettingsPage {
           Scroll() {
             Column() {
               SettingsGroupTitle({ title: '日课' })
-              SettingsLink({ rowId: 'settings-tasks', title: '日课管理', note: '排序、已归档、取消归档', detail: this.tasks,
+              LinkRow({ rowId: 'settings-tasks', title: '日课管理', note: '排序、已归档、取消归档', detail: this.tasks,
                 onOpen: (): void => this.open('task-manage') })
               Divider().strokeWidth(1).color($r('app.color.rule'))
-              SettingsLink({ rowId: 'settings-scriptures', title: '经典', detail: this.scriptures,
+              LinkRow({ rowId: 'settings-scriptures', title: '经典', detail: this.scriptures,
                 onOpen: (): void => this.open('scripture-pick') })
               Divider().strokeWidth(1).color($r('app.color.rule'))
-              SettingsLink({ rowId: 'settings-day-start', title: '日界时间',
+              LinkRow({ rowId: 'settings-day-start', title: '日界时间',
                 note: dayStartExample(this.dayStartHour), detail: dayStartLabel(this.dayStartHour),
                 onOpen: (): void => this.open('day-start') })
               SettingsGroupTitle({ title: '显示与操作' })
@@ -282,7 +256,7 @@ export struct SettingsPage {
                 }
               }
               SettingsGroupTitle({ title: '数据' })
-              SettingsLink({ rowId: 'settings-export', title: '导出备份', note: this.exportLine,
+              LinkRow({ rowId: 'settings-export', title: '导出备份', note: this.exportLine,
                 onOpen: (): void => { this.exportConfirm = true; this.backupNote = ''; } })
               if (this.exportConfirm) {
                 Column({ space: 8 }) {
@@ -299,11 +273,11 @@ export struct SettingsPage {
                 }.alignItems(HorizontalAlign.Start).width('100%')
               }
               Divider().strokeWidth(1).color($r('app.color.rule'))
-              SettingsLink({ rowId: 'settings-restore', title: '从备份恢复', note: '恢复前会自动保存当前数据',
+              LinkRow({ rowId: 'settings-restore', title: '从备份恢复', note: '恢复前会自动保存当前数据',
                 onOpen: (): void => { this.restoreBackup(); } })
               if (this.undoLine !== null) {
                 Divider().strokeWidth(1).color($r('app.color.rule'))
-                SettingsLink({ rowId: 'settings-undo-restore', title: '还原到恢复前', note: this.undoLine,
+                LinkRow({ rowId: 'settings-undo-restore', title: '还原到恢复前', note: this.undoLine,
                   onOpen: (): void => { this.restoreBackup(true); } })
               }
               if (this.backupNote !== '') {
@@ -313,7 +287,7 @@ export struct SettingsPage {
                 Text(this.backupReadFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
               }
               SettingsGroupTitle({ title: '关于' })
-              SettingsLink({ rowId: 'settings-about', title: '关于与隐私', detail: this.version,
+              LinkRow({ rowId: 'settings-about', title: '关于与隐私', detail: this.version,
                 onOpen: (): void => this.open('about') })
               Text('念迹只在本机保存记录，不联网、不需要账号。').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                 .width('100%').padding({ top: 24, bottom: 28 })

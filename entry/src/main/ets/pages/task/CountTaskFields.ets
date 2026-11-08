@@ -3,9 +3,9 @@ import {
   duplicateNameHint, FieldError, startDateText, SubtaskRow, subtaskSumHint, targetHint, TaskField, TaskForm, UNIT_CHOICES
 } from '../../presentation/TaskForm';
 import { Icon, ICON_CLOSE, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
-import { FieldNote, FormField, UnitChip } from '../form/FormParts';
+import { FieldNote, FormField, OutlineWideButton, UnitChip } from '../form/FormParts';
 import {
-  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, TOUCH_REGION
+  FIELD_HEIGHT, FS_BODY, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD
 } from '../Theme';
 
 export interface CountFormRow extends SubtaskRow {
@@ -79,16 +79,8 @@ export struct CountTaskFields {
         }, (row: CountFormRow): string => `${row.id}`)
         FieldNote({ text: subtaskSumHint(this.form.dailyTarget, this.form.subtasks), tone: 'HELP' })
         FieldNote({ text: this.errorFor('subtasks'), tone: 'ERROR' })
-        Button('＋ 添加子项')
-          .id('subtask-add')
-          .height(BUTTON_HEIGHT)
-          .padding({ left: 0, right: 8 })
-          .fontSize(FS_BODY)
-          .fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.ink'))
-          .backgroundColor(Color.Transparent)
-          .responseRegion(TOUCH_REGION)
-          .onClick((): void => this.onAddRow())
+        OutlineWideButton({ label: '＋ 添加子项', buttonId: 'subtask-add',
+          onTap: (): void => this.onAddRow() })
       }
       .alignItems(HorizontalAlign.Start)
       .margin({ bottom: 16 })

@@ -27,8 +27,8 @@
   - `pages/today/RecordSheet.ets`：切换提示（取消 / 切换，id `record-mode-confirm`）、删除确认（取消 / 删除，id `record-delete-confirm`，`danger`）。
   - `pages/today/SequenceSheet.ets`：删除确认（`record-delete-cancel` / `record-delete-confirm`，`danger`）。
   - `pages/today/FreeSheet.ets`：删除确认（同上 id，`danger`）。
-  - `pages/scripture/ScriptureEditPage.ets`：删除经典的确认（取消 / 确认，id `scripture-delete-confirm`，`danger`）。
-  - `pages/task/TaskEditPage.ets`：`confirmLine` 下的取消 / 确认（id `task-edit-confirm`；删除时 `danger`，其余不危险）。
+  - `pages/scripture/ScriptureEditPage.ets`：表单末尾删除经典的确认（取消 / 确认，id `scripture-delete-confirm`，`danger`）。
+  - `pages/task/TaskEditPage.ets`：表单末尾 `confirmLine` 下的取消 / 确认（id `task-edit-confirm`；删除时 `danger`，其余不危险）。
   - `pages/settings/SettingsPage.ets`：导出前提示的“继续导出 / 取消”（`settings-export-continue`，不危险）。
   若某处说明文字与按钮在同一行，改为说明一行、按钮一行，避免按钮被挤。
 - [ ] **Step 3**：`scripts/check.ps1` 全部通过；提交 `git commit -m "确认行共用一个组件：取消在拇指侧，删除与确认在远侧"`。
@@ -44,7 +44,7 @@
 
 ### Task 4: 文档
 
-- [ ] `docs/product.md` 单手操作一节“随握持手换边的只有……”改为列出：今日页台账行主按钮；记录面板“按目标 N”与“全部按目标”；自由选品每品的加减；影响预览与各处确认行（取消 / 返回修改在拇指侧，确认 / 删除在远侧）；编辑日课页底部归档 / 删除。“不变”的清单补上设置页开关、日课管理页取消归档、经典页按钮、通栏按钮。
+- [ ] `docs/product.md` 单手操作一节“随握持手换边的只有……”改为列出：今日页台账行主按钮；记录面板“按目标 N”与“全部按目标”；自由选品每品的加减；影响预览与各处确认行（取消 / 返回修改在拇指侧，确认 / 删除在远侧）。“不变”的清单补上设置页开关、日课管理页取消归档、经典页按钮、通栏按钮。
 - [ ] `docs/design/README.md`：“影响预览”与“确认行”两条写明按钮的左右规则；`docs/work.md` “需要用户亲手核对”一项补上这些新跟随的控件。
 - [ ] `node --test tests/docs-maintenance.test.mjs`；提交 `git commit -m "文档：跟随握持手的控件扩大到记录面板与确认行"`。
 

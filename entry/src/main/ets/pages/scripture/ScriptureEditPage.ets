@@ -7,7 +7,7 @@ import {
   buildScriptureSpec, ChapterDraft, lockHint, pastedTitles, pasteMismatch, resizeTitles,
   scriptureDeleteConfirm, ScriptureField, ScriptureFieldError, SEGMENT_UNITS
 } from '../../presentation/ScriptureForm';
-import { FieldNote, FormField, LoadFailure, UnitChip } from '../form/FormParts';
+import { FieldNote, FormField, LinkRow, LoadFailure, OutlineWideButton, UnitChip } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
 import {
   BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
@@ -242,9 +242,8 @@ export struct ScriptureEditPage {
                   .onDisAppear((): void => this.releasePasteGrip())
                   .onChange((value: string): void => { this.pasteText = value; })
                 FieldNote({ text: this.pasteError, tone: 'ERROR' })
-                Button('填入').id('scripture-paste-apply').height(MIN_TOUCH)
-                  .fontSize(FS_BODY).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-                  .onClick((): void => this.applyPaste())
+                OutlineWideButton({ label: '填入', buttonId: 'scripture-paste-apply',
+                  onTap: (): void => this.applyPaste() })
               }.width('100%').alignItems(HorizontalAlign.Start).margin({ bottom: 8 })
             }
             FieldNote({ text: this.errorFor('chapters'), tone: 'ERROR' })
@@ -257,6 +256,26 @@ export struct ScriptureEditPage {
                   .layoutWeight(1)
               }.width('100%').margin({ bottom: 8 })
             }, (title: string, index: number): string => `${index}`)
+            if (this.scriptureId !== null && !this.locked && this.ready) {
+              Column() {
+                LinkRow({ rowId: 'scripture-delete', danger: true, title: '删除这部经典',
+                  note: '只有没有日课引用的经典可以删除',
+                  onOpen: (): void => { this.deleteShown = true; } })
+                if (this.deleteShown) {
+                  Text(scriptureDeleteConfirm(this.title)).fontSize(FS_BODY).fontColor($r('app.color.text'))
+                  Row({ space: 12 }) {
+                    Button('取消').height(MIN_TOUCH).fontSize(FS_BODY)
+                      .fontColor($r('app.color.muted')).backgroundColor(Color.Transparent)
+                      .enabled(!this.busy).onClick((): void => { this.deleteShown = false; })
+                    Button('确认').id('scripture-delete-confirm').height(MIN_TOUCH).fontSize(FS_BODY)
+                      .fontColor($r('app.color.danger')).backgroundColor(Color.Transparent)
+                      .enabled(!this.busy).onClick((): void => { this.deleteScripture(); })
+                  }.width('100%').justifyContent(FlexAlign.End)
+                }
+              }
+              .width('100%').alignItems(HorizontalAlign.Start).margin({ top: 16 })
+              .border({ width: { top: 1 }, color: $r('app.color.rule') })
+            }
           }
           .width('100%').alignItems(HorizontalAlign.Start)
           .enabled(this.ready && !this.busy)
@@ -269,23 +288,6 @@ export struct ScriptureEditPage {
             LoadFailure({ message: this.failure, onRetry: (): void => { this.load(); } })
           } else {
             FieldNote({ text: this.failure, tone: 'ERROR' })
-          }
-          if (this.scriptureId !== null && !this.locked && this.ready) {
-            if (this.deleteShown) {
-              Text(scriptureDeleteConfirm(this.title)).fontSize(FS_BODY).fontColor($r('app.color.text'))
-              Row({ space: 12 }) {
-                Button('取消').height(MIN_TOUCH).fontSize(FS_BODY)
-                  .fontColor($r('app.color.muted')).backgroundColor(Color.Transparent)
-                  .enabled(!this.busy).onClick((): void => { this.deleteShown = false; })
-                Button('确认').id('scripture-delete-confirm').height(MIN_TOUCH).fontSize(FS_BODY)
-                  .fontColor($r('app.color.danger')).backgroundColor(Color.Transparent)
-                  .enabled(!this.busy).onClick((): void => { this.deleteScripture(); })
-              }.width('100%').justifyContent(FlexAlign.End)
-            } else {
-              Button('删除').id('scripture-delete').height(MIN_TOUCH).fontSize(FS_BODY)
-                .fontColor($r('app.color.danger')).backgroundColor(Color.Transparent)
-                .enabled(!this.busy).onClick((): void => { this.deleteShown = true; })
-            }
           }
           Button('保存').id('scripture-save').width('100%').height(WIDE_BUTTON_HEIGHT)
             .borderRadius(RADIUS_PILL).fontSize(FS_VALUE).fontWeight(FontWeight.Medium)

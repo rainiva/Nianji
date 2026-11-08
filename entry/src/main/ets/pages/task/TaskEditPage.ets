@@ -8,7 +8,7 @@ import { defaultArchiveDate } from '../../domain/TaskRules';
 import { appServices } from '../../infrastructure/AppServices';
 import { gripSideAdapter, GripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage, retryable } from '../../presentation/Errors';
-import { localDate } from '../../presentation/Format';
+import { localDate, monthDay } from '../../presentation/Format';
 import { baselineImpactView, ImpactView } from '../../presentation/SequencePanel';
 import {
   afterBaselineSaved, archiveConfirm, baselineChanged, buildTaskEdit, deleteConfirm, EditDraft, EditInitial,
@@ -17,7 +17,7 @@ import {
 import {
   FieldError, parseSequenceForm, SequenceForm, SubtaskRow, TaskField, TaskForm, taskErrorField, UNIT_CHOICES
 } from '../../presentation/TaskForm';
-import { FieldNote, LoadFailure, SegmentSwitch } from '../form/FormParts';
+import { FieldNote, LinkRow, LoadFailure, SegmentSwitch } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
@@ -362,6 +362,34 @@ export struct TaskEditPage {
   }
 
   @Builder
+  actionRows(): void {
+    if (this.view !== null) {
+      Divider().strokeWidth(1).color($r('app.color.rule')).margin({ top: 16 })
+      if (editActions(this.view as TaskView).archive) {
+        LinkRow({ rowId: 'task-edit-archive', title: '归档这项日课', note: '今后不再出现在今日，历史保留',
+          onOpen: (): void => this.prepareAction('ARCHIVE') })
+      } else {
+        LinkRow({ rowId: 'task-edit-unarchive', title: '取消归档',
+          note: `${monthDay((this.view as TaskView).task.archivedFrom as string)}起归档`,
+          onOpen: (): void => this.prepareAction('UNARCHIVE') })
+      }
+      if (editActions(this.view as TaskView).delete) {
+        LinkRow({ rowId: 'task-edit-delete', title: '删除', danger: true, note: '只有从未记录过的日课可以删除',
+          onOpen: (): void => this.prepareAction('DELETE') })
+      }
+      if (this.confirmLine !== null) {
+        Text(this.confirmLine).fontSize(FS_BODY).fontColor($r('app.color.text')).margin({ top: 12 })
+        Row({ space: 12 }) {
+          Button('取消').backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
+            .onClick((): void => { this.action = 'NONE'; this.confirmLine = null; })
+          Button('确认').id('task-edit-confirm').backgroundColor(Color.Transparent).fontColor($r('app.color.danger'))
+            .onClick((): void => { this.confirmAction(); })
+        }
+      }
+    }
+  }
+
+  @Builder
   footer(): void {
     if (this.view !== null && this.initial !== null) {
       if (this.result().showGoalStart) {
@@ -375,30 +403,6 @@ export struct TaskEditPage {
         })
         FieldNote({ text: '以前的日子不变', tone: 'HELP' })
       }
-      if (this.confirmLine !== null) {
-        Text(this.confirmLine).fontSize(FS_BODY).fontColor($r('app.color.text')).margin({ top: 12 })
-        Row({ space: 12 }) {
-          Button('取消').backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
-            .onClick((): void => { this.action = 'NONE'; this.confirmLine = null; })
-          Button('确认').id('task-edit-confirm').backgroundColor(Color.Transparent).fontColor($r('app.color.danger'))
-            .onClick((): void => { this.confirmAction(); })
-        }
-      }
-      Flex({ direction: this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row,
-        alignItems: ItemAlign.Center }) {
-        if (editActions(this.view as TaskView).archive) {
-          Button('归档').id('task-edit-archive').constraintSize({ minHeight: MIN_TOUCH }).backgroundColor(Color.Transparent).fontColor($r('app.color.muted'))
-            .onClick((): void => this.prepareAction('ARCHIVE'))
-        } else {
-          Button('取消归档').id('task-edit-unarchive').constraintSize({ minHeight: MIN_TOUCH }).backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
-            .onClick((): void => this.prepareAction('UNARCHIVE'))
-        }
-        Blank()
-        if (editActions(this.view as TaskView).delete) {
-          Button('删除').id('task-edit-delete').constraintSize({ minHeight: MIN_TOUCH }).backgroundColor(Color.Transparent).fontColor($r('app.color.danger'))
-            .onClick((): void => this.prepareAction('DELETE'))
-        }
-      }.width('100%')
       FieldNote({ text: this.unitLine, tone: 'HELP' })
     }
     if (this.failure !== null && this.canRetry) {
@@ -426,6 +430,7 @@ export struct TaskEditPage {
             if (this.initial !== null) {
               if (this.impact === null) {
                 this.fields()
+                this.actionRows()
               } else {
                 ImpactPreview({ impact: this.impact, unit: this.sequence.segmentUnit })
                 Flex({ direction: this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row,

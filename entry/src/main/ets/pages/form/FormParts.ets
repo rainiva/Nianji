@@ -1,11 +1,39 @@
 import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { motionReduced } from '../../infrastructure/Feedback';
-import { Icon, ICON_ALERT } from '../Icon';
+import { Icon, ICON_ALERT, ICON_CHEVRON } from '../Icon';
+import { pressFeedback } from '../PressFeedback';
 import {
-  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION
+  BUTTON_HEIGHT, FIELD_HEIGHT, FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION
 } from '../Theme';
 
 type NoteTone = 'HELP' | 'INK' | 'ERROR';
+
+/** 行尾摘要是响应式输入，不能通过带参数的 Builder 捕获初次读取的值。 */
+@ComponentV2
+export struct LinkRow {
+  @Require @Param rowId: string;
+  @Require @Param title: string;
+  @Param note: string = '';
+  @Param detail: string = '';
+  @Param danger: boolean = false;
+  @Event onOpen: () => void = (): void => {};
+
+  build() {
+    Row({ space: 8 }) {
+      Column({ space: 5 }) {
+        Text(this.title).fontFamily(FONT_KAI).fontSize(FS_NAME)
+          .fontColor(this.danger ? $r('app.color.danger') : $r('app.color.text'))
+        if (this.note !== '') {
+          Text(this.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+        }
+      }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+      Text(this.detail).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+      Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') })
+    }.id(this.rowId).width('100%').constraintSize({ minHeight: MIN_TOUCH })
+      .padding({ top: 8, bottom: 8 }).onClick((): void => this.onOpen())
+      .attributeModifier(pressFeedback)
+  }
+}
 
 /** 页面读取失败的统一提示；页面继续持有重试入口及忙碌状态。 */
 @ComponentV2

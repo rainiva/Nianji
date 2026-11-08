@@ -174,8 +174,8 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await byId(driver, 'scripture-list');
       await scriptureListBottom(driver);
       await tapText(driver, removable);
-      await (await byId(driver, 'scripture-delete')).click();
-      await (await byId(driver, 'scripture-delete-confirm')).click();
+      await (await formField(driver, 'scripture-delete', 'scripture-form')).click();
+      await (await formField(driver, 'scripture-delete-confirm', 'scripture-form')).click();
       await gone(driver, ON.id('scripture-form'));
       await byId(driver, 'scripture-list');
       await scriptureListBottom(driver);

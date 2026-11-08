@@ -67,7 +67,6 @@ async function longPress(driver: Driver, name: string): Promise<void> {
 async function edit(driver: Driver, name: string): Promise<void> {
   await longPress(driver, name);
   await (await byId(driver, 'today-menu-edit')).click();
-  await byId(driver, 'task-edit-archive');
   await byId(driver, 'task-form');
 }
 
@@ -263,11 +262,11 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       const name = '编辑-删除用例';
       await countTask(driver, name);
       await edit(driver, name);
-      expect(await (await byId(driver, 'task-edit-delete')).getText()).assertEqual('删除');
-      await (await byId(driver, 'task-edit-delete')).click();
+      await (await formField(driver, 'task-edit-delete')).click();
+      await formField(driver, 'task-edit-confirm');
       expect(await shows(driver, `删除「${name}」？这项日课没有记录，删除后不能恢复。`)).assertTrue();
       expect(await (await byId(driver, 'task-edit-confirm')).getText()).assertEqual('确认');
-      await (await byId(driver, 'task-edit-confirm')).click();
+      await (await formField(driver, 'task-edit-confirm')).click();
       await gone(driver, ON.id('task-form'));
       await byId(driver, 'today-add');
       await gone(driver, rowSelector('today-row-', name));
@@ -276,6 +275,7 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await countTask(driver, recorded);
       await record(driver, recorded, '1');
       await edit(driver, recorded);
+      await (await byId(driver, 'task-form')).scrollToBottom();
       expect(await driver.findComponent(ON.id('task-edit-delete')) === null).assertTrue();
     });
 
@@ -291,7 +291,7 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       const button = await scrollTo(driver, ON.id(buttonId));
       expect(await button.getText()).assertEqual('设定新目标');
       await button.click();
-      await byId(driver, 'task-edit-archive');
+      await byId(driver, 'task-form');
       expect(await shows(driver, '编辑日课')).assertTrue();
       // 不展开“更多设置”：从统计入口带入时应已经展开。
       await formField(driver, 'task-start');

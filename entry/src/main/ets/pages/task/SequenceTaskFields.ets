@@ -1,7 +1,7 @@
 import {
   duplicateNameHint, FieldError, SequenceForm, startDateText, targetHint, TaskField
 } from '../../presentation/TaskForm';
-import { FieldNote, FormField } from '../form/FormParts';
+import { FieldNote, FormField, OutlineWideButton } from '../form/FormParts';
 import { Icon, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
 import { FIELD_HEIGHT, FS_BODY, FS_NOTE, FS_VALUE, RADIUS_FIELD } from '../Theme';
@@ -70,9 +70,8 @@ export struct SequenceTaskFields {
       FieldNote({ text: `这一轮已读几${this.form.segmentUnit}，0 表示从第1${this.form.segmentUnit}开始`, tone: 'HELP' })
       FieldNote({ text: this.errorFor('baseline'), tone: 'ERROR' })
       if (this.editMode && this.baselineDirty) {
-        Button('预览影响').id('task-baseline-preview').height(44).fontSize(FS_BODY)
-          .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-          .onClick((): void => this.onBaselinePreview())
+        OutlineWideButton({ label: '预览影响', buttonId: 'task-baseline-preview',
+          onTap: (): void => this.onBaselinePreview() })
       }
     }
     .alignItems(HorizontalAlign.Start)

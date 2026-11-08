@@ -342,8 +342,8 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         await byId(driver, 'task-form');
         await settle(driver);
         await assertOnScreen(driver, 'task-save');
-        // 归档与保存同属固定页脚，不在 task-form 的滚动视口内。
-        await assertOnScreen(driver, 'task-edit-archive');
+        // 归档在表单末尾，须滚动到表单视口内；保存仍在固定页脚。
+        await assertOnScreen(driver, 'task-edit-archive', 'task-form');
         await capture(driver, 'task');
         await openSettings(driver);
         await assertOnScreen(driver, 'settings-dark', 'settings-list');

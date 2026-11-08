@@ -19,7 +19,7 @@ import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { TaskRow } from './TaskRow';
 import type { TaskEditParam } from '../task/TaskEditPage';
 import { openBackupRestore } from '../settings/BackupFlow';
-import { LoadFailure } from '../form/FormParts';
+import { LoadFailure, OutlineWideButton } from '../form/FormParts';
 import { pressFeedback } from '../PressFeedback';
 
 /**
@@ -372,9 +372,8 @@ export struct TodayPage {
         .backgroundColor($r('app.color.ink'))
         .enabled(!this.busy)
         .onClick((): void => this.createTask())
-      Button('从备份恢复').id('today-restore').width('100%').height(MIN_TOUCH)
-        .fontSize(FS_BODY).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-        .margin({ top: 12 }).enabled(!this.busy).onClick((): void => { this.restoreBackup(); })
+      OutlineWideButton({ label: '从备份恢复', buttonId: 'today-restore', canTap: !this.busy,
+        onTap: (): void => { this.restoreBackup(); } }).margin({ top: 12 })
       if (this.restoreFailure !== null) {
         Text(this.restoreFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
       }
