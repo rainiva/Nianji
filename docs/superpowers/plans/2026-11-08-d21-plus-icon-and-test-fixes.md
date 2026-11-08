@@ -26,5 +26,5 @@
 ### Task 3: 检查、设备测试与文档
 
 - [ ] `scripts/check.ps1`（两次 BUILD SUCCESSFUL），提交 `git commit -m "空心胶囊的加号改用图标；修正三处设备测试"`。
-- [ ] 设备测试只跑 `HistoryUi`、`EditUi`（以及与 D8 同批时 D8 列出的套件）。
+- [ ] 设备测试只跑 `HistoryUi`、`EditUi`。
 - [ ] `docs/design/README.md` 空心胶囊一条写明“前面的加号用与今日页‘＋’同一图标（尺寸见代码常量）”，`docs/product.md` 中“＋ 补记自由选品”的写法不变（读者看到的仍是加号加文字）。`docs/work.md` 本项关闭。`node --test tests/docs-maintenance.test.mjs`，提交。
