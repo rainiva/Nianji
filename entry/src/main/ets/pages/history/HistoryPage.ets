@@ -186,7 +186,7 @@ export struct HistoryPage {
         }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
         if (this.view.date <= this.today) {
           OutlineWideButton({
-            label: '＋ 补记自由选品', buttonId: 'history-free-add', enabled: !this.busy,
+            label: '＋ 补记自由选品', buttonId: 'history-free-add', canTap: !this.busy,
             onTap: (): void => this.openFree(null),
           })
         }

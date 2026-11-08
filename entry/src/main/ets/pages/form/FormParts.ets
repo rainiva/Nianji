@@ -10,7 +10,7 @@ type NoteTone = 'HELP' | 'INK' | 'ERROR';
 export struct OutlineWideButton {
   @Require @Param label: string;
   @Require @Param buttonId: string;
-  @Param enabled: boolean = true;
+  @Param canTap: boolean = true;
   @Event onTap: () => void = (): void => {};
 
   build() {
@@ -18,7 +18,7 @@ export struct OutlineWideButton {
       .width('100%').height(MIN_TOUCH).fontSize(FS_BODY).fontColor($r('app.color.ink'))
       .backgroundColor(Color.Transparent)
       .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
-      .enabled(this.enabled).onClick((): void => this.onTap())
+      .enabled(this.canTap).onClick((): void => this.onTap())
   }
 }
 
