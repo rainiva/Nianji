@@ -1,11 +1,13 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { bundleManager } from '@kit.AbilityKit';
 import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK, ICON_CHEVRON } from '../Icon';
-import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH } from '../Theme';
+import { FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH } from '../Theme';
 
 @ComponentV2
 export struct AboutPage {
+  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local version: string = '';
   @Local failure: string | null = null;
@@ -24,11 +26,11 @@ export struct AboutPage {
           Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })
-          Text('关于与隐私').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
+          Text('关于与隐私').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
         Scroll() {
           Column({ space: 16 }) {
-            Text('念迹').fontFamily(FONT_KAI).fontSize(FS_TITLE).fontColor($r('app.color.text')).width('100%')
+            Text('念迹').fontFamily(this.fonts.title).fontSize(FS_TITLE).fontColor($r('app.color.text')).width('100%')
             Text(this.version).fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%')
             if (this.failure !== null) {
               LoadFailure({ message: this.failure, onRetry: (): void => this.load() })
@@ -37,7 +39,7 @@ export struct AboutPage {
               .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%').padding({ top: 12, bottom: 24 })
             Row({ space: 8 }) {
               Column({ space: 6 }) {
-                Text('字体许可').fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text'))
+                Text('字体许可').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
                 Text('霞鹜文楷 · SIL OFL 1.1').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
               }.layoutWeight(1).alignItems(HorizontalAlign.Start)
               Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') })

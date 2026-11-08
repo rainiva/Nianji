@@ -9,6 +9,29 @@ import { SqlRollbackError } from '../entry/src/main/ets/application/SqlPort.ts';
 const at = '2026-11-08T10:20:00+08:00';
 const code = value => error => error.code === value;
 const hash = text => createHash('sha256').update(text).digest('hex');
+
+test('font preferences roundtrip through backup and older backups restore font defaults', async () => {
+  const source = await openServices();
+  await source.settings.setFontStyle('KAI');
+  await source.settings.setFontScale('HUGE');
+  const text = await source.backups.exportBackup(at);
+  assert.deepEqual(JSON.parse(text).payload.settings, { font_style: 'KAI', font_scale: 'HUGE' });
+  const target = await openServices();
+  await target.backups.restore(text);
+  assert.equal((await target.settings.getSettings()).fontStyle, 'KAI');
+  assert.equal((await target.settings.getSettings()).fontScale, 'HUGE');
+  for (const key of ['font_style', 'font_scale']) {
+    for (const invalid of ['UNKNOWN', null, 2]) {
+      const bad = altered(text, b => { b.payload.settings[key] = invalid; });
+      await assert.rejects(target.backups.inspect(bad), code('BACKUP_INVALID'));
+      await assert.rejects(target.backups.restore(bad), code('BACKUP_INVALID'));
+    }
+  }
+  const old = altered(text, b => { delete b.payload.settings.font_style; delete b.payload.settings.font_scale; });
+  await target.backups.restore(old);
+  assert.equal((await target.settings.getSettings()).fontStyle, 'STANDARD');
+  assert.equal((await target.settings.getSettings()).fontScale, 'SYSTEM');
+});
 // Invalid fixtures only alter exported JSON; digest recomputation deliberately reaches the semantic validation layer.
 export function altered(text, change) {
   const backup = JSON.parse(text); change(backup);

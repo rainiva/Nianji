@@ -1,3 +1,4 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import type { common } from '@kit.AbilityKit';
 import type { DayTask, DayView, FreeDayLine } from '../../application/DayQueryService';
 import type { RecordTarget } from '../../application/DailyRecordService';
@@ -14,7 +15,7 @@ import { moveItem, todayReorder } from '../../presentation/TaskManage';
 import { targetRecord, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader, TodayRead, TodayReadPort } from '../../presentation/TodayView';
 import { Icon, ICON_PLUS, ICON_SETTINGS } from '../Icon';
 import {
-  FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, ROW_ENTER_EXIT_MS, ROW_SETTLE_MS, WIDE_BUTTON_HEIGHT
+  FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, ROW_ENTER_EXIT_MS, ROW_SETTLE_MS, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import { rowEnterExitEffect } from '../Motion';
 import { LotusMark } from './LotusMark';
@@ -60,6 +61,7 @@ struct TodaySwipeActions {
  */
 @ComponentV2
 export struct TodayPage {
+  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Param createRoute: string = '';
   @Param active: boolean = true;
@@ -416,7 +418,7 @@ export struct TodayPage {
     Row() {
       Column({ space: 2 }) {
         Text(this.header === null ? '今日日课' : this.header.title)
-          .fontFamily(FONT_KAI).fontSize(FS_TITLE).fontColor($r('app.color.text'))
+          .fontFamily(this.fonts.title).fontSize(FS_TITLE).fontColor($r('app.color.text'))
           .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TITLE)
           .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
         if (this.header !== null) {
@@ -471,7 +473,7 @@ export struct TodayPage {
     Column() {
       LotusMark({ state: 'EMPTY', label: '还没有日课', markSize: 64 })
       Text('从一项日课开始')
-        .fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text'))
+        .fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
         .margin({ top: 20, bottom: 12 })
       Text('把每天要做的功课建成日课，比如念佛三千声、大悲咒七遍。做完回来记下实际数量，念迹替你累计。')
         .fontSize(FS_VALUE).lineHeight(FS_VALUE * 1.7).fontColor($r('app.color.text'))

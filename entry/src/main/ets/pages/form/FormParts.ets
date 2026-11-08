@@ -1,10 +1,11 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { LengthMetrics } from '@kit.ArkUI';
 import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { motionReduced } from '../../infrastructure/Feedback';
 import { Icon, ICON_ALERT, ICON_CHEVRON } from '../Icon';
 import { pressFeedback } from '../PressFeedback';
 import {
-  BUTTON_HEIGHT, FIELD_HEIGHT, FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, OUTLINE_ICON_SIZE, RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION
+  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, OUTLINE_ICON_SIZE, RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION
 } from '../Theme';
 
 type NoteTone = 'HELP' | 'INK' | 'ERROR';
@@ -78,6 +79,7 @@ export struct ConfirmActions {
 /** 行尾摘要是响应式输入，不能通过带参数的 Builder 捕获初次读取的值。 */
 @ComponentV2
 export struct LinkRow {
+  @Local fonts: FontSignal = fontSignal;
   @Require @Param rowId: string;
   @Require @Param title: string;
   @Param note: string = '';
@@ -88,7 +90,7 @@ export struct LinkRow {
   build() {
     Row({ space: 8 }) {
       Column({ space: 5 }) {
-        Text(this.title).fontFamily(FONT_KAI).fontSize(FS_NAME)
+        Text(this.title).fontFamily(this.fonts.name).fontSize(FS_NAME)
           .fontColor(this.danger ? $r('app.color.danger') : $r('app.color.text'))
         if (this.note !== '') {
           Text(this.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))

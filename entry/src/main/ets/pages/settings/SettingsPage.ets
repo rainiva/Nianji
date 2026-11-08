@@ -1,3 +1,4 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { bundleManager, common } from '@kit.AbilityKit';
 import { picker } from '@kit.CoreFileKit';
 import { ColorMode, DEFAULT_COLOR_MODE, DEFAULT_ONE_HAND_MODE, OneHandMode } from '../../application/SettingsService';
@@ -11,7 +12,7 @@ import { manageModel } from '../../presentation/TaskManage';
 import { AppearanceSwitch, appearanceSwitches, nextColorMode, dayStartExample, dayStartLabel,
   taskSummary, scriptureSummary } from '../../presentation/SettingsView';
 import { Icon, ICON_BACK } from '../Icon';
-import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
+import { FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
 import { ScripturePickParam } from '../scripture/ScripturePickPage';
 import { openBackupRestore } from './BackupFlow';
 import { ConfirmActions, LinkRow, LoadFailure } from '../form/FormParts';
@@ -29,6 +30,7 @@ struct SettingsGroupTitle {
 /** 设置只在规范服务写入成功后更新；子页返回统一重读摘要。 */
 @ComponentV2
 export struct SettingsPage {
+  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local signals: AppSignals = appSignals;
   @Local mode: ColorMode = DEFAULT_COLOR_MODE;
@@ -191,7 +193,7 @@ export struct SettingsPage {
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .enabled(!this.backupBusy)
             .onClick((): void => { this.stack.pop('back'); })
-          Text('设置').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
+          Text('设置').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
         if (this.loadFailure !== null) {
           LoadFailure({ message: this.loadFailure, canRetry: !this.busy,
@@ -215,7 +217,7 @@ export struct SettingsPage {
                 Column() {
                   Row() {
                     Column({ space: 5 }) {
-                      Text('跟随系统').fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text'))
+                      Text('跟随系统').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
                       Text('随手机的深浅色切换').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                     }.layoutWeight(1).alignItems(HorizontalAlign.Start)
                     Toggle({ type: ToggleType.Switch, isOn: appearanceSwitches(this.mode).followSystem })
@@ -224,7 +226,7 @@ export struct SettingsPage {
                   }.width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 8, bottom: 8 })
                   Divider().strokeWidth(1).color($r('app.color.rule'))
                   Row() {
-                    Text('深色模式').fontFamily(FONT_KAI).fontSize(FS_NAME)
+                    Text('深色模式').fontFamily(this.fonts.name).fontSize(FS_NAME)
                       .fontColor(appearanceSwitches(this.mode).darkEnabled ? $r('app.color.text') : $r('app.color.muted'))
                       .layoutWeight(1)
                     Toggle({ type: ToggleType.Switch, isOn: appearanceSwitches(this.mode).dark })
@@ -242,7 +244,7 @@ export struct SettingsPage {
                 ForEach([this.switchRevision], (revision: number): void => {
                   Row({ space: 8 }) {
                     Column({ space: 5 }) {
-                      Text('智感握姿').fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text'))
+                      Text('智感握姿').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
                       Text('按握持的手换边；关闭时按右手摆放').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                     }.layoutWeight(1).alignItems(HorizontalAlign.Start)
                     Toggle({ type: ToggleType.Switch, isOn: this.oneHandMode === 'FOLLOW_GRIP' })

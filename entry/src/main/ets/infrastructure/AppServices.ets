@@ -12,6 +12,7 @@ import { ScriptureService } from '../application/ScriptureService';
 import { SequenceService } from '../application/SequenceService';
 import { SerialDatabase } from '../application/SerialDatabase';
 import { SettingsService } from '../application/SettingsService';
+import { applyFontStyle } from './FontSignal';
 import type { SqlDatabase } from '../application/SqlPort';
 import { StatsService } from '../application/StatsService';
 import { TaskService } from '../application/TaskService';
@@ -39,7 +40,7 @@ export class AppServices {
   constructor(db: SqlDatabase, filesDir: string, systemFilesDir: string | null = null) {
     const ids = new UuidGenerator();
     const clock = new SystemClock();
-    this.settings = new SettingsService(db, clock);
+    this.settings = new SettingsService(db, clock, applyFontStyle);
     this.tasks = new TaskService(db, ids, clock, this.settings);
     this.scriptures = new ScriptureService(db, ids, clock);
     this.sequences = new SequenceService(db, ids, clock, this.settings);

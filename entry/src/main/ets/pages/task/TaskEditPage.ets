@@ -1,3 +1,4 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import type { ChapterRecord } from '../../application/ScriptureRepository';
 import type { ScriptureView } from '../../application/ScriptureService';
 import type { SequencePreview } from '../../application/SequenceService';
@@ -21,7 +22,7 @@ import { ConfirmActions, FieldNote, LinkRow, LoadFailure, SegmentSwitch } from '
 import { Icon, ICON_BACK } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
-import { FONT_KAI, FS_BODY, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT } from '../Theme';
+import { FS_BODY, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT } from '../Theme';
 import { CountFieldsForm, CountFormRow, CountTaskFields } from './CountTaskFields';
 import { FixedTaskFields } from './FixedTaskFields';
 import { SequenceTaskFields } from './SequenceTaskFields';
@@ -101,6 +102,7 @@ type EditRetry = 'LOAD' | 'SAVE' | 'PREVIEW' | 'CONFIRM' | 'ACTION';
 /** 编辑详情与顺序基线分别绑定已有规范入口，基线确认不会重载或覆盖其他草稿。 */
 @ComponentV2
 export struct TaskEditPage {
+  @Local fonts: FontSignal = fontSignal;
   @Local grip: GripSideAdapter = gripSideAdapter;
   @Param stack: NavPathStack = new NavPathStack();
   @Local view: TaskView | null = null;
@@ -364,7 +366,8 @@ export struct TaskEditPage {
   @Builder
   actionRows(): void {
     if (this.view !== null) {
-      Divider().strokeWidth(1).color($r('app.color.rule')).margin({ top: 16 })
+      // The form owns no outer rules; separators belong only between these rows.
+      Divider().strokeWidth(1).color($r('app.color.rule'))
       if (editActions(this.view as TaskView).archive) {
         LinkRow({ rowId: 'task-edit-archive', title: '归档这项日课', note: '今后不再出现在今日，历史保留',
           onOpen: (): void => this.prepareAction('ARCHIVE') })
@@ -374,6 +377,7 @@ export struct TaskEditPage {
           onOpen: (): void => this.prepareAction('UNARCHIVE') })
       }
       if (editActions(this.view as TaskView).delete) {
+        Divider().strokeWidth(1).color($r('app.color.rule'))
         LinkRow({ rowId: 'task-edit-delete', title: '删除', danger: true, note: '只有从未记录过的日课可以删除',
           onOpen: (): void => this.prepareAction('DELETE') })
       }
@@ -420,7 +424,7 @@ export struct TaskEditPage {
           Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK, color: $r('app.color.ink') }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })
-          Text('编辑日课').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
+          Text('编辑日课').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
         Scroll() {
           Column() {

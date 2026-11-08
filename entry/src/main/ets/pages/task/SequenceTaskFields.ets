@@ -1,14 +1,16 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import {
   duplicateNameHint, FieldError, SequenceForm, startDateText, targetHint, TaskField
 } from '../../presentation/TaskForm';
 import { FieldNote, FormField, OutlineWideButton } from '../form/FormParts';
 import { Icon, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
-import { FIELD_HEIGHT, FS_BODY, FS_NOTE, FS_VALUE, RADIUS_FIELD } from '../Theme';
+import { FIELD_HEIGHT, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD } from '../Theme';
 
 /** 顺序表单只展示输入；经典选择、自动名称与进度状态都由新建页持有。 */
 @ComponentV2
 export struct SequenceTaskFields {
+  @Local fonts: FontSignal = fontSignal;
   @Require @Param form: SequenceForm;
   @Param selection: ScripturePickResult | null = null;
   @Param today: string = '';
@@ -143,8 +145,8 @@ export struct SequenceTaskFields {
       .margin({ bottom: 16 })
 
       Row() {
-        Column({ space: 2 }) {
-          Text('更多设置').fontSize(FS_BODY).fontColor($r('app.color.text'))
+        Column({ space: 5 }) {
+          Text('更多设置').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
           Text('长期目标、使用前进度、开始日期').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         }
         .alignItems(HorizontalAlign.Start)
@@ -153,9 +155,8 @@ export struct SequenceTaskFields {
       }
       .id('task-more')
       .width('100%')
-      .constraintSize({ minHeight: 56 })
-      .margin({ top: 4, bottom: 14 })
-      .border({ width: { top: 1, bottom: 1 }, color: $r('app.color.rule') })
+      .constraintSize({ minHeight: MIN_TOUCH })
+      .padding({ top: 8, bottom: 8 })
       .accessibilityGroup(true)
       .accessibilityText(this.more ? '更多设置，已展开' : '更多设置，已收起')
       .onClick((): void => this.onMore())

@@ -1,3 +1,4 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { LengthMetrics } from '@kit.ArkUI';
 import type { ChapterRecord } from '../../application/ScriptureRepository';
 import { appServices } from '../../infrastructure/AppServices';
@@ -12,7 +13,7 @@ import {
 } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
 import {
-  BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
+  BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
   RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
@@ -23,6 +24,7 @@ export interface ScriptureEditParam {
 /** 经典整页表单；段名草稿由展示层生成，结构锁定仍由服务在保存时核对。 */
 @ComponentV2
 export struct ScriptureEditPage {
+  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local scriptureId: string | null = null;
   @Local title: string = '';
@@ -163,7 +165,7 @@ export struct ScriptureEditPage {
           .accessibilityText('返回')
           .onClick((): void => { this.stack.pop(); })
           Text(this.scriptureId === null ? '新建经典' : '编辑经典')
-            .fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
+            .fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }
         .width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
 

@@ -1,3 +1,4 @@
+import { FontSignal, fontSignal } from '../infrastructure/FontSignal';
 import { KeyboardAvoidMode } from '@kit.ArkUI';
 import { appServices } from '../infrastructure/AppServices';
 import { motionReduced } from '../infrastructure/Feedback';
@@ -26,6 +27,7 @@ const TASK_CREATE: string = 'task-create';
 @Entry
 @ComponentV2
 struct Index {
+  @Local fonts: FontSignal = fontSignal;
   @Local ready: boolean = false;
   @Local failed: boolean = false;
   @Local tab: number = 0;
@@ -104,7 +106,7 @@ struct Index {
   build() {
     if (this.failed) {
       Column({ space: 12 }) {
-        Text('念迹没有打开数据').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text'))
+        Text('念迹没有打开数据').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
         Text('已有记录没有改动。请关闭念迹后重新打开；仍打不开时请勿清除应用数据，先联系开发者。')
           .fontSize(FS_BODY).fontColor($r('app.color.muted'))
       }

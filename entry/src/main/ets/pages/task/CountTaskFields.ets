@@ -1,11 +1,12 @@
 import { LengthMetrics } from '@kit.ArkUI';
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import {
   duplicateNameHint, FieldError, startDateText, SubtaskRow, subtaskSumHint, targetHint, TaskField, TaskForm, UNIT_CHOICES
 } from '../../presentation/TaskForm';
 import { Icon, ICON_CLOSE, ICON_COLLAPSE, ICON_EXPAND, ICON_PLUS } from '../Icon';
 import { FieldNote, FormField, OutlineWideButton, UnitChip } from '../form/FormParts';
 import {
-  FIELD_HEIGHT, FS_BODY, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD
+  FIELD_HEIGHT, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD
 } from '../Theme';
 
 export interface CountFormRow extends SubtaskRow {
@@ -19,6 +20,7 @@ export interface CountFieldsForm extends TaskForm {
 /** 只摆放字段并回传输入；表单和子项身份由页面持有，切换类型不丢输入。 */
 @ComponentV2
 export struct CountTaskFields {
+  @Local fonts: FontSignal = fontSignal;
   @Require @Param form: CountFieldsForm;
   @Param today: string = '';
   @Param names: string[] = [];
@@ -178,8 +180,8 @@ export struct CountTaskFields {
       .margin({ bottom: 16 })
 
       Row() {
-        Column({ space: 2 }) {
-          Text('更多设置').fontSize(FS_BODY).fontColor($r('app.color.text'))
+        Column({ space: 5 }) {
+          Text('更多设置').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
           Text(this.fixed ? '长期目标、使用前累计、开始日期' : '长期目标、子任务、使用前累计、开始日期')
             .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         }
@@ -189,9 +191,8 @@ export struct CountTaskFields {
       }
       .id('task-more')
       .width('100%')
-      .constraintSize({ minHeight: 56 })
-      .margin({ top: 4, bottom: 14 })
-      .border({ width: { top: 1, bottom: 1 }, color: $r('app.color.rule') })
+      .constraintSize({ minHeight: MIN_TOUCH })
+      .padding({ top: 8, bottom: 8 })
       .accessibilityGroup(true)
       .accessibilityText(this.more ? '更多设置，已展开' : '更多设置，已收起')
       .onClick((): void => this.onMore())

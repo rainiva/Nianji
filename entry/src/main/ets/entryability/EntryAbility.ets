@@ -5,6 +5,7 @@ import { databaseNameFor, UITEST_DATABASE_PARAM } from '../application/DatabaseS
 import type { Settings } from '../application/SettingsService';
 import { appServices, appSignals, AppServices, startAppServices } from '../infrastructure/AppServices';
 import { applyColorMode } from '../infrastructure/Appearance';
+import { applyFontStyle } from '../infrastructure/FontSignal';
 import { gripSideAdapter } from '../infrastructure/GripSideAdapter';
 import { textScaleSignal } from '../infrastructure/TextScaleSignal';
 
@@ -33,7 +34,10 @@ export default class EntryAbility extends UIAbility {
       // setColorMode 须在页面加载后调用。读不到设置时保持系统外观；数据库打不开由首页显示失败页。
       appServices()
         .then((services: AppServices): Promise<Settings> => services.settings.getSettings())
-        .then((settings: Settings): void => applyColorMode(this.context, settings.colorMode))
+        .then((settings: Settings): void => {
+          applyFontStyle(settings.fontStyle);
+          applyColorMode(this.context, settings.colorMode);
+        })
         .catch((error: Error): void => {
           hilog.error(0x0000, 'Nianji', 'appearance not applied: %{public}s', error.message);
         });

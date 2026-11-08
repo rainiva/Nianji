@@ -1,3 +1,4 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { ChapterChoice, ScriptureChoice, FREE_EMPTY_LIBRARY, freeDeleteWarning } from '../../presentation/FreePanel';
 import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
@@ -9,13 +10,14 @@ import { ConfirmActions, OutlineWideButton } from '../form/FormParts';
 import { appearEffect } from '../Motion';
 import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
-  BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
+  BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
   RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
 /** 自由选品只绑定流程状态；读取、草稿、保存与删除确认均由 FreeSheetFlow 持有。 */
 @ComponentV2
 export struct FreeSheet {
+  @Local fonts: FontSignal = fontSignal;
   @Require @Param date: string;
   @Require @Param today: string;
   @Require @Param session: number;
@@ -77,7 +79,7 @@ export struct FreeSheet {
   header(): void {
     Row() {
       Column({ space: 4 }) {
-        Text('自由选品').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text'))
+        Text('自由选品').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
         Text(`${monthDay(this.date)}${this.date === this.today ? ' 今天' : ''}`)
           .fontSize(FS_BODY).fontColor($r('app.color.muted'))
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
@@ -139,7 +141,7 @@ export struct FreeSheet {
           Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column
             : (this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row),
             alignItems: ItemAlign.Center }) {
-            Text(chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)).fontFamily(FONT_KAI).fontSize(FS_VALUE)
+            Text(chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)).fontFamily(this.fonts.name).fontSize(FS_VALUE)
               .fontColor($r('app.color.text')).layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
               .textAlign(!stackedAt(textScaleSignal.fontScale) && this.grip.side === 'LEFT' ? TextAlign.End : TextAlign.Start)
             if (stackedAt(textScaleSignal.fontScale)) {

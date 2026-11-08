@@ -1,8 +1,8 @@
 /**
  * 界面尺寸、字号与圆角，取自 docs/design/design.css（色值在 resources 的 color.json，由 tests/design-colors 核对）。
- * 字号九级里 C1 用到八级；文楷只给标题与名称三级（FS_NAME、FS_SECTION、FS_TITLE）。
+ * 字体由 FontSignal 按内容角色提供；字号不决定字体角色。
  */
-export const FONT_KAI: string = 'NianjiWenKai'; // 霞鹜文楷子集（ADR-025），由首页注册
+export { FONT_KAI } from '../presentation/FontPrefs'; // 霞鹜文楷子集（ADR-025），由首页注册
 
 export const FS_META: number = 12;
 export const FS_NOTE: number = 13;

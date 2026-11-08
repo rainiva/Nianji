@@ -1,3 +1,4 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { LengthMetrics, window } from '@kit.ArkUI';
 import type { DayTask, SubtaskLine } from '../../application/DayQueryService';
 import type { RecordTarget } from '../../application/DailyRecordService';
@@ -16,7 +17,7 @@ import { Icon, ICON_ALERT, ICON_CLOSE } from '../Icon';
 import { ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, SegmentSwitch } from '../form/FormParts';
 import { appearEffect } from '../Motion';
 import {
-  BUTTON_HEIGHT, FIELD_HEIGHT, FONT_KAI, FS_BODY, FS_INPUT, FS_NAME, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
+  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_INPUT, FS_NAME, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
   RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
@@ -29,6 +30,7 @@ type Write = 'SAVE' | 'DELETE';
  */
 @ComponentV2
 export struct RecordSheet {
+  @Local fonts: FontSignal = fontSignal;
   @Require @Param task: DayTask;
   @Require @Param date: string;
   @Require @Param today: string;
@@ -237,7 +239,7 @@ export struct RecordSheet {
     ForEach(this.task.subtasks, (line: SubtaskLine, index: number): void => {
       Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
         alignItems: ItemAlign.Center }) {
-        Text(line.name).fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text'))
+        Text(line.name).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
           .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
         Text(partTarget(line.target)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
           .margin({ left: stackedAt(textScaleSignal.fontScale) ? 0 : 12, right: stackedAt(textScaleSignal.fontScale) ? 0 : 12 })
@@ -293,7 +295,7 @@ export struct RecordSheet {
         Column() {
           Text(panelTitle(this.date)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
           Text(this.task.name)
-            .fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ top: 2, bottom: 14 })
+            .fontFamily(this.fonts.name).fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ top: 2, bottom: 14 })
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)

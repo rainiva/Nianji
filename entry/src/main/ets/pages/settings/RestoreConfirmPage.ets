@@ -1,3 +1,4 @@
+import { applyFontStyle, FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import type { common } from '@kit.AbilityKit';
 import { RuleViolation } from '../../domain/DailyRecord';
 import { appServices, appSignals } from '../../infrastructure/AppServices';
@@ -6,11 +7,12 @@ import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { restoreSummary } from '../../presentation/BackupView';
 import { errorMessage } from '../../presentation/Errors';
 import { Icon, ICON_BACK } from '../Icon';
-import { FONT_KAI, FS_BODY, FS_SECTION, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT } from '../Theme';
+import { FS_BODY, FS_SECTION, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT } from '../Theme';
 import type { RestoreConfirmParam } from './BackupFlow';
 
 @ComponentV2
 export struct RestoreConfirmPage {
+  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local title: string = '从备份恢复';
   @Local lines: string[] = [];
@@ -40,7 +42,9 @@ export struct RestoreConfirmPage {
       let applyFailed: boolean = false;
       try {
         const context = this.getUIContext().getHostContext() as common.Context;
-        applyColorMode(context, (await services.settings.getSettings()).colorMode);
+        const settings = await services.settings.getSettings();
+        applyFontStyle(settings.fontStyle);
+        applyColorMode(context, settings.colorMode);
       }
       catch (_) { applyFailed = true; }
       // 外观失败仍尝试握姿，让互不依赖的设置各自有机会生效。
@@ -63,7 +67,7 @@ export struct RestoreConfirmPage {
           Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .enabled(!this.busy).onClick((): void => this.cancel())
-          Text(this.title).fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
+          Text(this.title).fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
         Scroll() {
           Column({ space: 20 }) {

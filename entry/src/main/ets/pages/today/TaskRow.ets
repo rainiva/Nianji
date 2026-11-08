@@ -1,3 +1,4 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { LengthMetrics } from '@kit.ArkUI';
 import type { TaskRowModel } from '../../presentation/TodayView';
 import { gripSideAdapter, GripSideAdapter } from '../../infrastructure/GripSideAdapter';
@@ -5,7 +6,7 @@ import { textScaleSignal, TextScaleSignal } from '../../infrastructure/TextScale
 import { stackedAt } from '../../presentation/TextScale';
 import { Icon, ICON_CHEVRON } from '../Icon';
 import {
-  BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, RADIUS_PILL,
+  BUTTON_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, RADIUS_PILL,
   ROW_PAD_BOTTOM, ROW_PAD_BOTTOM_DONE, ROW_PAD_TOP, ROW_PAD_TOP_DONE, TOUCH_REGION
 } from '../Theme';
 import { CountCirclesView } from './CountCirclesView';
@@ -17,6 +18,7 @@ import { noPressFeedback, pressFeedback } from '../PressFeedback';
  */
 @ComponentV2
 export struct TaskRow {
+  @Local fonts: FontSignal = fontSignal;
   @Require @Param row: TaskRowModel;
   @Param rowId: string = '';
   @Param animate: boolean = false;
@@ -68,7 +70,7 @@ export struct TaskRow {
           space: { main: LengthMetrics.vp(stackedAt(this.textScale.fontScale) ? 0 : 12) } }) {
           Row({ space: 8 }) {
             Text(this.row.name)
-              .fontFamily(FONT_KAI).fontSize(FS_NAME)
+              .fontFamily(this.fonts.name).fontSize(FS_NAME)
               .fontColor(this.row.recorded ? $r('app.color.muted') : $r('app.color.text')).maxLines(2)
               .flexShrink(1)
             if (this.row.nameNote !== null) {

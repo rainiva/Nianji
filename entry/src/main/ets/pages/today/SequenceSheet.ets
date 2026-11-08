@@ -1,3 +1,4 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { window } from '@kit.ArkUI';
 import type { DayTask, DayView } from '../../application/DayQueryService';
 import type { SequencePreview } from '../../application/SequenceService';
@@ -16,13 +17,14 @@ import { ImpactPreview } from '../record/ImpactPreview';
 import { appearEffect } from '../Motion';
 import { ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST } from '../form/FormParts';
 import {
-  BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_INPUT, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
+  BUTTON_HEIGHT, FS_BODY, FS_INPUT, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
   RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
 /** 界面只绑定展示层状态机并渲染；窗口与键盘监听由页面持有。 */
 @ComponentV2
 export struct SequenceSheet {
+  @Local fonts: FontSignal = fontSignal;
   @Require @Param task: DayTask;
   @Require @Param date: string;
   @Require @Param today: string;
@@ -171,7 +173,7 @@ export struct SequenceSheet {
       Column() {
         Text(`${monthDay(this.date)} · ${this.date === this.today ? '今天' : '当天'}按顺序读了几${this.task.unit}`)
           .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-        Text(this.scriptureTitle).fontFamily(FONT_KAI).fontSize(FS_SECTION)
+        Text(this.scriptureTitle).fontFamily(this.fonts.name).fontSize(FS_SECTION)
           .fontColor($r('app.color.text')).margin({ top: 2, bottom: 14 })
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
       Button({ type: ButtonType.Circle }) {
@@ -217,7 +219,7 @@ export struct SequenceSheet {
           Scroll() {
             Column() {
               ForEach(this.reading()?.chapters ?? [], (text: string): void => {
-                Text(text).fontFamily(FONT_KAI).fontSize(FS_VALUE).fontColor($r('app.color.text'))
+                Text(text).fontFamily(this.fonts.name).fontSize(FS_VALUE).fontColor($r('app.color.text'))
                   .lineHeight(stackedAt(textScaleSignal.fontScale) ? undefined : 24)
                   .width('100%').padding({ top: 8, bottom: 8 })
                   .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
@@ -340,7 +342,7 @@ export struct SequenceSheet {
   @Builder
   body(): void {
         if (this.view === 'CONFLICT') {
-          Text('这部经的顺序记录前后对不上，暂时不能修改').fontFamily(FONT_KAI)
+          Text('这部经的顺序记录前后对不上，暂时不能修改').fontFamily(this.fonts.title)
             .fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ bottom: 12 })
           Text('其他日课照常记录，已有记录都没有改动。').fontSize(FS_BODY).fontColor($r('app.color.text'))
           ForEach(this.conflicts, (text: string): void => {

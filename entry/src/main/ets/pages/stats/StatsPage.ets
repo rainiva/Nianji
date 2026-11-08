@@ -1,3 +1,4 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { StatsView } from '../../application/StatsService';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
@@ -10,7 +11,7 @@ import { Icon, ICON_CHEVRON } from '../Icon';
 import { PressFeedback, pressFeedback } from '../PressFeedback';
 import type { StatsTaskParam } from './StatsTaskPage';
 import type { StatsTableParam } from './StatsTablePage';
-import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE,
+import { FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE,
   FS_VALUE, GUTTER, MIN_TOUCH } from '../Theme';
 import { LotusMark } from '../today/LotusMark';
 import { LotusChart } from './LotusChart';
@@ -21,6 +22,7 @@ const circlePressFeedback: PressFeedback = new PressFeedback(MIN_TOUCH / 2);
 /** 用响应式行参数接住重读结果；业务 key 保持不变时数值与说明仍更新。 */
 @ComponentV2
 struct StatsListItem {
+  @Local fonts: FontSignal = fontSignal;
   @Require @Param row: StatsListRow;
   @Event onOpen: () => void = (): void => {};
 
@@ -33,7 +35,7 @@ struct StatsListItem {
   build() {
     Row({ space: 8 }) {
       Column({ space: 5 }) {
-        Text(this.row.title).fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text'))
+        Text(this.row.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
         if (this.row.note !== '') {
           Row({ space: 4 }) {
             if (this.row.lotusFilled !== null) {
@@ -65,6 +67,7 @@ struct StatsListItem {
 /** 固定纸色页头下只呈现只读列表；详情按 id 读取，返回时重新投影。 */
 @ComponentV2
 export struct StatsPage {
+  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Param active: boolean = false;
   @Local signals: AppSignals = appSignals;
@@ -161,7 +164,7 @@ export struct StatsPage {
     Column() {
       Column() {
         Row() {
-          Text('统计').fontFamily(FONT_KAI).fontSize(FS_TITLE).fontColor($r('app.color.text')).layoutWeight(1)
+          Text('统计').fontFamily(this.fonts.title).fontSize(FS_TITLE).fontColor($r('app.color.text')).layoutWeight(1)
             .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TITLE)
             .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
         }.width('100%').padding({ top: 12, bottom: 12 })

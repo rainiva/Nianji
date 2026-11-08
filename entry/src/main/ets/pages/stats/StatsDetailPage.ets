@@ -1,3 +1,4 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { StatsView } from '../../application/StatsService';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
@@ -6,7 +7,7 @@ import { statsTaskDetail, statsTableDetail } from '../../presentation/StatsDetai
 import { ChapterTable, StatsPageModel, statsPage, TaskSection } from '../../presentation/StatsSections';
 import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
-import { FONT_KAI, FS_BODY, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
+import { FS_BODY, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
 import { TaskEditParam } from '../task/TaskEditPage';
 import { StatsArchivedLines, StatsChapterTable, StatsTaskSection } from './StatsDetailParts';
 
@@ -20,6 +21,7 @@ interface StatsDetailParam {
 /** 三种详情共用一次只读投影与刷新生命周期，不在导航参数里保存派生统计。 */
 @ComponentV2
 export struct StatsDetailPage {
+  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Require @Param kind: StatsDetailKind;
   @Local signals: AppSignals = appSignals;
@@ -92,7 +94,7 @@ export struct StatsDetailPage {
           Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })
-          Text(this.title).fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
+          Text(this.title).fontFamily(this.kind === 'TASK' && this.section !== null ? this.fonts.name : this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
         Scroll() {
           Column() {

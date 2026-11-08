@@ -1,9 +1,10 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import type { TaskRecord } from '../../application/TaskRepository';
 import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
 import { manageModel, ManageRow, moveItem, reorderedIds } from '../../presentation/TaskManage';
 import { Icon, ICON_BACK, ICON_DRAG_HANDLE } from '../Icon';
-import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
+import { FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
 import type { TaskEditParam } from './TaskEditPage';
 import { LIFTED_CARD, LoadFailure, RESTING_ITEM } from '../form/FormParts';
 import { noPressFeedback, pressFeedback } from '../PressFeedback';
@@ -11,6 +12,7 @@ import { noPressFeedback, pressFeedback } from '../PressFeedback';
 /** 行的输入随排序更新；导航和取消归档始终绑定业务 id，不绑定旧的数组位置。 */
 @ComponentV2
 struct ManageTaskRow {
+  @Local fonts: FontSignal = fontSignal;
   @Require @Param row: ManageRow;
   @Param index: number = 0;
   @Param archived: boolean = false;
@@ -22,7 +24,7 @@ struct ManageTaskRow {
   build() {
     Row({ space: 12 }) {
       Column({ space: 4 }) {
-        Text(this.row.name).fontFamily(FONT_KAI).fontSize(FS_NAME)
+        Text(this.row.name).fontFamily(this.fonts.name).fontSize(FS_NAME)
           .fontColor(this.archived ? $r('app.color.muted') : $r('app.color.text'))
         if (this.row.note !== '') {
           Text(this.row.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
@@ -48,6 +50,7 @@ struct ManageTaskRow {
 /** 只绑定管理模型和规范写入入口；持久化排列始终包含未归档与已归档的全部日课。 */
 @ComponentV2
 export struct TaskManagePage {
+  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local activeRows: ManageRow[] = [];
   @Local archivedRows: ManageRow[] = [];
@@ -140,7 +143,7 @@ export struct TaskManagePage {
           Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK, color: $r('app.color.ink') }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })
-          Text('日课管理').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
+          Text('日课管理').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
         if (this.failure !== null) {
           LoadFailure({ message: this.failure, canRetry: !this.busy,
@@ -161,7 +164,7 @@ export struct TaskManagePage {
             .onMove(this.busy ? undefined : (from: number, to: number): void => { this.reorder(from, to); }, this.dragEvents())
           if (this.archivedRows.length > 0) {
             ListItem() {
-              Text('已归档').fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.muted'))
+              Text('已归档').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.muted'))
                 .padding({ top: 28, bottom: 8 })
             }
             ForEach(this.archivedRows, (row: ManageRow): void => {

@@ -1,3 +1,4 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { DayTask, DayView, FreeDayLine } from '../../application/DayQueryService';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { saveVibration } from '../../infrastructure/Feedback';
@@ -11,7 +12,7 @@ import { LoadFailure, OutlineWideButton } from '../form/FormParts';
 import { pillPressFeedback, PressFeedback, pressFeedback } from '../PressFeedback';
 import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND, ICON_PLUS } from '../Icon';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
-import { FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH } from '../Theme';
+import { FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH } from '../Theme';
 import { HistoryRow } from './HistoryRow';
 import { DateStrip } from './DateStrip';
 
@@ -20,6 +21,7 @@ const circlePressFeedback: PressFeedback = new PressFeedback(MIN_TOUCH / 2);
 /** 历史只负责选择日期与展示投影；三种记录仍由共用宿主走规范用例。 */
 @ComponentV2
 export struct HistoryPage {
+  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Param active: boolean = false;
   @Local signals: AppSignals = appSignals;
@@ -132,7 +134,7 @@ export struct HistoryPage {
   @Builder
   pageHead(): void {
     Row() {
-      Text('历史').fontFamily(FONT_KAI).fontSize(FS_TITLE).fontColor($r('app.color.text')).layoutWeight(1)
+      Text('历史').fontFamily(this.fonts.title).fontSize(FS_TITLE).fontColor($r('app.color.text')).layoutWeight(1)
         .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TITLE)
         .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
       Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK }) }
@@ -166,7 +168,7 @@ export struct HistoryPage {
   @Builder
   dayContent(): void {
     if (this.view !== null) {
-      Text(dayTitle(this.view.date, this.today)).fontFamily(FONT_KAI).fontSize(FS_SECTION)
+      Text(dayTitle(this.view.date, this.today)).fontFamily(this.fonts.title).fontSize(FS_SECTION)
         .id('history-day-title').fontColor($r('app.color.text')).margin({ top: 18, bottom: 8 })
       if (daySummary(this.view).line !== null) {
         Text(daySummary(this.view).line ?? '').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ bottom: 14 })

@@ -1,8 +1,10 @@
 /**
- * 用户设置（日界时间、单手操作方式、外观）的唯一写者，并按日界时间求“今天”是哪个修习日。
+ * 用户设置（日界时间、单手操作方式、外观、字体）的唯一写者，并按日界时间求“今天”是哪个修习日。
  * 设置存于 app_meta；缺行取默认值，存了非法值视为数据损坏而报错，不静默回落。
  */
 import { RuleViolation } from '../domain/DailyRecord';
+import { DEFAULT_FONT_STYLE, DEFAULT_FONT_SCALE, isFontStyle, isFontScale, type FontStyle, type FontScale } from '../domain/FontPreferences';
+export { DEFAULT_FONT_STYLE, DEFAULT_FONT_SCALE, type FontStyle, type FontScale } from '../domain/FontPreferences';
 import {
   DAY_START_HOUR_MAX, DEFAULT_DAY_START_HOUR, isValidDayStartHour, practiceDate, type LocalDate
 } from '../domain/LocalDate';
@@ -21,12 +23,16 @@ export interface Settings {
   dayStartHour: number;
   oneHandMode: OneHandMode;
   colorMode: ColorMode;
+  fontStyle: FontStyle;
+  fontScale: FontScale;
 }
 
 const DAY_START_KEY: string = 'day_start_hour';
 const ONE_HAND_KEY: string = 'one_hand_mode';
 const COLOR_MODE_KEY: string = 'color_mode';
-export const SETTING_KEYS: string[] = [DAY_START_KEY, ONE_HAND_KEY, COLOR_MODE_KEY];
+const FONT_STYLE_KEY: string = 'font_style';
+const FONT_SCALE_KEY: string = 'font_scale';
+export const SETTING_KEYS: string[] = [DAY_START_KEY, ONE_HAND_KEY, COLOR_MODE_KEY, FONT_STYLE_KEY, FONT_SCALE_KEY];
 
 /** A restore validates settings without calling the outer database from its queued transaction. */
 export function parseSettings(entries: Record<string, string>): Settings {
@@ -36,12 +42,18 @@ export function parseSettings(entries: Record<string, string>): Settings {
   const hour = entries[DAY_START_KEY];
   const mode = entries[ONE_HAND_KEY];
   const color = entries[COLOR_MODE_KEY];
+  const fontStyle = entries[FONT_STYLE_KEY];
+  const fontScale = entries[FONT_SCALE_KEY];
   if (hour !== undefined && (!/^\d+$/.test(hour) || !isValidDayStartHour(Number(hour)))) throw new Error(`Stored day_start_hour is invalid: ${hour}`);
   if (mode !== undefined && !isOneHandMode(mode)) throw new Error(`Stored one_hand_mode is invalid: ${mode}`);
   if (color !== undefined && !isColorMode(color)) throw new Error(`Stored color_mode is invalid: ${color}`);
+  if (fontStyle !== undefined && !isFontStyle(fontStyle)) throw new Error(`Stored font_style is invalid: ${fontStyle}`);
+  if (fontScale !== undefined && !isFontScale(fontScale)) throw new Error(`Stored font_scale is invalid: ${fontScale}`);
   return { dayStartHour: hour === undefined ? DEFAULT_DAY_START_HOUR : Number(hour),
     oneHandMode: mode === undefined ? DEFAULT_ONE_HAND_MODE : mode as OneHandMode,
-    colorMode: color === undefined ? DEFAULT_COLOR_MODE : color as ColorMode };
+    colorMode: color === undefined ? DEFAULT_COLOR_MODE : color as ColorMode,
+    fontStyle: fontStyle === undefined ? DEFAULT_FONT_STYLE : fontStyle as FontStyle,
+    fontScale: fontScale === undefined ? DEFAULT_FONT_SCALE : fontScale as FontScale };
 }
 
 function isColorMode(value: string): boolean {
@@ -73,10 +85,12 @@ export async function writeMetaIn(tx: SqlExecutor, key: string, value: string): 
 export class SettingsService {
   private readonly db: SqlDatabase;
   private readonly clock: Clock;
+  private readonly onFontStyleChanged: (style: FontStyle) => void;
 
-  constructor(db: SqlDatabase, clock: Clock) {
+  constructor(db: SqlDatabase, clock: Clock, onFontStyleChanged: (style: FontStyle) => void = (): void => {}) {
     this.db = db;
     this.clock = clock;
+    this.onFontStyleChanged = onFontStyleChanged;
   }
 
   async getSettings(): Promise<Settings> {
@@ -103,6 +117,18 @@ export class SettingsService {
   async setColorMode(mode: ColorMode): Promise<void> {
     if (!isColorMode(mode)) throw new RuleViolation('INVALID_COLOR_MODE', `Unknown color mode: ${mode}`);
     await writeMeta(this.db, COLOR_MODE_KEY, mode);
+  }
+
+  async setFontStyle(style: FontStyle): Promise<void> {
+    if (!isFontStyle(style)) throw new RuleViolation('INVALID_FONT_STYLE', `Unknown font style: ${style}`);
+    await writeMeta(this.db, FONT_STYLE_KEY, style);
+    // Runtime consumers may change their font only after the preference is committed.
+    this.onFontStyleChanged(style);
+  }
+
+  async setFontScale(scale: FontScale): Promise<void> {
+    if (!isFontScale(scale)) throw new RuleViolation('INVALID_FONT_SCALE', `Unknown font scale: ${scale}`);
+    await writeMeta(this.db, FONT_SCALE_KEY, scale);
   }
 
   /** 当前时刻属于哪个修习日。 */

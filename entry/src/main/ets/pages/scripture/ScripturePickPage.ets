@@ -1,3 +1,4 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import type { ChapterRecord, ScriptureRecord } from '../../application/ScriptureRepository';
 import type { ScriptureView } from '../../application/ScriptureService';
 import { appServices } from '../../infrastructure/AppServices';
@@ -5,7 +6,7 @@ import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure, OutlineWideButton } from '../form/FormParts';
 import { pressFeedback } from '../PressFeedback';
 import { Icon, ICON_BACK, ICON_PLUS } from '../Icon';
-import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
+import { FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
 import type { ScriptureEditParam } from './ScriptureEditPage';
 
 export interface ScripturePickParam {
@@ -25,6 +26,7 @@ export interface ScripturePickResult {
 /** 选择经典、其中一段或管理经典；新建、编辑仍由经典页调用同一个服务入口。 */
 @ComponentV2
 export struct ScripturePickPage {
+  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local mode: 'SCRIPTURE' | 'CHAPTER' | 'MANAGE' = 'SCRIPTURE';
   @Local scriptures: ScriptureView[] = [];
@@ -95,7 +97,7 @@ export struct ScripturePickPage {
           .accessibilityText('返回')
           .onClick((): void => { this.stack.pop(); })
           Text(this.mode === 'MANAGE' ? '经典' : (this.mode === 'CHAPTER' ? '选择经典与品' : '选择经典'))
-            .fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
+            .fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }
         .width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
 
@@ -117,7 +119,7 @@ export struct ScripturePickPage {
               Column() {
                 Row({ space: 12 }) {
                   Column({ space: 2 }) {
-                    Text(view.scripture.title).fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text'))
+                    Text(view.scripture.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
                     Text(`${view.scripture.chapters.length} ${view.scripture.segmentUnit}`)
                       .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                   }

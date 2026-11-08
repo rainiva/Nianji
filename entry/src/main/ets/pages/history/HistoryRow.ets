@@ -1,10 +1,12 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import type { HistoryRowModel } from '../../presentation/HistoryView';
 import { pressFeedback } from '../PressFeedback';
-import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_PILL } from '../Theme';
+import { FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_PILL } from '../Theme';
 
 /** 历史行只有一个交互与读屏焦点；补记文字与已记录数值都通过整行打开同一面板。 */
 @ComponentV2
 export struct HistoryRow {
+  @Local fonts: FontSignal = fontSignal;
   @Require @Param row: HistoryRowModel;
   @Param rowId: string = '';
   @Event onOpen: () => void = (): void => {};
@@ -22,7 +24,7 @@ export struct HistoryRow {
         Row({ space: 12 }) {
           Row({ space: 8 }) {
             Text(this.row.name)
-              .fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text')).maxLines(2).flexShrink(1)
+              .fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text')).maxLines(2).flexShrink(1)
             if (this.row.archivedTag !== null) {
               Text(this.row.archivedTag).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(1)
             }

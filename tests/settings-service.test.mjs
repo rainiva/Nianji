@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SettingsService, DEFAULT_ONE_HAND_MODE, DEFAULT_COLOR_MODE } from '../entry/src/main/ets/application/SettingsService.ts';
 import { DEFAULT_DAY_START_HOUR, DAY_START_HOUR_MAX } from '../entry/src/main/ets/domain/LocalDate.ts';
+import { FONT_SCALE_MULTIPLIERS } from '../entry/src/main/ets/domain/FontPreferences.ts';
 import { fixedClock, openPreparedDatabase } from './support/fixture.mjs';
 
 const violation = code => error => error.code === code;
@@ -16,7 +17,7 @@ async function open(local) {
 
 test('settings use their defaults until the user sets them', async () => {
   const { settings } = await open();
-  assert.deepEqual(await settings.getSettings(), { dayStartHour: DEFAULT_DAY_START_HOUR, oneHandMode: DEFAULT_ONE_HAND_MODE, colorMode: DEFAULT_COLOR_MODE });
+  assert.deepEqual(await settings.getSettings(), { dayStartHour: DEFAULT_DAY_START_HOUR, oneHandMode: DEFAULT_ONE_HAND_MODE, colorMode: DEFAULT_COLOR_MODE, fontStyle: 'STANDARD', fontScale: 'SYSTEM' });
   assert.equal(DEFAULT_COLOR_MODE, 'SYSTEM');
 });
 
@@ -29,9 +30,11 @@ test('settings are saved, overwritten and kept after reopening the database', as
     await settings.setDayStartHour(5);
     await settings.setDayStartHour(4);
     await settings.setOneHandMode('FOLLOW_GRIP');
+    await settings.setFontStyle('SANS');
+    await settings.setFontScale('MAXIMUM');
     first.close();
     const reopened = await openPreparedDatabase(path);
-    assert.deepEqual(await new SettingsService(reopened, fixedClock()).getSettings(), { dayStartHour: 4, oneHandMode: 'FOLLOW_GRIP', colorMode: DEFAULT_COLOR_MODE });
+    assert.deepEqual(await new SettingsService(reopened, fixedClock()).getSettings(), { dayStartHour: 4, oneHandMode: 'FOLLOW_GRIP', colorMode: DEFAULT_COLOR_MODE, fontStyle: 'SANS', fontScale: 'MAXIMUM' });
     assert.deepEqual(
       await reopened.query("SELECT COUNT(*) AS n FROM app_meta WHERE key IN ('day_start_hour', 'one_hand_mode')"), [{ n: 2 }]);
     reopened.close();
@@ -95,4 +98,35 @@ test('an unknown appearance is refused and a corrupt stored one is reported', as
   assert.equal((await settings.getSettings()).colorMode, DEFAULT_COLOR_MODE);
   await db.run("INSERT INTO app_meta(key, value) VALUES ('color_mode', 'SEPIA')", []);
   await assert.rejects(settings.getSettings(), /color_mode is invalid/);
+});
+
+test('font preferences persist every supported choice and notify only after a successful style write', async () => {
+  assert.deepEqual(FONT_SCALE_MULTIPLIERS, { STANDARD: 1, LARGE: 1.25, EXTRA_LARGE: 1.5, HUGE: 1.75, MAXIMUM: 2 });
+  const { db } = await open();
+  const changes = [];
+  const settings = new SettingsService(db, fixedClock(), style => changes.push(style));
+  for (const style of ['KAI', 'SANS', 'STANDARD']) {
+    await settings.setFontStyle(style);
+    assert.equal((await new SettingsService(db, fixedClock()).getSettings()).fontStyle, style);
+  }
+  assert.deepEqual(changes, ['KAI', 'SANS', 'STANDARD']);
+  for (const scale of ['STANDARD', 'LARGE', 'EXTRA_LARGE', 'HUGE', 'MAXIMUM', 'SYSTEM']) {
+    await settings.setFontScale(scale);
+    assert.equal((await new SettingsService(db, fixedClock()).getSettings()).fontScale, scale);
+  }
+  for (const [method, bad, code] of [['setFontStyle', 'SERIF', 'INVALID_FONT_STYLE'], ['setFontScale', '2', 'INVALID_FONT_SCALE']]) {
+    await assert.rejects(settings[method](bad), violation(code));
+  }
+  assert.deepEqual(changes, ['KAI', 'SANS', 'STANDARD']);
+  const failed = new SettingsService({ transaction: async () => { throw Error('WRITE_FAILED'); } }, fixedClock(), style => changes.push(style));
+  await assert.rejects(failed.setFontStyle('KAI'), /WRITE_FAILED/);
+  assert.deepEqual(changes, ['KAI', 'SANS', 'STANDARD']);
+});
+
+test('corrupt stored font choices are reported without silently substituting defaults', async () => {
+  for (const key of ['font_style', 'font_scale']) {
+    const { db, settings } = await open();
+    await db.run('INSERT INTO app_meta(key, value) VALUES (?, ?)', [key, 'UNKNOWN']);
+    await assert.rejects(settings.getSettings(), new RegExp(`${key} is invalid`));
+  }
 });

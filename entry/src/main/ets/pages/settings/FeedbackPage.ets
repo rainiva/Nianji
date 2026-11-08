@@ -1,13 +1,15 @@
+import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { bundleManager } from '@kit.AbilityKit';
 import webview from '@ohos.web.webview';
 import { feedbackUrl, isFeedbackHost } from '../../presentation/Feedback';
 import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
-import { FONT_KAI, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
+import { FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
 
 @ComponentV2
 export struct FeedbackPage {
+  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local url: string = '';
   @Local loading: boolean = true;
@@ -64,7 +66,7 @@ export struct FeedbackPage {
             .id('feedback-back').width(MIN_TOUCH).height(MIN_TOUCH)
             .backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => this.back())
-          Text('问题反馈').id('feedback-title').fontFamily(FONT_KAI).fontSize(FS_SECTION)
+          Text('问题反馈').id('feedback-title').fontFamily(this.fonts.title).fontSize(FS_SECTION)
             .fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
         if (this.loading) {
