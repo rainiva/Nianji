@@ -115,8 +115,9 @@ export struct FreeSheet {
     Scroll() {
       Flex({ wrap: FlexWrap.Wrap }) {
         ForEach(this.chapters, (chapter: ChapterChoice): void => {
+          // 按钮自带左右内边距，固定 48 宽时两位数会被省略成“…”，去掉内边距。
           Button(`${chapter.ordinal}`)
-            .id(`free-chapter-${chapter.ordinal}`).width(MIN_TOUCH).height(MIN_TOUCH)
+            .id(`free-chapter-${chapter.ordinal}`).width(MIN_TOUCH).height(MIN_TOUCH).padding(0)
             .margin({ right: 6, bottom: 6 }).fontSize(FS_BODY).borderRadius(RADIUS_FIELD)
             .fontColor(this.counts.has(chapter.id) ? $r('app.color.on_ink') : $r('app.color.text'))
             .backgroundColor(this.counts.has(chapter.id) ? $r('app.color.ink') : $r('app.color.paper'))
