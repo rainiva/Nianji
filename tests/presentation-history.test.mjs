@@ -82,7 +82,7 @@ test('history header owns mode-specific arrows and month navigation stays expand
   assert.match(strip, /maxNavigableDate\(this.today, this.recordedDates\)/);
 });
 
-test('month cells omit weekdays and day states use the requested ink and control colors without dots', () => {
+test('month cells omit weekdays; recorded days carry an ink dot and past days share the text color', () => {
   const strip = readFileSync(new URL('../entry/src/main/ets/pages/history/DateStrip.ets', import.meta.url), 'utf8');
   assert.match(strip, /if \(this\.showWeekday\)\s*\{\s*Text\(this\.day\.weekday\)/);
   assert.match(strip, /ForEach\(monthGrid\([\s\S]*?\.weekdays,/);
@@ -91,10 +91,12 @@ test('month cells omit weekdays and day states use the requested ink and control
   assert.match(strip, /this\.day\.state === 'FUTURE' \? 0\.4 : 1/);
   assert.match(strip, /\.enabled\(this\.day\.state !== 'FUTURE'\)/);
   assert.match(strip, /if \(this\.day\.state !== 'FUTURE'\) this\.onSelect/);
-  assert.match(strip, /'RECORDED' \|\| this\.day\.state === 'FUTURE_RECORDED' \? FontWeight\.Medium/);
+  assert.match(strip, /if \(this\.day\.state !== 'FUTURE'\) return \$r\('app\.color\.text'\)/);
+  assert.match(strip, /if \(this\.day\.state === 'RECORDED' \|\| this\.day\.state === 'FUTURE_RECORDED'\) \{\s*Circle\(\)/);
+  assert.match(strip, /\.fill\(this\.day\.selected \? \$r\('app\.color\.on_ink'\) : \$r\('app\.color\.ink'\)\)/);
   assert.match(strip, /if \(this\.day\.selected\) return \$r\('app\.color\.on_ink'\)/);
   assert.match(strip, /backgroundColor\(this\.day\.selected \? \$r\('app\.color\.ink'\)/);
-  assert.doesNotMatch(strip, /Circle\(|Ellipse\(|Text\(['"]\s*[·•●]/);
+  assert.doesNotMatch(strip, /FontWeight\.Medium/);
 });
 
 test('a future day is clickable only when it already holds a record', () => {

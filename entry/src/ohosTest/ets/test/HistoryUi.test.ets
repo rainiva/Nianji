@@ -1,7 +1,9 @@
 import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
 import { common } from '@kit.AbilityKit';
 import { Component, Driver, MatchPattern, ON } from '@kit.TestKit';
+import { addDays } from '../../../main/ets/domain/LocalDate';
 import { monthDay } from '../../../main/ets/presentation/Format';
+import { weekRange } from '../../../main/ets/presentation/HistoryView';
 import { startDateText } from '../../../main/ets/presentation/TaskForm';
 import { historyDates, HistoryDates } from './HistoryDates';
 import {
@@ -161,7 +163,7 @@ async function previewOldEdit(driver: Driver, name: string): Promise<void> {
   expect(await (await byId(driver, 'impact-confirm')).getText()).assertEqual('确认调整记录');
 }
 
-async function newestFreeChoice(driver: Driver): Promise<Component> {
+async function newestFreeChoice(driver: Driver, name: string = ''): Promise<Component> {
   // 本套此前没有保留自由记录，快捷项仍按创建顺序排列。横条可能裁掉最后一项，先滑到右端。
   const first = await byId(driver, 'free-scripture-0');
   const bounds = await first.getBounds();
@@ -170,6 +172,11 @@ async function newestFreeChoice(driver: Driver): Promise<Component> {
   for (let attempt = 0; attempt < 2; attempt++) {
     await driver.swipe(content.right - 8, y, content.left + 8, y, 600);
     await driver.delayMs(300);
+  }
+  if (name !== '') {
+    const named = await driver.waitForComponent(ON.id('free-scripture-', MatchPattern.STARTS_WITH).text(name), 5000);
+    if (named === null || named === undefined) throw new Error(`No scripture choice ${name}`);
+    return named;
   }
   const choices = await driver.findComponents(ON.id('free-scripture-', MatchPattern.STARTS_WITH));
   if (choices.length === 0) throw new Error('No scripture choices');
@@ -181,6 +188,89 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
     beforeAll(async (): Promise<void> => { await initializeUiDatabase(context); });
     afterEach(async (): Promise<void> => {
       if (practiceToday !== '') await dates(Driver.create());
+    });
+
+    it('recordDotsDistinguishAdjacentDaysInWeekAndMonth', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      const day = await dates(driver);
+      const name = '历史日期圆点测试经';
+      await newTask(driver);
+      await (await formField(driver, 'task-kind-sequence')).click();
+      await (await formField(driver, 'task-scripture')).click();
+      await createUiScripture(driver, name, name);
+      await history(driver);
+
+      // 共享库的其他用例只写今天/昨天；退两周，并避开相邻两天跨月的周一。
+      const monday = weekRange(addDays(day.today, -14)).from;
+      const recorded = monday.slice(0, 7) === addDays(monday, 1).slice(0, 7) ? monday : addDays(monday, 1);
+      const empty = addDays(recorded, 1);
+      let shifted = 0;
+      let expanded = false;
+      let saved = false;
+      try {
+        for (let step = 1; step <= 2; step++) {
+          await (await byId(driver, 'history-prev-week')).click();
+          shifted++;
+          await byId(driver, `history-day-${addDays(day.today, -7 * step)}`);
+          await gone(driver, ON.text('正在读取…'));
+        }
+        // 先核对真实日内容为空，不能仅凭“没找到圆点”推断没有记录。
+        for (const date of [empty, recorded]) {
+          await (await byId(driver, `history-day-${date}`)).click();
+          const title = await driver.waitForComponent(ON.id('history-day-title').text(monthDay(date), MatchPattern.STARTS_WITH), 5000);
+          if (title === null || title === undefined) throw new Error(`The page did not switch to ${date}`);
+          await gone(driver, ON.text('正在读取…'));
+          for (const row of await driver.findComponents(ON.id('history-row-', MatchPattern.STARTS_WITH))) {
+            expect((await row.getText()).includes('补记')).assertTrue();
+          }
+          expect(await driver.findComponent(ON.id('history-free-0')) === null).assertTrue();
+        }
+        await (await scrolledTo(driver, 'history-free-add')).click();
+        await (await newestFreeChoice(driver, name)).click();
+        await (await byId(driver, 'free-chapter-1')).click();
+        expect(await shows(driver, `第1品 ${name}甲品`)).assertTrue();
+        await saveSheet(driver, 'free-save');
+        saved = true;
+        const line = await scrolledTo(driver, 'history-free-0');
+        expect(await line.getText()).assertEqual(`${name} · 1 品次 · 第1品 ×1`);
+        await byId(driver, `history-day-${recorded}`);
+        await byId(driver, `history-day-${empty}`);
+        await byId(driver, `history-dot-${recorded}`);
+        expect(await driver.findComponent(ON.id(`history-dot-${empty}`)) === null).assertTrue();
+
+        await (await byId(driver, 'history-month')).click();
+        expanded = true;
+        await byId(driver, 'history-prev-month');
+        await gone(driver, ON.text('正在读取…'));
+        await byId(driver, `history-day-${recorded}`);
+        await byId(driver, `history-day-${empty}`);
+        await byId(driver, `history-dot-${recorded}`);
+        expect(await driver.findComponent(ON.id(`history-dot-${empty}`)) === null).assertTrue();
+      } finally {
+        if (saved) {
+          await scrolledTo(driver, 'history-free-0');
+          await openPanel(driver, 'history-free-0');
+          await (await byId(driver, 'free-chapter-1')).click();
+          await (await byId(driver, 'free-save')).click();
+          await saveSheet(driver, 'record-delete-confirm');
+          await scrolledTo(driver, 'history-free-add');
+          await gone(driver, ON.id('history-free-0'));
+        }
+        // 即使圆点断言失败，也恢复周视图与当前周，供共享的 afterEach 重新核对今天。
+        if (expanded) {
+          await (await byId(driver, 'history-month')).click();
+          await byId(driver, 'history-prev-week');
+          await gone(driver, ON.text('正在读取…'));
+        }
+        for (let step = 0; step < shifted; step++) {
+          await (await byId(driver, 'history-next-week')).click();
+          const targetWeek = weekRange(addDays(day.today, -7 * (shifted - step - 1))).from;
+          await byId(driver, `history-day-${targetWeek}`);
+          await gone(driver, ON.text('正在读取…'));
+        }
+        await selectDayRaw(driver, day.today, day.today);
+      }
     });
 
     it('historyBackfillsYesterdayAndMarksTheDay', 0, async (): Promise<void> => {

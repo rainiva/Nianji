@@ -10,7 +10,7 @@ struct DateCell {
 
   private color(): ResourceColor {
     if (this.day.selected) return $r('app.color.on_ink');
-    if (this.day.state === 'RECORDED' || this.day.state === 'FUTURE_RECORDED') return $r('app.color.text');
+    if (this.day.state !== 'FUTURE') return $r('app.color.text');
     return $r('app.color.control');
   }
 
@@ -20,7 +20,16 @@ struct DateCell {
         Text(this.day.weekday).fontSize(FS_NOTE).fontColor(this.color())
       }
       Text(this.day.day).fontSize(FS_VALUE).fontColor(this.color())
-        .fontWeight(this.day.state === 'RECORDED' || this.day.state === 'FUTURE_RECORDED' ? FontWeight.Medium : FontWeight.Normal)
+        .fontWeight(FontWeight.Normal)
+      // 空日保留同样的点位高度，记录状态变化时日期数字不会上下跳动。
+      Row() {
+        if (this.day.state === 'RECORDED' || this.day.state === 'FUTURE_RECORDED') {
+          Circle().width(5).height(5)
+            .fill(this.day.selected ? $r('app.color.on_ink') : $r('app.color.ink'))
+            .id(`history-dot-${this.day.date}`)
+            .accessibilityLevel('no')
+        }
+      }.width(5).height(5).accessibilityLevel('no')
     }
     .id(`history-day-${this.day.date}`)
     .width('100%')

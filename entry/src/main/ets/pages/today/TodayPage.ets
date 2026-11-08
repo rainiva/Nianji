@@ -9,12 +9,14 @@ import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage } from '../../presentation/Errors';
 import { freeSummaryLine } from '../../presentation/FreePanel';
 import { archiveConfirm } from '../../presentation/TaskEditForm';
+import { rowSetChanged } from '../../presentation/RowSetChanged';
 import { moveItem, todayReorder } from '../../presentation/TaskManage';
 import { targetRecord, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader, TodayRead, TodayReadPort } from '../../presentation/TodayView';
 import { Icon, ICON_PLUS, ICON_SETTINGS } from '../Icon';
 import {
-  FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, ROW_SETTLE_MS, WIDE_BUTTON_HEIGHT
+  FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, ROW_ENTER_EXIT_MS, ROW_SETTLE_MS, WIDE_BUTTON_HEIGHT
 } from '../Theme';
+import { rowEnterExitEffect } from '../Motion';
 import { LotusMark } from './LotusMark';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { TaskRow } from './TaskRow';
@@ -182,9 +184,17 @@ export struct TodayPage {
       this.view = view;
       this.header = todayHeader(view, clockReading());
       const rows = view.tasks.map((task: DayTask): TaskRowModel => taskRow(task));
-      // 刚保存的那一行（animateTaskId 非空，且未开启“减弱动态效果”）：行高变化与下方各行的位移一起平滑过渡。
-      if (this.animateTaskId !== '') {
+      const membershipChanged = rowSetChanged(this.rows.map((row: TaskRowModel): string => row.taskId),
+        rows.map((row: TaskRowModel): string => row.taskId));
+      // 保存收紧优先沿用 D1 的参数；同时发生行增减时也只提交一次列表动画。
+      if (motionReduced()) {
+        this.rows = rows;
+      } else if (this.animateTaskId !== '') {
         this.getUIContext().animateTo({ duration: ROW_SETTLE_MS, curve: Curve.EaseInOut }, (): void => {
+          this.rows = rows;
+        });
+      } else if (membershipChanged) {
+        this.getUIContext().animateTo({ duration: ROW_ENTER_EXIT_MS, curve: Curve.EaseOut }, (): void => {
           this.rows = rows;
         });
       } else {
@@ -558,6 +568,7 @@ export struct TodayPage {
                   }.width('100%').padding({ left: 10, right: 10 })
                 }
                 .attributeModifier(this.draggingId === row.taskId ? LIFTED_CARD : RESTING_ITEM)
+                .transition(rowEnterExitEffect())
                 .swipeAction({ end: this.rowActions(row.taskId), edgeEffect: SwipeEdgeEffect.None })
               }, (row: TaskRowModel): string => row.taskId)
                 .onMove(this.busy ? undefined : (from: number, to: number): void => { this.reorder(from, to); }, this.dragEvents())

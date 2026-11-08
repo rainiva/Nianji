@@ -12,9 +12,11 @@
 .month .toggle .icon { width: 18px; height: 18px; }
 .week, .monthgrid { display: grid; grid-template-columns: repeat(7, 1fr); margin: 0 var(--gutter) 10px; }
 .week span, .monthgrid span { min-height: 48px; padding: 8px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: var(--r-field); font-size: var(--fs-note); color: var(--text); }
-.week span b, .monthgrid span b { font-size: var(--fs-value); font-weight: 500; }
-.week .none, .monthgrid .none, .monthgrid .wd { color: var(--control); }
-.week .none b, .monthgrid .none b, .week .future b, .monthgrid .future b { font-weight: 400; }
+.week span b, .monthgrid span b { font-size: var(--fs-value); font-weight: 400; }
+.week span::after, .monthgrid span:not(.wd)::after { content: ""; width: 5px; height: 5px; border-radius: 50%; }
+.week span:not(.none):not(.future)::after, .monthgrid span:not(.none):not(.future):not(.wd):not(:empty)::after { background: var(--ink); }
+.week .sel::after, .monthgrid .sel::after { background: var(--on-ink) !important; }
+.monthgrid .wd { color: var(--control); }
 .week .future, .monthgrid .future { color: var(--control); opacity: .4; }
 .week .sel, .monthgrid .sel { background: var(--ink); color: var(--on-ink); }
 .monthgrid .wd { min-height: 0; }
@@ -36,7 +38,7 @@
 .ledger .val { white-space: normal; text-align: right; }
 </style>
 </head><body>
-<div class="status"><span>21:40</span><span>5G 86%</span></div><header class="head"><h1>历史</h1><div class="month"><span class="step" aria-label="上一周"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></span><a class="toggle" href="history-month.html" aria-label="展开整月">2026年11月<svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></a><span class="step disabled" aria-label="下一周，不可用"><svg class="icon" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></span></div></div></header><div class="days"><span>记录 <b>126</b> 天 · 达标 <b>98</b> 天</span><span class="icon-btn" aria-label="口径说明"><svg class="icon" viewBox="0 0 24 24" style="width:20px;height:20px"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span></header><main class="page-content"><div class="week" aria-label="本周日期，墨色为有记录，灰色为没有记录"><span class="none">一<b>2</b></span><span>二<b>3</b></span><span class="sel">三<b>4</b></span><span>四<b>5</b></span><span class="none">五<b>6</b></span><span class="future">六<b>7</b></span><span class="future">日<b>8</b></span></div><div class="day"><h2>11月4日 周三</h2><p class="overview">已记录 6/7 · 达标 4/6</p></div><div class="ledger">
+<div class="status"><span>21:40</span><span>5G 86%</span></div><header class="head"><h1>历史</h1><div class="month"><span class="step" aria-label="上一周"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></span><a class="toggle" href="history-month.html" aria-label="展开整月">2026年11月<svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></a><span class="step disabled" aria-label="下一周，不可用"><svg class="icon" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></span></div></div></header><div class="days"><span>记录 <b>126</b> 天 · 达标 <b>98</b> 天</span><span class="icon-btn" aria-label="口径说明"><svg class="icon" viewBox="0 0 24 24" style="width:20px;height:20px"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span></header><main class="page-content"><div class="week" aria-label="本周日期，数字下有墨绿小点的为有记录"><span class="none">一<b>2</b></span><span>二<b>3</b></span><span class="sel">三<b>4</b></span><span>四<b>5</b></span><span class="none">五<b>6</b></span><span class="future">六<b>7</b></span><span class="future">日<b>8</b></span></div><div class="day"><h2>11月4日 周三</h2><p class="overview">已记录 6/7 · 达标 4/6</p></div><div class="ledger">
 <div class="row" role="group" aria-label="念佛，3,200 声 · 已达标，目标 3,000 声"><div class="top"><span class="name">念佛</span><span class="val gold">3,200 声 · 已达标</span></div></div>
 <div class="row" role="group" aria-label="法华经，4 品 · 已达标，目标 2 品"><div class="top"><span class="name">法华经</span><span class="val gold">4 品 · 已达标</span></div><span class="note">第 6 部 · 4/28 品 · 第1～4品 · 下次第5品</span></div>
 <div class="row" role="group" aria-label="大悲咒，补记，未记录，目标 49 遍"><div class="top"><span class="name">大悲咒</span><span class="btn line">补记</span></div></div>

@@ -38,6 +38,7 @@ export const ROW_PAD_BOTTOM: number = 12;
 export const ROW_PAD_TOP_DONE: number = 8;
 export const ROW_PAD_BOTTOM_DONE: number = 8;
 export const ROW_SETTLE_MS: number = 280;
+export const ROW_ENTER_EXIT_MS: number = 250;
 
 /** 36 高的按钮把可点区域上下各外扩 6，达到 48。 */
 export const TOUCH_REGION: Rectangle = { x: 0, y: -6, width: '100%', height: MIN_TOUCH };
