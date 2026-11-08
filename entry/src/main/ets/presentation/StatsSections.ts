@@ -1,5 +1,5 @@
 /** 统计页的只读显示模型：文字、目标图形与各经次数表的归属；不保存派生值。 */
-import type { ChapterSources, ScriptureStats, SequenceStats, StatsView, TaskStats } from '../application/StatsService';
+import type { ChapterSources, FixedChapterStats, ScriptureStats, SequenceStats, StatsView, TaskStats } from '../application/StatsService';
 import { longGoalCircles, sequentialCircles, ROW_GOAL_LIMIT, type GoalCircles, type SequenceCircles } from '../domain/CountCircles';
 import { amount, chapterLabel, grouped, monthDay } from './Format';
 import type { TextPart } from './TodayView';
@@ -21,6 +21,9 @@ export interface CompletionLine {
 }
 
 export interface SequencePart {
+  detailHeading: string;
+  detailProgressText: string;
+  listProgressText: string;
   split: string;
   goalText: string;
   reached: boolean;
@@ -53,6 +56,9 @@ export interface ChapterTable {
 }
 
 export interface TaskSection {
+  scriptureId: string | null;
+  longGoalText: string;
+  fixedChapter: FixedChapterStats | null;
   taskId: string;
   name: string;
   headNote: string;
@@ -130,6 +136,9 @@ function sequencePart(task: TaskStats, sequence: SequenceStats): SequencePart {
     completions.push(line);
   }
   const part: SequencePart = {
+    detailHeading: `第 ${grouped(task.total + 1)} 部 · 本轮进度`,
+    detailProgressText: `${grouped(sequence.progressChapters)} / ${grouped(sequence.chapterCount)} ${task.unit} · ${next}`,
+    listProgressText: `第 ${grouped(task.total + 1)} 部 · ${grouped(sequence.progressChapters)} / ${grouped(sequence.chapterCount)} ${task.unit}`,
     split: split,
     goalText: task.longGoal === null ? '' : `已完成 ${grouped(task.total)} / ${amount(task.longGoal, '部')}`,
     reached: task.longGoal !== null && task.total >= task.longGoal,
@@ -164,6 +173,8 @@ function taskSection(task: TaskStats): TaskSection {
     if (task.longGoal !== null) headNote = `长期目标 ${amount(task.longGoal, unit)}`;
   }
   const section: TaskSection = {
+    scriptureId: task.scriptureId,
+    longGoalText: task.longGoal === null ? '' : amount(task.longGoal, unit), fixedChapter: task.fixedChapter ?? null,
     taskId: task.taskId, name: task.name, headNote: headNote, value: grouped(task.total), unit: unit,
     reachedText: reached ? REACHED_TEXT : '', newGoalAction: reached, goal: goal, sequence: sequence, chapters: null,
   };

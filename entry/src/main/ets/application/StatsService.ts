@@ -25,7 +25,13 @@ export interface SequenceStats {
   progressChapters: number;      // 当前一轮已读段数
   nextChapter: number;
   nextChapterTitle: string;
-  completions: BookCompletion[]; // 各部完成日期，按部序；页面默认显示最近两条
+  completions: BookCompletion[]; // 全部完成日期，按部序；是否折叠由展示入口决定。
+}
+
+export interface FixedChapterStats {
+  scriptureTitle: string;
+  ordinal: number;
+  unit: string;
 }
 
 export interface TaskStats {
@@ -40,6 +46,7 @@ export interface TaskStats {
   total: number;                  // 数量任务（含固定品）：使用前累计 + 各日实际量；顺序任务：完整部数（含使用前）
   longGoal: number | null;        // 与 total 比较
   sequence: SequenceStats | null; // 仅顺序任务
+  fixedChapter?: FixedChapterStats; // 固定品的来源身份；不能从可编辑的日课名称推断。
 }
 
 /** 某段三种来源的次数。 */
@@ -160,16 +167,18 @@ async function taskStats(sql: SqlExecutor, item: LoadedTask, sources: Map<string
   }
   const actuals = actualsOf(item);
   const fixedChapterId = definition.fixedChapterId;
+  let fixedChapter: FixedChapterStats | undefined;
   if (fixedChapterId !== null) {
     const counts = sources.get(definition.scriptureId as string) as SourceCounts;
     const chapter = counts.scripture.chapters.find((candidate: ChapterRecord): boolean => candidate.id === fixedChapterId) as ChapterRecord;
+    fixedChapter = { scriptureTitle: counts.scripture.title, ordinal: chapter.ordinal, unit: counts.scripture.segmentUnit };
     counts.fixed[chapter.ordinal - 1] += countTotal(0, actuals); // 不含使用前累计
   }
   const stats: TaskStats = {
     taskId: task.id, name: definition.name, kind: definition.kind, unit: definition.unit as string, archived: archived,
     archivedFrom: task.archivedFrom, scriptureId: definition.scriptureId,
     baseline: definition.baselineQuantity, total: countTotal(definition.baselineQuantity, actuals), longGoal: definition.longGoal,
-    sequence: null,
+    sequence: null, fixedChapter: fixedChapter,
   };
   return stats;
 }

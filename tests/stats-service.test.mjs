@@ -55,6 +55,8 @@ test('task totals include the count before the app, and archived tasks come last
     ['普门品', 'COUNT', '次', 10, 13, null, false, null],
     ['拜佛', 'COUNT', '拜', 0, 108, null, true, null],
   ]);
+  assert.deepEqual(view.tasks.find(task => task.taskId === chapter).fixedChapter,
+    { scriptureTitle: '法华经', ordinal: 8, unit: '品' });
 });
 
 test('a sequential task splits its books into before and during the app, with each book\'s completion date', async () => {
