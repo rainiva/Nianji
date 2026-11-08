@@ -4,7 +4,7 @@ import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
 import {
   buildScriptureSpec, ChapterDraft, lockHint, pastedTitles, pasteMismatch, resizeTitles,
-  ScriptureField, ScriptureFieldError, SEGMENT_UNITS
+  scriptureDeleteConfirm, ScriptureField, ScriptureFieldError, SEGMENT_UNITS
 } from '../../presentation/ScriptureForm';
 import { FieldNote, FormField, UnitChip } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
@@ -35,6 +35,7 @@ export struct ScriptureEditPage {
   @Local pasteError: string | null = null;
   @Local fieldError: ScriptureFieldError | null = null;
   @Local failure: string | null = null;
+  @Local deleteShown: boolean = false;
 
   private async load(): Promise<void> {
     if (this.scriptureId === null) {
@@ -111,6 +112,23 @@ export struct ScriptureEditPage {
         await services.scriptures.updateScripture(id, result.spec);
       }
       this.stack.pop(id);
+    } catch (error) {
+      this.failure = errorMessage(error as Error, 'SCRIPTURE');
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async deleteScripture(): Promise<void> {
+    const id = this.scriptureId;
+    if (id === null || this.locked || this.busy || !this.ready) return;
+    this.busy = true;
+    this.failure = null;
+    try {
+      const services = await appServices();
+      // 可见性只是界面提示；服务在删除事务里复查引用，防止列表载入后新增的引用被漏掉。
+      await services.scriptures.deleteScripture(id);
+      this.stack.pop('deleted');
     } catch (error) {
       this.failure = errorMessage(error as Error, 'SCRIPTURE');
     } finally {
@@ -233,6 +251,23 @@ export struct ScriptureEditPage {
           if (!this.ready && this.failure !== null) {
             Button('重试').height(MIN_TOUCH).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
               .onClick((): void => { this.load(); })
+          }
+          if (this.scriptureId !== null && !this.locked && this.ready) {
+            if (this.deleteShown) {
+              Text(scriptureDeleteConfirm(this.title)).fontSize(FS_BODY).fontColor($r('app.color.text'))
+              Row({ space: 12 }) {
+                Button('取消').height(MIN_TOUCH).fontSize(FS_BODY)
+                  .fontColor($r('app.color.muted')).backgroundColor(Color.Transparent)
+                  .enabled(!this.busy).onClick((): void => { this.deleteShown = false; })
+                Button('确认').id('scripture-delete-confirm').height(MIN_TOUCH).fontSize(FS_BODY)
+                  .fontColor($r('app.color.danger')).backgroundColor(Color.Transparent)
+                  .enabled(!this.busy).onClick((): void => { this.deleteScripture(); })
+              }.width('100%').justifyContent(FlexAlign.End)
+            } else {
+              Button('删除').id('scripture-delete').height(MIN_TOUCH).fontSize(FS_BODY)
+                .fontColor($r('app.color.danger')).backgroundColor(Color.Transparent)
+                .enabled(!this.busy).onClick((): void => { this.deleteShown = true; })
+            }
           }
           Button('保存').id('scripture-save').width('100%').height(WIDE_BUTTON_HEIGHT)
             .borderRadius(RADIUS_PILL).fontSize(FS_VALUE).fontWeight(FontWeight.Medium)

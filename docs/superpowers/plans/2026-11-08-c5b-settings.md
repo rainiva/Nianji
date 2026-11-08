@@ -429,3 +429,11 @@ export function applyColorMode(context: common.Context, mode: ColorMode): void {
 - [ ] 设备：`SettingsUi` 全过；`TodayUi`、`HistoryUi`、`StatsUi` 各一次（页头变了）。
 - [ ] 手动核对（测试库）：所存外观与系统不同时冷启动，看首页换色是否明显；从设置切深色、切浅色、切回跟随系统，回到今日、历史、统计三页逐页看颜色是否都跟着变（在代码里而非资源里取色的地方会留旧色）；杀进程重开后外观保持；日界页说明随所选变化。核对完把外观设回跟随系统，并 `aa force-stop` 退出测试库。
 - [ ] 提交：`git commit -m "新增设置页：外观开关、日界时间、经典删除、关于与字体许可；三页页头齿轮；文档对齐"`。
+
+---
+
+## 执行偏差
+
+- 设置页的设备用例起初按类型找滚动容器（`ON.type('Scroll')`），在真机上会匹配到设置页下层标签页的 Scroll，改为按 id（`settings-list`、`day-start-list`）查找；设置页与子页的 Scroll 同时加 `align(Alignment.Top)`，修掉内容不满一屏时垂直居中留下的空白。
+- 从设置页返回后立即在新建页 `scrollSearch` 顶部的类型切换会在入场转场中落空；顶部控件改为等页面稳定后按 id 直接点击。
+- 设置页日界一行的小字改由 `dayStartExample` 生成（原先在页面里切字符串）；保存进行中拨动开关时重建开关，避免界面与已存外观不一致。

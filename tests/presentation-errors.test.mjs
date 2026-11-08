@@ -2,8 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { errorMessage, retryable } from '../entry/src/main/ets/presentation/Errors.ts';
 import { RuleViolation } from '../entry/src/main/ets/domain/DailyRecord.ts';
+import { DAY_START_HOUR_MAX } from '../entry/src/main/ets/domain/LocalDate.ts';
 
 const rule = code => new RuleViolation(code, 'internal message');
+
+test('scripture deletion explains referenced and missing scriptures', () => {
+  assert.equal(errorMessage(rule('SCRIPTURE_REFERENCED'), 'SCRIPTURE'), '这部经典已被日课或记录引用，不能删除');
+  assert.equal(errorMessage(rule('SCRIPTURE_NOT_FOUND'), 'SCRIPTURE'), '这部经典已不存在，返回列表可看到最新内容');
+});
+
+test('settings validation has specific messages without leaking other contexts', () => {
+  assert.equal(errorMessage(rule('INVALID_COLOR_MODE'), 'SETTINGS'), '外观选项无效，设置没有改动');
+  assert.equal(errorMessage(rule('INVALID_DAY_START_HOUR'), 'SETTINGS'), `日界时间只能选 0 点到 ${DAY_START_HOUR_MAX} 点的整点`);
+});
+
+test('settings write failures say the settings are unchanged and allow retrying', () => {
+  for (const error of [new Error('disk'), rule('UNKNOWN_CODE'), rule('EMPTY_NAME'), rule('SCRIPTURE_NOT_FOUND')]) {
+    const message = errorMessage(error, 'SETTINGS');
+    assert.equal(message, '没有保存成功，设置没有改动。请重试');
+    assert.doesNotMatch(message, /日课|经典|记录/);
+  }
+});
 
 test('baseline editing preserves the sequence preview guidance in the edit context', () => {
   for (const code of ['STALE_PREVIEW', 'ANCHOR_CONFLICT', 'REAFFIRMATION_REQUIRED']) {

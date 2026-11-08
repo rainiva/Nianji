@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SEGMENT_UNITS, buildScriptureSpec, lockHint, pastedTitles, pasteMismatch, resizeTitles
+  SEGMENT_UNITS, buildScriptureSpec, lockHint, pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteConfirm
 } from '../entry/src/main/ets/presentation/ScriptureForm.ts';
 import { openServices } from './support/fixture.mjs';
 
 test('the segment shortcuts are the four common units', () => {
   assert.deepEqual(SEGMENT_UNITS, ['品', '卷', '分', '章']);
+});
+
+test('deleting a scripture is confirmed with its name', () => {
+  assert.equal(scriptureDeleteConfirm('金刚经'), '删除「金刚经」？没有日课或记录引用它，删除后不能恢复。');
 });
 
 test('changing the count or the unit regenerates only the untouched titles', () => {

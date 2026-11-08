@@ -92,3 +92,7 @@ export function buildScriptureSpec(title: string, unit: string, countText: strin
 export function lockHint(locked: boolean): string | null {
   return locked ? '已有记录引用：段数与顺序已锁定，只能改名称' : null;
 }
+
+export function scriptureDeleteConfirm(title: string): string {
+  return `删除「${title}」？没有日课或记录引用它，删除后不能恢复。`;
+}

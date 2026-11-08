@@ -1,0 +1,218 @@
+import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
+import { bundleManager, common } from '@kit.AbilityKit';
+import { KeyCode } from '@kit.InputKit';
+import { Component, Driver, ON, On } from '@kit.TestKit';
+import { DEFAULT_DAY_START_HOUR } from '../../../main/ets/domain/LocalDate';
+import { dayStartExplanation, dayStartLabel } from '../../../main/ets/presentation/SettingsView';
+import {
+  backToToday, byId, closeKeyboard, createUiScripture, formField, gone, initializeUiDatabase,
+  requireTestDatabase, saveTask, shows, tapText, type
+} from './UiHelpers';
+
+async function bySelector(driver: Driver, selector: On): Promise<Component> {
+  const found = await driver.waitForComponent(selector, 5000);
+  if (found === null || found === undefined) throw new Error('No matching visible component');
+  return found;
+}
+
+// 用页面 ID 排除导航页下方的标签页 Scroll；仅搜索确定存在的入口，避免无界滚动。
+async function settingsField(driver: Driver, id: string): Promise<Component> {
+  const found = await (await byId(driver, 'settings-list')).scrollSearch(ON.id(id));
+  if (found === null || found === undefined) throw new Error(`No settings field ${id}`);
+  return found;
+}
+
+async function openSettings(driver: Driver): Promise<void> {
+  await backToToday(driver);
+  await (await byId(driver, 'today-settings')).click();
+  await byId(driver, 'settings-dark');
+}
+
+async function appearanceState(driver: Driver, dark: boolean, followSystem: boolean): Promise<void> {
+  // 每次重取：外观切换会重建原生 Toggle，旧句柄不能跨重读或切色使用。
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const actualDark = await (await byId(driver, 'settings-dark')).isChecked();
+    const actualFollow = await (await byId(driver, 'settings-follow-system')).isChecked();
+    const enabled = await (await byId(driver, 'settings-follow-system')).isEnabled();
+    if (actualDark === dark && actualFollow === followSystem && enabled) return;
+    await driver.delayMs(150);
+  }
+  expect(await (await byId(driver, 'settings-dark')).isChecked()).assertEqual(dark);
+  expect(await (await byId(driver, 'settings-follow-system')).isChecked()).assertEqual(followSystem);
+  expect(await (await byId(driver, 'settings-follow-system')).isEnabled()).assertTrue();
+}
+
+async function returnToSettings(driver: Driver, from: string): Promise<void> {
+  await driver.triggerKey(KeyCode.KEYCODE_BACK);
+  await gone(driver, ON.id(from));
+  // 设置页保留滚动位置，外观开关可能不在屏幕里；重取当前所需的日界行。
+  await settingsField(driver, 'settings-day-start');
+}
+
+async function selectDayStart(driver: Driver, hour: number): Promise<void> {
+  const scroll = await byId(driver, 'day-start-list');
+  const found = await scroll.scrollSearch(ON.id(`day-start-${hour}`));
+  if (found === null || found === undefined) throw new Error(`No day-start field ${hour}`);
+  await found.click();
+  // 说明在服务保存成功后更新；不能只等原生点击或动画结束就离开页面。
+  await scroll.scrollToTop();
+  expect(await shows(driver, dayStartExplanation(hour))).assertTrue();
+}
+
+async function openScriptures(driver: Driver): Promise<void> {
+  await openSettings(driver);
+  await (await settingsField(driver, 'settings-scriptures')).click();
+  await byId(driver, 'scripture-list');
+}
+
+async function scriptureListBottom(driver: Driver): Promise<void> {
+  await (await byId(driver, 'scripture-list')).scrollToBottom();
+  await driver.delayMs(300);
+}
+
+export default function settingsUiTests(context: common.UIAbilityContext): void {
+  describe('SettingsUi', (): void => {
+    let restoreAppearance: boolean = false;
+    let restoreDayStart: boolean = false;
+
+    beforeAll(async (): Promise<void> => { await initializeUiDatabase(context); });
+    afterEach(async (): Promise<void> => {
+      const driver = Driver.create();
+      await backToToday(driver);
+      // 清理独立于用例断言执行；只捕获还原失败，保留用例原本的失败结果。
+      try {
+        if (restoreAppearance || restoreDayStart) {
+          requireTestDatabase();
+          await openSettings(driver);
+          if (restoreAppearance) {
+            if (!await (await byId(driver, 'settings-follow-system')).isChecked()) {
+              await (await byId(driver, 'settings-follow-system')).click();
+            }
+            await appearanceState(driver, false, true);
+          }
+          if (restoreDayStart) {
+            await (await settingsField(driver, 'settings-day-start')).click();
+            await selectDayStart(driver, DEFAULT_DAY_START_HOUR);
+            await returnToSettings(driver, `day-start-${DEFAULT_DAY_START_HOUR}`);
+            await bySelector(driver, ON.type('Text').text(dayStartLabel(DEFAULT_DAY_START_HOUR))
+              .within(ON.id('settings-day-start')));
+          }
+        }
+      } catch (error) {
+        console.error(`SettingsUi could not restore defaults: ${error}`);
+      }
+      restoreAppearance = false;
+      restoreDayStart = false;
+      await backToToday(driver);
+    });
+
+    it('gearOpensSettingsFromEveryTab', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      await backToToday(driver);
+      const tabs: string[] = ['今日', '历史', '统计'];
+      const gears: string[] = ['today-settings', 'history-settings', 'stats-settings'];
+      for (let index: number = 0; index < tabs.length; index++) {
+        await tapText(driver, tabs[index]);
+        await (await byId(driver, gears[index])).click();
+        await byId(driver, 'settings-dark');
+        await driver.triggerKey(KeyCode.KEYCODE_BACK);
+        await gone(driver, ON.id('settings-dark'));
+        // 导航页遮住主标签；返回后原标签独有的齿轮重新出现，证明未跳到别页。
+        await byId(driver, gears[index]);
+      }
+    });
+
+    it('appearanceSwitchesAreExclusive', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      await openSettings(driver);
+      restoreAppearance = true;
+      await (await byId(driver, 'settings-dark')).click();
+      await appearanceState(driver, true, false);
+      await openSettings(driver);
+      await appearanceState(driver, true, false);
+      await (await byId(driver, 'settings-follow-system')).click();
+      await appearanceState(driver, false, true);
+      await (await byId(driver, 'settings-follow-system')).click();
+      await appearanceState(driver, false, false);
+      await (await byId(driver, 'settings-follow-system')).click();
+      await appearanceState(driver, false, true);
+    });
+
+    it('dayStartIsSavedFromItsPage', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      await openSettings(driver);
+      await (await settingsField(driver, 'settings-day-start')).click();
+      restoreDayStart = true;
+      await selectDayStart(driver, 5);
+      await returnToSettings(driver, 'day-start-5');
+      await settingsField(driver, 'settings-day-start');
+      await bySelector(driver, ON.type('Text').text('凌晨 5 点').within(ON.id('settings-day-start')));
+      await (await settingsField(driver, 'settings-day-start')).click();
+      await selectDayStart(driver, DEFAULT_DAY_START_HOUR);
+      await returnToSettings(driver, `day-start-${DEFAULT_DAY_START_HOUR}`);
+      await settingsField(driver, 'settings-day-start');
+      await bySelector(driver, ON.type('Text').text(dayStartLabel(DEFAULT_DAY_START_HOUR))
+        .within(ON.id('settings-day-start')));
+    });
+
+    it('onlyUnreferencedScripturesCanBeDeleted', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      const suffix = Date.now() % 100000;
+      const removable = `设置删除经${suffix}`;
+      const referenced = `设置引用经${suffix}`;
+      await openScriptures(driver);
+      await createUiScripture(driver, removable);
+      await gone(driver, ON.id('scripture-form'));
+      await byId(driver, 'scripture-list');
+      await scriptureListBottom(driver);
+      await tapText(driver, removable);
+      await (await byId(driver, 'scripture-delete')).click();
+      await (await byId(driver, 'scripture-delete-confirm')).click();
+      await gone(driver, ON.id('scripture-form'));
+      await byId(driver, 'scripture-list');
+      await scriptureListBottom(driver);
+      const deleted = await driver.findComponent(ON.type('Text').text(removable));
+      expect(deleted === null || deleted === undefined).assertTrue();
+
+      // 与 TodayUi 相同的新建路径，必须先保存引用日课，再验证经典编辑页的删除边界。
+      await backToToday(driver);
+      await (await byId(driver, 'today-add')).click();
+      await (await byId(driver, 'today-add-task')).click();
+      await byId(driver, 'task-kind-sequence');
+      // 顶部控件无需滚动；等待入场转场结束后重取句柄，避免使用转场期间失效的组件。
+      await driver.delayMs(800);
+      await (await byId(driver, 'task-kind-sequence')).click();
+      await (await byId(driver, 'task-scripture')).click();
+      await createUiScripture(driver, referenced);
+      await type(await formField(driver, 'task-target'), '2');
+      await closeKeyboard(driver, 'task-save');
+      await saveTask(driver);
+      await openScriptures(driver);
+      await scriptureListBottom(driver);
+      await tapText(driver, referenced);
+      await byId(driver, 'scripture-form');
+      // 保存按钮启用才表示经典与引用状态已加载，避免把加载中的隐藏删除按钮当作通过。
+      await bySelector(driver, ON.id('scripture-save').enabled(true));
+      await (await byId(driver, 'scripture-form')).scrollToBottom();
+      await driver.delayMs(300);
+      const remove = await driver.findComponent(ON.id('scripture-delete'));
+      expect(remove === null || remove === undefined).assertTrue();
+    });
+
+    it('aboutShowsVersionAndLicense', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      await openSettings(driver);
+      await (await settingsField(driver, 'settings-about')).click();
+      const version = bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT).versionName;
+      expect(await shows(driver, version)).assertTrue();
+      await (await byId(driver, 'about-license')).click();
+      const license = await byId(driver, 'license-text');
+      expect((await license.getText()).includes('SIL OPEN FONT LICENSE')).assertTrue();
+    });
+  });
+}

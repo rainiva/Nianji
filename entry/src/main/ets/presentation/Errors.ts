@@ -1,14 +1,15 @@
 /**
  * 错误对应的提示：写明问题、原记录是否受影响和下一步（产品“状态与无障碍”）。
- * 收录数量、经典与顺序通读界面能触发的错误码；其余错误一律给出不会误导的通用提示。
+ * 收录数量、经典、顺序通读与设置界面能触发的错误码；其余错误一律给出不会误导的通用提示。
  * 记录面板的通用失败旁边有“重试”按钮（设计稿 sheet-error），所以 RECORD 的通用提示不再写“请重试”。
  */
 import { RuleViolation } from '../domain/DailyRecord';
+import { DAY_START_HOUR_MAX } from '../domain/LocalDate';
 import { MAX_CHAPTERS, MAX_DAILY_QUANTITY } from '../domain/Sequential';
 import { grouped } from './Format';
 
-/** RECORD：日记录；TASK：新建日课；TASK_EDIT：编辑、归档、删除与排序；SCRIPTURE：经典；LOAD：读取。 */
-export type ErrorContext = 'RECORD' | 'TASK' | 'TASK_EDIT' | 'SCRIPTURE' | 'LOAD';
+/** RECORD：日记录；TASK：新建日课；TASK_EDIT：编辑、归档、删除与排序；SCRIPTURE：经典；SETTINGS：设置；LOAD：读取。 */
+export type ErrorContext = 'RECORD' | 'TASK' | 'TASK_EDIT' | 'SCRIPTURE' | 'SETTINGS' | 'LOAD';
 
 const RECORD_MESSAGES: Map<string, string> = new Map<string, string>([
   ['STALE_PREVIEW', '这条记录刚在别处更新过，请重新查看影响'],
@@ -45,6 +46,13 @@ const SCRIPTURE_MESSAGES: Map<string, string> = new Map<string, string>([
   ['INVALID_CHAPTER_COUNT', `段数须是 1 到 ${grouped(MAX_CHAPTERS)} 之间的整数`],
   ['EMPTY_CHAPTER_TITLE', '段名不能为空'],
   ['SCRIPTURE_LOCKED', '这部经已有记录引用，段数与分段单位不能再改，只能改名称'],
+  ['SCRIPTURE_REFERENCED', '这部经典已被日课或记录引用，不能删除'],
+  ['SCRIPTURE_NOT_FOUND', '这部经典已不存在，返回列表可看到最新内容'],
+]);
+
+const SETTINGS_MESSAGES: Map<string, string> = new Map<string, string>([
+  ['INVALID_COLOR_MODE', '外观选项无效，设置没有改动'],
+  ['INVALID_DAY_START_HOUR', `日界时间只能选 0 点到 ${DAY_START_HOUR_MAX} 点的整点`],
 ]);
 
 const TASK_EDIT_MESSAGES: Map<string, string> = new Map<string, string>([
@@ -72,6 +80,7 @@ const FALLBACKS: Map<ErrorContext, string> = new Map<ErrorContext, string>([
   ['TASK', '没有保存成功，日课没有建立。请重试'],
   ['TASK_EDIT', '没有保存成功，日课未改动'],
   ['SCRIPTURE', '没有保存成功，经典没有改动。请重试'],
+  ['SETTINGS', '没有保存成功，设置没有改动。请重试'],
   ['LOAD', '没有读取成功，记录没有改动。请重试'],
 ]);
 
@@ -79,6 +88,7 @@ export function errorMessage(error: Error, context: ErrorContext): string {
   const fallback = FALLBACKS.get(context) as string;
   if (!(error instanceof RuleViolation) || context === 'LOAD') return fallback;
   if (context === 'TASK_EDIT') return taskEditMessage((error as RuleViolation).code) ?? fallback;
+  if (context === 'SETTINGS') return SETTINGS_MESSAGES.get((error as RuleViolation).code) ?? fallback;
   const messages = context === 'RECORD' ? RECORD_MESSAGES : (context === 'SCRIPTURE' ? SCRIPTURE_MESSAGES : TASK_MESSAGES);
   return messages.get((error as RuleViolation).code) ?? fallback;
 }

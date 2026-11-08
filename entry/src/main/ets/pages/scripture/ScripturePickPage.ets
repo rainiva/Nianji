@@ -8,7 +8,7 @@ import { BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER,
 import type { ScriptureEditParam } from './ScriptureEditPage';
 
 export interface ScripturePickParam {
-  mode: 'SCRIPTURE' | 'CHAPTER';
+  mode: 'SCRIPTURE' | 'CHAPTER' | 'MANAGE';
 }
 
 export interface ScripturePickResult {
@@ -21,11 +21,11 @@ export interface ScripturePickResult {
   chapterTitle: string | null;
 }
 
-/** 只选择经典或其中一段；新建、编辑仍由经典页调用同一个服务入口。 */
+/** 选择经典、其中一段或管理经典；新建、编辑仍由经典页调用同一个服务入口。 */
 @ComponentV2
 export struct ScripturePickPage {
   @Param stack: NavPathStack = new NavPathStack();
-  @Local mode: 'SCRIPTURE' | 'CHAPTER' = 'SCRIPTURE';
+  @Local mode: 'SCRIPTURE' | 'CHAPTER' | 'MANAGE' = 'SCRIPTURE';
   @Local scriptures: ScriptureView[] = [];
   @Local expandedId: string | null = null;
   @Local failure: string | null = null;
@@ -44,7 +44,7 @@ export struct ScripturePickPage {
       // 返回新建结果后先重读，选中结果才能包含保存后的名称、单位与品目。
       const createdId = this.createdId;
       this.createdId = null;
-      if (createdId !== null) {
+      if (createdId !== null && this.mode !== 'MANAGE') {
         const created = this.scriptures.find((view: ScriptureView): boolean => view.scripture.id === createdId);
         if (created !== undefined) this.choose(created.scripture);
       }
@@ -54,6 +54,10 @@ export struct ScripturePickPage {
   }
 
   private choose(scripture: ScriptureRecord): void {
+    if (this.mode === 'MANAGE') {
+      this.edit(scripture.id);
+      return;
+    }
     if (this.mode === 'CHAPTER') {
       this.expandedId = this.expandedId === scripture.id ? null : scripture.id;
       return;
@@ -73,7 +77,7 @@ export struct ScripturePickPage {
   private edit(scriptureId: string | null): void {
     const param: ScriptureEditParam = { scriptureId: scriptureId };
     this.stack.pushPathByName('scripture-edit', param, (info: PopInfo): void => {
-      if (scriptureId === null && typeof info.result === 'string' && info.result !== '') {
+      if (this.mode !== 'MANAGE' && scriptureId === null && typeof info.result === 'string' && info.result !== '') {
         this.createdId = info.result;
       }
     });
@@ -89,7 +93,7 @@ export struct ScripturePickPage {
           .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent)
           .accessibilityText('返回')
           .onClick((): void => { this.stack.pop(); })
-          Text(this.mode === 'CHAPTER' ? '选择经典与品' : '选择经典')
+          Text(this.mode === 'MANAGE' ? '经典' : (this.mode === 'CHAPTER' ? '选择经典与品' : '选择经典'))
             .fontFamily(FONT_KAI).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }
         .width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })

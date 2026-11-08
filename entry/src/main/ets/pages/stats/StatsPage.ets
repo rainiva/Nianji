@@ -7,7 +7,7 @@ import {
   ArchivedLine, ChapterRow, ChapterTable, CompletionLine, StatsPageModel, statsPage, TaskSection
 } from '../../presentation/StatsSections';
 import { TextPart } from '../../presentation/TodayView';
-import { Icon, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
+import { Icon, ICON_COLLAPSE, ICON_EXPAND, ICON_SETTINGS } from '../Icon';
 import type { TaskEditParam } from '../task/TaskEditPage';
 import { FONT_KAI, FS_BODY, FS_INPUT, FS_META, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE,
   FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD } from '../Theme';
@@ -325,9 +325,17 @@ export struct StatsPage {
   build() {
     Scroll() {
       Column() {
-        // 现有今日页同样把设置齿轮留给 C5，届时接入统一设置路由。
-        Text('统计').fontFamily(FONT_KAI).fontSize(FS_TITLE).fontColor($r('app.color.text'))
-          .width('100%').padding({ top: 12, bottom: 12 })
+        Row() {
+          Text('统计').fontFamily(FONT_KAI).fontSize(FS_TITLE).fontColor($r('app.color.text')).layoutWeight(1)
+          Button({ type: ButtonType.Circle }) {
+            Icon({ path: ICON_SETTINGS, color: $r('app.color.ink') })
+          }
+          .id('stats-settings').width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent)
+          .accessibilityText('设置')
+          .onClick((): void => {
+            this.stack.pushPathByName('settings', '', (info: PopInfo): void => { this.reload(); });
+          })
+        }.width('100%').padding({ top: 12, bottom: 12 })
         if (this.loadError !== null) {
           Text(this.loadError).fontSize(FS_BODY).fontColor($r('app.color.danger'))
           Button('重试').height(MIN_TOUCH).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)

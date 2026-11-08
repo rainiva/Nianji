@@ -1,5 +1,5 @@
 /**
- * 用户设置（日界时间、单手操作方式）的唯一写者，并按日界时间求“今天”是哪个修习日。
+ * 用户设置（日界时间、单手操作方式、外观）的唯一写者，并按日界时间求“今天”是哪个修习日。
  * 设置存于 app_meta；缺行取默认值，存了非法值视为数据损坏而报错，不静默回落。
  */
 import { RuleViolation } from '../domain/DailyRecord';
@@ -13,13 +13,23 @@ import type { SqlDatabase, SqlExecutor } from './SqlPort';
 export type OneHandMode = 'FOLLOW_GRIP' | 'FIXED_RIGHT';
 export const DEFAULT_ONE_HAND_MODE: OneHandMode = 'FIXED_RIGHT';
 
+/** 跟随系统／始终深色／始终浅色。设置页的两个开关互斥，三种状态见产品规划“设置”。 */
+export type ColorMode = 'SYSTEM' | 'DARK' | 'LIGHT';
+export const DEFAULT_COLOR_MODE: ColorMode = 'SYSTEM';
+
 export interface Settings {
   dayStartHour: number;
   oneHandMode: OneHandMode;
+  colorMode: ColorMode;
 }
 
 const DAY_START_KEY: string = 'day_start_hour';
 const ONE_HAND_KEY: string = 'one_hand_mode';
+const COLOR_MODE_KEY: string = 'color_mode';
+
+function isColorMode(value: string): boolean {
+  return value === 'SYSTEM' || value === 'DARK' || value === 'LIGHT';
+}
 
 function isOneHandMode(value: string): boolean {
   return value === 'FOLLOW_GRIP' || value === 'FIXED_RIGHT';
@@ -54,9 +64,12 @@ export class SettingsService {
     }
     const mode = await readMeta(this.db, ONE_HAND_KEY);
     if (mode !== null && !isOneHandMode(mode)) throw new Error(`Stored one_hand_mode is invalid: ${mode}`);
+    const colorMode = await readMeta(this.db, COLOR_MODE_KEY);
+    if (colorMode !== null && !isColorMode(colorMode)) throw new Error(`Stored color_mode is invalid: ${colorMode}`);
     const settings: Settings = {
       dayStartHour: hour === null ? DEFAULT_DAY_START_HOUR : Number(hour),
       oneHandMode: mode === null ? DEFAULT_ONE_HAND_MODE : mode as OneHandMode,
+      colorMode: colorMode === null ? DEFAULT_COLOR_MODE : colorMode as ColorMode,
     };
     return settings;
   }
@@ -71,6 +84,11 @@ export class SettingsService {
 
   async setOneHandMode(mode: OneHandMode): Promise<void> {
     await writeMeta(this.db, ONE_HAND_KEY, mode);
+  }
+
+  async setColorMode(mode: ColorMode): Promise<void> {
+    if (!isColorMode(mode)) throw new RuleViolation('INVALID_COLOR_MODE', `Unknown color mode: ${mode}`);
+    await writeMeta(this.db, COLOR_MODE_KEY, mode);
   }
 
   /** 当前时刻属于哪个修习日。 */

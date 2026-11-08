@@ -2,7 +2,9 @@ import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { databaseNameFor, UITEST_DATABASE_PARAM } from '../application/DatabaseSetup';
-import { appSignals, startAppServices } from '../infrastructure/AppServices';
+import type { Settings } from '../application/SettingsService';
+import { appServices, appSignals, AppServices, startAppServices } from '../infrastructure/AppServices';
+import { applyColorMode } from '../infrastructure/Appearance';
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
@@ -12,7 +14,17 @@ export default class EntryAbility extends UIAbility {
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
     windowStage.loadContent('pages/Index', (err): void => {
-      if (err.code) hilog.error(0x0000, 'Nianji', 'loadContent failed: %{public}d', err.code);
+      if (err.code) {
+        hilog.error(0x0000, 'Nianji', 'loadContent failed: %{public}d', err.code);
+        return;
+      }
+      // setColorMode 须在页面加载后调用。读不到设置时保持系统外观；数据库打不开由首页显示失败页。
+      appServices()
+        .then((services: AppServices): Promise<Settings> => services.settings.getSettings())
+        .then((settings: Settings): void => applyColorMode(this.context, settings.colorMode))
+        .catch((error: Error): void => {
+          hilog.error(0x0000, 'Nianji', 'appearance not applied: %{public}s', error.message);
+        });
     });
   }
 

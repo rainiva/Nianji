@@ -83,3 +83,9 @@ export async function renameChapter(sql: SqlExecutor, id: string, title: string)
 export async function deleteChapter(sql: SqlExecutor, id: string): Promise<void> {
   await sql.run('DELETE FROM scripture_chapter WHERE id = ?', [id]);
 }
+
+export async function deleteScriptureRows(sql: SqlExecutor, id: string): Promise<void> {
+  // 外键为 RESTRICT，先删品目再删经典（ADR-022）。
+  await sql.run('DELETE FROM scripture_chapter WHERE scripture_id = ?', [id]);
+  await sql.run('DELETE FROM scripture WHERE id = ?', [id]);
+}

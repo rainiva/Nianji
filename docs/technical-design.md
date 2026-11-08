@@ -61,6 +61,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 顺序历史版本 | `task.record_revision` | `SequenceService` | 预览与确认之间的乐观并发；顺序日记录不再逐行比对版本 |
 | 经典结构与分段单位 | `scripture`、`scripture_chapter` | `ScriptureService` | 顺序任务的单位取自经典，`task.unit` 为空 |
 | 日界时间 | `app_meta.day_start_hour`；缺行取 `DEFAULT_DAY_START_HOUR` | `SettingsService` | 默认值只在代码常量一处 |
+| 外观 | `app_meta.color_mode`（跟随系统／深色／浅色）；缺行为跟随系统 | `SettingsService` | 由 `infrastructure/Appearance` 套用到应用，见 ADR-026 |
 | 单手操作方式 | `app_meta.one_hand_mode`（跟随握姿／固定右手）；缺行为固定右手 | `SettingsService` | 当前握持侧是运行时状态，不持久化 |
 | 当前握持侧 | 系统握持手事件，经 `GripSideAdapter` 防抖 | `GripSideAdapter` | 页面只读它给出的左右侧 |
 | 数据集身份与结构版本 | `app_meta.dataset_id`、`schema_version` | `prepareDatabase`（启动初始化，迁移出现后含迁移） | 备份头中的同名字段是导出时的快照 |
@@ -80,7 +81,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | `daily_record` | 每任务每修习日最多一条，`mode` 为 `DIRECT`、`SUBTASK` 或 `SEQUENTIAL` |
 | `daily_subtask_detail` | 子任务模式下各子项当天实际量，以稳定 `subtask_key` 关联当日配置 |
 | `free_chapter_day` / `free_chapter_item` | 某经某日的自由选品汇总与各品次数 |
-| `app_meta` | 结构版本、数据集身份、日界时间、单手操作方式 |
+| `app_meta` | 结构版本、数据集身份、日界时间、外观、单手操作方式 |
 
 - 全部主键为应用生成的稳定 UUID，不用自增 ID 作外部身份。
 - 子任务模式不再保存父级总量，避免明细与总量两套事实；当天实际量由 `dayActual` 求和。
@@ -188,7 +189,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 ```
 
 - 规范化：对象键按字典序、数组按主键排序、UTF-8、无多余空白，再计算摘要。摘要只发现意外损坏，不防篡改，也不是加密。
-- `settings` 收录 `app_meta` 中的用户设置（目前为日界时间与单手操作方式）。
+- `settings` 收录 `app_meta` 中的用户设置（目前为日界时间、外观与单手操作方式）。
 - **导出**：一致性读取全部表 → 规范化序列化 → 计算摘要 → 写入用户选定文件；失败不覆盖已有文件。
 - **恢复**：解析 → 格式与版本校验（比当前新的版本拒绝；旧版本先按迁移步骤升级 payload）→ UUID、日期、数量、引用、分段连续性校验 → 用顺序引擎核验每个顺序任务可计算、锚点无冲突 → 展示备份日期、任务数、记录数并确认 → **自动导出当前数据为一份恢复前备份** → 停止其他写入 → 在一个可回滚的事务内替换全部逻辑行 → 提交后重载各页面。任何一步失败，原数据保持可用。
 - 首版是整库覆盖，不做合并。
@@ -270,6 +271,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | ADR-023 | Accepted 2026-11-06（用户确认） | 新增 `presentation/` 层承载显示文案与界面判断，页面只摆放与绑定。理由：页面代码在电脑上跑不了测试，逻辑写进页面只能靠真机界面测试，慢且覆盖弱；放进 `application/` 又会把界面文案混进用例 |
 | ADR-024 | Accepted 2026-11-06（用户确认） | 数据库调用由包在数据库端口外的一层统一排队、依次执行，页面不自行保证先后。理由：数据库同一时刻只允许一个事务（含只读短事务），同时发出时第二个会失败，电脑端已复现；由一处排队比要求每个页面串行可靠。代价：前提是服务不在事务回调里再直接调用数据库，否则互相等待 |
 | ADR-025 | Accepted 2026-11-06（用户选定） | 霞鹜文楷只打包一个字重，并子集化为 GB2312 全部汉字加界面文案用字与常用符号，子集由脚本从字体原件生成并提交进库；字表外的字由系统字体显示。理由：一个字重原件约 26 MB；日课名由用户输入，只收界面用字不够 |
+| ADR-026 | Accepted 2026-11-08（用户决定） | 外观为应用级设置，存 `app_meta.color_mode`，默认跟随系统；设置页“深色模式”“跟随系统”两个互斥开关，两个都关为浅色。由 `infrastructure/Appearance` 调 `ApplicationContext.setColorMode` 套用：SDK 要求在首页 `loadContent` 之后调用，所以启动时先按系统外观显示首页，数据库就绪后再套用；不为此推迟首页加载。随备份导出与恢复 |
 
 ## 模块地图
 
@@ -288,8 +290,8 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | ArkData 实现 | `infrastructure/RdbDatabase.ets` `RdbDatabase.open/run/update/query/transaction` | 已实现（ArkData 已核验） |
 | 数据库结构 | `domain/Schema.ts` `SCHEMA_STATEMENTS`、`SCHEMA_VERSION` | 已实现（ArkData 已核验） |
 | 握持侧适配 | `GripSideAdapter` | 未实现 |
-| 设置与修习日 | `application/SettingsService.ts` `getSettings`、`setDayStartHour`、`setOneHandMode`、`today` | 已实现 |
-| 经典与分段 | `domain/Scripture.ts`；`application/ScriptureService.ts` `createScripture`、`updateScripture`、`getScripture`、`listScriptures` | 已实现 |
+| 设置与修习日 | `application/SettingsService.ts` `getSettings`、`setDayStartHour`、`setColorMode`、`setOneHandMode`、`today` | 已实现 |
+| 经典与分段 | `domain/Scripture.ts`；`application/ScriptureService.ts` `createScripture`、`updateScripture`、`deleteScripture`、`getScripture`、`listScriptures`；`deleteScripture` 在一个事务里复查引用（日课含已归档、自由选品），被引用即拒绝，否则先删品目再删经典 | 已实现 |
 | 任务管理 | `domain/TaskRules.ts` `validateTaskDefinition`、`checkStartDate`；`domain/Goals.ts` `goalChangeEffects`、`rebaseGoalVersions`；`application/TaskService.ts` | 已实现 |
 | 数量日记录 | `application/DailyRecordService.ts` `setDailyQuantity`、`replaceDailySubtasks`、`deleteDailyRecord`、`getDailyRecord` | 已实现 |
 | 自由选品 | `application/FreeChapterService.ts` `replaceFreeChapterDay`、`deleteFreeChapterDay`、`getFreeChapterDay` | 已实现 |

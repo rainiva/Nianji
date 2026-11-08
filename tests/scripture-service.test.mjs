@@ -7,6 +7,45 @@ const violation = code => error => error.code === code;
 const spec = (count, unit = '品', title = '法华经') => ({ title, segmentUnit: unit, chapterTitles: defaultChapterTitles(count, unit) });
 const titles = view => view.scripture.chapters.map(chapter => chapter.title);
 const tableCount = async (db, table) => (await db.query(`SELECT COUNT(*) AS n FROM ${table}`))[0].n;
+
+test('an unreferenced scripture is deleted with its chapters', async () => {
+  const { db, scriptures } = await openServices();
+  const id = await scriptures.createScripture(spec(3, '品', '测试经'));
+  await scriptures.deleteScripture(id);
+  assert.equal((await scriptures.listScriptures()).some(view => view.scripture.id === id), false);
+  assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM scripture_chapter WHERE scripture_id = ?', [id]), [{ n: 0 }]);
+});
+
+test('a scripture used by a task, even an archived one, cannot be deleted', async () => {
+  const { scriptures, tasks } = await openServices();
+  const id = await scriptures.createScripture(spec(3, '品', '测试经'));
+  const taskId = await tasks.createTask({
+    definition: { kind: 'SEQUENTIAL', name: '通读', unit: null, scriptureId: id, fixedChapterId: null,
+      longGoal: null, baselineQuantity: 0, baselineBooks: 0, baselineProgress: 0 },
+    activeFrom: '2026-11-01', goal: { dailyTarget: null, subtasks: [] }, newScripture: null,
+  });
+  const before = await scriptures.getScripture(id);
+  await assert.rejects(scriptures.deleteScripture(id), violation('SCRIPTURE_REFERENCED'));
+  await tasks.archiveTask(taskId, '2026-11-05');
+  await assert.rejects(scriptures.deleteScripture(id), violation('SCRIPTURE_REFERENCED'));
+  assert.deepEqual(await scriptures.getScripture(id), before);
+});
+
+test('a scripture used only by a free-chapter record cannot be deleted', async () => {
+  const { db, scriptures, freeDays } = await openServices();
+  const id = await scriptures.createScripture(spec(3, '品', '测试经'));
+  await referenceByFreeDay(freeDays, scriptures, id);
+  const before = await scriptures.getScripture(id);
+  const recordsBefore = await db.query('SELECT * FROM free_chapter_day');
+  await assert.rejects(scriptures.deleteScripture(id), violation('SCRIPTURE_REFERENCED'));
+  assert.deepEqual(await scriptures.getScripture(id), before);
+  assert.deepEqual(await db.query('SELECT * FROM free_chapter_day'), recordsBefore);
+});
+
+test('deleting a scripture that is already gone reports it as missing', async () => {
+  const { scriptures } = await openServices();
+  await assert.rejects(scriptures.deleteScripture('no-such-id'), violation('SCRIPTURE_NOT_FOUND'));
+});
 // 经自由选品服务记一品，作为对经典的引用。
 async function referenceByFreeDay(freeDays, scriptures, scriptureId) {
   const chapterId = (await scriptures.getScripture(scriptureId)).scripture.chapters[0].id;

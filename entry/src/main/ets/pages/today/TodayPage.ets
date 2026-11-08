@@ -8,7 +8,7 @@ import { errorMessage } from '../../presentation/Errors';
 import { freeSummaryLine } from '../../presentation/FreePanel';
 import { archiveConfirm } from '../../presentation/TaskEditForm';
 import { targetRecord, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader, TodayRead, TodayReadPort } from '../../presentation/TodayView';
-import { Icon, ICON_PLUS } from '../Icon';
+import { Icon, ICON_PLUS, ICON_SETTINGS } from '../Icon';
 import {
   FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT
 } from '../Theme';
@@ -18,7 +18,7 @@ import { TaskRow } from './TaskRow';
 import type { TaskEditParam } from '../task/TaskEditPage';
 
 /**
- * 今日页：页头（标题、日期、日界提示，右上角“＋”）、概览与莲花、记数台账。
+ * 今日页：页头（标题、日期、日界提示，右上角“＋”与设置）、概览与莲花、记数台账。
  * 保存成功后重读当天视图，刚保存的那一行的记数圈依次填实并轻微震动。
  * 记录请求固定打开时的日课与日期；宿主中的面板不随前台跨日重读改变写入日期。
  */
@@ -248,14 +248,13 @@ export struct TodayPage {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      // 设置齿轮随设置页在 C5 加入，放在“＋”右侧。
       Button({ type: ButtonType.Circle }) {
         Icon({ path: ICON_PLUS })
       }
       .id('today-add')
       .width(MIN_TOUCH)
       .height(MIN_TOUCH)
-      .margin({ top: -6, right: -12 })
+      .margin({ top: -6 })
       .backgroundColor(Color.Transparent)
       .accessibilityText('新建')
       .onClick((): void => {
@@ -267,6 +266,15 @@ export struct TodayPage {
         onDisappear: (): void => {
           this.menuShown = false;
         },
+      })
+      Button({ type: ButtonType.Circle }) {
+        Icon({ path: ICON_SETTINGS, color: $r('app.color.ink') })
+      }
+      .id('today-settings').width(MIN_TOUCH).height(MIN_TOUCH)
+      .margin({ top: -6, right: -12 }).backgroundColor(Color.Transparent)
+      .accessibilityText('设置')
+      .onClick((): void => {
+        this.stack.pushPathByName('settings', '', (info: PopInfo): void => { this.reload(); });
       })
     }
     .width('100%')

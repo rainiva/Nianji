@@ -9,7 +9,7 @@ import {
 import type { Clock } from './Clock';
 import type { IdGenerator } from './Ids';
 import {
-  deleteChapter, findScripture, insertChapter, insertScripture, isScriptureReferenced, listScriptureIds, renameChapter,
+  deleteChapter, deleteScriptureRows, findScripture, insertChapter, insertScripture, isScriptureReferenced, listScriptureIds, renameChapter,
   specOf, updateScriptureRow, type ChapterRecord, type ScriptureRecord
 } from './ScriptureRepository';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
@@ -78,6 +78,17 @@ export class ScriptureService {
       for (let ordinal = current.chapters.length + 1; ordinal <= next.chapterTitles.length; ordinal++) {
         await insertChapter(tx, this.ids.next(), id, ordinal, next.chapterTitles[ordinal - 1]);
       }
+    });
+  }
+
+  /** 只删除没有被任何日课（含已归档）或自由选品记录引用的经典；引用在同一事务里复查。 */
+  async deleteScripture(id: string): Promise<void> {
+    await this.db.transaction(async (tx): Promise<void> => {
+      await requireScripture(tx, id);
+      if (await isScriptureReferenced(tx, id)) {
+        throw new RuleViolation('SCRIPTURE_REFERENCED', 'A scripture used by a task or a record cannot be deleted');
+      }
+      await deleteScriptureRows(tx, id);
     });
   }
 

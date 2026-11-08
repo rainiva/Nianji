@@ -11,6 +11,10 @@ import { TaskEditPage } from './task/TaskEditPage';
 import { TaskManagePage } from './task/TaskManagePage';
 import { ScripturePickPage } from './scripture/ScripturePickPage';
 import { ScriptureEditPage } from './scripture/ScriptureEditPage';
+import { SettingsPage } from './settings/SettingsPage';
+import { DayStartPage } from './settings/DayStartPage';
+import { AboutPage } from './settings/AboutPage';
+import { LicensePage } from './settings/LicensePage';
 
 const TASK_CREATE: string = 'task-create';
 
@@ -44,6 +48,14 @@ struct Index {
       ScripturePickPage({ stack: this.stack })
     } else if (name === 'scripture-edit') {
       ScriptureEditPage({ stack: this.stack })
+    } else if (name === 'settings') {
+      SettingsPage({ stack: this.stack })
+    } else if (name === 'day-start') {
+      DayStartPage({ stack: this.stack })
+    } else if (name === 'about') {
+      AboutPage({ stack: this.stack })
+    } else if (name === 'license') {
+      LicensePage({ stack: this.stack })
     }
   }
 
