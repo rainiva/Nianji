@@ -23,7 +23,11 @@ class FieldFrame implements AttributeModifier<CommonAttribute> {
 export const FIELD_FRAME_REST: FieldFrame = new FieldFrame(false);
 export const FIELD_FRAME_FOCUSED: FieldFrame = new FieldFrame(true);
 
-/** 拖动行只切换外观，拖动状态仍由各页面按业务 id 持有。 */
+/**
+ * 拖动行只切换外观，拖动状态仍由各页面按业务 id 持有。
+ * 提起卡片使用页面底色：surface 会在按下到提起时从米色跳成白色（2026-11-08 真机发现，提交 7535dc7）。
+ * 不加自定义阴影，依赖系统拖动阴影。
+ */
 class LiftedItemFrame implements AttributeModifier<CommonAttribute> {
   private lifted: boolean;
 
@@ -31,11 +35,9 @@ class LiftedItemFrame implements AttributeModifier<CommonAttribute> {
 
   applyNormalAttribute(instance: CommonAttribute): void {
     instance.borderRadius(this.lifted ? RADIUS_FIELD : 0)
-      .backgroundColor(this.lifted ? $r('app.color.surface') : Color.Transparent)
+      .backgroundColor(this.lifted ? $r('app.color.paper') : Color.Transparent)
       .padding({ left: this.lifted ? 12 : 0, right: this.lifted ? 12 : 0 })
-      // 阴影需要越过行边界；外层不裁剪，否则拖动卡片的阴影会被自身切掉。
-      .clip(false)
-      .shadow({ radius: this.lifted ? 12 : 0, color: $r('app.color.shadow'), offsetY: this.lifted ? 3 : 0 });
+      .clip(this.lifted);
   }
 }
 
