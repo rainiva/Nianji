@@ -4,7 +4,10 @@ import { gripSideAdapter, GripSideAdapter } from '../../infrastructure/GripSideA
 import { textScaleSignal, TextScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { Icon, ICON_CHEVRON } from '../Icon';
-import { BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, RADIUS_PILL, TOUCH_REGION } from '../Theme';
+import {
+  BUTTON_HEIGHT, FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, RADIUS_PILL,
+  ROW_PAD_BOTTOM, ROW_PAD_BOTTOM_DONE, ROW_PAD_TOP, ROW_PAD_TOP_DONE, TOUCH_REGION
+} from '../Theme';
 import { CountCirclesView } from './CountCirclesView';
 
 /**
@@ -81,7 +84,8 @@ export struct TaskRow {
           space: { main: LengthMetrics.vp(stackedAt(this.textScale.fontScale) ? 0 : 12) } }) {
           Row({ space: 8 }) {
             Text(this.row.name)
-              .fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text')).maxLines(2)
+              .fontFamily(FONT_KAI).fontSize(FS_NAME)
+              .fontColor(this.row.recorded ? $r('app.color.muted') : $r('app.color.text')).maxLines(2)
               .flexShrink(1)
             if (this.row.nameNote !== null) {
               Text(this.row.nameNote).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(1)
@@ -121,7 +125,10 @@ export struct TaskRow {
       }
       .id(this.rowId)
       .width('100%')
-      .padding({ top: 14, bottom: 12 })
+      .padding({
+        top: this.row.recorded ? ROW_PAD_TOP_DONE : ROW_PAD_TOP,
+        bottom: this.row.recorded ? ROW_PAD_BOTTOM_DONE : ROW_PAD_BOTTOM,
+      })
       .accessibilityGroup(true)
       .accessibilityText(this.row.accessibilityText)
       .onClick((): void => { if (!this.busy && !this.menuOpen) this.onOpen(); })

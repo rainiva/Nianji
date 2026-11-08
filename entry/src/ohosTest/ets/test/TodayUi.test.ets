@@ -6,6 +6,11 @@ import {
   openPanel, requireTestDatabase, saveTask, shows, tapText, type
 } from './UiHelpers';
 
+async function rowHeight(driver: Driver, id: string): Promise<number> {
+  const rect = await (await byId(driver, id)).getBounds();
+  return rect.bottom - rect.top;
+}
+
 export default function todayUiTests(context: common.UIAbilityContext): void {
   describe('TodayUi', (): void => {
     beforeAll(async (): Promise<void> => {
@@ -23,8 +28,11 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await closeKeyboard(driver, 'task-save');
       expect(await shows(driver, '10 圈，每圈 50 声')).assertTrue();
       await saveTask(driver);
+      const before: number = await rowHeight(driver, 'today-row-0');
       await tapText(driver, '记 500 声');
       expect(await shows(driver, '500 声 · 已达标')).assertTrue();
+      await driver.delayMs(600); // 等收紧的过渡结束
+      expect(await rowHeight(driver, 'today-row-0') < before).assertTrue();
       await openPanel(driver, 'today-row-0');
       await type(await byId(driver, 'record-input'), '700');
       await tapText(driver, '将今日设为 700 声');
@@ -35,6 +43,8 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await (await byId(driver, 'record-save')).click();
       await (await byId(driver, 'record-delete-confirm')).click();
       expect(await shows(driver, '记 500 声')).assertTrue();
+      await driver.delayMs(600);
+      expect(await rowHeight(driver, 'today-row-0')).assertEqual(before);
     });
 
     // AC-37 的界面路径：只记早课时晚课为“未填”；再用“全部按目标”记满。圈的分段由 presentation-today 守护。

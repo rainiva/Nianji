@@ -12,7 +12,7 @@ import { archiveConfirm } from '../../presentation/TaskEditForm';
 import { targetRecord, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader, TodayRead, TodayReadPort } from '../../presentation/TodayView';
 import { Icon, ICON_PLUS, ICON_SETTINGS } from '../Icon';
 import {
-  FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT
+  FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, ROW_SETTLE_MS, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import { LotusMark } from './LotusMark';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
@@ -86,7 +86,15 @@ export struct TodayPage {
       if (view === null) return;
       this.view = view;
       this.header = todayHeader(view, clockReading());
-      this.rows = view.tasks.map((task: DayTask): TaskRowModel => taskRow(task));
+      const rows = view.tasks.map((task: DayTask): TaskRowModel => taskRow(task));
+      // 刚保存的那一行（animateTaskId 非空，且未开启“减弱动态效果”）：行高变化与下方各行的位移一起平滑过渡。
+      if (this.animateTaskId !== '') {
+        this.getUIContext().animateTo({ duration: ROW_SETTLE_MS, curve: Curve.EaseInOut }, (): void => {
+          this.rows = rows;
+        });
+      } else {
+        this.rows = rows;
+      }
       this.loadError = null;
     } catch (error) {
       this.loadError = errorMessage(error as Error, 'LOAD');

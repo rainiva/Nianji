@@ -83,6 +83,7 @@ export interface TaskRowModel {
   note: string;                // 行下方小字：分项、每圈多少、末圈，或“未设目标”
   primaryLabel: string | null; // 只在未记录的行；已记录的行尾是箭头，点整行修改
   primaryAction: RowAction | null;
+  recorded: boolean;           // 当天已有记录（已记录或已达标）；界面据此淡化名称并收紧整行，位置不变
   accessibilityText: string;   // 整行的读屏文字：日课名加一句完整进度
 }
 
@@ -288,6 +289,7 @@ export function taskRow(task: DayTask): TaskRowModel {
     primaryLabel: primaryLabel,
     primaryAction: primaryAction,
     accessibilityText: spoken(task, circles),
+    recorded: task.actual !== null,
   };
   return row;
 }

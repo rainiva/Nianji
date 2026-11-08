@@ -70,7 +70,20 @@ test('an unrecorded row with a goal offers recording the goal', () => {
     circles: { segments: [{ startIndex: 0, fills: fills(10, 0) }], overflowText: null, gold: false },
     note: '每圈 300 声', primaryLabel: '记 3,000 声', primaryAction: 'RECORD_TARGET',
     accessibilityText: '念佛，进度 0 圈，共 10 圈，未记录，目标 3,000 声',
+    recorded: false,
   });
+});
+
+test('a row is recorded once it has an amount, reached or not, and only then loses its button', () => {
+  const rows = [
+    task(),
+    task({ mode: 'DIRECT', actual: 1800, status: 'RECORDED' }),
+    task({ mode: 'DIRECT', actual: 3000, status: 'REACHED' }),
+    task({ target: null, mode: 'DIRECT', actual: 108, status: 'RECORDED' }),
+    dabei({ mode: 'SUBTASK', actual: 21, status: 'RECORDED', subtasks: parts(21, null) }),
+  ].map(taskRow);
+  assert.deepEqual(rows.map(row => row.recorded), [false, true, true, true, true]);
+  for (const row of rows) assert.equal(row.recorded, row.primaryLabel === null);
 });
 
 test('a recorded row has no button and reads its progress as one sentence', () => {

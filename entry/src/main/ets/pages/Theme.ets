@@ -32,5 +32,12 @@ export const TABBAR_HEIGHT: number = 50;
 // 标签切换：内容不平移，只快速淡入
 export const TAB_FADE_MS: number = 150;
 
+// 今日页台账行：未记录的行与已记录（收紧）的行上下内边距，以及记完后收紧的过渡时长
+export const ROW_PAD_TOP: number = 14;
+export const ROW_PAD_BOTTOM: number = 12;
+export const ROW_PAD_TOP_DONE: number = 8;
+export const ROW_PAD_BOTTOM_DONE: number = 8;
+export const ROW_SETTLE_MS: number = 280;
+
 /** 36 高的按钮把可点区域上下各外扩 6，达到 48。 */
 export const TOUCH_REGION: Rectangle = { x: 0, y: -6, width: '100%', height: MIN_TOUCH };

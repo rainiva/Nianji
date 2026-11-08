@@ -109,6 +109,8 @@ svg.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-w
 .row .val.none { color: var(--muted); font-weight: 400; }
 .row .bot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; }
 .row .note { color: var(--muted); font-size: var(--fs-note); }
+.row:has(.bot .go) { padding: 8px 0; }
+.row:has(.bot .go) .name { color: var(--muted); }
 .row.archived .name { color: var(--muted); }
 .tag { font: var(--fs-meta) var(--sans); color: var(--muted); border: 1px solid var(--control); border-radius: var(--r-pill); padding: 0 7px; margin-left: 6px; vertical-align: 2px; }
 
