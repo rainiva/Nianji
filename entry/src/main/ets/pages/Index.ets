@@ -1,8 +1,9 @@
 import { KeyboardAvoidMode } from '@kit.ArkUI';
 import { appServices } from '../infrastructure/AppServices';
 import { motionReduced } from '../infrastructure/Feedback';
+import { TabBarGlass, tabBarGlass } from '../infrastructure/TabBarGlass';
 import { Icon, ICON_HISTORY, ICON_HISTORY_SELECTED, ICON_STATS, ICON_STATS_SELECTED, ICON_TODAY, ICON_TODAY_SELECTED, TabGlyph } from './Icon';
-import { FONT_KAI, FS_BODY, FS_META, FS_SECTION, GUTTER, TABBAR_HEIGHT, TAB_FADE_MS } from './Theme';
+import { BAR_GLASS_MS, FONT_KAI, FS_BODY, FS_META, FS_SECTION, GUTTER, TABBAR_HEIGHT, TAB_FADE_MS } from './Theme';
 import { TodayPage } from './today/TodayPage';
 import { HistoryPage } from './history/HistoryPage';
 import { StatsPage } from './stats/StatsPage';
@@ -26,6 +27,7 @@ struct Index {
   @Local ready: boolean = false;
   @Local failed: boolean = false;
   @Local tab: number = 0;
+  @Local bar: TabBarGlass = tabBarGlass;
   private stack: NavPathStack = new NavPathStack();
 
   aboutToAppear(): void {
@@ -84,8 +86,6 @@ struct Index {
     .height(TABBAR_HEIGHT)
     .justifyContent(FlexAlign.End)
     .padding({ bottom: 2 })
-    .backgroundColor($r('app.color.paper'))
-    .border({ width: { top: 1 }, color: $r('app.color.rule') })
   }
 
   private fadeAnimation(): AnimateParam {
@@ -106,12 +106,13 @@ struct Index {
       Column().width('100%').height('100%').backgroundColor($r('app.color.paper'))
     } else {
       Navigation(this.stack) {
+        Stack({ alignContent: Alignment.Bottom }) {
         // 禁止标签间滑动，避免与页内横向手势（如历史周条）冲突；即时切换并淡入内容。
         Tabs({ barPosition: BarPosition.End, index: this.tab }) {
           TabContent() {
             Column() {
               TodayPage({ stack: this.stack, createRoute: TASK_CREATE, active: this.tab === 0 })
-            }.opacity(this.tab === 0 ? 1 : 0).animation(this.fadeAnimation())
+            }.padding({ bottom: TABBAR_HEIGHT }).opacity(this.tab === 0 ? 1 : 0).animation(this.fadeAnimation())
           }.tabBar(this.tabItem('今日', ICON_TODAY, ICON_TODAY_SELECTED, 0))
           TabContent() {
             Column() {
@@ -125,12 +126,24 @@ struct Index {
           }.tabBar(this.tabItem('统计', ICON_STATS, ICON_STATS_SELECTED, 2))
         }
         .barHeight(TABBAR_HEIGHT)
+        .barOverlap(true)
         .scrollable(false)
         .animationDuration(0)
-        .barBackgroundColor($r('app.color.paper'))
+        .barBackgroundColor(this.bar.glass ? $r('app.color.bar_glass') : $r('app.color.paper'))
+        .barBackgroundBlurStyle(this.bar.glass ? BlurStyle.COMPONENT_THIN : BlurStyle.NONE)
+        .animation({ duration: motionReduced() ? 0 : BAR_GLASS_MS, curve: Curve.EaseOut })
         .onChange((index: number): void => {
           this.tab = index;
         })
+        // Tabs has no bar-only border; this non-interactive overlay marks its top edge.
+        Column() {}
+          .width('100%').height(TABBAR_HEIGHT)
+          .border({ width: { top: 1 }, color: $r('app.color.rule') })
+          .opacity(this.bar.glass ? 1 : 0)
+          .animation({ duration: motionReduced() ? 0 : BAR_GLASS_MS, curve: Curve.EaseOut })
+          .hitTestBehavior(HitTestMode.None)
+          .accessibilityLevel('no')
+        }.width('100%').height('100%')
       }
       .navDestination(this.destinations)
       .hideTitleBar(true)

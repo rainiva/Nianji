@@ -1,5 +1,9 @@
 import { StatsView } from '../../application/StatsService';
+import { FrameCallback } from '@kit.ArkUI';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
+import { motionReduced } from '../../infrastructure/Feedback';
+import { tabBarGlass } from '../../infrastructure/TabBarGlass';
+import { barStates } from '../../presentation/BarStates';
 import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { grouped } from '../../presentation/Format';
@@ -11,14 +15,26 @@ import { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
 import { PressFeedback, pressFeedback } from '../PressFeedback';
 import type { TaskEditParam } from '../task/TaskEditPage';
-import { FONT_KAI, FS_BODY, FS_INPUT, FS_META, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE,
-  FS_VALUE, GUTTER, MIN_TOUCH } from '../Theme';
+import { BAR_GLASS_MS, FONT_KAI, FS_BODY, FS_INPUT, FS_META, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE,
+  FS_VALUE, GUTTER, MIN_TOUCH, TABBAR_HEIGHT } from '../Theme';
 import { LotusMark } from '../today/LotusMark';
 import { GoalCircles } from './GoalCircles';
 import { LotusChart } from './LotusChart';
 
 const INFO: string = 'M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 M12 7 L12 7.5 M12 11 L12 17';
 const circlePressFeedback: PressFeedback = new PressFeedback(MIN_TOUCH / 2);
+
+/** 等数据替换后的布局落定，内容等高时也重新读取真实滚动边界。 */
+class StatsBarsFrame extends FrameCallback {
+  private refresh: () => void;
+
+  constructor(refresh: () => void) {
+    super();
+    this.refresh = refresh;
+  }
+
+  onIdle(timeLeftInNano: number): void { this.refresh(); }
+}
 
 /** 四列数字固定同宽，长品名换行，避免挤压三种来源与合计。 */
 @ComponentV2
@@ -224,6 +240,9 @@ export struct StatsPage {
   @Local showExplanation: boolean = false;
   @Local openCompletions: string[] = [];
   @Local openTables: string[] = [];
+  @Local headerHeight: number = 0;
+  @Local headerGlass: boolean = false;
+  private scroller: Scroller = new Scroller();
   private reader: LatestRead<StatsView> = new LatestRead<StatsView>();
 
   aboutToAppear(): void {
@@ -232,7 +251,22 @@ export struct StatsPage {
 
   @Monitor('active')
   onActive(): void {
-    if (this.active) this.reload();
+    if (this.active) {
+      this.updateBars();
+      this.refreshBarsAfterLayout();
+      this.reload();
+    }
+  }
+
+  private updateBars(): void {
+    const state = barStates(this.scroller.currentOffset().yOffset, this.scroller.isAtEnd());
+    this.headerGlass = state.headerGlass;
+    // 缓存中的非当前标签页也会重读数据，但不能覆盖当前页的标签栏外观。
+    if (this.active) tabBarGlass.glass = state.tabGlass;
+  }
+
+  private refreshBarsAfterLayout(): void {
+    this.getUIContext().postFrameCallback(new StatsBarsFrame((): void => this.updateBars()));
   }
 
   @Monitor('signals.foregrounds', 'signals.dataVersion')
@@ -250,8 +284,10 @@ export struct StatsPage {
       // LatestRead 同时挡住旧成功与旧错误；重读期间保留已有模型。
       if (view === null) return;
       this.model = statsPage(view);
+      this.refreshBarsAfterLayout();
     } catch (error) {
       this.loadError = errorMessage(error as Error, 'LOAD');
+      this.refreshBarsAfterLayout();
     }
   }
 
@@ -328,18 +364,34 @@ export struct StatsPage {
   }
 
   build() {
-    Scroll() {
-      Column() {
-        Row() {
-          Text('统计').fontFamily(FONT_KAI).fontSize(FS_TITLE).fontColor($r('app.color.text')).layoutWeight(1)
-            .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TITLE)
-            .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-        }.width('100%').padding({ top: 12, bottom: 12 })
-        if (this.loadError !== null) {
-          LoadFailure({ message: this.loadError, onRetry: (): void => { this.reload(); } })
-        }
-        this.content()
-      }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, bottom: 24 })
-    }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.Top).backgroundColor($r('app.color.paper'))
+    Stack({ alignContent: Alignment.Top }) {
+      // 页头在声明顺序中先于内容，保留读屏顺序；zIndex 让内容从页头下方穿过。
+      Row() {
+        Text('统计').fontFamily(FONT_KAI).fontSize(FS_TITLE).fontColor($r('app.color.text')).layoutWeight(1)
+          .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TITLE)
+          .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
+      }.width('100%').padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 12 }).zIndex(1)
+        .backgroundColor(this.headerGlass ? $r('app.color.bar_glass') : $r('app.color.paper'))
+        .backgroundBlurStyle(this.headerGlass ? BlurStyle.COMPONENT_THIN : BlurStyle.NONE)
+        .border({ width: { bottom: 1 }, color: this.headerGlass ? $r('app.color.rule') : Color.Transparent })
+        .animation({ duration: motionReduced() ? 0 : BAR_GLASS_MS, curve: Curve.EaseOut })
+        .onAreaChange((_old: Area, area: Area): void => {
+          this.headerHeight = Number(area.height);
+          this.refreshBarsAfterLayout();
+        })
+      Scroll(this.scroller) {
+        Column() {
+          if (this.loadError !== null) {
+            LoadFailure({ message: this.loadError, onRetry: (): void => { this.reload(); } })
+          }
+          this.content()
+        }.width('100%').alignItems(HorizontalAlign.Start)
+          .padding({ left: GUTTER, right: GUTTER, top: this.headerHeight, bottom: TABBAR_HEIGHT + 24 })
+          // 首次布局、数据重读和展开收起都会改变可滚动范围，须按布局后的范围重算。
+          .onAreaChange((): void => this.refreshBarsAfterLayout())
+      }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.Top)
+        .onDidScroll((): void => this.updateBars())
+        .onAreaChange((): void => this.refreshBarsAfterLayout())
+    }.width('100%').height('100%').backgroundColor($r('app.color.paper'))
   }
 }

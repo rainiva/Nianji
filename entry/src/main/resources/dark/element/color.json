@@ -1,6 +1,7 @@
 {
   "color": [
     { "name": "paper", "value": "#131716" },
+    { "name": "bar_glass", "value": "#CC131716" },
     { "name": "surface", "value": "#1C2220" },
     { "name": "ink", "value": "#7FB39E" },
     { "name": "on_ink", "value": "#10221B" },

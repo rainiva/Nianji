@@ -213,6 +213,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 - **统计页**：显示模型归 `presentation/StatsSections`（各节文字与读屏整句、各品次数表挂在哪一节、已归档与空状态的判断），瓣数与圈数仍由 `domain/CountCircles` 换算；108瓣的螺旋排布是确定性规则，归 `presentation/LotusLayout`，由测试逐瓣与 `docs/design/stats.html` 比对守护，输出预先换算成 px 的两条路径（已填、未填），绘制同上条“矢量图形”。`StatsService` 的任务统计带归档日与所属经典，只供页面摆放，不参与计算。页面切回与回到前台时重读，重读期间保留已显示的内容。
 - **编辑页与日课管理页**：编辑表单的带入、改动对比、改单位确认、归档与删除确认归 `presentation/TaskEditForm`；默认归档日是规则，归 `domain/TaskRules.defaultArchiveDate`；日课管理的分组与排序结果归 `presentation/TaskManage`（交给 `reorderTasks` 的是全部任务的排列）。今日页台账为系统 `List`：长按拖动的结果经 `presentation/TaskManage.todayReorder`（只重排今天可见的日课，未开始与已归档的保持原位）交给 `reorderTasks`；左滑出编辑与归档，归档由今日页弹系统确认框；行上的记录与打开面板按 taskId 定位，不按数组位置。读屏的“更多操作”菜单内容固定，点项先收起菜单再导航或弹框。编辑页与日课管理页无论保存还是返回都带结果出栈，调用方据此重读（导航的出栈回调只在带结果时触发）。
 - **底部标签栏**：栏高不含系统手势条安全区，图标与文字贴近栏底，避免文字下方与安全区连成一大段空白。
+- **滚动栏状态**：`presentation/BarStates` 根据顶部偏移与是否到底分别判断页头和标签栏；页面持有页头状态，只有当前激活页写 `infrastructure/TabBarGlass`，`Index` 只观察。历史页的标题与周条、统计页的标题浮在铺满页面的滚动区上；内容按实测页头高度与标签栏高度留白，布局、重读和激活后重新取滚动状态。今日页在接入浮动布局前，激活时将标签栏置平，并由外壳保留底部可见区域。
 
 ## 单手操作与握姿
 
