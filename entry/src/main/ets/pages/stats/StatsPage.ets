@@ -9,10 +9,10 @@ import {
 } from '../../presentation/StatsSections';
 import { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
-import { PressFeedback } from '../PressFeedback';
+import { PressFeedback, pressFeedback } from '../PressFeedback';
 import type { TaskEditParam } from '../task/TaskEditPage';
 import { FONT_KAI, FS_BODY, FS_INPUT, FS_META, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE,
-  FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD } from '../Theme';
+  FS_VALUE, GUTTER, MIN_TOUCH } from '../Theme';
 import { LotusMark } from '../today/LotusMark';
 import { GoalCircles } from './GoalCircles';
 import { LotusChart } from './LotusChart';
@@ -54,14 +54,15 @@ struct StatsChapterTable {
 
   build() {
     Column() {
-      Button({ type: ButtonType.Normal }) {
-        Row({ space: 8 }) {
-          Text(this.table.title).fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text'))
-            .layoutWeight(1).textAlign(TextAlign.Start)
-          Icon({ path: this.expanded ? ICON_COLLAPSE : ICON_EXPAND, iconSize: 18 })
-        }.width('100%')
-      }.id(`stats-fold-${this.table.scriptureId}`).width('100%').constraintSize({ minHeight: MIN_TOUCH })
-        .padding({ left: 14, right: 14 }).borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.surface'))
+      Row({ space: 8 }) {
+        Text(this.table.title).fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text'))
+          .layoutWeight(1).textAlign(TextAlign.Start)
+        Icon({ path: this.expanded ? ICON_COLLAPSE : ICON_EXPAND, iconSize: 18 })
+      }.id(`stats-fold-${this.table.scriptureId}`).width('calc(100% + 20vp)').margin({ left: -10, right: -10 })
+        .constraintSize({ minHeight: MIN_TOUCH })
+        // 显式加宽后补回内边距，文字位置不变；仅负外边距不会扩大按下底色。
+        .padding({ left: 10, right: 10, top: 8, bottom: 8 })
+        .attributeModifier(pressFeedback)
         .accessibilityText(`${this.expanded ? '收起' : '展开'}${this.table.title}`)
         .onClick((): void => this.onToggle())
       if (this.expanded) {
