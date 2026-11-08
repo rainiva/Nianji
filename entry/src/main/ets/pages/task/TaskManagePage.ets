@@ -6,7 +6,7 @@ import { Icon, ICON_BACK, ICON_DRAG_HANDLE } from '../Icon';
 import { FONT_KAI, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
 import type { TaskEditParam } from './TaskEditPage';
 import { LIFTED_CARD, LoadFailure, RESTING_ITEM } from '../form/FormParts';
-import { pressFeedback } from '../PressFeedback';
+import { noPressFeedback, pressFeedback } from '../PressFeedback';
 
 /** 行的输入随排序更新；导航和取消归档始终绑定业务 id，不绑定旧的数组位置。 */
 @ComponentV2
@@ -30,7 +30,7 @@ struct ManageTaskRow {
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
         .constraintSize({ minHeight: MIN_TOUCH }).justifyContent(FlexAlign.Center)
         .onClick((): void => this.onOpen())
-        .attributeModifier(pressFeedback)
+        .attributeModifier(this.lifted ? noPressFeedback : pressFeedback)
       if (this.row.canUnarchive) {
         Button('取消归档').id(`task-manage-unarchive-${this.row.taskId}`)
           .height(MIN_TOUCH).padding({ left: 4, right: 4 }).fontSize(FS_BODY)

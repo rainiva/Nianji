@@ -17,5 +17,13 @@ export class PressFeedback implements AttributeModifier<CommonAttribute> {
   }
 }
 
+/** 拖起后手指仍按着；显式清除按压底色，避免与浮起卡片叠加。 */
+class NoPressFeedback extends PressFeedback {
+  applyPressedAttribute(instance: CommonAttribute): void {
+    this.applyNormalAttribute(instance);
+  }
+}
+
+export const noPressFeedback: PressFeedback = new NoPressFeedback();
 export const pressFeedback: PressFeedback = new PressFeedback();
 export const pillPressFeedback: PressFeedback = new PressFeedback(RADIUS_PILL);

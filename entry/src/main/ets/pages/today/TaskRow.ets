@@ -9,7 +9,7 @@ import {
   ROW_PAD_BOTTOM, ROW_PAD_BOTTOM_DONE, ROW_PAD_TOP, ROW_PAD_TOP_DONE, TOUCH_REGION
 } from '../Theme';
 import { CountCirclesView } from './CountCirclesView';
-import { pressFeedback } from '../PressFeedback';
+import { noPressFeedback, pressFeedback } from '../PressFeedback';
 
 /**
  * 记数台账的一行：左名称、右当日数值；中间记数圈；下方小字说明，行尾为主按钮（未记录）或灰色箭头（已记录）。
@@ -119,7 +119,7 @@ export struct TaskRow {
       })
       .accessibilityGroup(true)
       .accessibilityText(this.row.accessibilityText)
-      .attributeModifier(pressFeedback)
+      .attributeModifier(this.lifted ? noPressFeedback : pressFeedback)
       .onClick((): void => { if (!this.busy && !this.lifted && !this.accessibleMenu) this.onOpen(); })
       .accessibilityCustomActions([{ name: '更多操作', onAction: (): void => {
         if (!this.busy) this.accessibleMenu = true;
