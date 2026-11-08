@@ -10,8 +10,13 @@ import {
 async function scrollTo(driver: Driver, selector: On): Promise<Component> {
   // 详情覆盖列表时只滚当前页，不误操作导航栈后面的统计列表。
   const detail = await driver.findComponent(ON.id('stats-detail-scroll'));
-  const scroll = detail !== null && detail !== undefined ? detail
-    : await driver.waitForComponent(ON.type('Scroll'), 5000);
+  let scroll = detail;
+  if (scroll === null || scroll === undefined) {
+    scroll = await driver.findComponent(ON.id('stats-list-scroll'));
+  }
+  if (scroll === null || scroll === undefined) {
+    scroll = await driver.findComponent(ON.id('today-list'));
+  }
   if (scroll === null || scroll === undefined) throw new Error('No page scroll container');
   const found = await scroll.scrollSearch(selector);
   if (found === null || found === undefined) throw new Error('No matching component after scrolling');
@@ -75,7 +80,11 @@ async function countTask(driver: Driver, name: string, goal: string, baseline: s
 }
 
 async function record(driver: Driver, name: string, sequence: boolean, value: string): Promise<void> {
-  const row = await scrollTo(driver, ON.id('today-row-', MatchPattern.STARTS_WITH).text(name, MatchPattern.CONTAINS));
+  // 今日账本使用 List；明确限定容器，避免选中保留的统计页。
+  const list = await driver.waitForComponent(ON.id('today-list'), 5000);
+  if (list === null || list === undefined) throw new Error('No page scroll container');
+  const row = await list.scrollSearch(ON.id('today-row-', MatchPattern.STARTS_WITH).text(name, MatchPattern.CONTAINS));
+  if (row === null || row === undefined) throw new Error('No matching component after scrolling');
   await openPanel(driver, await row.getId());
   const saveId = sequence ? 'sequence-save' : 'record-save';
   await type(await byId(driver, sequence ? 'sequence-input' : 'record-input'), value);
@@ -199,12 +208,17 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       requireTestDatabase();
       const driver = Driver.create();
       const scripture = `统计经-固定品${Date.now()}`;
+      const name = `${scripture}-日课`;
       await newTask(driver);
       await (await formField(driver, 'task-kind-fixed')).click();
       await (await formField(driver, 'task-scripture')).click();
       await createUiScripture(driver, scripture);
       await (await formField(driver, 'chapter-2', 'scripture-list')).click();
+      await type(await formField(driver, 'task-name'), name);
+      await closeKeyboard(driver, 'task-save');
       await saveTask(driver);
+      // 各品次数列表只收录已有来源次数的经，先登记固定品一次。
+      await record(driver, name, false, '1');
       await stats(driver);
       await scrollTo(driver, ON.type('Text').text(`${scripture}各品次数`)
         .within(ON.id('stats-table-row-', MatchPattern.STARTS_WITH)));
