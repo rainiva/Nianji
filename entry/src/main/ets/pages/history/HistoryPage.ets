@@ -1,9 +1,6 @@
 import { DayTask, DayView, FreeDayLine } from '../../application/DayQueryService';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
-import { FrameCallback } from '@kit.ArkUI';
-import { motionReduced, saveVibration } from '../../infrastructure/Feedback';
-import { tabBarGlass } from '../../infrastructure/TabBarGlass';
-import { barStates } from '../../presentation/BarStates';
+import { saveVibration } from '../../infrastructure/Feedback';
 import { errorMessage } from '../../presentation/Errors';
 import { freeSummaryLine } from '../../presentation/FreePanel';
 import {
@@ -14,23 +11,11 @@ import { LoadFailure, OutlineWideButton } from '../form/FormParts';
 import { pillPressFeedback, PressFeedback, pressFeedback } from '../PressFeedback';
 import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
-import { BAR_GLASS_MS, FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH, TABBAR_HEIGHT } from '../Theme';
+import { FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH } from '../Theme';
 import { HistoryRow } from './HistoryRow';
 import { DateStrip } from './DateStrip';
 
 const circlePressFeedback: PressFeedback = new PressFeedback(MIN_TOUCH / 2);
-
-/** 数据替换后等布局落定，再读取滚动器的真实边界。 */
-class HistoryBarsFrame extends FrameCallback {
-  private refresh: () => void;
-
-  constructor(refresh: () => void) {
-    super();
-    this.refresh = refresh;
-  }
-
-  onIdle(timeLeftInNano: number): void { this.refresh(); }
-}
 
 /** 历史只负责选择日期与展示投影；三种记录仍由共用宿主走规范用例。 */
 @ComponentV2
@@ -49,9 +34,6 @@ export struct HistoryPage {
   @Local loadError: string | null = null;
   @Local busy: boolean = false;
   @Local sheetRequest: SheetRequest | null = null;
-  @Local headerHeight: number = 0;
-  @Local headerGlass: boolean = false;
-  private scroller: Scroller = new Scroller();
   private reader: HistoryRead = new HistoryRead();
   private requestId: number = 0;
 
@@ -66,22 +48,7 @@ export struct HistoryPage {
 
   @Monitor('active')
   onActive(): void {
-    if (this.active) {
-      this.updateBars();
-      this.refreshBarsAfterLayout();
-      this.reload();
-    }
-  }
-
-  private updateBars(): void {
-    const state = barStates(this.scroller.currentOffset().yOffset, this.scroller.isAtEnd());
-    this.headerGlass = state.headerGlass;
-    // 隐藏标签页的数据刷新不能覆盖当前页上报的标签栏外观。
-    if (this.active) tabBarGlass.glass = state.tabGlass;
-  }
-
-  private refreshBarsAfterLayout(): void {
-    this.getUIContext().postFrameCallback(new HistoryBarsFrame((): void => this.updateBars()));
+    if (this.active) this.reload();
   }
 
   private async reload(): Promise<void> {
@@ -107,12 +74,10 @@ export struct HistoryPage {
       this.tasks = historyTasks(result.view, result.today);
       this.rows = this.tasks.map((task: DayTask): HistoryRowModel => historyRow(task));
       this.loading = false;
-      this.refreshBarsAfterLayout();
     } catch (error) {
       if (selected !== this.selected) return;
       this.loadError = errorMessage(error as Error, 'LOAD');
       this.loading = false;
-      this.refreshBarsAfterLayout();
     }
   }
 
@@ -240,26 +205,14 @@ export struct HistoryPage {
 
   @Builder
   pageContent(): void {
-    Stack({ alignContent: Alignment.Top }) {
-      // 声明在前保证读屏先读页头；zIndex 保证滚动内容从页头下面穿过。
-      Column() {
-        this.pageHead()
-        DateStrip({
-          selected: this.selected, today: this.today, recordedDates: this.recordedDates, expanded: this.expanded,
-          onSelect: (date: string): void => this.select(date),
-          onShift: (weeks: number): void => this.shift(weeks),
-        }).padding({ left: GUTTER, right: GUTTER })
-      }.width('100%').zIndex(1)
-      .backgroundColor(this.headerGlass ? $r('app.color.bar_glass') : $r('app.color.paper'))
-      .backgroundBlurStyle(this.headerGlass ? BlurStyle.COMPONENT_THIN : BlurStyle.NONE)
-      // 透明时仍保留边线尺寸，避免切换玻璃时改变实测高度与滚动边界。
-      .border({ width: { bottom: 1 }, color: this.headerGlass ? $r('app.color.rule') : Color.Transparent })
-      .animation({ duration: motionReduced() ? 0 : BAR_GLASS_MS })
-      .onAreaChange((oldArea: Area, newArea: Area): void => {
-        this.headerHeight = Number(newArea.height);
-        this.refreshBarsAfterLayout();
-      })
-      Scroll(this.scroller) {
+    Column() {
+      this.pageHead()
+      DateStrip({
+        selected: this.selected, today: this.today, recordedDates: this.recordedDates, expanded: this.expanded,
+        onSelect: (date: string): void => this.select(date),
+        onShift: (weeks: number): void => this.shift(weeks),
+      }).padding({ left: GUTTER, right: GUTTER })
+      Scroll() {
         Column() {
           if (historyBody(this.loadError, this.view) === 'ERROR') {
             LoadFailure({ message: this.loadError ?? '', onRetry: (): void => { this.reload(); } })
@@ -268,12 +221,8 @@ export struct HistoryPage {
           } else {
             this.dayContent()
           }
-        }.width('100%').alignItems(HorizontalAlign.Start)
-        .padding({ left: GUTTER, right: GUTTER, top: this.headerHeight, bottom: 24 + TABBAR_HEIGHT })
-        .onAreaChange((): void => this.refreshBarsAfterLayout())
-      }.width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.Top)
-      .onDidScroll((): void => this.updateBars())
-      .onAreaChange((): void => this.refreshBarsAfterLayout())
+        }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, bottom: 24 })
+      }.width('100%').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
     }.width('100%').height('100%').backgroundColor($r('app.color.paper')).expandSafeArea([SafeAreaType.KEYBOARD])
   }
 

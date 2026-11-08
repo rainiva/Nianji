@@ -31,7 +31,6 @@ export const TABBAR_HEIGHT: number = 50;
 
 // 标签切换：内容不平移，只快速淡入
 export const TAB_FADE_MS: number = 150;
-export const BAR_GLASS_MS: number = 150;
 
 // 今日页台账行：未记录的行与已记录（收紧）的行上下内边距，以及记完后收紧的过渡时长
 export const ROW_PAD_TOP: number = 14;

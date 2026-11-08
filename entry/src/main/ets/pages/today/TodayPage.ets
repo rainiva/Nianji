@@ -4,7 +4,6 @@ import type { RecordTarget } from '../../application/DailyRecordService';
 import { defaultArchiveDate } from '../../domain/TaskRules';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { motionReduced, saveVibration } from '../../infrastructure/Feedback';
-import { tabBarGlass } from '../../infrastructure/TabBarGlass';
 import { clockReading } from '../../infrastructure/SystemClock';
 import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage } from '../../presentation/Errors';
@@ -156,7 +155,6 @@ export struct TodayPage {
   }
 
   aboutToAppear(): void {
-    if (this.active) tabBarGlass.glass = false;
     this.reload();
   }
 
@@ -168,8 +166,6 @@ export struct TodayPage {
   @Monitor('active')
   onActive(): void {
     if (!this.active) this.releaseScroll();
-    // Until Today adopts the floating layout, its active bar stays opaque.
-    if (this.active) tabBarGlass.glass = false;
     if (this.active) this.reload();
   }
 
