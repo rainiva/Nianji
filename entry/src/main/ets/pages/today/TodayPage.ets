@@ -523,34 +523,40 @@ export struct TodayPage {
       List({ scroller: this.listScroller }) {
           if (this.loadError !== null) {
             ListItem() {
-              LoadFailure({ message: this.loadError, onRetry: (): void => { this.reload(); } })
+              Column() {
+                LoadFailure({ message: this.loadError, onRetry: (): void => { this.reload(); } })
+              }.width('100%').padding({ left: 10, right: 10 })
             }
           } else if (this.view !== null && this.view.tasks.length === 0) {
-            ListItem() { this.emptyToday() }
+            ListItem() {
+              Column() { this.emptyToday() }.width('100%').padding({ left: 10, right: 10 })
+            }
           } else {
               ForEach(this.rows, (row: TaskRowModel): void => {
                 ListItem() {
-                TaskRow({
-                  row: this.currentRow(row.taskId),
-                  rowId: `today-row-${this.rowIndex(row.taskId)}`,
-                  animate: row.taskId === this.animateTaskId,
-                  busy: this.busy,
-                  lifted: this.draggingId === row.taskId,
-                  onPrimary: (): void => {
-                    this.primary(row.taskId);
-                  },
-                  onOpen: (): void => {
-                    this.open(row.taskId);
-                  },
-                  onEdit: (): void => this.editTask(row.taskId),
-                  onOrder: (): void => this.manageTasks(),
-                  onArchiveRequest: (): void => { this.requestArchive(row.taskId); },
-                })
-                  .onAreaChange((oldArea: Area, newArea: Area): void => {
-                    this.measureRow(row.taskId, Number(newArea.height));
-                  })
+                  Column() {
+                    TaskRow({
+                      row: this.currentRow(row.taskId),
+                      rowId: `today-row-${this.rowIndex(row.taskId)}`,
+                      animate: row.taskId === this.animateTaskId,
+                      busy: this.busy,
+                      lifted: this.draggingId === row.taskId,
+                      onPrimary: (): void => {
+                        this.primary(row.taskId);
+                      },
+                      onOpen: (): void => {
+                        this.open(row.taskId);
+                      },
+                      onEdit: (): void => this.editTask(row.taskId),
+                      onOrder: (): void => this.manageTasks(),
+                      onArchiveRequest: (): void => { this.requestArchive(row.taskId); },
+                    })
+                      .border({ width: { top: this.rowIndex(row.taskId) === 0 && this.draggingId !== row.taskId ? 1 : 0 }, color: $r('app.color.rule') })
+                      .onAreaChange((oldArea: Area, newArea: Area): void => {
+                        this.measureRow(row.taskId, Number(newArea.height));
+                      })
+                  }.width('100%').padding({ left: 10, right: 10 })
                 }
-                .border({ width: { top: this.rowIndex(row.taskId) === 0 && this.draggingId !== row.taskId ? 1 : 0 }, color: $r('app.color.rule') })
                 .attributeModifier(this.draggingId === row.taskId ? LIFTED_CARD : RESTING_ITEM)
                 .swipeAction({ end: this.rowActions(row.taskId), edgeEffect: SwipeEdgeEffect.None })
               }, (row: TaskRowModel): string => row.taskId)
@@ -561,9 +567,10 @@ export struct TodayPage {
             ListItem() {
             Column({ space: 8 }) {
               Text('今天的自由选品').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                .margin({ left: 10, right: 10 })
               ForEach(this.view.freeDays, (line: FreeDayLine, index: number): void => {
                 Text(freeSummaryLine(line)).id(`today-free-${index}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
-                  .width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 10, bottom: 10 })
+                  .width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ left: 10, right: 10, top: 10, bottom: 10 })
                   .onClick((): void => { this.openFree(line.scriptureId); })
                   .attributeModifier(pressFeedback)
               }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
@@ -574,7 +581,8 @@ export struct TodayPage {
       }
       .id('today-list').width('100%')
       .layoutWeight(1)
-      .padding({ left: GUTTER, right: GUTTER, bottom: 24 })
+      // 将外扩空间纳入 ListItem，按下底色无需越过裁剪边界；滑动操作仍与同一列表项一起布局。
+      .padding({ left: GUTTER - 10, right: GUTTER - 10, bottom: 24 })
       .clipContent(ContentClipMode.BOUNDARY)
       .scrollBar(BarState.Off)
       .onScrollStart((): void => {

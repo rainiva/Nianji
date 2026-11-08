@@ -16,39 +16,41 @@ export struct HistoryRow {
   }
 
   build() {
+    // 分隔线留在原宽度的外层，不随按下区域向两侧延长。
     Column() {
-      Row({ space: 12 }) {
-        Row({ space: 8 }) {
-          Text(this.row.name)
-            .fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text')).maxLines(2).flexShrink(1)
-          if (this.row.archivedTag !== null) {
-            Text(this.row.archivedTag).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(1)
+      Column() {
+        Row({ space: 12 }) {
+          Row({ space: 8 }) {
+            Text(this.row.name)
+              .fontFamily(FONT_KAI).fontSize(FS_NAME).fontColor($r('app.color.text')).maxLines(2).flexShrink(1)
+            if (this.row.archivedTag !== null) {
+              Text(this.row.archivedTag).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(1)
+            }
+          }.layoutWeight(1).alignItems(VerticalAlign.Bottom)
+          if (this.row.backfill) {
+            // 只是入口标记：不单独可点、不单独朗读，点击与读屏都在整行上。
+            Text(this.row.valueText)
+              .fontSize(FS_BODY).fontColor($r('app.color.ink'))
+              .height(30).padding({ left: 14, right: 14 })
+              .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
+          } else {
+            Text(this.row.valueText).fontSize(FS_VALUE).fontColor(this.valueColor())
+              .fontWeight(this.row.valueTone === 'MUTED' ? FontWeight.Normal : FontWeight.Medium).flexShrink(1)
           }
-        }.layoutWeight(1).alignItems(VerticalAlign.Bottom)
-        if (this.row.backfill) {
-          // 只是入口标记：不单独可点、不单独朗读，点击与读屏都在整行上。
-          Text(this.row.valueText)
-            .fontSize(FS_BODY).fontColor($r('app.color.ink'))
-            .height(30).padding({ left: 14, right: 14 })
-            .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
-        } else {
-          Text(this.row.valueText).fontSize(FS_VALUE).fontColor(this.valueColor())
-            .fontWeight(this.row.valueTone === 'MUTED' ? FontWeight.Normal : FontWeight.Medium).flexShrink(1)
+        }.width('100%').alignItems(VerticalAlign.Center)
+        if (this.row.note !== null) {
+          Text(this.row.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+            .width('100%').margin({ top: 6 })
         }
-      }.width('100%').alignItems(VerticalAlign.Center)
-      if (this.row.note !== null) {
-        Text(this.row.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-          .width('100%').margin({ top: 6 })
       }
-    }
-    .id(this.rowId)
-    .width('100%')
-    .constraintSize({ minHeight: MIN_TOUCH })
-    .padding({ top: 12, bottom: 12 })
-    .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
-    .accessibilityGroup(true)
-    .accessibilityText(this.row.accessibilityText)
-    .attributeModifier(pressFeedback)
-    .onClick((): void => this.onOpen())
+      .id(this.rowId)
+      .width('calc(100% + 20vp)').margin({ left: -10, right: -10 })
+      .constraintSize({ minHeight: MIN_TOUCH })
+      .padding({ left: 10, right: 10, top: 12, bottom: 12 })
+      .accessibilityGroup(true)
+      .accessibilityText(this.row.accessibilityText)
+      .attributeModifier(pressFeedback)
+      .onClick((): void => this.onOpen())
+    }.width('100%').border({ width: { bottom: 1 }, color: $r('app.color.rule') })
   }
 }

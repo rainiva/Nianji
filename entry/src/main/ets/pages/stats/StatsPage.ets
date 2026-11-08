@@ -9,6 +9,7 @@ import {
 } from '../../presentation/StatsSections';
 import { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
+import { PressFeedback } from '../PressFeedback';
 import type { TaskEditParam } from '../task/TaskEditPage';
 import { FONT_KAI, FS_BODY, FS_INPUT, FS_META, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE,
   FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD } from '../Theme';
@@ -17,6 +18,7 @@ import { GoalCircles } from './GoalCircles';
 import { LotusChart } from './LotusChart';
 
 const INFO: string = 'M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 M12 7 L12 7.5 M12 11 L12 17';
+const circlePressFeedback: PressFeedback = new PressFeedback(MIN_TOUCH / 2);
 
 /** 四列数字固定同宽，长品名换行，避免挤压三种来源与合计。 */
 @ComponentV2
@@ -279,9 +281,10 @@ export struct StatsPage {
               .fontWeight(part.strong ? FontWeight.Bold : FontWeight.Normal)
           }, (part: TextPart, index: number): string => `${index}-${part.text}`)
         }.id('stats-days').accessibilityGroup(true).flexShrink(1)
-        Button({ type: ButtonType.Normal }) {
+        Button({ type: ButtonType.Circle }) {
           Icon({ path: INFO, iconSize: 18, color: $r('app.color.muted') })
-        }.width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('口径说明')
+        }.width(MIN_TOUCH).height(MIN_TOUCH).stateEffect(false).attributeModifier(circlePressFeedback)
+          .accessibilityText('口径说明')
           .onClick((): void => { this.showExplanation = !this.showExplanation; })
           .bindPopup(this.showExplanation, { message: this.model.explanation,
             onStateChange: (event: PopupStateChangeParam): void => { this.showExplanation = event.isVisible; } })

@@ -93,8 +93,10 @@ export struct LinkRow {
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       Text(this.detail).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') })
-    }.id(this.rowId).width('100%').constraintSize({ minHeight: MIN_TOUCH })
-      .padding({ top: 8, bottom: 8 }).onClick((): void => this.onOpen())
+    }.id(this.rowId).width('calc(100% + 20vp)').margin({ left: -10, right: -10 })
+      .constraintSize({ minHeight: MIN_TOUCH })
+      // 显式加宽后补回内边距，文字位置不变；仅负外边距不会扩大按下底色。
+      .padding({ left: 10, right: 10, top: 8, bottom: 8 }).onClick((): void => this.onOpen())
       .attributeModifier(pressFeedback)
   }
 }

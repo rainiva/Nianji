@@ -5,6 +5,7 @@
     { "name": "ink", "value": "#7FB39E" },
     { "name": "on_ink", "value": "#10221B" },
     { "name": "ink_soft", "value": "#24352E" },
+    { "name": "press_wash", "value": "#12E9E4D8" },
     { "name": "sage", "value": "#6E8A7D" },
     { "name": "gold_fill", "value": "#D2AE5E" },
     { "name": "gold_text", "value": "#D2AE5E" },

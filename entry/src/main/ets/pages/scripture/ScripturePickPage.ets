@@ -102,12 +102,14 @@ export struct ScripturePickPage {
         List() {
           if (this.failure !== null) {
             ListItem() {
-              LoadFailure({ message: this.failure, onRetry: (): void => { this.load(); } })
+              Column() {
+                LoadFailure({ message: this.failure, onRetry: (): void => { this.load(); } })
+              }.width('100%').padding({ left: 10, right: 10 })
             }
           } else if (this.loaded && this.scriptures.length === 0) {
             ListItem() {
               Text('还没有经典。新建一部，填名称、分段单位和段数，品名可以整段粘贴。')
-                .fontSize(FS_BODY).fontColor($r('app.color.muted')).padding({ top: 16, bottom: 16 })
+                .fontSize(FS_BODY).fontColor($r('app.color.muted')).padding({ left: 10, right: 10, top: 16, bottom: 16 })
             }
           }
           ForEach(this.scriptures, (view: ScriptureView, index: number): void => {
@@ -124,7 +126,7 @@ export struct ScripturePickPage {
                     .fontSize(FS_BODY).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
                     .onClick((): void => this.edit(view.scripture.id))
                 }
-                .width('100%').constraintSize({ minHeight: 56 }).padding({ left: 0, right: 8, top: 10, bottom: 10 })
+                .width('100%').constraintSize({ minHeight: 56 }).padding({ left: 10, right: 18, top: 10, bottom: 10 })
                 .onClick((): void => this.choose(view.scripture))
                 .attributeModifier(pressFeedback)
                 if (this.expandedId === view.scripture.id) {
@@ -132,24 +134,26 @@ export struct ScripturePickPage {
                     Text(`第${chapter.ordinal}${view.scripture.segmentUnit} ${chapter.title}`)
                       .id(`chapter-${chapter.ordinal}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
                       .width('100%').constraintSize({ minHeight: MIN_TOUCH })
-                      .padding({ left: 0, right: 16, top: 12, bottom: 12 })
+                      .padding({ left: 10, right: 26, top: 12, bottom: 12 })
                       .onClick((): void => this.finish(view.scripture, chapter))
                       .attributeModifier(pressFeedback)
                   }, (chapter: ChapterRecord): string => chapter.id)
                 }
+                Divider().color($r('app.color.rule')).strokeWidth(1)
+                  .width('calc(100% - 20vp)').margin({ left: 10, right: 10 })
               }
               .width('100%').alignItems(HorizontalAlign.Start)
-              .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
             }
           }, (view: ScriptureView): string => `${this.listVersion}:${view.scripture.id}`)
           ListItem() {
             OutlineWideButton({ label: '＋ 新建经典', buttonId: 'scripture-new',
               onTap: (): void => this.edit(null) })
-              .margin({ top: 16, bottom: 28 })
+              .width('calc(100% - 20vp)').margin({ left: 10, right: 10, top: 16, bottom: 28 })
           }
         }
         .id('scripture-list').layoutWeight(1).width('100%').scrollBar(BarState.Off)
-        .padding({ left: GUTTER, right: GUTTER })
+        // 列表项自身容纳按下底色，内容补回 10vp，避免依赖越界绘制。
+        .padding({ left: GUTTER - 10, right: GUTTER - 10 })
       }
       .width('100%').height('100%')
       .alignItems(HorizontalAlign.Start)

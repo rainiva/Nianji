@@ -93,6 +93,8 @@ export struct TaskRow {
         }
         Row({ space: 12 }) {
           Text(this.row.note).fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
+            .textAlign(this.grip.side === 'LEFT' && this.row.primaryLabel !== null && !stackedAt(this.textScale.fontScale)
+              ? TextAlign.End : TextAlign.Start)
           if (this.row.primaryLabel === null) {
             Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') })
           }
@@ -108,8 +110,10 @@ export struct TaskRow {
         })
       }
       .id(this.rowId)
-      .width('100%')
+      // ListItem 已预留这 10vp；只有按下区域外扩，按钮与分隔线仍使用原内容宽度。
+      .width('calc(100% + 20vp)').margin({ left: -10, right: -10 })
       .padding({
+        left: 10, right: 10,
         top: this.row.recorded ? ROW_PAD_TOP_DONE : ROW_PAD_TOP,
         bottom: this.row.recorded ? ROW_PAD_BOTTOM_DONE : ROW_PAD_BOTTOM,
       })

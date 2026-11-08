@@ -12,6 +12,7 @@
   --ink: #3D7563;          /* 墨绿 */
   --on-ink: #F5F1E8;
   --ink-soft: #E6EEE8;     /* 墨绿浅底：选中态 */
+  --press-wash: rgba(43, 42, 39, .06); /* 淡墨：整行与透明按钮按下 */
   --sage: #8BA597;         /* 灰绿：只作装饰（空状态的莲花） */
   --gold-fill: #AD7E14;    /* 金色圈与花瓣，对纸色 3.14 */
   --gold-text: #86630F;    /* 金色文字，对纸色 4.77 */
@@ -50,6 +51,7 @@
   --ink: #7FB39E;
   --on-ink: #10221B;
   --ink-soft: #24352E;
+  --press-wash: rgba(233, 228, 216, .07);
   --sage: #6E8A7D;
   --gold-fill: #D2AE5E;
   --gold-text: #D2AE5E;

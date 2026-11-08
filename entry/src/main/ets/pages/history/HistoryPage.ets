@@ -8,12 +8,14 @@ import {
 } from '../../presentation/HistoryView';
 import { daySummary } from '../../presentation/TodayView';
 import { LoadFailure, OutlineWideButton } from '../form/FormParts';
-import { pressFeedback } from '../PressFeedback';
+import { pillPressFeedback, PressFeedback, pressFeedback } from '../PressFeedback';
 import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { FONT_KAI, FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH } from '../Theme';
 import { HistoryRow } from './HistoryRow';
 import { DateStrip } from './DateStrip';
+
+const circlePressFeedback: PressFeedback = new PressFeedback(MIN_TOUCH / 2);
 
 /** 历史只负责选择日期与展示投影；三种记录仍由共用宿主走规范用例。 */
 @ComponentV2
@@ -133,25 +135,29 @@ export struct HistoryPage {
       Text('历史').fontFamily(FONT_KAI).fontSize(FS_TITLE).fontColor($r('app.color.text')).layoutWeight(1)
         .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TITLE)
         .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-      Button({ type: ButtonType.Normal }) { Icon({ path: ICON_BACK }) }
+      Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK }) }
         .id(this.expanded ? 'history-prev-month' : 'history-prev-week').width(MIN_TOUCH).height(MIN_TOUCH)
-        .backgroundColor(Color.Transparent).enabled(this.selected !== '' && this.today !== '' && !this.busy)
+        .stateEffect(false).attributeModifier(circlePressFeedback)
+        .enabled(this.selected !== '' && this.today !== '' && !this.busy)
         .accessibilityText(this.expanded ? '上一月' : '上一周').onClick((): void => this.shift(-1))
-      Button({ type: ButtonType.Normal }) {
+      Button({ type: ButtonType.Capsule }) {
         Row({ space: 4 }) {
           Text(this.selected === '' ? '月份' : weekStrip(this.selected, this.today, this.recordedDates).monthTitle)
             .id('history-month-title').fontSize(FS_BODY).fontColor($r('app.color.text')).flexShrink(1)
+            .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
+            .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
           Icon({ path: this.expanded ? ICON_COLLAPSE : ICON_EXPAND, iconSize: 18 })
         }
       }
       .id('history-month').constraintSize({ minHeight: MIN_TOUCH }).flexShrink(1)
-      .backgroundColor(Color.Transparent)
+      .padding({ left: 12, right: 12 }).stateEffect(false).attributeModifier(pillPressFeedback)
       .accessibilityText(this.expanded ? '收起整月' : '展开整月')
       .enabled(this.selected !== '' && !this.busy)
       .onClick((): void => { this.expanded = !this.expanded; this.reload(); })
-      Button({ type: ButtonType.Normal }) { Icon({ path: ICON_CHEVRON }) }
+      Button({ type: ButtonType.Circle }) { Icon({ path: ICON_CHEVRON }) }
         .id(this.expanded ? 'history-next-month' : 'history-next-week').width(MIN_TOUCH).height(MIN_TOUCH)
-        .backgroundColor(Color.Transparent).enabled(this.nextEnabled()).opacity(this.nextEnabled() ? 1 : 0.35)
+        .stateEffect(false).attributeModifier(circlePressFeedback)
+        .enabled(this.nextEnabled()).opacity(this.nextEnabled() ? 1 : 0.35)
         .accessibilityText(this.expanded ? '下一月' : '下一周').onClick((): void => this.shift(1))
     }
     .width('100%').padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 12 })
@@ -182,7 +188,8 @@ export struct HistoryPage {
         Text('这一天的自由选品').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         ForEach(this.view.freeDays, (line: FreeDayLine, index: number): void => {
           Text(freeSummaryLine(line)).id(`history-free-${index}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
-            .width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 10, bottom: 10 })
+            .width('calc(100% + 20vp)').margin({ left: -10, right: -10 })
+            .constraintSize({ minHeight: MIN_TOUCH }).padding({ left: 10, right: 10, top: 10, bottom: 10 })
             .accessibilityText(freeSummaryLine(line)).onClick((): void => this.openFree(line.scriptureId))
             .attributeModifier(pressFeedback)
         }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
