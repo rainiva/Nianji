@@ -1,0 +1,330 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { git } from '../scripts/impact-git.mjs';
+import { loadSources, selectAffected, classifyPage, parseCases, categoryOf, deviceEntries, countCases, importsOf, changedSymbols, layoutLines, jsonSummary, gitChanges } from '../scripts/affected.mjs';
+import { CASES, SCREENS, SHARED_PAGE_FILES, INFRA, NODE_TEXT_SCANS } from '../scripts/impact-map.mjs';
+import { symbolKinds, parseDiff } from '../scripts/impact-source.mjs';
+
+const sources = loadSources();
+const main = 'entry/src/main/ets/';
+const page = name => `${main}pages/${name}.ets`;
+const change = (path, oldText, newText) => ({ path, oldText, newText });
+const select = (...changes) => selectAffected(changes, sources);
+const ids = result => result.deviceCases.map(c => c.id);
+const parsed = Object.entries(sources).filter(([p]) => /\/test\/.*\.test\.ets$/.test(p))
+  .flatMap(([path, text]) => parseCases(text).map(c => ({ ...c, path })));
+
+test('map covers tracked paths, exact device cases, screens and existing service/infra paths', () => {
+  const tracked = git(['ls-files', '-z']).split('\0').filter(Boolean);
+  for (const path of tracked) assert.ok(categoryOf(path), path);
+  assert.equal(parsed.length, 53);
+  assert.deepEqual(CASES.map(c => c.id).sort(), parsed.map(c => c.id).sort());
+  for (const c of CASES) {
+    assert.equal(c.check, c.id.startsWith('AccessUi#') ? 'layout' : /^(ArkDataVerification|ServicesOnArkData)#/.test(c.id) ? 'storage' : 'functional');
+    for (const s of c.screens) assert.ok(SCREENS[s], `${c.id}: ${s}`);
+    for (const p of c.services ?? []) assert.ok(existsSync(p), p);
+  }
+  for (const [p, entries] of Object.entries(INFRA)) { assert.ok(existsSync(p), p); countCases(entries.join(','), parsed); }
+  for (const paths of Object.values(SCREENS)) for (const path of paths) assert.ok(existsSync(path), path);
+  for (const path of tracked.filter(p => p.startsWith(`${main}pages/`) && !SHARED_PAGE_FILES.includes(p))) {
+    assert.ok(Object.values(SCREENS).some(files => files.includes(path)), path);
+  }
+  for (const [path, text] of Object.entries(sources).filter(([p]) => /^tests\/[^/]+\.test\.mjs$/.test(p))) {
+    if (/\b(?:readFileSync|readdirSync)\s*\(/.test(text)) {
+      assert.ok(NODE_TEXT_SCANS[path]?.length, path);
+    }
+  }
+});
+
+test('Theme numeric constant changes take screenshots only', () => {
+  const path = page('Theme');
+  const r = select(change(path, sources[path], sources[path].replace('FS_NAME: number = 18', 'FS_NAME: number = 17')));
+  assert.deepEqual(ids(r), []);
+  const users = Object.entries(sources).filter(([p, t]) => p.startsWith(`${main}pages/`) && p !== path && /\bFS_NAME\b/.test(t));
+  const screens = Object.entries(SCREENS).filter(([, files]) => users.some(([p]) => files.includes(p))).map(([s]) => s);
+  assert.deepEqual(r.screenshots, screens.sort());
+  assert.deepEqual(r.compile, { main: true, test: false });
+  assert.equal(r.tsc, false);
+  assert.equal(r.full, false);
+});
+
+test('style replacement, comments and pure added ids are device neutral', () => {
+  const r = select(change(page('today/TaskRow'), 'Text(name).fontSize(FS_NAME)', 'Text(name).fontSize(FS_VALUE)'));
+  assert.equal(r.files[0].kind, 'style');
+  assert.deepEqual(ids(r), []);
+  assert.equal(classifyPage('// old\nText(x)', '// new\nText(x)\n.id(\'new\')'), 'neutral');
+  assert.equal(classifyPage('Text(x)', "Text(x).id('new')"), 'neutral');
+  assert.equal(classifyPage('Text(x).fontSize(18).onClick(old)', 'Text(x).fontSize(17).onClick(next)'), 'structural');
+});
+
+test('stacked branch wrapper selects only layout cases on stats-list, else is structural', () => {
+  const before = 'Column() {\nText(value)\n}';
+  const after = 'Column() {\nif (stackedAt(this.textScale.fontScale)) {\nColumn() { Text(value) }\n} else {\nText(value)\n}\n}';
+  const r = select(change(page('stats/StatsPage'), before, after));
+  assert.equal(r.files[0].kind, 'layout');
+  assert.deepEqual(ids(r), CASES.filter(c => c.check === 'layout' && c.screens.includes('stats-list')).map(c => c.id).sort());
+  assert.equal(classifyPage(after, after.replace('Text(value)\n}', 'Text(other)\n}')), 'structural');
+  assert.equal(classifyPage('Text(x)', 'Text(x)\n// if (stackedAt(x)) {\n// fake\n// }'), 'neutral');
+});
+
+test('structural task-manage impact follows screen map', () => {
+  const r = select(change(page('task/TaskManagePage'), 'save(old)', 'save(next)'));
+  assert.deepEqual(ids(r), CASES.filter(c => c.screens.includes('task-manage')).map(c => c.id).sort());
+});
+
+test('removed ids reach referencing suites beyond the page screens', () => {
+  const r = select(change(page('settings/AboutPage'), "Text(x).id('record-input')", 'Text(x)'));
+  assert.ok(ids(r).includes('TodayUi#quantityTaskIsCreatedRecordedChangedAndCleared'));
+});
+
+test('application selects matching storage cases and transitive node importers; domain stays on host', () => {
+  const r = select(change(`${main}application/StatsService.ts`, 'export class StatsService { old() {} }', 'export class StatsService { next() {} }'));
+  assert.ok(ids(r).includes('ServicesOnArkData#statsOverviewCountsDaysTotalsAndChapterSources'));
+  assert.ok(r.deviceCases.every(c => c.id.startsWith('ServicesOnArkData#')));
+  assert.ok(r.nodeTests.includes('tests/stats-service.test.mjs'));
+  assert.equal(r.tsc, true);
+  const domain = select(change(`${main}domain/Stats.ts`, 'export const fake = 1;', 'export const fake = 2;'));
+  assert.deepEqual(ids(domain), []);
+  assert.ok(domain.nodeTests.includes('tests/stats-service.test.mjs'));
+});
+
+test('storage foundation is full and docs alone are docs-only', () => {
+  const full = select(change(`${main}domain/Schema.ts`, 'a', 'b'));
+  assert.equal(full.deviceCases.length, parsed.length);
+  assert.ok(full.full);
+  assert.equal(full.nearFull, true);
+  const docs = select(change('docs/work.md', 'a', 'b'));
+  assert.equal(docs.docsOnly, true);
+  assert.deepEqual(docs.nodeTests, ['tests/docs-maintenance.test.mjs']);
+  assert.deepEqual(docs.compile, { main: false, test: false });
+  assert.throws(() => select(change('unknown/new.xyz', '', 'x')), /impact-map\.mjs/);
+  assert.throws(() => select(change(page('new/Unregistered'), '', 'Text(x)')), /SCREENS/);
+});
+
+test('suite body is case precise; helper/import/hook changes select whole suite', () => {
+  const path = 'entry/src/ohosTest/ets/test/TodayUi.test.ets';
+  const text = sources[path];
+  const one = select(change(path, text, text.replace("'700'", "'701'")));
+  assert.deepEqual(ids(one), ['TodayUi#quantityTaskIsCreatedRecordedChangedAndCleared']);
+  const whole = select(change(path, text, text.replace('return rect.bottom - rect.top;', 'return rect.bottom - rect.top + 1;')));
+  assert.deepEqual(deviceEntries(ids(whole), CASES), ['TodayUi']);
+  assert.equal(countCases('TodayUi,TodayUi#quantityTaskIsCreatedRecordedChangedAndCleared', parsed), 4);
+  assert.throws(() => countCases('TodayUi#typo', parsed), /Unknown/);
+});
+
+test('helper references outside bodies select a suite; inside bodies select cases', () => {
+  const path = 'entry/src/ohosTest/ets/test/UiHelpers.ets';
+  const oldText = sources[path];
+  const r = select(change(path, oldText, oldText.replace('await driver.delayMs(1500);', 'await driver.delayMs(1501);')));
+  assert.ok(ids(r).includes('TodayUi#quantityTaskIsCreatedRecordedChangedAndCleared'));
+  assert.ok(!ids(r).includes('TodayUi#fixedChapterTaskDefaultsToItsChapterAndRecordsTheGoal'));
+  assert.ok(ids(r).filter(id => id.startsWith('HistoryUi#')).length === 5);
+});
+
+test('device-suite ignores blank/comment-only changes between cases but keeps real suite statements', () => {
+  const path = 'entry/src/ohosTest/ets/test/TodayUi.test.ets';
+  const text = sources[path];
+  const boundary = text.indexOf("    it('subtaskTaskRecordsOnePartThenEveryPartByItsGoal'");
+  assert.ok(boundary > 0);
+  const insert = addition => text.slice(0, boundary) + addition + text.slice(boundary);
+  for (const addition of ['\n', '    // suite explanation\n', '    /* explanation\n     * continued\n     */\n']) {
+    assert.deepEqual(ids(select(change(path, text, insert(addition)))), [], addition);
+    assert.deepEqual(ids(select(change(path, insert(addition), text))), [], `removed: ${addition}`);
+  }
+  const actual = select(change(path, text, insert("    console.info('suite setup');\n")));
+  assert.deepEqual(deviceEntries(ids(actual), CASES), ['TodayUi']);
+});
+
+test('device-helper blank/comment-only edits do not change referenced symbols', () => {
+  const path = 'entry/src/ohosTest/ets/test/UiHelpers.ets';
+  const text = sources[path];
+  const marker = 'export async function openPanel(';
+  for (const addition of ['\n', '// helper explanation\n', '/* helper explanation\n * continued\n */\n']) {
+    const updated = text.replace(marker, addition + marker);
+    assert.deepEqual(ids(select(change(path, text, updated))), []);
+    assert.deepEqual(ids(select(change(path, updated, text))), []);
+  }
+  const body = text.replace('await driver.delayMs(1500);', '// body explanation\n  await driver.delayMs(1500);');
+  assert.deepEqual(ids(select(change(path, text, body))), []);
+});
+
+test('shared symbols have independent kinds and unused additions stay neutral', () => {
+  const oldText = 'export const FS_NAME: number = 18;';
+  const newText = 'export const FS_NAME: number = 17;\nexport function NobodyUsesThis() { action(); }';
+  const r = select(change(page('Theme'), oldText, newText));
+  assert.deepEqual(ids(r), []);
+  assert.equal(r.files[0].kind, 'style');
+});
+
+test('layout tokenizer ignores quoted braces and does not classify else as layout', () => {
+  const text = 'if (stackedAt(scale)) {\nText(`} ${fake}`)\n/* } */\n} else {\nText("{")\n}';
+  assert.ok(layoutLines(text).has(2));
+  assert.ok(!layoutLines(text).has(5));
+  assert.equal(classifyPage('doThing(1);', 'doThing(2);'), 'structural');
+});
+
+test('layout modules select only referenced layout screens; domain direct references select precise cases', () => {
+  const r = select(change(`${main}presentation/TextScale.ts`, sources[`${main}presentation/TextScale.ts`],
+    sources[`${main}presentation/TextScale.ts`].replace('return scale >= STACK_FONT_SCALE;', 'return scale > STACK_FONT_SCALE;')));
+  assert.ok(r.deviceCases.length > 0);
+  assert.ok(r.deviceCases.every(c => CASES.find(item => item.id === c.id).check === 'layout'));
+  const domain = select(change(`${main}domain/LocalDate.ts`, 'export function addDays() { return old; }', 'export function addDays() { return next; }'));
+  assert.deepEqual(ids(domain), ['HistoryUi#recordDotsDistinguishAdjacentDaysInWeekAndMonth']);
+  assert.equal(domain.compile.test, true);
+});
+
+test('resources select referencing screens only, fonts select all screenshots and zero cases', () => {
+  const r = select(change('entry/src/main/resources/base/element/color.json',
+    '{"color":[{"name":"ink","value":"#000000"}]}', '{"color":[{"name":"ink","value":"#111111"}]}'));
+  assert.deepEqual(ids(r), []);
+  assert.ok(r.screenshots.length > 0);
+  const font = select(change('entry/src/main/resources/rawfile/fonts/LXGWWenKai-Subset.ttf', '', ''));
+  assert.deepEqual(ids(font), []);
+  assert.deepEqual(font.screenshots, Object.keys(SCREENS).sort());
+  assert.ok(font.nodeTests.includes('tests/font-coverage.test.mjs'));
+});
+
+test('node graph follows dynamic imports, extensionless TS and deleted imports', () => {
+  const path = `${main}domain/Stats.ts`;
+  const fixtureSources = { ...sources,
+    'tests/graph.test.mjs': "import('./support/graph.mjs');",
+    'tests/support/graph.mjs': "import '../../entry/src/main/ets/domain/Stats.ts';",
+  };
+  const r = selectAffected([change(path, 'export const x = 1', 'export const x = 2')], fixtureSources);
+  assert.ok(r.nodeTests.includes('tests/graph.test.mjs'));
+  assert.deepEqual(importsOf(`${main}application/StatsService.ts`, "import { x } from '../domain/Stats';", sources), [path]);
+  assert.deepEqual(changedSymbols('@ObservedV2\nexport class Demo {\n x = 1;\n}', '@ObservedV3\nexport class Demo {\n x = 1;\n}'), ['Demo']);
+});
+
+test('PowerShell entry points preserve runner filters, count override and shared check blocks', () => {
+  const device = readFileSync('scripts/device-test.ps1', 'utf8');
+  assert.match(device, /@\('-s', 'class', \$Cases\)/);
+  assert.match(device, /--count \$filter/);
+  assert.match(device, /PSBoundParameters\.ContainsKey\('Expected'\)/);
+  assert.doesNotMatch(device, /Expected\s*=\s*45/);
+  const check = readFileSync('scripts/check.ps1', 'utf8');
+  assert.equal([...check.matchAll(/& \$node \$tsc --noEmit/g)].length, 1);
+  assert.match(check, /\$nodeTests\.Count -gt 0/);
+});
+
+test('all selected service entries cover the repository modules actually exercised', () => {
+  const task = CASES.find(c => c.id === 'ServicesOnArkData#taskWithNewScriptureIsAtomicAndLocksTheScripture');
+  assert.ok(task.services.includes(`${main}application/DailyRecordRepository.ts`));
+  const concurrent = CASES.find(c => c.id === 'ServicesOnArkData#callsMadeTogetherAllSucceedThroughTheQueue');
+  assert.ok(concurrent.services.includes(`${main}application/FreeChapterRepository.ts`));
+  assert.ok(!concurrent.services.includes(`${main}application/SequenceService.ts`), 'the COUNT-only case does not traverse sequential branches');
+});
+
+test('brand originals have no automated checks; generated Lotus and font manifest have consumers', () => {
+  const brand = select(change('品牌/gen_logo.py', 'old', 'new'));
+  assert.deepEqual(brand.nodeTests, []);
+  assert.deepEqual(ids(brand), []);
+  const lotus = select(change(`${main}presentation/Lotus.ts`, 'old', 'new'));
+  assert.ok(lotus.nodeTests.includes('tests/presentation-lotus.test.mjs'));
+  const font = select(change('品牌/字体子集.txt', 'old', 'new'));
+  assert.ok(font.nodeTests.includes('tests/font-coverage.test.mjs'));
+});
+
+test('JSON crosses PowerShell code pages losslessly and files preserve encoding/size', () => {
+  const r = select(change('品牌/字体子集.txt', 'old', 'new'));
+  const json = jsonSummary(r);
+  assert.doesNotMatch(json, /[^\x00-\x7f]/);
+  assert.equal(JSON.parse(json).files[0].path, '品牌/字体子集.txt');
+  for (const path of ['scripts/affected.mjs', 'scripts/impact-map.mjs', 'scripts/impact-source.mjs', 'scripts/impact-select.mjs', 'scripts/impact-git.mjs', 'scripts/check.ps1', 'scripts/device-test.ps1', 'tests/affected.test.mjs']) {
+    const bytes = readFileSync(path);
+    assert.notDeepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], path);
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    assert.ok(text.split('\n').length < 800, path);
+    if (path.endsWith('.ps1')) assert.ok(bytes.every(b => b < 128), path);
+  }
+});
+
+test('live Git input includes untracked additions and returns zero-context line ranges', () => {
+  const changes = gitChanges();
+  const untracked = git(['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(Boolean);
+  for (const path of untracked) assert.ok(changes.some(c => c.path === path), path);
+  for (const c of changes) {
+    assert.ok(c.diff.added.every(n => n > 0 && n <= c.newText.split('\n').length));
+    assert.ok(c.diff.removed.every(n => n > 0 && n <= c.oldText.split('\n').length));
+  }
+  assert.throws(() => gitChanges('not-a-valid-revision-for-impact-tests'), /git rev-parse failed/);
+});
+
+test('D22 committed pages and shared symbols retain their exact kinds', () => {
+  const expected = { 'today/TodayPage': 'layout', Index: 'layout', 'history/HistoryPage': 'layout',
+    'history/HistoryRow': 'layout', 'stats/StatsDetailPage': 'layout', 'stats/StatsDetailParts': 'layout',
+    'today/TaskRow': 'layout', 'stats/StatsPage': 'structural', 'settings/FontPage': 'structural' };
+  const actual = {};
+  const history = path => [git(['show', `43b7f59:${path}`]), git(['show', `9538590:${path}`]),
+    parseDiff(git(['diff', '-w', '-U0', '43b7f59', '9538590', '--', path]))];
+  for (const name of Object.keys(expected)) actual[name] = classifyPage(...history(page(name)));
+  assert.deepEqual(actual, expected);
+  const symbols = symbolKinds(...history(page('form/FormParts')));
+  assert.equal(symbols.SegmentSwitch, 'structural');
+  assert.equal(symbols.LinkRow, 'layout');
+});
+
+test('layout attributes, scale-aware styles and container options are classified mechanically', () => {
+  for (const attr of ['maxFontScale', 'minFontScale', 'heightAdaptivePolicy']) {
+    assert.equal(classifyPage(`Text(x).${attr}(1)`, `Text(x).${attr}(2)`), 'layout', attr);
+  }
+  for (const attr of ['labelStyle', 'barHeight', 'textOverflow', 'borderColor', 'borderWidth', 'foregroundColor', 'aspectRatio', 'align', 'alignSelf', 'stateEffect']) {
+    assert.equal(classifyPage(`Text(x).${attr}(a)`, `Text(x).${attr}(b)`), 'style', attr);
+  }
+  assert.equal(classifyPage('Text(x)', 'Text(x)\nBlank()'), 'style');
+  assert.equal(classifyPage('.width(72)', '.width(stackedAt(scale) ? 96 : 72)'), 'layout');
+  assert.equal(classifyPage('.height(50)', '.height(tabBarHeight(50, 12, this.textScale.fontScale))'), 'layout');
+  assert.equal(classifyPage('Row({ space: 12 }) {\nText(x)\n}', 'Flex({ direction: stackedAt(scale) ? FlexDirection.Column : FlexDirection.Row,\n alignItems: ItemAlign.Start,\n space: { main: LengthMetrics.vp(12) } }) {\nText(x)\n}'), 'layout');
+  assert.equal(classifyPage('Row({ space: 12 }) {\nText(x)\n}', 'Column({ space: 5 }) {\nText(x)\n}'), 'style');
+  assert.equal(classifyPage('Row() {\nText(x)\n}', 'Column({ onClick: callback }) {\nText(x)\n}'), 'structural');
+  assert.equal(classifyPage('Text(x)', 'Row() {\nText(x)\n}.accessibilityGroup(true)'), 'structural');
+  assert.equal(classifyPage('Text(x)', 'Span(x)'), 'structural');
+  assert.equal(classifyPage('Row() {', 'Text() {'), 'structural');
+  assert.equal(classifyPage('}.alignItems(a)', '}.id(`item-${index}`).alignItems(a)'), 'neutral');
+  assert.equal(classifyPage('build() {\nText(x)\n}', 'build() {\n// explanation\nText(x)\n}'), 'neutral');
+});
+
+test('negative predicate bodies and positive else bodies remain default-path', () => {
+  const negative = 'if (!stackedAt(scale)) {\nText(x)\n}';
+  assert.ok(layoutLines(negative).has(1));
+  assert.ok(!layoutLines(negative).has(2));
+  assert.equal(classifyPage(negative, negative.replace('Text(x)', 'Span(x)')), 'structural');
+  const positive = 'if (stackedAt(scale) && ready) {\nText(x)\n} else {\nText(y)\n}';
+  assert.equal(classifyPage(positive, positive.replace('Text(x)', 'Text(z)')), 'layout');
+  assert.equal(classifyPage(positive, positive.replace('Text(x)', 'Span(x)')), 'structural');
+  assert.equal(classifyPage(positive, positive.replace('Text(x)', 'Text(x).accessibilityGroup(true)')), 'structural');
+  assert.equal(classifyPage(positive, positive.replace('Text(y)', 'Span(y)')), 'structural');
+});
+
+test('hook config has a dedicated selection and reason lines collapse by file', async () => {
+  const r = select(change('.claude/settings.json', '{}', '{"hooks":{}}'));
+  assert.equal(r.files[0].category, 'hook-config');
+  assert.deepEqual(r.nodeTests, ['tests/agent-guard.test.mjs']);
+  const { collapseReasons } = await import('../scripts/affected.mjs');
+  assert.deepEqual(collapseReasons(['a.ets:3', 'a.ets:1', 'a.ets:2', 'a.ets:9', 'b.ets:7', 'a.ets:3']), ['a.ets: 1-3, 9', 'b.ets: 7']);
+  assert.deepEqual(collapseReasons(['存储底座: a.ts', 'a.ts:2']), ['a.ts: 2, 存储底座']);
+});
+
+test('commit hook runs all host checks before selective compiles and then reminds about devices', () => {
+  const check = readFileSync('scripts/check.ps1', 'utf8');
+  const hook = readFileSync('.githooks/pre-commit', 'utf8');
+  assert.match(hook, /check\.ps1 -Commit/);
+  assert.doesNotMatch(hook, /check\.ps1 -Quick/);
+  assert.match(check, /\[switch\]\$Commit/);
+  assert.match(check, /if \(\$Commit\) \{ \$Base = 'HEAD' \}/);
+  assert.ok(check.indexOf('& $node $tsc --noEmit') < check.indexOf("-Task 'default@PackageHap'"));
+  assert.ok(check.indexOf("-Task 'ohosTest@PackageHap'") < check.indexOf('==> Device command:'));
+  assert.match(check, /if \(\$Commit\)\s*\{\s*& \$runHost\s*& \$runCompile\s*\}/);
+  assert.match(check, /\$compileMain = if \(\$Affected -or \$Commit\) \{ \$plan.compile.main \} else \{ -not \$Quick \}/);
+});
+
+test('layout exports are derived from the registered module and do not turn ordinary style edits into layout', () => {
+  const custom = { ...sources, [`${main}presentation/TextScale.ts`]: 'export const SCALED_WIDTH: number = 96;' };
+  const r = selectAffected([change(page('today/TaskRow'), 'Text(x).width(72)', 'Text(x).width(SCALED_WIDTH)')], custom);
+  assert.equal(r.files[0].kind, 'layout');
+  assert.ok(r.deviceCases.every(c => CASES.find(item => item.id === c.id).check === 'layout'));
+  assert.equal(classifyPage('Text(x).maxFontScale(1).fontSize(18)', 'Text(x).maxFontScale(1).fontSize(17)'), 'style');
+  assert.equal(classifyPage('Row() {\nText(x)\n}', 'Column() {\nSpan(x)\n}'), 'structural');
+  assert.equal(classifyPage("Text(x).id('old')", "Text(x).id('new')"), 'structural');
+});

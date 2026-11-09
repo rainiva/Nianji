@@ -17,4 +17,4 @@ if [ -n "$untracked" ]; then
   exit 1
 fi
 
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Quick
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Commit

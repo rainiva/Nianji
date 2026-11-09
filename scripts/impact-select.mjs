@@ -1,0 +1,231 @@
+// Pure selection policy: repository texts are inputs, never read from disk here.
+import { CASES, SCREENS, RULES, INFRA, LAYOUT_MODULES, NODE_TEXT_SCANS, NEAR_FULL_RATIO } from './impact-map.mjs';
+import { changedLines, changedSymbols, classifyPage, importsOf, matchesGlob, parseCases, word, mask, symbolKinds, maxKind } from './impact-source.mjs';
+
+export function categoryOf(path) {
+  return RULES.find(rule => new RegExp(rule.pattern).test(path))?.category;
+}
+export const screensOf = path => Object.entries(SCREENS).filter(([, paths]) => paths.includes(path)).map(([id]) => id);
+
+export function countCases(list, cases) {
+  const ids = new Set();
+  for (const entry of (list === 'all' ? [...new Set(cases.map(c => c.id.split('#')[0]))] : list.split(','))) {
+    const name = entry.trim();
+    const found = cases.filter(c => name.includes('#') ? c.id === name : c.id.startsWith(`${name}#`));
+    if (!found.length) throw new Error(`Unknown device case or suite: ${name}`);
+    for (const c of found) ids.add(c.id);
+  }
+  return ids.size;
+}
+
+export function deviceEntries(ids, cases = CASES) {
+  const selected = new Set(ids), entries = [];
+  for (const suite of [...new Set([...selected].map(id => id.split('#')[0]))].sort()) {
+    const all = cases.filter(c => c.id.startsWith(`${suite}#`)).map(c => c.id);
+    entries.push(...(all.every(id => selected.has(id)) ? [suite] : all.filter(id => selected.has(id)).sort()));
+  }
+  return entries;
+}
+
+function closure(path, sources, seen = new Set()) {
+  if (seen.has(path)) return seen;
+  seen.add(path);
+  for (const dependency of importsOf(path, sources[path] ?? '', sources)) closure(dependency, sources, seen);
+  return seen;
+}
+
+/** Reference positions exclude imports and comments; helper/hook references lift to whole suite. */
+function references(text, names) {
+  const clean = mask(text, false).replace(/^[ \t]*import\b[\s\S]*?;/gm, m => m.replace(/[^\r\n]/g, ' '));
+  const cases = parseCases(text), selected = new Set();
+  for (const name of names) for (const m of clean.matchAll(new RegExp(`\\b${name}\\b`, 'g'))) {
+    const line = clean.slice(0, m.index).split('\n').length;
+    const c = cases.find(c => c.start <= line && line <= c.end);
+    if (!c) return cases.map(c => c.id);
+    selected.add(c.id);
+  }
+  return [...selected];
+}
+
+/** Keep one reason per file, with sorted inclusive ranges instead of one entry per changed line. */
+export function collapseReasons(reasons) {
+  const files = new Map();
+  for (const reason of reasons) {
+    const foundation = reason.startsWith('存储底座: ');
+    const source = foundation ? reason.slice('存储底座: '.length) : reason;
+    const match = /^(.*?\.(?:ets|ts|mjs|ps1|json5?|md))(?::(\d+)(?:-(\d+))?|(.*))$/.exec(source);
+    const file = match?.[1] ?? source;
+    if (!files.has(file)) files.set(file, { lines: new Set(), details: new Set() });
+    const group = files.get(file);
+    if (foundation) group.details.add('存储底座');
+    if (match?.[2]) for (let n = Number(match[2]); n <= Number(match[3] ?? match[2]); n++) group.lines.add(n);
+    else if (match?.[4]?.trim()) group.details.add(match[4].trim());
+  }
+  return [...files].sort(([a], [b]) => a.localeCompare(b)).map(([file, group]) => {
+    const ranges = [];
+    for (const line of [...group.lines].sort((a, b) => a - b)) {
+      if (ranges.length && line === ranges.at(-1)[1] + 1) ranges.at(-1)[1] = line;
+      else ranges.push([line, line]);
+    }
+    const details = [...ranges.map(([a, b]) => a === b ? `${a}` : `${a}-${b}`), ...[...group.details].sort()];
+    return file + (details.length ? `: ${details.join(', ')}` : '');
+  });
+}
+
+export function selectAffected(changes, sourceTexts) {
+  const sources = { ...sourceTexts };
+  const oldSources = { ...sourceTexts };
+  for (const c of changes) { sources[c.path] = c.newText; oldSources[c.path] = c.oldText; }
+  const layoutNames = [...new Set(LAYOUT_MODULES.flatMap(path => [sources[path], oldSources[path]].flatMap(text =>
+    [...(text ?? '').matchAll(/^export\s+(?:const|let|function|class|struct|interface|type|enum)\s+(\w+)/gm)].map(m => m[1]))))];
+  const nodeTests = Object.keys(sources).filter(p => /^tests\/[^/]+\.test\.mjs$/.test(p)).sort();
+  const suites = Object.keys(sources).filter(p => /^entry\/src\/ohosTest\/ets\/test\/[^/]+\.test\.ets$/.test(p));
+  const result = { files: [], nodeTests: [], tsc: false, compile: { main: false, test: false }, deviceCases: [], full: false, screenshots: [], docsOnly: false, nearFull: false };
+  const nodes = new Set(), shots = new Set(), devices = new Map();
+  const add = (id, reason) => {
+    if (!CASES.some(c => c.id === id)) throw new Error(`Unmapped device case ${id}; register it in scripts/impact-map.mjs`);
+    if (!devices.has(id)) devices.set(id, new Set());
+    devices.get(id).add(reason);
+  };
+  const entries = (list, reason) => {
+    countCases(list.join(','), CASES);
+    for (const c of CASES) if (list.some(item => item === c.id || c.id.startsWith(`${item}#`))) add(c.id, reason);
+  };
+  const screenImpact = (screens, kind, reason) => {
+    if (kind === 'neutral') return;
+    for (const screen of screens) shots.add(screen);
+    if (kind === 'style') return;
+    for (const c of CASES) if ((kind !== 'layout' || c.check === 'layout') && c.screens.some(s => screens.includes(s))) add(c.id, reason);
+  };
+  const referenceImpact = (path, names, reason) => {
+    for (const suite of suites) {
+      for (const texts of [oldSources, sources]) {
+        if (importsOf(suite, texts[suite] ?? '', texts).includes(path)) {
+          for (const id of references(texts[suite] ?? '', names)) add(id, reason);
+        }
+      }
+    }
+  };
+  for (const change of changes) {
+    const { path, oldText, newText } = change;
+    const category = categoryOf(path);
+    if (!category) throw new Error(`未登记路径 ${path}；请在 scripts/impact-map.mjs 登记规则。`);
+    if (category === 'page' && !screensOf(path).length) throw new Error(`请在 scripts/impact-map.mjs 的 SCREENS 登记 ${path}`);
+    let diff = change.diff ?? changedLines(oldText, newText);
+    if (category === 'device-suite' || category === 'device-helper') {
+      // Mask the whole file first so interior lines of multi-line comments cannot select tests.
+      const before = mask(oldText, false).split('\n'), after = mask(newText, false).split('\n');
+      diff = { ...diff, removed: diff.removed.filter(n => before[n - 1]?.trim()),
+        added: diff.added.filter(n => after[n - 1]?.trim()) };
+    }
+    let kind = ['page', 'shared-page'].includes(category) ? classifyPage(oldText, newText, diff, layoutNames) : null;
+    result.files.push({ path, category, kind });
+    if (category === 'ignore') continue;
+    const reason = `${path}${kind ? ` (${kind})` : ''}`;
+    if (path.startsWith('entry/src/main/') || path.startsWith('AppScope/') || /^(?:build-profile.*\.json5|oh-package.*\.json5|hvigorfile\.ts|hvigor\/)/.test(path) || path === 'entry/build-profile.json5' || path === 'entry/oh-package.json5' || path === 'entry/hvigorfile.ts') result.compile.main = true;
+    if (path.startsWith('entry/src/ohosTest/')) result.compile.test = true;
+    if (/^entry\/src\/main\/ets\/(?:domain|application|presentation)\/.*\.ts$/.test(path)) result.tsc = true;
+    if (category === 'docs') { nodes.add('tests/docs-maintenance.test.mjs'); continue; }
+    if (category === 'hook-config') { nodes.add('tests/agent-guard.test.mjs'); continue; }
+    for (const test of nodeTests) {
+      if (closure(test, sources).has(path) || closure(test, oldSources).has(path) || (NODE_TEXT_SCANS[test] ?? []).some(pattern => matchesGlob(path, pattern))) nodes.add(test);
+      // Fixtures can be consumed via URL/readFile rather than module import.
+      if (path.startsWith('tests/fixtures/') && sources[test].includes(path.split('/').at(-1))) nodes.add(test);
+    }
+    if (category === 'full') {
+      result.full ||= path;
+      for (const test of nodeTests) nodes.add(test);
+      result.tsc = true;
+      result.compile = { main: true, test: true };
+      for (const c of CASES) add(c.id, `存储底座: ${path}`);
+    }
+    if (category === 'page') screenImpact(screensOf(path), kind, reason);
+    if (category === 'infra') {
+      if (!INFRA[path]) throw new Error(`请在 scripts/impact-map.mjs 的 INFRA 登记 ${path}`);
+      entries(INFRA[path], reason);
+    }
+    if (category === 'application') for (const c of CASES) if (c.services?.includes(path)) add(c.id, reason);
+    if (category === 'shared-page' || LAYOUT_MODULES.includes(path)) {
+      const usedKinds = [];
+      for (const [symbol, symbolKind] of Object.entries(symbolKinds(oldText, newText, diff, layoutNames))) {
+        for (const texts of [oldSources, sources]) for (const [dependent, text] of Object.entries(texts)) {
+          if (!dependent.startsWith('entry/src/main/ets/pages/') || !importsOf(dependent, text, texts).includes(path)) continue;
+          if (!word(symbol).test(mask(text, false).replace(/^[ \t]*import\b[\s\S]*?;/gm, ''))) continue;
+          usedKinds.push(symbolKind);
+          screenImpact(screensOf(dependent), LAYOUT_MODULES.includes(path) ? 'layout' : symbolKind, `${path}#${symbol} (${symbolKind})`);
+        }
+        if (category === 'shared-page' && !['style', 'neutral'].includes(symbolKind)) {
+          referenceImpact(path, [symbol], `${path}#${symbol} 被设备测试引用`);
+        }
+      }
+      if (category === 'shared-page') result.files.at(-1).kind = kind = maxKind(usedKinds);
+    }
+    if (category === 'device-suite') {
+      for (const [text, lines] of [[oldText, diff.removed], [newText, diff.added]]) {
+        const cases = parseCases(text);
+        for (const line of lines) {
+          const c = cases.find(c => c.start <= line && line <= c.end);
+          for (const id of c ? [c.id] : cases.map(c => c.id)) add(id, `${path}:${line}`);
+        }
+      }
+    }
+    if (category === 'device-helper' || path.startsWith('entry/src/main/ets/')) {
+      // Pure style must never turn into a device run because tests import typography constants.
+      if (category !== 'shared-page' && (category !== 'page' || !['style', 'neutral'].includes(kind))) {
+        referenceImpact(path, changedSymbols(oldText, newText, diff), `${path} 的符号被设备测试引用`);
+      }
+      if (path.startsWith('entry/src/main/')) for (const suite of Object.keys(sources).filter(p => p.startsWith('entry/src/ohosTest/'))) {
+        if (importsOf(suite, sources[suite], sources).includes(path) || importsOf(suite, oldSources[suite] ?? '', oldSources).includes(path)) {
+          // Style-only constants do not require re-signing the device package.
+          if (!['style', 'neutral'].includes(kind)) result.compile.test = true;
+        }
+      }
+    }
+    if (category === 'page' || category === 'shared-page') {
+      const literals = text => [...text.matchAll(/\.id\(\s*(['"`])([^'"`]+)\1\s*\)/g)].map(m => m[2]);
+      const nextIds = literals(newText);
+      for (const id of literals(oldText).filter(id => !nextIds.includes(id))) {
+        const prefix = id.split('${')[0];
+        for (const suite of suites) if ([oldSources[suite], sources[suite]].some(t => t?.includes(id) || (prefix && t?.includes(prefix)))) {
+          // The requirement deliberately lifts a removed identity to the referencing suite.
+          for (const c of parseCases(sources[suite])) add(c.id, `${path} 移除了 id ${id}`);
+        }
+      }
+    }
+    if (category === 'resource') {
+      if (/\/element\/[^/]+\.json$/.test(path)) {
+        const before = oldText ? JSON.parse(oldText) : {}, after = newText ? JSON.parse(newText) : {};
+        for (const type of new Set([...Object.keys(before), ...Object.keys(after)])) {
+          const oldValues = Object.fromEntries((before[type] ?? []).map(v => [v.name, v.value]));
+          const newValues = Object.fromEntries((after[type] ?? []).map(v => [v.name, v.value]));
+          const names = new Set([...Object.keys(oldValues), ...Object.keys(newValues)]);
+          for (const name of names) if (oldValues[name] !== newValues[name]) {
+            for (const [p, text] of Object.entries(sources)) if (p.startsWith('entry/src/main/ets/pages/') && text.includes(`app.${type}.${name}`)) screenImpact(screensOf(p), 'style', reason);
+          }
+        }
+      } else for (const screen of Object.keys(SCREENS)) shots.add(screen);
+      if (path.includes('/rawfile/fonts/')) nodes.add('tests/font-coverage.test.mjs');
+    }
+    if (category === 'node-test') {
+      if (/^tests\/[^/]+\.test\.mjs$/.test(path) && newText) nodes.add(path);
+      if (path === 'tests/register-ets.mjs') for (const test of nodeTests) nodes.add(test);
+    }
+    if (category === 'script' || category === 'config') {
+      nodes.add('tests/affected.test.mjs');
+      if (path === 'scripts/check.ps1' || path.startsWith('.githooks/')) {
+        for (const test of nodeTests) nodes.add(test);
+        result.tsc = true; result.compile = { main: true, test: true };
+      }
+      if (path === 'scripts/hvigor.ps1') result.compile = { main: true, test: true };
+      if (path === 'scripts/device-test.ps1') add('ArkDataVerification#prepareCreatesSchemaAndEnablesForeignKeys', reason);
+    }
+  }
+  result.docsOnly = changes.some(c => categoryOf(c.path) === 'docs') && changes.every(c => ['docs', 'ignore'].includes(categoryOf(c.path)));
+  if (result.docsOnly) { nodes.clear(); nodes.add('tests/docs-maintenance.test.mjs'); }
+  result.nodeTests = [...nodes].filter(p => Object.hasOwn(sources, p) && !changes.some(c => c.path === p && !c.newText)).sort();
+  result.deviceCases = [...devices].sort(([a], [b]) => a.localeCompare(b)).map(([id, reasons]) => ({ id, reasons: collapseReasons([...reasons]) }));
+  result.compile.test ||= devices.size > 0;
+  result.screenshots = [...shots].sort();
+  result.nearFull = devices.size >= CASES.length * NEAR_FULL_RATIO;
+  return result;
+}

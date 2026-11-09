@@ -1,0 +1,41 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "\"${DEVECO_HOME:-D:/Apps/DevEco Studio}/tools/node/node.exe\" \"$CLAUDE_PROJECT_DIR/scripts/hooks/agent-guard.mjs\" pre-shell",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "\"${DEVECO_HOME:-D:/Apps/DevEco Studio}/tools/node/node.exe\" \"$CLAUDE_PROJECT_DIR/scripts/hooks/agent-guard.mjs\" pre-write",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "\"${DEVECO_HOME:-D:/Apps/DevEco Studio}/tools/node/node.exe\" \"$CLAUDE_PROJECT_DIR/scripts/hooks/agent-guard.mjs\" post-write",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

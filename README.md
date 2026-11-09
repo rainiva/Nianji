@@ -27,8 +27,16 @@
 # 完整检查：编译主包与设备测试包（无签名）+ 全部测试 + domain/application 类型检查
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
 
-# 只跑测试与类型检查，不编译（提交钩子使用）
+# 只跑测试与类型检查，不编译
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Quick
+
+# 按改动判定并只跑选中的电脑端检查，打印要跑的设备用例与要截图的屏幕
+# （默认对比 HEAD，含未跟踪文件；-Base <提交> 从已测过的提交算起）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Affected
+node scripts/affected.mjs --base <提交>
+
+# 提交钩子使用：全部电脑端测试与类型检查，按改动决定是否编译
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Commit
 
 # 只编译
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1
@@ -38,7 +46,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1 -Task 'de
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1 -Task 'ohosTest@SignHap' -Target ohosTest -NoIncremental
 
 # 设备测试（需已签名两个目标，并获授权安装到指定设备；设备标识见 hdc list targets）
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/device-test.ps1 -Target <设备标识>
+# -Cases 取判定脚本给出的列表（套件名或 套件#用例，逗号分隔）；不带 -Cases 为全量，须经审批
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/device-test.ps1 -Target <设备标识> -Cases "<用例列表>"
 ```
 
 界面设计稿在 `docs/design/`，从仓库根目录起一个本地服务器后打开 `http://127.0.0.1:8765/docs/design/index.html`（字体与样式用相对路径，直接双击文件打开会缺样式）：
@@ -47,7 +56,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/device-test.ps1 -Tar
 python -m http.server 8765 --bind 127.0.0.1
 ```
 
-提交钩子 `.githooks/pre-commit` 在工作区存在未暂存修改或未跟踪文件时拒绝提交，然后运行快速检查。
+提交钩子 `.githooks/pre-commit` 在工作区存在未暂存修改或未跟踪文件时拒绝提交，然后运行 `check.ps1 -Commit`。
+
+## 自动拦截
+
+`.claude/settings.json` 为 Claude Code 配置了 hook，规则在 `scripts/hooks/agent-guard.mjs`，由 `tests/agent-guard.test.mjs` 守护。hook 只检查命令文本与文件内容，是安全带而不是证明。
+
+| 时机 | 拦什么 | 处理 |
+|---|---|---|
+| 执行命令前 | 卸载应用、清除应用数据、经 `hdc shell` 删除文件、向应用数据目录发送文件 | 拒绝 |
+| 执行命令前 | 启动念迹却没带测试库参数 | 请用户确认 |
+| 执行命令前 | 不带 `-Cases` 的设备测试、不带 `-s class` 的 `aa test` | 请用户确认（全量须审批） |
+| 执行命令前、写文件前 | 写入 `_archive/` | 拒绝 |
+| 写文件后 | 带 BOM、不是合法 UTF-8、`.ps1` 含非 ASCII 字符 | 要求立即改正 |
+
+新克隆或改了 hook 配置后，需要重新打开会话才会加载。
 
 ## 品牌资源
 
