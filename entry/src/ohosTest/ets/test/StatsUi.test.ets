@@ -2,9 +2,10 @@ import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
 import { common } from '@kit.AbilityKit';
 import { Component, Driver, MatchPattern, ON, On } from '@kit.TestKit';
 import { KeyCode } from '@kit.InputKit';
+import { refresh, seedCountTask, seedFixedTask, seedQuantity, seedScripture, seedSequenceDay, seedSequenceTask, seedToday } from './Seed';
 import {
-  backToToday, byId, closeKeyboard, createUiScripture, formField, gone, initializeUiDatabase,
-  openPanel, requireTestDatabase, saveTask, shows, tapText, type
+  backToToday, byId, closeKeyboard, formField, gone, initializeUiDatabase,
+  requireTestDatabase, saveTask, shows, tapText, type
 } from './UiHelpers';
 
 async function scrollTo(driver: Driver, selector: On): Promise<Component> {
@@ -59,41 +60,6 @@ async function recordedDays(driver: Driver): Promise<number> {
   const match = /记录\s*([\d,]+)\s*天/.exec(line);
   if (match === null) throw new Error(`No recorded-day number in stats-days: ${line}`);
   return Number(match[1].replace(/,/g, ''));
-}
-
-async function newTask(driver: Driver): Promise<void> {
-  await backToToday(driver);
-  await (await byId(driver, 'today-add')).click();
-  await (await byId(driver, 'today-add-task')).click();
-}
-
-async function countTask(driver: Driver, name: string, goal: string, baseline: string): Promise<void> {
-  await newTask(driver);
-  await type(await formField(driver, 'task-name'), name);
-  await closeKeyboard(driver, 'task-save');
-  await (await formField(driver, 'task-unit-0')).click();
-  await type(await formField(driver, 'task-target'), '1');
-  await closeKeyboard(driver, 'task-save');
-  await (await formField(driver, 'task-more')).click();
-  await type(await formField(driver, 'task-long-goal'), goal);
-  await closeKeyboard(driver, 'task-save');
-  await type(await formField(driver, 'task-baseline'), baseline);
-  await closeKeyboard(driver, 'task-save');
-  await saveTask(driver);
-}
-
-async function record(driver: Driver, name: string, sequence: boolean, value: string): Promise<void> {
-  // 今日账本使用 List；明确限定容器，避免选中保留的统计页。
-  const list = await driver.waitForComponent(ON.id('today-list'), 5000);
-  if (list === null || list === undefined) throw new Error('No page scroll container');
-  const row = await list.scrollSearch(ON.id('today-row-', MatchPattern.STARTS_WITH).text(name, MatchPattern.CONTAINS));
-  if (row === null || row === undefined) throw new Error('No matching component after scrolling');
-  await openPanel(driver, await row.getId());
-  const saveId = sequence ? 'sequence-save' : 'record-save';
-  await type(await byId(driver, sequence ? 'sequence-count' : 'record-input'), value);
-  await closeKeyboard(driver, saveId);
-  await (await byId(driver, saveId)).click();
-  await gone(driver, ON.id('record-close'));
 }
 
 async function taskRowId(driver: Driver, name: string): Promise<string> {
@@ -154,8 +120,10 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       const name = '念佛-统计-累计用例';
       await stats(driver);
       const before = await recordedDays(driver);
-      await countTask(driver, name, '1000', '100');
-      await record(driver, name, false, '400');
+      await backToToday(driver);
+      const task: string = await seedCountTask(name, 1, 1000, 100);
+      await seedQuantity(task, await seedToday(), 400);
+      await refresh(driver, ON.id('today-row-', MatchPattern.STARTS_WITH).text(name, MatchPattern.CONTAINS));
       await stats(driver);
       const after = await recordedDays(driver);
       expect(after === before || after === before + 1).assertTrue();
@@ -177,16 +145,11 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       const driver = Driver.create();
       const name = '顺序-统计-本轮用例';
       const scripture = '统计经-本轮用例';
-      await newTask(driver);
-      await (await formField(driver, 'task-kind-sequence')).click();
-      await (await formField(driver, 'task-scripture')).click();
-      await createUiScripture(driver, scripture);
-      await type(await formField(driver, 'task-name'), name);
-      await closeKeyboard(driver, 'task-save');
-      await type(await formField(driver, 'task-target'), '1');
-      await closeKeyboard(driver, 'task-save');
-      await saveTask(driver);
-      await record(driver, name, true, '1');
+      await backToToday(driver);
+      const seededScriptureId: string = await seedScripture(scripture);
+      const task: string = await seedSequenceTask(name, seededScriptureId, 1);
+      await seedSequenceDay(task, await seedToday(), 1);
+      await refresh(driver, ON.id('today-row-', MatchPattern.STARTS_WITH).text(name, MatchPattern.CONTAINS));
       await stats(driver);
       const id = await sectionId(driver, name);
       await sectionText(driver, id, '本应用 0 部');
@@ -212,16 +175,11 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       const driver = Driver.create();
       const scripture = `统计经-固定品${Date.now()}`;
       const name = `${scripture}-日课`;
-      await newTask(driver);
-      await (await formField(driver, 'task-kind-fixed')).click();
-      await (await formField(driver, 'task-scripture')).click();
-      await createUiScripture(driver, scripture);
-      await (await formField(driver, 'chapter-2', 'scripture-list')).click();
-      await type(await formField(driver, 'task-name'), name);
-      await closeKeyboard(driver, 'task-save');
-      await saveTask(driver);
-      // 各品次数列表只收录已有来源次数的经，先登记固定品一次。
-      await record(driver, name, false, '1');
+      await backToToday(driver);
+      const seededScriptureId: string = await seedScripture(scripture);
+      const task: string = await seedFixedTask(name, seededScriptureId);
+      await seedQuantity(task, await seedToday(), 1);
+      await refresh(driver, ON.id('today-row-', MatchPattern.STARTS_WITH).text(name, MatchPattern.CONTAINS));
       await stats(driver);
       await scrollTo(driver, ON.type('Text').text(`${scripture}各品次数`)
         .within(ON.id('stats-table-row-', MatchPattern.STARTS_WITH)));
@@ -247,8 +205,10 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       const driver = Driver.create();
       const name = `统计-目标刷新${Date.now()}`;
       const renamed = `${name}后`;
-      await countTask(driver, name, '5', '0');
-      await record(driver, name, false, '6');
+      await backToToday(driver);
+      const task: string = await seedCountTask(name, 1, 5);
+      await seedQuantity(task, await seedToday(), 6);
+      await refresh(driver, ON.id('today-row-', MatchPattern.STARTS_WITH).text(name, MatchPattern.CONTAINS));
       await stats(driver);
       const id = await sectionId(driver, name);
       const taskId = id.slice('stats-section-'.length);

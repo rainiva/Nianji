@@ -4,6 +4,7 @@ import { Component, Driver, MatchPattern, ON, On } from '@kit.TestKit';
 import { monthDay } from '../../../main/ets/presentation/Format';
 import { startDateText } from '../../../main/ets/presentation/TaskForm';
 import { historyDates, HistoryDates } from './HistoryDates';
+import { refresh, seedCountTask, seedQuantity, seedToday } from './Seed';
 import {
   backToToday, byId, closeKeyboard, formField, gone, initializeUiDatabase, openPanel,
   requireTestDatabase, saveTask, shows, tapText, type
@@ -63,21 +64,10 @@ async function todayRow(driver: Driver, name: string): Promise<Component> {
   throw new Error(`Today row did not become reachable: ${name}`);
 }
 
-async function countTask(driver: Driver, name: string, target: string = '500', goal: string = ''): Promise<void> {
+async function countTask(driver: Driver, name: string): Promise<void> {
   await backToToday(driver);
-  await (await byId(driver, 'today-add')).click();
-  await (await byId(driver, 'today-add-task')).click();
-  await type(await formField(driver, 'task-name'), name);
-  await closeKeyboard(driver, 'task-save');
-  await (await formField(driver, 'task-unit-0')).click();
-  await type(await formField(driver, 'task-target'), target);
-  await closeKeyboard(driver, 'task-save');
-  if (goal !== '') {
-    await (await formField(driver, 'task-more')).click();
-    await type(await formField(driver, 'task-long-goal'), goal);
-    await closeKeyboard(driver, 'task-save');
-  }
-  await saveTask(driver);
+  await seedCountTask(name);
+  await refresh(driver, rowSelector('today-row-', name));
   await taskRow(driver, 'today-row-', name);
 }
 
@@ -115,15 +105,6 @@ async function absentToday(driver: Driver, name: string): Promise<void> {
   await driver.delayMs(300);
   const found = await driver.findComponent(rowSelector('today-row-', name));
   expect(found === null || found === undefined).assertTrue();
-}
-
-async function record(driver: Driver, name: string, value: string): Promise<void> {
-  const id = await (await taskRow(driver, 'today-row-', name)).getId();
-  await openPanel(driver, id);
-  await type(await byId(driver, 'record-input'), value);
-  await closeKeyboard(driver, 'record-save');
-  await (await byId(driver, 'record-save')).click();
-  await gone(driver, ON.id('record-close'));
 }
 
 async function stats(driver: Driver): Promise<void> {
@@ -377,8 +358,10 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await gone(driver, rowSelector('today-row-', name));
       await absentToday(driver, name);
       const recorded = '编辑-有记录不可删除用例';
-      await countTask(driver, recorded);
-      await record(driver, recorded, '1');
+      await backToToday(driver);
+      const recordedId: string = await seedCountTask(recorded);
+      await seedQuantity(recordedId, await seedToday(), 1);
+      await refresh(driver, rowSelector('today-row-', recorded));
       await edit(driver, recorded);
       await (await byId(driver, 'task-form')).scrollToBottom();
       expect(await driver.findComponent(ON.id('task-edit-delete')) === null).assertTrue();

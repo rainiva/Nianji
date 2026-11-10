@@ -4,9 +4,10 @@ import { fileIo } from '@kit.CoreFileKit';
 import { Component, Driver, MatchPattern, ON, On, Point, Rect } from '@kit.TestKit';
 import { appServices } from '../../../main/ets/infrastructure/AppServices';
 import { monthDay } from '../../../main/ets/presentation/Format';
+import { refresh, seedArchivedTask, seedCountTask, seedFixedTask, seedFreeDay, seedQuantity, seedScripture, seedSequenceDay, seedSequenceTask, seedToday } from './Seed';
 import {
-  backToToday, byId, closeKeyboard, createUiScripture, formField, gone, initializeUiDatabase,
-  openPanel, requireTestDatabase, saveTask, type
+  backToToday, byId, closeKeyboard, formField, gone, initializeUiDatabase,
+  openPanel, requireTestDatabase, type
 } from './UiHelpers';
 
 const SHOTS_DIR: string = '/data/storage/el2/base/cache/shots';
@@ -65,30 +66,6 @@ async function openTask(driver: Driver, name: string): Promise<void> {
   const id: string = await (await reachable(driver,
     ON.id('today-row-', MatchPattern.STARTS_WITH).text(name, MatchPattern.CONTAINS), 'today-list')).getId();
   await openPanel(driver, id);
-}
-
-async function saveSheet(driver: Driver, saveId: string, container: string): Promise<void> {
-  await (await reachable(driver, ON.id(saveId), container)).click();
-  await gone(driver, ON.id('record-close'));
-  await driver.delayMs(800);
-}
-
-async function countTask(driver: Driver, name: string, withRecord: boolean = true): Promise<void> {
-  await newTask(driver);
-  await type(await formField(driver, 'task-name'), name);
-  await closeKeyboard(driver, 'task-save');
-  await (await formField(driver, 'task-unit-0')).click();
-  await type(await formField(driver, 'task-target'), '500');
-  await closeKeyboard(driver, 'task-save');
-  await (await formField(driver, 'task-more')).click();
-  await type(await formField(driver, 'task-long-goal'), '10000');
-  await closeKeyboard(driver, 'task-save');
-  await saveTask(driver);
-  if (!withRecord) return;
-  await openTask(driver, name);
-  await type(await byId(driver, 'record-input'), '320');
-  await closeKeyboard(driver, 'record-save');
-  await saveSheet(driver, 'record-save', 'record-scroll');
 }
 
 async function openSettings(driver: Driver): Promise<void> {
@@ -160,95 +137,24 @@ async function openFree(driver: Driver): Promise<void> {
 
 async function seed(driver: Driver): Promise<void> {
   requireTestDatabase();
-  await countTask(driver, COUNT);
-  await newTask(driver);
-  await (await formField(driver, 'task-kind-sequence')).click();
-  await (await formField(driver, 'task-scripture')).click();
-  await createUiScripture(driver, SCRIPTURE);
-  await type(await formField(driver, 'task-name'), SEQUENCE);
-  await closeKeyboard(driver, 'task-save');
-  await type(await formField(driver, 'task-target'), '2');
-  await closeKeyboard(driver, 'task-save');
-  await saveTask(driver);
-  await openTask(driver, SEQUENCE);
-  await type(await byId(driver, 'sequence-count'), '2');
-  await closeKeyboard(driver, 'sequence-save');
-  await saveSheet(driver, 'sequence-save', 'sequence-scroll');
-
-  await newTask(driver);
-  await (await formField(driver, 'task-kind-fixed')).click();
-  await (await formField(driver, 'task-scripture')).click();
-  await top(driver, 'scripture-list');
-  await (await reachable(driver, ON.text(SCRIPTURE), 'scripture-list')).click();
-  await (await reachable(driver, ON.id('chapter-2'), 'scripture-list')).click();
-  await type(await formField(driver, 'task-name'), FIXED);
-  await closeKeyboard(driver, 'task-save');
-  await saveTask(driver);
-  await openTask(driver, FIXED);
-  await type(await byId(driver, 'record-input'), '1');
-  await closeKeyboard(driver, 'record-save');
-  await saveSheet(driver, 'record-save', 'record-scroll');
-
-  // 独立各品表只列出没有顺序日课的经；另建固定品专用经并登记一次，保留原经的混合来源。
-  await newTask(driver);
-  await (await formField(driver, 'task-kind-fixed')).click();
-  await (await formField(driver, 'task-scripture')).click();
-  await createUiScripture(driver, TABLE_SCRIPTURE);
-  await (await formField(driver, 'chapter-2', 'scripture-list')).click();
-  await type(await formField(driver, 'task-name'), TABLE_FIXED);
-  await closeKeyboard(driver, 'task-save');
-  await saveTask(driver);
-  await openTask(driver, TABLE_FIXED);
-  await type(await byId(driver, 'record-input'), '1');
-  await closeKeyboard(driver, 'record-save');
-  await saveSheet(driver, 'record-save', 'record-scroll');
-
   await backToToday(driver);
-  await (await byId(driver, 'today-add')).click();
-  await (await byId(driver, 'today-add-free')).click();
-  // free-scroll 只在大字号存在；free-save 在经典加载后两档字号都有。
-  await byId(driver, 'free-save');
-  await driver.delayMs(800);
-  // 横向快捷条也有其他套件的经；逐窗口重查，最多滑动 30 次。
-  let selected: boolean = false;
-  for (let attempt: number = 0; attempt < 30; attempt++) {
-    const choice: Component | null = await driver.findComponent(
-      ON.id('free-scripture-', MatchPattern.STARTS_WITH).text(SCRIPTURE));
-    if (choice !== null && choice !== undefined) { await choice.click(); selected = true; break; }
-    const choices: Component[] = await driver.findComponents(ON.id('free-scripture-', MatchPattern.STARTS_WITH));
-    if (choices.length === 0) throw new Error('No free scripture choices');
-    const rect: Rect = await choices[0].getBounds();
-    const size: Point = await driver.getDisplaySize();
-    const y: number = Math.round((rect.top + rect.bottom) / 2);
-    await driver.swipe(Math.round(size.x * 0.85), y, Math.round(size.x * 0.15), y, 600);
-    await driver.delayMs(300);
-  }
-  expect(selected).assertTrue();
-  await (await reachable(driver, ON.id('free-chapter-1'), 'free-scroll')).click();
-  await (await reachable(driver, ON.id('free-chapter-3'), 'free-scroll')).click();
-  await (await reachable(driver, ON.id('free-plus-3'), 'free-scroll')).click();
-  await saveSheet(driver, 'free-save', 'free-scroll');
-
-  // 当天有记录会默认从明天归档；本例无记录，确保现在就能看到归档详情。
-  await countTask(driver, ARCHIVED, false);
-  await top(driver, 'today-list');
-  const row: Component = await reachable(driver,
-    ON.id('today-row-', MatchPattern.STARTS_WITH).text(ARCHIVED, MatchPattern.CONTAINS), 'today-list');
-  const index: string = (await row.getId()).slice('today-row-'.length);
-  const rect: Rect = await row.getBounds();
-  const y: number = Math.round((rect.top + rect.bottom) / 2);
-  await driver.swipe(Math.round(rect.left + (rect.right - rect.left) * 0.8), y,
-    Math.round(rect.left + (rect.right - rect.left) * 0.2), y, 600);
-  await (await byId(driver, `today-swipe-archive-${index}`)).click();
-  const message: On = ON.text(`归档「${ARCHIVED}」？今天起不再出现，历史与统计保留。`);
-  const dialog: Component | null = await driver.waitForComponent(message, 5000);
-  if (dialog === null || dialog === undefined) throw new Error('No archive dialog');
-  const confirm: Component | null = await driver.waitForComponent(ON.text('归档').type('Text'), 5000);
-  if (confirm === null || confirm === undefined) throw new Error('No archive confirmation');
-  await confirm.click();
-  await gone(driver, ON.text(`归档「${ARCHIVED}」？今天起不再出现，历史与统计保留。`));
-  await gone(driver, ON.id('today-row-', MatchPattern.STARTS_WITH).text(ARCHIVED, MatchPattern.CONTAINS));
-  await backToToday(driver);
+  const today: string = await seedToday();
+  const count: string = await seedCountTask(COUNT, 500, 10000);
+  await seedQuantity(count, today, 320);
+  const scripture: string = await seedScripture(SCRIPTURE);
+  const sequence: string = await seedSequenceTask(SEQUENCE, scripture);
+  await seedSequenceDay(sequence, today, 2);
+  const fixed: string = await seedFixedTask(FIXED, scripture);
+  await seedQuantity(fixed, today, 1);
+  // A separate scripture keeps the standalone chapter table available alongside mixed sources.
+  const tableScripture: string = await seedScripture(TABLE_SCRIPTURE);
+  const tableFixed: string = await seedFixedTask(TABLE_FIXED, tableScripture);
+  await seedQuantity(tableFixed, today, 1);
+  await seedFreeDay(scripture, today, [
+    { ordinal: 1, repeatCount: 1 }, { ordinal: 3, repeatCount: 2 }
+  ]);
+  await seedArchivedTask(ARCHIVED);
+  await refresh(driver, ON.id('today-row-', MatchPattern.STARTS_WITH).text(COUNT, MatchPattern.CONTAINS));
 }
 
 /** 沿用 AccessUi 的动态字号切换：页面先出现，切换后等一秒再重查并截图。 */

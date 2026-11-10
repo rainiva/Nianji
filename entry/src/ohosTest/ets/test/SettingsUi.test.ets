@@ -1,12 +1,13 @@
 import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
 import { bundleManager, common } from '@kit.AbilityKit';
 import { KeyCode } from '@kit.InputKit';
-import { Component, Driver, ON, On } from '@kit.TestKit';
+import { Component, Driver, MatchPattern, ON, On } from '@kit.TestKit';
+import { refresh, seedScripture, seedSequenceTask } from './Seed';
 import { DEFAULT_DAY_START_HOUR } from '../../../main/ets/domain/LocalDate';
 import { dayStartExplanation, dayStartLabel } from '../../../main/ets/presentation/SettingsView';
 import {
-  backToToday, byId, closeKeyboard, createUiScripture, formField, gone, initializeUiDatabase,
-  requireTestDatabase, saveTask, shows, tapText, type
+  backToToday, byId, createUiScripture, formField, gone, initializeUiDatabase,
+  requireTestDatabase, shows, tapText
 } from './UiHelpers';
 
 async function bySelector(driver: Driver, selector: On): Promise<Component> {
@@ -258,19 +259,10 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       const deleted = await driver.findComponent(ON.type('Text').text(removable));
       expect(deleted === null || deleted === undefined).assertTrue();
 
-      // 与 TodayUi 相同的新建路径，必须先保存引用日课，再验证经典编辑页的删除边界。
       await backToToday(driver);
-      await (await byId(driver, 'today-add')).click();
-      await (await byId(driver, 'today-add-task')).click();
-      await byId(driver, 'task-kind-sequence');
-      // 顶部控件无需滚动；等待入场转场结束后重取句柄，避免使用转场期间失效的组件。
-      await driver.delayMs(800);
-      await (await byId(driver, 'task-kind-sequence')).click();
-      await (await byId(driver, 'task-scripture')).click();
-      await createUiScripture(driver, referenced);
-      await type(await formField(driver, 'task-target'), '2');
-      await closeKeyboard(driver, 'task-save');
-      await saveTask(driver);
+      const scriptureId: string = await seedScripture(referenced);
+      await seedSequenceTask(referenced, scriptureId);
+      await refresh(driver, ON.id('today-row-', MatchPattern.STARTS_WITH).text(referenced, MatchPattern.CONTAINS));
       await openScriptures(driver);
       await scriptureListBottom(driver);
       await tapText(driver, referenced);

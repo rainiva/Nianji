@@ -167,7 +167,7 @@ export const RULES = [
   { pattern: '^entry/src/main/ets/presentation/[^/]+\\.ts$', category: 'presentation' },
   { pattern: '^(?:entry/src/main|AppScope)/resources/', category: 'resource' },
   { pattern: '^entry/src/ohosTest/ets/test/[^/]+\\.test\\.ets$', category: 'device-suite' },
-  { pattern: '^entry/src/ohosTest/ets/test/(?:UiHelpers\\.ets|HistoryDates\\.ts)$', category: 'device-helper' },
+  { pattern: '^entry/src/ohosTest/ets/test/(?:UiHelpers\\.ets|Seed\\.ets|HistoryDates\\.ts)$', category: 'device-helper' },
   { pattern: '^tests/(?:[^/]+\\.test\\.mjs|register-ets\\.mjs|(?:support|fixtures)/.+)$', category: 'node-test' },
   { pattern: '^scripts/(?:hooks/)?[^/]+\\.(?:mjs|ps1)$|^\\.githooks/', category: 'script' },
   // 品牌源稿无自动检查；Lotus.ts 输出走 presentation-lotus 导入图，字库清单走 font-coverage。

@@ -4,11 +4,11 @@ import { Component, Driver, MatchPattern, ON } from '@kit.TestKit';
 import { addDays } from '../../../main/ets/domain/LocalDate';
 import { monthDay } from '../../../main/ets/presentation/Format';
 import { weekRange } from '../../../main/ets/presentation/HistoryView';
-import { startDateText } from '../../../main/ets/presentation/TaskForm';
+import { refresh, seedScripture, seedSequenceDay, seedSequenceTask } from './Seed';
 import { historyDates, HistoryDates } from './HistoryDates';
 import {
-  backToToday, byId, closeKeyboard, createUiScripture, formField, gone, initializeUiDatabase,
-  openPanel, requireTestDatabase, saveTask, shows, tapText, type
+  backToToday, byId, closeKeyboard, gone, initializeUiDatabase,
+  openPanel, requireTestDatabase, shows, tapText, type
 } from './UiHelpers';
 
 let practiceToday: string = '';
@@ -76,52 +76,6 @@ async function openTask(driver: Driver, name: string): Promise<void> {
   await openPanel(driver, await row.getId());
 }
 
-async function newTask(driver: Driver): Promise<void> {
-  await backToToday(driver);
-  await (await byId(driver, 'today-add')).click();
-  await (await byId(driver, 'today-add-task')).click();
-}
-
-/**
- * TaskCreatePage.showDatePickerDialog: selected=今天、end=今天，SDK date_picker.d.ts 默认 lunar=false。
- * 中文竖屏系统滚轮按年/月/日排列。以 DatePicker 的实际像素边界定位列，慢滑一行后等吸附；
- * 不向只读滚轮 inputText（UiTest.d.ts 只支持可编辑文本），也不用固定屏幕坐标。
- * 普通日期只把日列向下滑一格；月首先选上一月，再从1日逐格向上选到月末，避免依赖跨月联动。
- * 年首先减一年，再把月列从1月加到12月。最终必须核对表单日期，手势未吸附到昨天就停止。
- * 滚轮的列顺序及五行高度属于待设备核实的系统外观假设，不是 d.ts 保证的布局契约。
- */
-async function pickYesterday(driver: Driver, day: HistoryDates): Promise<void> {
-  await (await formField(driver, 'task-more')).click();
-  // scrollSearch 只把开始日期滚进视野几个像素（被底部保存栏挡住），点中心会点偏：先把表单滚到底。
-  await (await byId(driver, 'task-form')).scrollToBottom();
-  if (!(await shows(driver, startDateText(day.today, day.today)))) throw new Error('应用修习日发生变化：新建表单不再从预期今天开始');
-  await (await formField(driver, 'task-start')).click();
-  const picker = await driver.waitForComponent(ON.type('DatePicker'), 5000);
-  if (picker === null || picker === undefined) throw new Error('System DatePicker not exposed to Driver');
-  // 2026-11-07 设备实测：滚轮上相邻的那一格直接点就会选中（年、月、日三列，文字如“2026年”“11月”“6日”）。
-  const current = day.today.split('-').map((part: string): number => Number(part));
-  const previous = day.yesterday.split('-').map((part: string): number => Number(part));
-  if (previous[0] !== current[0]) await tapPickerCell(driver, `${previous[0]}年`);
-  if (previous[1] !== current[1]) await tapPickerCell(driver, `${previous[1]}月`);
-  await tapPickerCell(driver, `${previous[2]}日`);
-  await tapText(driver, '确定');
-  await gone(driver, ON.type('DatePicker'));
-  await formField(driver, 'task-start');
-  if (!(await shows(driver, monthDay(day.yesterday)))) {
-    const texts: string[] = [];
-    for (const found of await driver.findComponents(ON.text('月', MatchPattern.CONTAINS))) texts.push(await found.getText());
-    throw new Error(`Start date is not ${day.yesterday}; page shows: ${texts.join(' | ')}`);
-  }
-}
-
-async function tapPickerCell(driver: Driver, text: string): Promise<void> {
-  // 按完整文字匹配：“6日”“10月”“2025年”在弹出的选择器里是唯一的。
-  const cell = await driver.waitForComponent(ON.text(text), 5000);
-  if (cell === null || cell === undefined) throw new Error(`No picker cell ${text}`);
-  await cell.click();
-  await driver.delayMs(600);
-}
-
 async function saveSheet(driver: Driver, id: string): Promise<void> {
   const save = await byId(driver, id);
   expect(await save.isEnabled()).assertTrue();
@@ -130,25 +84,15 @@ async function saveSheet(driver: Driver, id: string): Promise<void> {
 }
 
 async function prepareSequence(driver: Driver, day: HistoryDates, name: string): Promise<void> {
-  await newTask(driver);
-  await (await formField(driver, 'task-kind-sequence')).click();
-  await (await formField(driver, 'task-scripture')).click();
-  await createUiScripture(driver, name, name);
-  await type(await formField(driver, 'task-target'), '2');
-  await closeKeyboard(driver, 'task-save');
-  await pickYesterday(driver, day);
-  await saveTask(driver);
+  await backToToday(driver);
+  const scriptureId: string = await seedScripture(name, name);
+  const taskId: string = await seedSequenceTask(name, scriptureId, 2, day.yesterday);
+  await seedSequenceDay(taskId, day.yesterday, 2);
+  await seedSequenceDay(taskId, day.today, 1);
+  await refresh(driver, ON.id('today-row-', MatchPattern.STARTS_WITH).text(name, MatchPattern.CONTAINS));
   await history(driver);
   await selectDay(driver, day.yesterday, day.today);
-  await openTask(driver, name);
-  expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('2');
-  await saveSheet(driver, 'sequence-save');
-  await selectDay(driver, day.today, day.today);
-  await openTask(driver, name);
-  await type(await byId(driver, 'sequence-count'), '1');
-  await closeKeyboard(driver, 'sequence-save');
-  await saveSheet(driver, 'sequence-save');
-  await selectDay(driver, day.yesterday, day.today);
+  await taskRow(driver, 'history-row-', name);
 }
 
 async function previewOldEdit(driver: Driver, name: string): Promise<void> {
@@ -196,10 +140,8 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       const driver = Driver.create();
       const day = await dates(driver);
       const name = '历史日期圆点测试经';
-      await newTask(driver);
-      await (await formField(driver, 'task-kind-sequence')).click();
-      await (await formField(driver, 'task-scripture')).click();
-      await createUiScripture(driver, name, name);
+      await seedScripture(name, name);
+      await refresh(driver, ON.id('history-month'));
       await history(driver);
 
       // 共享库的其他用例只写今天/昨天；退两周，并避开相邻两天跨月的周一。
@@ -278,11 +220,8 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       requireTestDatabase();
       const driver = Driver.create();
       const day = await dates(driver);
-      await history(driver);
-      await newTask(driver);
-      await (await formField(driver, 'task-kind-sequence')).click();
-      await (await formField(driver, 'task-scripture')).click();
-      await createUiScripture(driver);
+      await seedScripture();
+      await refresh(driver, ON.id('history-month'));
       await backToToday(driver);
       await (await byId(driver, 'today-add')).click();
       await (await byId(driver, 'today-add-free')).click();

@@ -10,6 +10,34 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const deviceTests = join(root, 'entry/src/ohosTest/ets');
 const helpers = 'entry/src/ohosTest/ets/test/UiHelpers.ets';
 
+test('UI seeds guard every entry before accessing live services and use no storage bypass', () => {
+  const source = readFileSync(join(deviceTests, 'test/Seed.ets'), 'utf8');
+  const functions = [...source.matchAll(/^export async function (\w+)\([\s\S]*?^\}/gm)];
+  assert.ok(functions.length >= 8, 'Expected explicit seed and refresh entries');
+  for (const [body, name] of functions) {
+    assert.match(body, /\{\s*requireTestDatabase\(\);/, `${name} must guard as its first statement`);
+  }
+  const imports = [...source.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(match => match[1]);
+  assert.deepEqual(imports.filter(path => path.includes('/main/')),
+    ['../../../main/ets/infrastructure/AppServices']);
+  assert.doesNotMatch(source, /Repository|SqlPort|RdbDatabase/);
+});
+
+test('every UI seed refuses an unverified database before accessing services or changing signals', async () => {
+  const source = readFileSync(join(deviceTests, 'test/Seed.ets'), 'utf8');
+  const names = [...source.matchAll(/^export async function (\w+)\(/gm)].map(match => match[1]);
+  const signals = { dataVersion: 0 };
+  let serviceCalls = 0;
+  const code = stripTypeScriptTypes(source.replace(/^import[^;]+;\s*/gm, '').replace(/^export /gm, ''));
+  const entries = new Function('requireTestDatabase', 'appServices', 'appSignals',
+    `${code}; return [${names.join(',')}];`)(
+    () => { throw new Error('unverified database'); },
+    () => { serviceCalls++; throw new Error('service accessed before guard'); }, signals);
+  for (const entry of entries) await assert.rejects(entry(), /unverified database/);
+  assert.equal(serviceCalls, 0);
+  assert.equal(signals.dataVersion, 0);
+});
+
 test('device runner runs each suite group from affected.mjs --runs in its own invocation', () => {
   const source = readFileSync(join(root, 'scripts/device-test.ps1'), 'utf8');
   assert.doesNotMatch(source, /function Get-CaseRuns\b/);

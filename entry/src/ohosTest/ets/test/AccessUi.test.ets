@@ -6,11 +6,11 @@ import { Component, Driver, MatchPattern, ON, On } from '@kit.TestKit';
 import { appServices } from '../../../main/ets/infrastructure/AppServices';
 import { FS_BODY, FS_INPUT } from '../../../main/ets/pages/Theme';
 import { monthDay } from '../../../main/ets/presentation/Format';
-import { startDateText } from '../../../main/ets/presentation/TaskForm';
+import { refresh, seedCountTask, seedFreeDay, seedQuantity, seedScripture, seedSequenceDay, seedSequenceTask, seedToday } from './Seed';
 import { historyDates, HistoryDates } from './HistoryDates';
 import {
-  backToToday, byId, closeKeyboard, createUiScripture, formField, gone, initializeUiDatabase,
-  openPanel, requireTestDatabase, saveTask, shows, tapText, type
+  backToToday, byId, closeKeyboard, gone, initializeUiDatabase,
+  openPanel, requireTestDatabase, tapText, type
 } from './UiHelpers';
 
 async function settle(driver: Driver): Promise<void> { await driver.delayMs(800); }
@@ -121,14 +121,6 @@ async function closeSheet(driver: Driver): Promise<void> {
   await settle(driver);
 }
 
-async function saveSheet(driver: Driver, id: string): Promise<void> {
-  const save = await reachable(driver, ON.id(id));
-  expect(await save.isEnabled()).assertTrue();
-  await save.click();
-  await gone(driver, ON.id('record-close'));
-  await settle(driver);
-}
-
 async function history(driver: Driver): Promise<void> {
   await backToToday(driver);
   await tapText(driver, '历史');
@@ -150,91 +142,29 @@ async function selectDay(driver: Driver, date: string, today: string): Promise<v
   await gone(driver, ON.text('正在读取…'));
 }
 
-async function pickYesterday(driver: Driver, day: HistoryDates): Promise<void> {
-  await (await formField(driver, 'task-more')).click();
-  await (await byId(driver, 'task-form')).scrollToBottom();
-  expect(await shows(driver, startDateText(day.today, day.today))).assertTrue();
-  await (await formField(driver, 'task-start')).click();
-  const picker = await driver.waitForComponent(ON.type('DatePicker'), 5000);
-  if (picker === null || picker === undefined) throw new Error('No DatePicker');
-  const current = day.today.split('-').map((part: string): number => Number(part));
-  const previous = day.yesterday.split('-').map((part: string): number => Number(part));
-  // 沿用 HistoryUi 的设备实测：相邻年月日文字可点击，月初与年初先换年月。
-  if (previous[0] !== current[0]) { await tapText(driver, `${previous[0]}年`); await driver.delayMs(600); }
-  if (previous[1] !== current[1]) { await tapText(driver, `${previous[1]}月`); await driver.delayMs(600); }
-  await tapText(driver, `${previous[2]}日`);
-  await driver.delayMs(600);
-  await tapText(driver, '确定');
-  await gone(driver, ON.type('DatePicker'));
-  expect(await shows(driver, monthDay(day.yesterday))).assertTrue();
-}
-
 async function prepareCount(driver: Driver, name: string): Promise<void> {
-  await newTask(driver);
-  await type(await formField(driver, 'task-name'), name);
-  await closeKeyboard(driver, 'task-save');
-  await (await formField(driver, 'task-unit-0')).click();
-  await type(await formField(driver, 'task-target'), '450');
-  await closeKeyboard(driver, 'task-save');
-  await (await formField(driver, 'task-more')).click();
-  await (await formField(driver, 'subtask-add')).click();
-  await (await formField(driver, 'subtask-add')).click();
-  await type(await formField(driver, 'subtask-name-0'), '早课');
-  await type(await formField(driver, 'subtask-target-0'), '150');
-  await type(await formField(driver, 'subtask-name-1'), '晚课');
-  await type(await formField(driver, 'subtask-target-1'), '300');
-  await closeKeyboard(driver, 'task-save');
-  await saveTask(driver);
-  await settle(driver);
-}
-
-async function prepareSequence(driver: Driver, day: HistoryDates, name: string): Promise<void> {
-  await newTask(driver);
-  await (await byId(driver, 'task-kind-sequence')).click();
-  await (await formField(driver, 'task-scripture')).click();
-  await settle(driver);
-  await createUiScripture(driver, name, name);
-  await settle(driver);
-  await type(await formField(driver, 'task-target'), '2');
-  await closeKeyboard(driver, 'task-save');
-  await pickYesterday(driver, day);
-  await saveTask(driver);
-  await history(driver);
-  await selectDay(driver, day.yesterday, day.today);
-  await openTask(driver, 'history-row-', name);
-  await saveSheet(driver, 'sequence-save');
-  await selectDay(driver, day.today, day.today);
-  await openTask(driver, 'history-row-', name);
-  await type(await byId(driver, 'sequence-count'), '1');
-  await closeKeyboard(driver, 'sequence-save');
-  await saveSheet(driver, 'sequence-save');
-}
-
-async function prepareFree(driver: Driver, name: string): Promise<void> {
   await backToToday(driver);
-  await settle(driver);
-  await (await byId(driver, 'today-add')).click();
-  await (await byId(driver, 'today-add-free')).click();
-  await settle(driver);
-  // 快捷项可能在横条屏外；按本例独有经名定位，不依赖共享测试库的创建顺序。
-  const selector = ON.id('free-scripture-', MatchPattern.STARTS_WITH).text(name);
-  let selected: boolean = false;
-  for (let attempt: number = 0; attempt < 16; attempt++) {
-    const choice = await driver.findComponent(selector);
-    if (choice !== null && choice !== undefined) { await choice.click(); selected = true; break; }
-    const choices = await driver.findComponents(ON.id('free-scripture-', MatchPattern.STARTS_WITH));
-    if (choices.length === 0) throw new Error('No visible scripture choices');
-    const bounds = await choices[0].getBounds();
-    const size = await driver.getDisplaySize();
-    const y = Math.round((bounds.top + bounds.bottom) / 2);
-    await driver.swipe(Math.round(size.x * 0.85), y, Math.round(size.x * 0.15), y, 600);
-    await driver.delayMs(300);
-  }
-  expect(selected).assertTrue();
-  await (await reachable(driver, ON.id('free-chapter-1'))).click();
-  await (await reachable(driver, ON.id('free-chapter-3'))).click();
-  await (await reachable(driver, ON.id('free-plus-3'))).click();
-  await saveSheet(driver, 'free-save');
+  await seedCountTask(name, 450, null, 0, [
+    { key: null, name: '早课', target: 150 }, { key: null, name: '晚课', target: 300 }
+  ]);
+  await refresh(driver, taskSelector('today-row-', name));
+}
+
+async function prepareSequence(driver: Driver, day: HistoryDates, name: string): Promise<string> {
+  await backToToday(driver);
+  const scriptureId: string = await seedScripture(name, name);
+  const taskId: string = await seedSequenceTask(name, scriptureId, 2, day.yesterday);
+  await seedSequenceDay(taskId, day.yesterday, 2);
+  await seedSequenceDay(taskId, day.today, 1);
+  await refresh(driver, taskSelector('today-row-', name));
+  return scriptureId;
+}
+
+async function prepareFree(driver: Driver, name: string, scriptureId: string): Promise<void> {
+  await seedFreeDay(scriptureId, await seedToday(), [
+    { ordinal: 1, repeatCount: 1 }, { ordinal: 3, repeatCount: 2 }
+  ]);
+  await refresh(driver, ON.id('today-free-', MatchPattern.STARTS_WITH).text(name, MatchPattern.CONTAINS));
 }
 
 async function openSettings(driver: Driver): Promise<void> {
@@ -304,8 +234,8 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         const count = `字号数量${suffix}`;
         const sequence = `字号顺序${suffix}`;
         await prepareCount(driver, count);
-        await prepareSequence(driver, day, sequence);
-        await prepareFree(driver, sequence);
+        const scriptureId: string = await prepareSequence(driver, day, sequence);
+        await prepareFree(driver, sequence, scriptureId);
         await backToToday(driver);
         await reachable(driver, taskSelector('today-row-', count));
 
@@ -385,21 +315,10 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         context.getApplicationContext().setFontSizeScale(1);
         await driver.delayMs(1000);
         const name = `排版${Date.now() % 100000}`;
-        await newTask(driver);
-        await type(await formField(driver, 'task-name'), name);
-        await closeKeyboard(driver, 'task-save');
-        await (await formField(driver, 'task-unit-0')).click();
-        await type(await formField(driver, 'task-target'), '100000');
-        await closeKeyboard(driver, 'task-save');
-        await (await formField(driver, 'task-more')).click();
-        await type(await formField(driver, 'task-long-goal'), '100000');
-        await closeKeyboard(driver, 'task-save');
-        await saveTask(driver);
-        await settle(driver);
-        await openTask(driver, 'today-row-', name);
-        await type(await byId(driver, 'record-input'), '100000');
-        await closeKeyboard(driver, 'record-save');
-        await saveSheet(driver, 'record-save');
+        await backToToday(driver);
+        const seededTaskId: string = await seedCountTask(name, 100000, 100000);
+        await seedQuantity(seededTaskId, await seedToday(), 100000);
+        await refresh(driver, taskSelector('today-row-', name));
 
         context.getApplicationContext().setFontSizeScale(2);
         await driver.delayMs(1000);
