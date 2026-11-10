@@ -80,10 +80,15 @@ export async function settled(driver: Driver, selector: On, timeoutMs: number = 
   while (Date.now() < deadline) {
     const found = await driver.findComponent(selector);
     if (found !== null && found !== undefined) {
-      const bounds: string = JSON.stringify(await found.getBounds());
-      same = bounds === previous ? same + 1 : 0;
-      if (same >= 2) return;
-      previous = bounds;
+      try {
+        const bounds: string = JSON.stringify(await found.getBounds());
+        same = bounds === previous ? same + 1 : 0;
+        if (same >= 2) return;
+        previous = bounds;
+      } catch {
+        // 页面重建会使句柄失效，此时仍未稳定。
+        previous = ''; same = 0;
+      }
     } else { previous = ''; same = 0; }
     await driver.delayMs(100);
   }

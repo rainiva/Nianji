@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
 import { common } from '@kit.AbilityKit';
 import { KeyCode } from '@kit.InputKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { Component, Driver, MatchPattern, ON, On } from '@kit.TestKit';
+import { Component, Driver, MatchPattern, ON, On, Rect } from '@kit.TestKit';
 import { appServices } from '../../../main/ets/infrastructure/AppServices';
 import { FS_BODY, FS_INPUT } from '../../../main/ets/pages/Theme';
 import { monthDay } from '../../../main/ets/presentation/Format';
@@ -26,12 +26,16 @@ async function reachable(driver: Driver, selector: On, container: string = '',
   let lastBounds: string = 'not found';
   let lastId: string = description;
   const viewport = container !== '' ? await (await byId(driver, container)).getBounds() : null;
+  // 页面重建使句柄失效时只消耗本轮重试，直接重找而不滑动。
   for (let attempt: number = 0; attempt < 10; attempt++) {
     const found = await driver.waitForComponent(selector, 300);
     if (found !== null && found !== undefined) {
-      const rect = await found.getBounds();
-      lastBounds = JSON.stringify(rect);
-      lastId = await found.getId();
+      let rect: Rect;
+      try {
+        rect = await found.getBounds();
+        lastBounds = JSON.stringify(rect);
+        lastId = await found.getId();
+      } catch { continue; }
       const size = await driver.getDisplaySize();
       const inside = viewport === null || (rect.top >= viewport.top && rect.bottom <= viewport.bottom &&
         rect.left >= viewport.left && rect.right <= viewport.right);
@@ -40,7 +44,10 @@ async function reachable(driver: Driver, selector: On, container: string = '',
     }
     if (attempt < 9) {
       if (viewport !== null) {
-        const rect = found !== null && found !== undefined ? await found.getBounds() : null;
+        let rect: Rect | null = null;
+        try {
+          rect = found !== null && found !== undefined ? await found.getBounds() : null;
+        } catch { continue; }
         const up = rect !== null ? rect.top < viewport.top : towardsTop;
         const x = Math.round((viewport.left + viewport.right) / 2);
         const top = Math.round(viewport.top + (viewport.bottom - viewport.top) * 0.2);
@@ -59,6 +66,22 @@ async function reachable(driver: Driver, selector: On, container: string = '',
     hilog.error(0x0000, 'ACCESSUI', 'unreachable screenshot failed: %{public}s', `${error}`);
   }
   throw new Error(`Control did not become fully reachable after bounded scrolling: ${description} (id=${lastId})`);
+}
+
+/** 历史页每次激活或换日都会重建日期标题；读文字时句柄失效就重找，不沿用旧句柄。 */
+async function textOf(driver: Driver, selector: On): Promise<string> {
+  for (let attempt: number = 0; attempt < 30; attempt++) {
+    const found = await driver.waitForComponent(selector, 300);
+    if (found !== null && found !== undefined) {
+      try {
+        return await found.getText();
+      } catch {
+        // 句柄失效与暂时缺失一样，等待下一轮重找。
+      }
+    }
+    await driver.delayMs(100);
+  }
+  throw new Error(`No stable text for ${JSON.stringify(selector)}`);
 }
 
 async function assertOnScreen(driver: Driver, id: string, container: string = ''): Promise<void> {
@@ -130,10 +153,10 @@ async function selectDay(driver: Driver, date: string, today: string): Promise<v
   }
   await (await byId(driver, id)).click();
   // 日期切换保留纵向位置；日期标题在列表顶部，要往回找，不能继续往底部滑。
-  await reachable(driver, ON.id('history-day-title'), '', true);
-  await settled(driver, ON.id('history-day-title').text(monthDay(date), MatchPattern.STARTS_WITH));
-  const title = await byId(driver, 'history-day-title');
-  expect((await title.getText()).startsWith(monthDay(date))).assertTrue();
+  // 换日会重建列表与标题：按所选日期的标题文字找并等其稳定，不先取句柄再读文字。
+  const title = ON.id('history-day-title').text(monthDay(date), MatchPattern.STARTS_WITH);
+  await reachable(driver, title, '', true);
+  await settled(driver, title);
   await gone(driver, ON.text('正在读取…'));
 }
 
@@ -225,8 +248,9 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         await backToToday(driver);
         await settled(driver, ON.id('today-add'));
         await history(driver);
-        const day = historyDates(await (await byId(driver, 'history-month-title')).getText(),
-          await (await reachable(driver, ON.id('history-day-title'))).getText());
+        await reachable(driver, ON.id('history-day-title'));
+        const day = historyDates(await textOf(driver, ON.id('history-month-title')),
+          await textOf(driver, ON.id('history-day-title')));
         const suffix = Date.now() % 100000;
         const count = `字号数量${suffix}`;
         const sequence = `字号顺序${suffix}`;
