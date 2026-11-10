@@ -6,7 +6,7 @@ import { stackedAt } from '../../presentation/TextScale';
 import { FreeSheetFlow, FreeSheetState, FreeSheetView } from '../../presentation/FreeSheetFlow';
 import { chapterLabel } from '../../presentation/Format';
 import { SaveAction } from '../../presentation/RecordPanel';
-import { ConfirmActions, OutlineWideButton } from '../form/FormParts';
+import { ConfirmActions, OutlineWideButton, SegmentLine } from '../form/FormParts';
 import { appearEffect } from '../Motion';
 import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
@@ -81,12 +81,8 @@ export struct FreeSheet {
       Column({ space: 4 }) {
         Text('自由选品').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
         if (stackedAt(textScaleSignal.fontScale)) {
-          Flex({ wrap: FlexWrap.Wrap }) {
-            ForEach(freeDateSegments(this.date, this.today), (segment: string): void => {
-              Text(segment).maxLines(1).flexShrink(0).fontSize(FS_BODY).fontColor($r('app.color.muted'))
-                .margin({ right: 4 })
-            }, (segment: string): string => segment)
-          }.width('100%').accessibilityGroup(true).accessibilityText(freeDateSegments(this.date, this.today).join(' '))
+          SegmentLine({ segments: freeDateSegments(this.date, this.today), fontSize: FS_BODY,
+            fontColor: $r('app.color.muted') })
         } else {
           Text(freeDateSegments(this.date, this.today).join(' ')).fontSize(FS_BODY).fontColor($r('app.color.muted'))
         }
@@ -231,13 +227,8 @@ export struct FreeSheet {
         this.scriptureChoices()
         this.chapterChoices()
         if (stackedAt(textScaleSignal.fontScale)) {
-          Flex({ wrap: FlexWrap.Wrap }) {
-            ForEach(freeCaptionSegments(this.totalText), (segment: string): void => {
-              Text(segment).maxLines(1).flexShrink(0).fontSize(FS_BODY).fontColor($r('app.color.muted'))
-                .margin({ right: 4 })
-            }, (segment: string): string => segment)
-          }.width('100%').margin({ top: 12, bottom: 16 }).accessibilityGroup(true)
-            .accessibilityText(freeCaptionSegments(this.totalText).join(' '))
+          SegmentLine({ segments: freeCaptionSegments(this.totalText), fontSize: FS_BODY,
+            fontColor: $r('app.color.muted') }).margin({ top: 12, bottom: 16 })
         } else {
           Text(freeCaptionSegments(this.totalText).join(' ')).fontSize(FS_BODY).fontColor($r('app.color.muted'))
             .margin({ top: 12, bottom: 16 })

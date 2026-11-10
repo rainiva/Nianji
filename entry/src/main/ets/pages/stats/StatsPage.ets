@@ -149,7 +149,7 @@ export struct StatsPage {
                   Span(part.text).fontSize(FS_VALUE).fontColor($r('app.color.text'))
                     .fontWeight(part.strong ? FontWeight.Bold : FontWeight.Normal)
                 }, (part: TextPart, partIndex: number): string => `${partIndex}-${part.text}`)
-              }.maxLines(1).flexShrink(0).margin({ right: 4 })
+              }.constraintSize({ maxWidth: '100%' }).flexShrink(0).margin({ right: 4 })
             }, (segment: TextPart[], index: number): string => `${index}`)
           }.id('stats-days').accessibilityGroup(true).layoutWeight(1)
             .accessibilityText(this.model.daysText.map((part: TextPart): string => part.text).join(''))

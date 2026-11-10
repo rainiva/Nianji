@@ -117,20 +117,42 @@ test('scripture chapter labels move above their full-width field at large scale'
 });
 test('multi-part captions have semantic segments without losing their complete text', () => {
   assert.equal(typeof history.dayTitleSegments, 'function');
-  assert.deepEqual(history.dayTitleSegments('2026-11-10', '2026-11-10'), ['11月10日 周二 ·', '今天']);
-  assert.equal(history.dayTitleSegments('2026-11-09', '2026-11-10').length, 1);
+  assert.deepEqual(history.dayTitleSegments('2026-11-10', '2026-11-10'), ['11月10日', '周二 ·', '今天']);
+  assert.deepEqual(history.dayTitleSegments('2026-11-09', '2026-11-10'), ['11月9日', '周一']);
   assert.equal(typeof freePanel.freeDateSegments, 'function');
   assert.deepEqual(freePanel.freeDateSegments('2026-11-10', '2026-11-10'), ['11月10日', '今天']);
   assert.deepEqual(freePanel.freeCaptionSegments('共 3 品次'), ['共 3 品次 ·', '不计入顺序通读']);
   const model = statsPage({ tasks: [], scriptures: [], recordedDays: 1, reachedDays: 0 });
   assert.deepEqual(model.daysSegments.map(parts => parts.map(part => part.text).join('')), ['记录 1 天 ·', '达标 0 天']);
   assert.deepEqual(model.daysSegments.flat().filter(part => part.strong).map(part => part.text), ['1', '0']);
-  for (const [name, binding] of [['stats/StatsPage', 'daysSegments'], ['history/HistoryPage', 'dayTitleSegments'], ['today/FreeSheet', 'freeCaptionSegments']]) {
+  for (const [name, binding] of [['history/HistoryPage', 'dayTitleSegments'], ['today/FreeSheet', 'freeDateSegments'], ['today/FreeSheet', 'freeCaptionSegments'], ['today/RecordSheet', 'panelTitleSegments'], ['today/SequenceSheet', 'sequenceTitleSegments'], ['history/HistoryRow', 'dotSegments']]) {
     const source = read(name);
-    assert.ok(source.includes(binding));
-    assert.match(source, /Flex\(\{ wrap: FlexWrap.Wrap/);
-    assert.match(source, /\.maxLines\(1\)/);
-    assert.match(source, /\.accessibilityText\(/);
+    assert.match(source, new RegExp(`SegmentLine\\(\\{ segments: ${binding}\\(`));
+    assert.match(source, /if \(stackedAt\(/);
+  }
+});
+
+test('shared segments wrap as units and oversized units can wrap without clipping', () => {
+  const source = read('form/FormParts').split('export struct SegmentLine')[1]?.split('\n@ComponentV2')[0];
+  assert.ok(source, 'shared segment component exists');
+  assert.match(source, /Flex\(\{ wrap: FlexWrap.Wrap/);
+  assert.match(source, /\.constraintSize\(\{ maxWidth: '100%' \}\)/);
+  assert.match(source, /\.flexShrink\(0\)/);
+  assert.doesNotMatch(source, /\.maxLines\(1\)/);
+  assert.match(source, /\.accessibilityText\(this.segments.join\(' '\)\)/);
+  assert.match(source, /\.id\(index === 0 \? this.firstSegmentId : undefined\)/);
+  assert.match(read('history/HistoryPage'), /firstSegmentId: 'history-day-title'/);
+  const stats = read('stats/StatsPage').split('ForEach(this.model.daysSegments')[1].split(".id('stats-days')")[0];
+  assert.match(stats, /Span\(part.text\)/);
+  assert.match(stats, /\.constraintSize\(\{ maxWidth: '100%' \}\)/);
+  assert.doesNotMatch(stats, /\.maxLines\(1\)/);
+});
+
+test('fixed history date chrome caps weekday and day labels', () => {
+  const source = read('history/DateStrip');
+  for (const text of ['this.day.weekday', 'this.day.day', 'name']) {
+    const block = source.slice(source.indexOf(`Text(${text})`)).split(/\n\s*(?:Text\(|\/\/|\},)/)[0];
+    assert.match(block, /\.maxFontScale\(CHROME_MAX_FONT_SCALE\)/);
   }
 });
 test('large sheets release inner scroll caps so the outer body owns scrolling', () => {

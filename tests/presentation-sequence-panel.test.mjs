@@ -1,5 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as sequencePanel from '../entry/src/main/ets/presentation/SequencePanel.ts';
+
+test('sequence subtitle segments preserve date, day wording and unit', () => {
+  assert.equal(typeof sequencePanel.sequenceTitleSegments, 'function');
+  for (const [date, word, unit] of [['2026-11-10', '今天', '品'], ['2026-11-09', '当天', '卷']]) {
+    const segments = sequencePanel.sequenceTitleSegments(date, '2026-11-10', unit);
+    const day = date === '2026-11-10' ? '11月10日' : '11月9日';
+    assert.deepEqual(segments, [`${day} ·`, `${word}按顺序读了几${unit}`]);
+    assert.equal(segments.join(' '), `${day} · ${word}按顺序读了几${unit}`);
+  }
+});
 import {
   baselineImpactView, chapterCountText, conflictLines, impactView, parseChapters, previewFits, readingLines, sequencePrefill, sequenceSaveAction,
   showsBookChange, stepChapters

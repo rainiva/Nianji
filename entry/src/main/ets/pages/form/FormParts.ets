@@ -12,6 +12,26 @@ import {
 
 type NoteTone = 'HELP' | 'INK' | 'ERROR';
 
+/** 优先整段换行；单段超过可用宽度时允许段内换行，避免放大文字被裁切。 */
+@ComponentV2
+export struct SegmentLine {
+  @Require @Param segments: string[];
+  @Require @Param fontSize: number;
+  @Require @Param fontColor: ResourceColor;
+  @Param fontFamily: string | Resource | undefined = undefined;
+  @Param firstSegmentId: string | undefined = undefined;
+
+  build() {
+    Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(4) } }) {
+      ForEach(this.segments, (segment: string, index: number): void => {
+        Text(segment).id(index === 0 ? this.firstSegmentId : undefined)
+          .fontSize(this.fontSize).fontColor(this.fontColor).fontFamily(this.fontFamily)
+          .constraintSize({ maxWidth: '100%' }).flexShrink(0)
+      }, (segment: string, index: number): string => `${index}-${segment}`)
+    }.width('100%').accessibilityGroup(true).accessibilityText(this.segments.join(' '))
+  }
+}
+
 /** 输入框外框：平时 0.5 细边；聚焦时墨绿 1 边，不加外环。所有输入框共用这两种。 */
 class FieldFrame implements AttributeModifier<CommonAttribute> {
   private focused: boolean;

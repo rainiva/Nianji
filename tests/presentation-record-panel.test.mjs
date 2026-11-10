@@ -1,5 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as recordPanel from '../entry/src/main/ets/presentation/RecordPanel.ts';
+
+test('record subtitle segments preserve the complete title', () => {
+  assert.equal(typeof recordPanel.panelTitleSegments, 'function');
+  const segments = recordPanel.panelTitleSegments('2026-11-10');
+  assert.deepEqual(segments, ['11月10日 ·', '当天累计总量']);
+  assert.equal(segments.join(' '), recordPanel.panelTitle('2026-11-10'));
+});
 import {
   afterSaveText, clearLabel, panelPrefill, panelTitle, parseQuantity, partTarget, previousText, quantitySaveAction, subtaskSaveAction,
   subtaskSum, subtaskTotalParts, subtaskValues, SWITCH_PENDING_HINT, switchWarning, targetShortcut

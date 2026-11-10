@@ -2,6 +2,8 @@ import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { LengthMetrics } from '@kit.ArkUI';
 import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
+import { dotSegments } from '../../presentation/Format';
+import { SegmentLine } from '../form/FormParts';
 import type { HistoryRowModel } from '../../presentation/HistoryView';
 import { pressFeedback } from '../PressFeedback';
 import { FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_PILL } from '../Theme';
@@ -57,8 +59,13 @@ export struct HistoryRow {
           }
         }.width('100%')
         if (this.row.note !== null) {
-          Text(this.row.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-            .width('100%').margin({ top: 6 })
+          if (stackedAt(this.textScale.fontScale)) {
+            SegmentLine({ segments: dotSegments(this.row.note), fontSize: FS_NOTE, fontColor: $r('app.color.muted') })
+              .margin({ top: 6 })
+          } else {
+            Text(this.row.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+              .width('100%').margin({ top: 6 })
+          }
         }
       }
       .id(this.rowId)

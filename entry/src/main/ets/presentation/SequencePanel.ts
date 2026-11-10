@@ -10,6 +10,11 @@ import {
 import { amount, chapterLabel, grouped, monthDay } from './Format';
 import { clearLabel, type ParsedQuantity, type SaveAction } from './RecordPanel';
 
+/** 日期与顺序阅读说明各自成段，默认字号仍用空格拼接的完整文案。 */
+export function sequenceTitleSegments(date: LocalDate, today: LocalDate, unit: string): string[] {
+  return [`${monthDay(date)} ·`, `${date === today ? '今天' : '当天'}按顺序读了几${unit}`];
+}
+
 export interface SequenceTaskBrief {
   actual: number | null;
   target: number | null;

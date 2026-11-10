@@ -151,10 +151,9 @@ export function dayTitle(date: LocalDate, today: LocalDate): string {
   return dayTitleSegments(date, today).join(' ');
 }
 
-/** 日期与“今天”各自保持完整，分隔点随日期一起换行。 */
+/** 日期、星期与“今天”分别换行，分隔点留在星期末尾。 */
 export function dayTitleSegments(date: LocalDate, today: LocalDate): string[] {
-  const base = `${monthDay(date)} ${weekday(date)}`;
-  return date === today ? [`${base} ·`, '今天'] : [base];
+  return date === today ? [monthDay(date), `${weekday(date)} ·`, '今天'] : [monthDay(date), weekday(date)];
 }
 
 /** 未来日只展示可更正的已有记录，保留实际量为 0 的记录。 */

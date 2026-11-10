@@ -43,7 +43,12 @@ function dayName(date: LocalDate, today: LocalDate): string {
 }
 
 export function panelTitle(date: LocalDate): string {
-  return `${monthDay(date)} · 当天累计总量`;
+  return panelTitleSegments(date).join(' ');
+}
+
+/** 日期与累计说明各自成段，避免放大后只剩一个尾字。 */
+export function panelTitleSegments(date: LocalDate): string[] {
+  return [`${monthDay(date)} ·`, '当天累计总量'];
 }
 
 export function parseQuantity(text: string, hasRecord: boolean = false): ParsedQuantity {

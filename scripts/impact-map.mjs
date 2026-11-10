@@ -201,6 +201,7 @@ export const NODE_TEXT_SCANS = {
   'tests/infrastructure-grip-animation.test.mjs': ['entry/src/main/ets/infrastructure/GripSideAdapter.ets'],
   'tests/sequence-sheet.test.mjs': ['entry/src/main/ets/pages/today/SequenceSheet.ets', 'entry/src/main/ets/pages/record/ImpactPreview.ets'],
   'tests/task-manage-drag.test.mjs': ['entry/src/main/ets/pages/task/TaskManagePage.ets'],
+  'tests/today-swipe-layout.test.mjs': ['entry/src/main/ets/pages/today/TodayPage.ets'],
   'tests/daily-rules.test.mjs': ['tests/fixtures/engine-vectors.json'],
   'tests/sequential.test.mjs': ['tests/fixtures/engine-vectors.json'],
 };

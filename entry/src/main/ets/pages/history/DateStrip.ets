@@ -1,4 +1,5 @@
 import { DayCell, dayCellText, maxNavigableDate, monthGrid, weekRange, weekStrip } from '../../presentation/HistoryView';
+import { CHROME_MAX_FONT_SCALE } from '../../presentation/TextScale';
 import { FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD } from '../Theme';
 
 /** 独立日期格使 V2 的选中态与记录状态随 @Param 刷新，不把状态传入带参数的构建器。 */
@@ -17,9 +18,9 @@ struct DateCell {
   build() {
     Column({ space: 2 }) {
       if (this.showWeekday) {
-        Text(this.day.weekday).fontSize(FS_NOTE).fontColor(this.color())
+        Text(this.day.weekday).fontSize(FS_NOTE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor(this.color())
       }
-      Text(this.day.day).fontSize(FS_VALUE).fontColor(this.color())
+      Text(this.day.day).fontSize(FS_VALUE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor(this.color())
         .fontWeight(FontWeight.Normal)
       // 空日保留同样的点位高度，记录状态变化时日期数字不会上下跳动。
       Row() {
@@ -74,7 +75,7 @@ export struct DateStrip {
         } else {
           Row() {
             ForEach(monthGrid(this.selected, this.today, this.recordedDates).weekdays, (name: string): void => {
-              Text(name).fontSize(FS_NOTE).fontColor($r('app.color.control'))
+              Text(name).fontSize(FS_NOTE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor($r('app.color.control'))
                 .layoutWeight(1).textAlign(TextAlign.Center)
                 .constraintSize({ minWidth: MIN_TOUCH }).padding({ top: 8, bottom: 8 })
             }, (name: string): string => name)

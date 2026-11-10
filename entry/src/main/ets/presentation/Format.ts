@@ -38,6 +38,12 @@ export function amount(value: number, unit: string): string {
   return `${grouped(value)} ${unit}`;
 }
 
+/** 分隔点附在前段，按段换行时不让下一行以分隔点开头；空格拼接保持原文。 */
+export function dotSegments(text: string): string[] {
+  const segments = text.split(' · ');
+  return segments.map((segment: string, index: number): string => index < segments.length - 1 ? `${segment} ·` : segment);
+}
+
 /** 自动生成的段名已经包含序号与单位，显示时只保留一份。 */
 export function chapterLabel(ordinal: number, title: string, unit: string): string {
   const label = `第${ordinal}${unit}`;

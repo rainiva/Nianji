@@ -6,16 +6,15 @@ import { appServices } from '../../infrastructure/AppServices';
 import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
-import { monthDay } from '../../presentation/Format';
 import { deleteWarning, SaveAction } from '../../presentation/RecordPanel';
 import {
-  ImpactView, parseChapters, ReadingLines
+  ImpactView, parseChapters, ReadingLines, sequenceTitleSegments
 } from '../../presentation/SequencePanel';
 import { SequenceSheetFlow, SequenceSheetState, SheetView } from '../../presentation/SequenceSheetFlow';
 import { Icon, ICON_ALERT, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import { appearEffect } from '../Motion';
-import { ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST } from '../form/FormParts';
+import { ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, SegmentLine } from '../form/FormParts';
 import {
   BUTTON_HEIGHT, FS_BODY, FS_INPUT, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, STEPPER_LARGE,
   RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
@@ -171,8 +170,13 @@ export struct SequenceSheet {
   header(): void {
     Row() {
       Column() {
-        Text(`${monthDay(this.date)} · ${this.date === this.today ? '今天' : '当天'}按顺序读了几${this.task.unit}`)
-          .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+        if (stackedAt(textScaleSignal.fontScale)) {
+          SegmentLine({ segments: sequenceTitleSegments(this.date, this.today, this.task.unit), fontSize: FS_NOTE,
+            fontColor: $r('app.color.muted') })
+        } else {
+          Text(sequenceTitleSegments(this.date, this.today, this.task.unit).join(' '))
+            .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+        }
         Text(this.scriptureTitle).fontFamily(this.fonts.name).fontSize(FS_SECTION)
           .fontColor($r('app.color.text')).margin({ top: 2, bottom: 14 })
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)

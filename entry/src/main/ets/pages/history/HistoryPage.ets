@@ -10,7 +10,7 @@ import {
   dayTitle, dayTitleSegments, historyBody, historyRow, historyTasks, HistoryRead, HistoryReadPort, HistoryRowModel, maxNavigableDate, shiftMonth, shiftWeek, weekRange, weekStrip
 } from '../../presentation/HistoryView';
 import { daySummary } from '../../presentation/TodayView';
-import { LoadFailure, OutlineWideButton } from '../form/FormParts';
+import { LoadFailure, OutlineWideButton, SegmentLine } from '../form/FormParts';
 import { pillPressFeedback, PressFeedback, pressFeedback } from '../PressFeedback';
 import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND, ICON_PLUS } from '../Icon';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
@@ -178,13 +178,9 @@ export struct HistoryPage {
   dayContent(): void {
     if (this.view !== null) {
       if (stackedAt(this.textScale.fontScale)) {
-        Flex({ wrap: FlexWrap.Wrap }) {
-          ForEach(dayTitleSegments(this.view.date, this.today), (segment: string, index: number): void => {
-            Text(segment).id(index === 0 ? 'history-day-title' : undefined).fontFamily(this.fonts.title).fontSize(FS_SECTION).maxLines(1).flexShrink(0)
-              .fontColor($r('app.color.text')).margin({ right: 5 })
-          }, (segment: string): string => segment)
-        }.width('100%').margin({ top: 18, bottom: 8 })
-          .accessibilityGroup(true).accessibilityText(dayTitle(this.view.date, this.today))
+        SegmentLine({ segments: dayTitleSegments(this.view.date, this.today), fontSize: FS_SECTION,
+          fontColor: $r('app.color.text'), fontFamily: this.fonts.title, firstSegmentId: 'history-day-title' })
+          .margin({ top: 18, bottom: 8 })
       } else {
         Text(dayTitle(this.view.date, this.today)).fontFamily(this.fonts.title).fontSize(FS_SECTION)
           .id('history-day-title').fontColor($r('app.color.text')).margin({ top: 18, bottom: 8 })

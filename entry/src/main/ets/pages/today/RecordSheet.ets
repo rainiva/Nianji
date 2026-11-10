@@ -8,13 +8,13 @@ import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { errorMessage, retryable } from '../../presentation/Errors';
 import {
-  afterSaveText, deleteWarning, EntryMode, panelPrefill, panelTitle, parseQuantity, partTarget, previousText,
+  afterSaveText, deleteWarning, EntryMode, panelPrefill, panelTitle, panelTitleSegments, parseQuantity, partTarget, previousText,
   quantitySaveAction, SaveAction, subtaskSaveAction, subtaskSum, subtaskTotalParts, subtaskValues,
   SWITCH_PENDING_HINT, switchWarning, targetShortcut
 } from '../../presentation/RecordPanel';
 import type { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_ALERT, ICON_CLOSE } from '../Icon';
-import { ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, SegmentSwitch } from '../form/FormParts';
+import { ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, SegmentLine, SegmentSwitch } from '../form/FormParts';
 import { appearEffect } from '../Motion';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_INPUT, FS_NAME, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
@@ -294,7 +294,11 @@ export struct RecordSheet {
   header(): void {
       Row() {
         Column() {
-          Text(panelTitle(this.date)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+          if (stackedAt(textScaleSignal.fontScale)) {
+            SegmentLine({ segments: panelTitleSegments(this.date), fontSize: FS_NOTE, fontColor: $r('app.color.muted') })
+          } else {
+            Text(panelTitle(this.date)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+          }
           Text(this.task.name)
             .fontFamily(this.fonts.name).fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ top: 2, bottom: 14 })
         }

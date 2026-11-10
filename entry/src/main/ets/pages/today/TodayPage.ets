@@ -57,7 +57,8 @@ struct TodaySwipeActions {
         .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
         .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
         .enabled(!this.busy).onClick((): void => this.onArchive())
-    }.height(this.rowHeight)
+    // ArkUI 将 margin 计入侧滑宽度；覆盖按压外扩之外的留白，收起时不露空带，右端仍贴屏。
+    }.height(this.rowHeight).margin({ left: -(GUTTER - 10) })
   }
 }
 
@@ -553,39 +554,44 @@ export struct TodayPage {
             ListItem() {
               Column() {
                 LoadFailure({ message: this.loadError, onRetry: (): void => { this.reload(); } })
-              }.width('100%').padding({ left: 10, right: 10 })
+              }.width('100%').padding({ left: GUTTER, right: GUTTER })
             }
           } else if (this.view !== null && this.view.tasks.length === 0) {
             ListItem() {
-              Column() { this.emptyToday() }.width('100%').padding({ left: 10, right: 10 })
+              Column() { this.emptyToday() }.width('100%').padding({ left: GUTTER, right: GUTTER })
             }
           } else {
               ForEach(this.rows, (row: TaskRowModel): void => {
                 ListItem() {
+                  // 外层承接页面留白，提起框保持原宽度；内层保留 10vp，避免被 modifier 的 padding 覆盖。
                   Column() {
-                    TaskRow({
-                      row: this.currentRow(row.taskId),
-                      rowId: `today-row-${this.rowIndex(row.taskId)}`,
-                      animate: row.taskId === this.animateTaskId,
-                      busy: this.busy,
-                      lifted: this.draggingId === row.taskId,
-                      onPrimary: (): void => {
-                        this.primary(row.taskId);
-                      },
-                      onOpen: (): void => {
-                        this.open(row.taskId);
-                      },
-                      onEdit: (): void => this.editTask(row.taskId),
-                      onOrder: (): void => this.manageTasks(),
-                      onArchiveRequest: (): void => { this.requestArchive(row.taskId); },
-                    })
-                      .border({ width: { top: this.rowIndex(row.taskId) === 0 && this.draggingId !== row.taskId ? 1 : 0 }, color: $r('app.color.rule') })
-                      .onAreaChange((oldArea: Area, newArea: Area): void => {
-                        this.measureRow(row.taskId, Number(newArea.height));
-                      })
-                  }.width('100%').padding({ left: 10, right: 10 })
+                    Column() {
+                      Column() {
+                        TaskRow({
+                          row: this.currentRow(row.taskId),
+                          rowId: `today-row-${this.rowIndex(row.taskId)}`,
+                          animate: row.taskId === this.animateTaskId,
+                          busy: this.busy,
+                          lifted: this.draggingId === row.taskId,
+                          onPrimary: (): void => {
+                            this.primary(row.taskId);
+                          },
+                          onOpen: (): void => {
+                            this.open(row.taskId);
+                          },
+                          onEdit: (): void => this.editTask(row.taskId),
+                          onOrder: (): void => this.manageTasks(),
+                          onArchiveRequest: (): void => { this.requestArchive(row.taskId); },
+                        })
+                          .border({ width: { top: this.rowIndex(row.taskId) === 0 && this.draggingId !== row.taskId ? 1 : 0 }, color: $r('app.color.rule') })
+                          .onAreaChange((oldArea: Area, newArea: Area): void => {
+                            this.measureRow(row.taskId, Number(newArea.height));
+                          })
+                      }.width('100%').padding({ left: 10, right: 10 })
+                    }.width('100%')
+                      .attributeModifier(this.draggingId === row.taskId ? LIFTED_CARD : RESTING_ITEM)
+                  }.width('100%').padding({ left: GUTTER - 10, right: GUTTER - 10 })
                 }
-                .attributeModifier(this.draggingId === row.taskId ? LIFTED_CARD : RESTING_ITEM)
                 .transition(rowEnterExitEffect())
                 .swipeAction({ end: this.rowActions(row.taskId), edgeEffect: SwipeEdgeEffect.None })
               }, (row: TaskRowModel): string => row.taskId)
@@ -604,14 +610,14 @@ export struct TodayPage {
                   .attributeModifier(pressFeedback)
               }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
             }.width('100%').alignItems(HorizontalAlign.Start)
-              .padding({ top: 24 })
+              .padding({ left: GUTTER - 10, right: GUTTER - 10, top: 24 })
             }
           }
       }
       .id('today-list').width('100%')
       .layoutWeight(1)
-      // 将外扩空间纳入 ListItem，按下底色无需越过裁剪边界；滑动操作仍与同一列表项一起布局。
-      .padding({ left: GUTTER - 10, right: GUTTER - 10, bottom: 24 })
+      // 侧滑菜单以 ListItem 右缘定位；横向留白归内容，列表只在屏幕边缘裁剪。
+      .padding({ bottom: 24 })
       .clipContent(ContentClipMode.BOUNDARY)
       .scrollBar(BarState.Off)
       .onScrollStart((): void => {
