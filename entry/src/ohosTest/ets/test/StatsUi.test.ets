@@ -65,7 +65,7 @@ async function recordedDays(driver: Driver): Promise<number> {
 async function taskRowId(driver: Driver, name: string): Promise<string> {
   // 重读时旧模型仍在；允许新节尚未出现，并且每次重取滚动容器，不保留跨刷新的组件。
   let ready: boolean = false;
-  for (let attempt = 0; attempt < 10; attempt++) {
+  for (let attempt = 0; attempt < 50; attempt++) {
     const scroll = await driver.findComponent(ON.id('stats-list-scroll'));
     if (scroll !== null && scroll !== undefined) {
       const nameText = await scroll.scrollSearch(
@@ -75,7 +75,7 @@ async function taskRowId(driver: Driver, name: string): Promise<string> {
         break;
       }
     }
-    await driver.delayMs(500);
+    await driver.delayMs(100);
   }
   if (!ready) throw new Error(`Statistics did not reload the new section for ${name}`);
   const sections = await driver.findComponents(ON.id('stats-row-', MatchPattern.STARTS_WITH));

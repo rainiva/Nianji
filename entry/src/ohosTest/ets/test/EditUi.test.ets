@@ -7,7 +7,7 @@ import { historyDates, HistoryDates } from './HistoryDates';
 import { refresh, seedCountTask, seedQuantity, seedToday } from './Seed';
 import {
   backToToday, byId, closeKeyboard, formField, gone, initializeUiDatabase, openPanel,
-  requireTestDatabase, saveTask, shows, tapText, type
+  requireTestDatabase, saveTask, settled, shows, tapText, type
 } from './UiHelpers';
 
 async function pageScroll(driver: Driver): Promise<Component> {
@@ -36,7 +36,7 @@ async function taskRow(driver: Driver, prefix: string, name: string): Promise<Co
   const next = `${prefix}${Number(id.slice(prefix.length)) + 1}`;
   // 先在列表底部识别末行，避免 scrollSearch 搜索不存在的下一行而长时间阻塞。
   await (await pageScroll(driver)).scrollToBottom();
-  await driver.delayMs(300);
+  await settled(driver, ON.id('history-day-scroll'));
   const atBottom = await driver.findComponent(ON.id(id));
   const following = await driver.findComponent(ON.id(next));
   if (atBottom === null || atBottom === undefined || (following !== null && following !== undefined)) {
@@ -48,9 +48,10 @@ async function taskRow(driver: Driver, prefix: string, name: string): Promise<Co
 /** List 只查询有限次可见窗口；每次滚动后重取，避免搜索不存在的末行锚点。 */
 async function todayRow(driver: Driver, name: string): Promise<Component> {
   await (await byId(driver, 'today-list')).scrollToTop();
+  await settled(driver, ON.id('today-row-0'));
+  const viewport = await (await byId(driver, 'today-list')).getBounds();
   for (let attempt: number = 0; attempt < 30; attempt++) {
     const row = await driver.findComponent(rowSelector('today-row-', name));
-    const viewport = await (await byId(driver, 'today-list')).getBounds();
     if (row !== null && row !== undefined) {
       const rect = await row.getBounds();
       if (rect.top >= viewport.top && rect.bottom <= viewport.bottom) return row;
@@ -59,7 +60,6 @@ async function todayRow(driver: Driver, name: string): Promise<Component> {
     const height = viewport.bottom - viewport.top;
     await driver.swipe(x, Math.round(viewport.top + height * 0.75),
       x, Math.round(viewport.top + height * 0.35), 600);
-    await driver.delayMs(300);
   }
   throw new Error(`Today row did not become reachable: ${name}`);
 }
@@ -102,7 +102,7 @@ async function archive(driver: Driver, name: string): Promise<void> {
 async function absentToday(driver: Driver, name: string): Promise<void> {
   // 本例新建任务排在末尾；真机长列表中 scrollSearch 搜索不存在的项会长时间阻塞。
   await (await byId(driver, 'today-list')).scrollToBottom();
-  await driver.delayMs(300);
+  await settled(driver, ON.id('today-list'));
   const found = await driver.findComponent(rowSelector('today-row-', name));
   expect(found === null || found === undefined).assertTrue();
 }
@@ -141,7 +141,7 @@ async function pickYesterday(driver: Driver, day: HistoryDates): Promise<void> {
 
 async function pickerCell(driver: Driver, text: string): Promise<void> {
   await tapText(driver, text);
-  await driver.delayMs(600);
+  await settled(driver, ON.text(text));
 }
 
 async function openTaskManage(driver: Driver): Promise<void> {
@@ -184,6 +184,8 @@ async function sheetTitle(driver: Driver): Promise<string> {
 /** 管理列表还含未开始的日课，不能把今日位置当成管理位置。 */
 async function manageRowId(driver: Driver, name: string): Promise<string> {
   await (await byId(driver, 'task-manage-list')).scrollToTop();
+  await settled(driver, ON.id('task-manage-row-0'));
+  const rect = await (await byId(driver, 'task-manage-list')).getBounds();
   for (let attempt: number = 0; attempt < 30; attempt++) {
     const rows = await driver.findComponents(ON.id('task-manage-row-', MatchPattern.STARTS_WITH));
     for (const row of rows) {
@@ -191,12 +193,10 @@ async function manageRowId(driver: Driver, name: string): Promise<string> {
       const title = await driver.findComponent(ON.type('Text').text(name).within(ON.id(id)));
       if (title !== null && title !== undefined) return id;
     }
-    const rect = await (await byId(driver, 'task-manage-list')).getBounds();
     const x = Math.round((rect.left + rect.right) / 2);
     const height = rect.bottom - rect.top;
     await driver.swipe(x, Math.round(rect.top + height * 0.75),
       x, Math.round(rect.top + height * 0.35), 600);
-    await driver.delayMs(300);
   }
   throw new Error(`Management row did not become reachable: ${name}`);
 }
@@ -214,7 +214,7 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await countTask(driver, `拖动甲${suffix}`);
       await countTask(driver, `拖动乙${suffix}`);
       await (await byId(driver, 'today-list')).scrollToTop();
-      await driver.delayMs(500);
+      await settled(driver, ON.id('today-row-0'));
       const firstName = await rowName(driver, 'today-row-0');
       const secondName = await rowName(driver, 'today-row-1');
       expect(firstName !== secondName).assertTrue();

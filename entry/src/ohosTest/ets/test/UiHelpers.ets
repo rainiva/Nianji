@@ -48,8 +48,8 @@ async function startUiDatabase(context: common.UIAbilityContext): Promise<string
   await abilityDelegatorRegistry.getAbilityDelegator().startAbility(want);
   await byId(Driver.create(), 'today-add');
   let fileExists = fileIo.accessSync(checkedFile);
-  for (let attempt = 0; !fileExists && attempt < 30; attempt++) {
-    await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 500); });
+  for (let attempt = 0; !fileExists && attempt < 150; attempt++) {
+    await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 100); });
     fileExists = fileIo.accessSync(checkedFile);
   }
   usingTestDatabase = fileExists;
@@ -70,6 +70,24 @@ export async function gone(driver: Driver, selector: On): Promise<void> {
     await driver.delayMs(100);
   }
   throw new Error('Component remained visible after the operation');
+}
+
+/** 每轮重找组件；缺失会打断连续稳定判定，避免沿用动画或重排前的句柄。连续三次位置相同才算稳定，防止变化晚一帧开始被误判。 */
+export async function settled(driver: Driver, selector: On, timeoutMs: number = 3000): Promise<void> {
+  const deadline: number = Date.now() + timeoutMs;
+  let previous: string = '';
+  let same: number = 0;
+  while (Date.now() < deadline) {
+    const found = await driver.findComponent(selector);
+    if (found !== null && found !== undefined) {
+      const bounds: string = JSON.stringify(await found.getBounds());
+      same = bounds === previous ? same + 1 : 0;
+      if (same >= 2) return;
+      previous = bounds;
+    } else { previous = ''; same = 0; }
+    await driver.delayMs(100);
+  }
+  throw new Error(`Component did not settle within ${timeoutMs} ms: ${JSON.stringify(selector)}`);
 }
 
 export async function saveTask(driver: Driver, afterSaveId: string = 'today-add'): Promise<void> {
@@ -112,11 +130,22 @@ export async function closeKeyboard(driver: Driver, stayId: string): Promise<voi
 // 等面板滑入和键盘避让完成，避免按旧坐标点击。
 export async function openPanel(driver: Driver, rowId: string): Promise<void> {
   await (await byId(driver, rowId)).click();
-  await driver.delayMs(1500);
+  await settled(driver, ON.id('record-close'), 4500);
 }
 
 // 历史是主标签，返回键未必切回今日；先关面板/表单，再显式选择今日标签。
 export async function backToToday(driver: Driver): Promise<void> {
+  const today = await driver.findComponent(ON.id('today-add'));
+  if (today !== null && today !== undefined) {
+    const markers: On[] = [ON.id('today-menu-edit'),
+      ON.text('起不再出现，历史与统计保留。', MatchPattern.ENDS_WITH), ON.id('record-close')];
+    let covered: boolean = false;
+    for (const marker of markers) {
+      const found = await driver.findComponent(marker);
+      if (found !== null && found !== undefined) { covered = true; break; }
+    }
+    if (!covered) return;
+  }
   for (let attempt = 0; attempt <= 5; attempt++) {
     const layers: On[] = [
       ON.id('today-menu-edit'),

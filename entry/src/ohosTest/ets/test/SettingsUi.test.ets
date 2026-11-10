@@ -7,7 +7,7 @@ import { DEFAULT_DAY_START_HOUR } from '../../../main/ets/domain/LocalDate';
 import { dayStartExplanation, dayStartLabel } from '../../../main/ets/presentation/SettingsView';
 import {
   backToToday, byId, createUiScripture, formField, gone, initializeUiDatabase,
-  requireTestDatabase, shows, tapText
+  requireTestDatabase, settled, shows, tapText
 } from './UiHelpers';
 
 async function bySelector(driver: Driver, selector: On): Promise<Component> {
@@ -70,7 +70,7 @@ async function openScriptures(driver: Driver): Promise<void> {
 
 async function scriptureListBottom(driver: Driver): Promise<void> {
   await (await byId(driver, 'scripture-list')).scrollToBottom();
-  await driver.delayMs(300);
+  await settled(driver, ON.id('scripture-new'));
 }
 
 // 字号切换会重新排版；限定搜索次数，并在每次滑动后重取容器和控件。
@@ -92,7 +92,6 @@ async function fontField(driver: Driver, id: string, container: string = 'font-l
       const top = Math.round(viewport.top + (viewport.bottom - viewport.top) * 0.2);
       const bottom = Math.round(viewport.top + (viewport.bottom - viewport.top) * 0.8);
       await driver.swipe(x, upwards ? top : bottom, x, upwards ? bottom : top, 600);
-      await driver.delayMs(300);
     }
   }
   throw new Error(`Font control was not reachable after bounded scrolling: ${id}`);
@@ -270,7 +269,7 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       // 保存按钮启用才表示经典与引用状态已加载，避免把加载中的隐藏删除按钮当作通过。
       await bySelector(driver, ON.id('scripture-save').enabled(true));
       await (await byId(driver, 'scripture-form')).scrollToBottom();
-      await driver.delayMs(300);
+      await settled(driver, ON.id('scripture-save'));
       const remove = await driver.findComponent(ON.id('scripture-delete'));
       expect(remove === null || remove === undefined).assertTrue();
     });

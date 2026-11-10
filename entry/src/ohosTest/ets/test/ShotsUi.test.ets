@@ -7,7 +7,7 @@ import { monthDay } from '../../../main/ets/presentation/Format';
 import { refresh, seedArchivedTask, seedCountTask, seedFixedTask, seedFreeDay, seedQuantity, seedScripture, seedSequenceDay, seedSequenceTask, seedToday } from './Seed';
 import {
   backToToday, byId, closeKeyboard, formField, gone, initializeUiDatabase,
-  openPanel, requireTestDatabase, type
+  openPanel, requireTestDatabase, settled, type
 } from './UiHelpers';
 
 const SHOTS_DIR: string = '/data/storage/el2/base/cache/shots';
@@ -23,6 +23,7 @@ const TABLE_FIXED: string = '截图·各品次数日课';
 async function reachable(driver: Driver, selector: On, container: string): Promise<Component> {
   for (let attempt: number = 0; attempt < 30; attempt++) {
     // 三种记录面板的外层 Scroll 只在大字号下存在；普通字号用屏幕边界判断可达性。
+    // 切字号后容器本身也可能出现或消失，不能在重排完成前缓存视口。
     const scroll: Component | null = await driver.findComponent(ON.id(container));
     const size: Point = await driver.getDisplaySize();
     const viewport: Rect = scroll !== null && scroll !== undefined ? await scroll.getBounds()
@@ -41,7 +42,6 @@ async function reachable(driver: Driver, selector: On, container: string): Promi
       const top: number = Math.round(viewport.top + (viewport.bottom - viewport.top) * 0.2);
       const bottom: number = Math.round(viewport.top + (viewport.bottom - viewport.top) * 0.8);
       await driver.swipe(x, up ? top : bottom, x, up ? bottom : top, 600);
-      await driver.delayMs(300);
     }
   }
   throw new Error(`Screenshot navigation did not reach ${JSON.stringify(selector)} in ${container}`);
@@ -49,7 +49,7 @@ async function reachable(driver: Driver, selector: On, container: string): Promi
 
 async function top(driver: Driver, container: string): Promise<void> {
   await (await byId(driver, container)).scrollToTop();
-  await driver.delayMs(800);
+  await settled(driver, ON.id(container));
 }
 
 async function newTask(driver: Driver): Promise<void> {
@@ -57,7 +57,7 @@ async function newTask(driver: Driver): Promise<void> {
   await (await byId(driver, 'today-add')).click();
   await (await byId(driver, 'today-add-task')).click();
   await byId(driver, 'task-form');
-  await driver.delayMs(800);
+  await settled(driver, ON.id('task-form'));
 }
 
 async function openTask(driver: Driver, name: string): Promise<void> {
@@ -70,7 +70,7 @@ async function openTask(driver: Driver, name: string): Promise<void> {
 
 async function openSettings(driver: Driver): Promise<void> {
   await backToToday(driver);
-  await driver.delayMs(800);
+  await settled(driver, ON.id('today-settings').enabled(true));
   const button: Component | null = await driver.waitForComponent(ON.id('today-settings').enabled(true), 5000);
   if (button === null || button === undefined) throw new Error('Settings entry is not ready');
   await button.click();
@@ -81,7 +81,7 @@ async function settingsPage(driver: Driver, entry: string, marker: string): Prom
   await openSettings(driver);
   await (await reachable(driver, ON.id(entry), 'settings-list')).click();
   await byId(driver, marker);
-  await driver.delayMs(800);
+  await settled(driver, ON.id(marker));
 }
 
 async function history(driver: Driver): Promise<void> {
@@ -96,7 +96,7 @@ async function history(driver: Driver): Promise<void> {
     const nextWeek: Component | null = await driver.findComponent(ON.id('history-next-week'));
     if (nextWeek !== null && nextWeek !== undefined) await nextWeek.click();
     else await (await byId(driver, 'history-next-month')).click();
-    await driver.delayMs(800);
+    await settled(driver, ON.id('history-month'));
   }
   await (await byId(driver, `history-day-${today}`)).click();
   const title: Component | null = await driver.waitForComponent(
@@ -106,7 +106,7 @@ async function history(driver: Driver): Promise<void> {
   const scroll: Component | null = await driver.waitForComponent(ON.type('Scroll'), 5000);
   if (scroll === null || scroll === undefined) throw new Error('No history scroll');
   await scroll.scrollToTop();
-  await driver.delayMs(800);
+  await settled(driver, ON.id('history-day-title'));
 }
 
 async function stats(driver: Driver): Promise<void> {
@@ -157,20 +157,20 @@ async function seed(driver: Driver): Promise<void> {
   await refresh(driver, ON.id('today-row-', MatchPattern.STARTS_WITH).text(COUNT, MatchPattern.CONTAINS));
 }
 
-/** 沿用 AccessUi 的动态字号切换：页面先出现，切换后等一秒再重查并截图。 */
+/** 沿用 AccessUi 的动态字号切换：页面先出现，切换后等目标重排稳定再截图。 */
 async function capturePair(context: common.UIAbilityContext, driver: Driver, screen: string,
   marker: string, anchorContainer: string = ''): Promise<void> {
   requireTestDatabase();
   context.getApplicationContext().setFontSizeScale(1);
-  await driver.delayMs(1000);
   // 放大后标记可能尚未滚入视口，不能先用 byId 等它；有容器时直接有界滚动查找。
   if (anchorContainer !== '') await reachable(driver, ON.id(marker), anchorContainer);
   else await byId(driver, marker);
+  await settled(driver, ON.id(marker));
   expect(await driver.screenCap(`${SHOTS_DIR}/${screen}-default.png`)).assertTrue();
   context.getApplicationContext().setFontSizeScale(2);
-  await driver.delayMs(1000);
   if (anchorContainer !== '') await reachable(driver, ON.id(marker), anchorContainer);
   else await byId(driver, marker);
+  await settled(driver, ON.id(marker));
   expect(await driver.screenCap(`${SHOTS_DIR}/${screen}-max.png`)).assertTrue();
 }
 
@@ -185,7 +185,7 @@ export default function shotsUiTests(context: common.UIAbilityContext): void {
       for (let index: number = 0; index < files.length; index++) fileIo.unlinkSync(`${SHOTS_DIR}/${files[index]}`);
       context.getApplicationContext().setFontSizeScale(1);
       const driver: Driver = Driver.create();
-      await driver.delayMs(1000);
+      await settled(driver, ON.id('today-add'));
       await seed(driver);
     });
     afterEach(async (): Promise<void> => {
@@ -193,9 +193,9 @@ export default function shotsUiTests(context: common.UIAbilityContext): void {
       // 即使恢复字号失败也尝试退出当前页；清理失败仍由框架报告。
       try {
         context.getApplicationContext().setFontSizeScale(1);
-        await driver.delayMs(1000);
       } finally {
         await backToToday(driver);
+        await settled(driver, ON.id('today-settings'));
       }
     });
 

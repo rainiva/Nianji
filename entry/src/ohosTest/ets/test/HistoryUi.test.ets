@@ -116,7 +116,6 @@ async function newestFreeChoice(driver: Driver, name: string = ''): Promise<Comp
   const y = Math.round((bounds.top + bounds.bottom) / 2);
   for (let attempt = 0; attempt < 2; attempt++) {
     await driver.swipe(content.right - 8, y, content.left + 8, y, 600);
-    await driver.delayMs(300);
   }
   if (name !== '') {
     const named = await driver.waitForComponent(ON.id('free-scripture-', MatchPattern.STARTS_WITH).text(name), 5000);

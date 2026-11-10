@@ -10,17 +10,14 @@ import { refresh, seedCountTask, seedFreeDay, seedQuantity, seedScripture, seedS
 import { historyDates, HistoryDates } from './HistoryDates';
 import {
   backToToday, byId, closeKeyboard, gone, initializeUiDatabase,
-  openPanel, requireTestDatabase, tapText, type
+  openPanel, requireTestDatabase, settled, tapText, type
 } from './UiHelpers';
-
-async function settle(driver: Driver): Promise<void> { await driver.delayMs(800); }
 
 async function swipeContent(driver: Driver, towardsTop: boolean = false): Promise<void> {
   const size = await driver.getDisplaySize();
   // 无指定容器时只滑页面内容区，避开页头、标签和底部系统手势区。
   await driver.swipe(Math.round(size.x * 0.5), Math.round(size.y * (towardsTop ? 0.48 : 0.78)),
     Math.round(size.x * 0.5), Math.round(size.y * (towardsTop ? 0.78 : 0.48)), 600);
-  await driver.delayMs(300);
 }
 
 /** 屏外项只做有限次滑动；每轮重取句柄，不调用可能一直搜索的 scrollSearch。 */
@@ -28,6 +25,7 @@ async function reachable(driver: Driver, selector: On, container: string = '',
   towardsTop: boolean = false, description: string = JSON.stringify(selector)): Promise<Component> {
   let lastBounds: string = 'not found';
   let lastId: string = description;
+  const viewport = container !== '' ? await (await byId(driver, container)).getBounds() : null;
   for (let attempt: number = 0; attempt < 10; attempt++) {
     const found = await driver.waitForComponent(selector, 300);
     if (found !== null && found !== undefined) {
@@ -35,22 +33,19 @@ async function reachable(driver: Driver, selector: On, container: string = '',
       lastBounds = JSON.stringify(rect);
       lastId = await found.getId();
       const size = await driver.getDisplaySize();
-      const viewport = container !== '' ? await (await byId(driver, container)).getBounds() : null;
       const inside = viewport === null || (rect.top >= viewport.top && rect.bottom <= viewport.bottom &&
         rect.left >= viewport.left && rect.right <= viewport.right);
       if (rect.left >= 0 && rect.top >= 0 && rect.right <= size.x && rect.bottom <= size.y &&
         rect.right > rect.left && rect.bottom > rect.top && inside) return found;
     }
     if (attempt < 9) {
-      if (container !== '') {
-        const viewport = await (await byId(driver, container)).getBounds();
+      if (viewport !== null) {
         const rect = found !== null && found !== undefined ? await found.getBounds() : null;
         const up = rect !== null ? rect.top < viewport.top : towardsTop;
         const x = Math.round((viewport.left + viewport.right) / 2);
         const top = Math.round(viewport.top + (viewport.bottom - viewport.top) * 0.2);
         const bottom = Math.round(viewport.top + (viewport.bottom - viewport.top) * 0.8);
         await driver.swipe(x, up ? top : bottom, x, up ? bottom : top, 600);
-        await driver.delayMs(300);
       } else await swipeContent(driver, towardsTop);
     }
   }
@@ -98,11 +93,11 @@ async function assertTabLabels(driver: Driver): Promise<void> {
 
 async function newTask(driver: Driver): Promise<void> {
   await backToToday(driver);
-  await settle(driver);
+  await settled(driver, ON.id('today-add'));
   await (await byId(driver, 'today-add')).click();
   await (await byId(driver, 'today-add-task')).click();
   await byId(driver, 'task-form');
-  await settle(driver);
+  await settled(driver, ON.id('task-form'));
 }
 
 function taskSelector(prefix: string, name: string): On {
@@ -118,26 +113,26 @@ async function closeSheet(driver: Driver): Promise<void> {
   // 页头可能已经滚出屏幕；返回键关闭面板，并等待退场，不能沿用旧句柄。
   await driver.triggerKey(KeyCode.KEYCODE_BACK);
   await gone(driver, ON.id('record-close'));
-  await settle(driver);
 }
 
 async function history(driver: Driver): Promise<void> {
   await backToToday(driver);
   await tapText(driver, '历史');
   await byId(driver, 'history-month');
-  await settle(driver);
+  await settled(driver, ON.id('history-month'));
 }
 
 async function selectDay(driver: Driver, date: string, today: string): Promise<void> {
   const id = `history-day-${date}`;
   if (await driver.findComponent(ON.id(id)) === null) {
     await (await byId(driver, date === today ? 'history-next-week' : 'history-prev-week')).click();
-    await settle(driver);
+    await settled(driver, ON.id(id));
   }
   await (await byId(driver, id)).click();
-  await settle(driver);
   // 日期切换保留纵向位置；日期标题在列表顶部，要往回找，不能继续往底部滑。
-  const title = await reachable(driver, ON.id('history-day-title'), '', true);
+  await reachable(driver, ON.id('history-day-title'), '', true);
+  await settled(driver, ON.id('history-day-title').text(monthDay(date), MatchPattern.STARTS_WITH));
+  const title = await byId(driver, 'history-day-title');
   expect((await title.getText()).startsWith(monthDay(date))).assertTrue();
   await gone(driver, ON.text('正在读取…'));
 }
@@ -169,10 +164,10 @@ async function prepareFree(driver: Driver, name: string, scriptureId: string): P
 
 async function openSettings(driver: Driver): Promise<void> {
   await backToToday(driver);
-  await settle(driver);
+  await settled(driver, ON.id('today-settings'));
   await (await byId(driver, 'today-settings')).click();
   await byId(driver, 'settings-list');
-  await settle(driver);
+  await settled(driver, ON.id('settings-list'));
 }
 
 async function gripToggle(driver: Driver): Promise<Component> {
@@ -201,7 +196,8 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
       // 每步独立尝试；清理失败要报告，但不能覆盖用例自己的断言失败。
       try {
         context.getApplicationContext().setFontSizeScale(1);
-        await driver.delayMs(1000);
+        await backToToday(driver);
+        await settled(driver, ON.id('today-settings'));
       } catch (error) { failures.push(`font: ${error}`); }
       try {
         if (restoreGrip) {
@@ -226,7 +222,8 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
       const driver = Driver.create();
       try {
         context.getApplicationContext().setFontSizeScale(1);
-        await driver.delayMs(1000);
+        await backToToday(driver);
+        await settled(driver, ON.id('today-add'));
         await history(driver);
         const day = historyDates(await (await byId(driver, 'history-month-title')).getText(),
           await (await reachable(driver, ON.id('history-day-title'))).getText());
@@ -241,8 +238,8 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
 
         // 页面已经显示才切换，验证环境通知引发的动态重排；之后不沿用任何旧句柄。
         context.getApplicationContext().setFontSizeScale(2);
-        await driver.delayMs(1000);
         await reachable(driver, taskSelector('today-row-', count));
+        await settled(driver, taskSelector('today-row-', count));
         await capture(driver, 'today');
         await openTask(driver, 'today-row-', count);
         await assertOnScreen(driver, 'record-subtask-0', 'record-scroll');
@@ -264,7 +261,7 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         await openTask(driver, 'history-row-', sequence);
         await type(await reachable(driver, ON.id('sequence-count'), 'sequence-scroll', false, 'sequence-count'), '1');
         await closeKeyboard(driver, 'sequence-save');
-        await settle(driver);
+        await settled(driver, ON.id('sequence-save'));
         await (await reachable(driver, ON.id('sequence-save'), 'sequence-scroll', false, 'sequence-save')).click();
         await assertOnScreen(driver, 'impact-confirm', 'sequence-scroll');
         await assertOnScreen(driver, 'impact-back', 'sequence-scroll');
@@ -272,7 +269,8 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         await closeSheet(driver);
         await selectDay(driver, day.today, day.today);
         await backToToday(driver);
-        await settle(driver);
+        await reachable(driver, taskSelector('today-row-', sequence));
+        await settled(driver, taskSelector('today-row-', sequence));
         await openTask(driver, 'today-row-', sequence);
         // 先保留结果区原貌，再滚到保存按钮；文字是否完整仍需截图核对。
         await capture(driver, 'sequence');
@@ -294,7 +292,7 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
           Math.round(rect.left + (rect.right - rect.left) * 0.2), y, 600);
         await (await reachable(driver, ON.id(`today-swipe-edit-${index}`), 'today-list')).click();
         await byId(driver, 'task-form');
-        await settle(driver);
+        await settled(driver, ON.id('task-save'));
         await assertOnScreen(driver, 'task-save');
         // 归档在表单末尾，须滚动到表单视口内；保存仍在固定页脚。
         await assertOnScreen(driver, 'task-edit-archive', 'task-form');
@@ -313,7 +311,8 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
       const driver = Driver.create();
       try {
         context.getApplicationContext().setFontSizeScale(1);
-        await driver.delayMs(1000);
+        await backToToday(driver);
+        await settled(driver, ON.id('today-add'));
         const name = `排版${Date.now() % 100000}`;
         await backToToday(driver);
         const seededTaskId: string = await seedCountTask(name, 100000, 100000);
@@ -321,7 +320,7 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         await refresh(driver, taskSelector('today-row-', name));
 
         context.getApplicationContext().setFontSizeScale(2);
-        await driver.delayMs(1000);
+        await settled(driver, ON.id('tab-label-0'));
         await assertTabLabels(driver);
         await history(driver);
         // 上个用例可能停在昨天；日期取应用修习日，不能用设备日历日猜测。
@@ -340,7 +339,7 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         await backToToday(driver);
         await (await byId(driver, 'tab-bar-item-2')).click();
         await byId(driver, 'stats-list-scroll');
-        await settle(driver);
+        await settled(driver, ON.id('tab-label-2'));
         await assertTabLabels(driver);
         const statsName = await reachable(driver,
           ON.id('stats-row-name-', MatchPattern.STARTS_WITH).text(name), 'stats-list-scroll');
@@ -353,8 +352,8 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         expect(valueRect.bottom - valueRect.top < 2 * (nameRect.bottom - nameRect.top)).assertTrue();
         await (await byId(driver, `stats-row-${taskId}`)).click();
         await byId(driver, 'stats-detail-scroll');
-        await settle(driver);
         await assertOnScreen(driver, `stats-detail-number-${taskId}`, 'stats-detail-scroll');
+        await settled(driver, ON.id(`stats-detail-number-${taskId}`));
         await assertInside(driver, `stats-value-${taskId}`, `stats-detail-number-${taskId}`);
         await assertInside(driver, `stats-unit-${taskId}`, `stats-detail-number-${taskId}`);
         const detailValue = await (await byId(driver, `stats-value-${taskId}`)).getBounds();

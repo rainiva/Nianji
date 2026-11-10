@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from '@ohos/hypium';
-import { Driver } from '@kit.TestKit';
+import { Driver, ON } from '@kit.TestKit';
 import { common } from '@kit.AbilityKit';
 import {
   backToToday, byId, closeKeyboard, createUiScripture, formField, initializeUiDatabase,
-  openPanel, requireTestDatabase, saveTask, shows, tapText, type
+  gone, openPanel, requireTestDatabase, saveTask, settled, shows, tapText, type
 } from './UiHelpers';
 
 async function rowHeight(driver: Driver, id: string): Promise<number> {
@@ -31,7 +31,8 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       const before: number = await rowHeight(driver, 'today-row-0');
       await tapText(driver, '记 500 声');
       expect(await shows(driver, '500 声 · 已达标')).assertTrue();
-      await driver.delayMs(600); // 等收紧的过渡结束
+      // 等收紧的过渡结束
+      await settled(driver, ON.id('today-row-0'));
       expect(await rowHeight(driver, 'today-row-0') < before).assertTrue();
       await openPanel(driver, 'today-row-0');
       await type(await byId(driver, 'record-input'), '700');
@@ -43,7 +44,8 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await (await byId(driver, 'record-save')).click();
       await (await byId(driver, 'record-delete-confirm')).click();
       expect(await shows(driver, '记 500 声')).assertTrue();
-      await driver.delayMs(600);
+      await gone(driver, ON.id('record-close'));
+      await settled(driver, ON.id('today-row-0'));
       expect(await rowHeight(driver, 'today-row-0')).assertEqual(before);
     });
 
@@ -93,15 +95,16 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       expect(await shows(driver, '第 1 部 · 0/3 品')).assertTrue();
       expect(await shows(driver, '下次第1品 甲品')).assertTrue();
       await tapText(driver, '记录品数');
-      await driver.delayMs(1500);
+      await settled(driver, ON.id('sequence-count'), 4500);
       expect(await shows(driver, '第1～2品')).assertTrue();
       expect(await shows(driver, '甲品 → 乙品')).assertTrue();
       await tapText(driver, '将今日设为 2 品');
       expect(await shows(driver, '第1～2品 · 下次第3品 丙品')).assertTrue();
       // 等记录面板收起再点这一行，否则这一下落在正在收起的面板遮罩上。
-      await driver.delayMs(1000);
+      await gone(driver, ON.id('record-close'));
+      await settled(driver, ON.text('第1～2品 · 下次第3品 丙品'));
       await tapText(driver, '第1～2品 · 下次第3品 丙品');
-      await driver.delayMs(1500);
+      await settled(driver, ON.id('sequence-count'), 4500);
       expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('2');
       await (await byId(driver, 'sequence-chapter-0-3')).click();
       expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('3');

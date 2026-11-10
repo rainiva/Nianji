@@ -310,7 +310,7 @@ test('runs CLI prints the same suite groups as the selection API and rejects unk
 test('helper references outside bodies select a suite; inside bodies select cases', () => {
   const path = 'entry/src/ohosTest/ets/test/UiHelpers.ets';
   const oldText = sources[path];
-  const r = select(change(path, oldText, oldText.replace('await driver.delayMs(1500);', 'await driver.delayMs(1501);')));
+  const r = select(change(path, oldText, oldText.replace("await settled(driver, ON.id('record-close'), 4500);", "await settled(driver, ON.id('record-close'), 4501);")));
   assert.ok(ids(r).includes('TodayUi#quantityTaskIsCreatedRecordedChangedAndCleared'));
   assert.ok(!ids(r).includes('TodayUi#fixedChapterTaskDefaultsToItsChapterAndRecordsTheGoal'));
   assert.ok(ids(r).filter(id => id.startsWith('HistoryUi#')).length === 4);
@@ -373,7 +373,9 @@ test('device-helper blank/comment-only edits do not change referenced symbols', 
     assert.deepEqual(ids(select(change(path, text, updated))), []);
     assert.deepEqual(ids(select(change(path, updated, text))), []);
   }
-  const body = text.replace('await driver.delayMs(1500);', '// body explanation\n  await driver.delayMs(1500);');
+  const anchor = "await settled(driver, ON.id('record-close'), 4500);";
+  assert.ok(text.includes(anchor));
+  const body = text.replace(anchor, `// body explanation\n  ${anchor}`);
   assert.deepEqual(ids(select(change(path, text, body))), []);
 });
 

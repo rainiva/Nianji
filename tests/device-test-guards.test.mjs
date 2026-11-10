@@ -106,6 +106,78 @@ function checkDirectory(directory, checker) {
   return violations;
 }
 
+function fixedDelayViolations(source, file) {
+  const lines = source.split('\n');
+  return [...source.matchAll(/\bdelayMs\s*\(\s*(\d+(?:\.\d+)?)\s*\)/g)].flatMap(call => {
+    if (Number(call[1]) <= 300) return [];
+    const index = source.slice(0, call.index).split('\n').length - 1;
+    const before = source.slice(source.lastIndexOf('\n', call.index) + 1, call.index);
+    return /\/\/|\/\*/.test(before) || /^\s*(?:\/\/|\/\*|\*)/.test(lines[index - 1] ?? '')
+      ? [] : [`${file}:${index + 1}`];
+  });
+}
+
+test('device delays above 300 ms explain why no observable condition is available', () => {
+  assert.deepEqual(checkDirectory(deviceTests, fixedDelayViolations), []);
+  const source = readFileSync(join(root, helpers), 'utf8');
+  assert.doesNotMatch(source.match(/^export async function openPanel\([\s\S]*?^\}/m)[0], /delayMs/);
+});
+
+test('fixed delay guard requires a preceding comment on the same or previous line', () => {
+  assert.deepEqual(fixedDelayViolations('await driver.delayMs(301);', 'sample.ets'), ['sample.ets:1']);
+  assert.deepEqual(fixedDelayViolations('await driver.delayMs(500); // too late', 'sample.ets'), ['sample.ets:1']);
+  assert.deepEqual(fixedDelayViolations('driver.delayMs(100); driver.delayMs(500);', 'sample.ets'), ['sample.ets:1']);
+  assert.deepEqual(fixedDelayViolations('driver.delayMs(\n500\n);', 'sample.ets'), ['sample.ets:1']);
+  for (const source of ['await driver.delayMs(300);', '// polling\nawait driver.delayMs(500);',
+    '/* polling */ await driver.delayMs(500);']) {
+    assert.deepEqual(fixedDelayViolations(source, 'sample.ets'), []);
+  }
+});
+
+test('settled waits for consecutive existing bounds and fails on timeout', async () => {
+  const source = readFileSync(join(root, helpers), 'utf8');
+  const helper = source.match(/^export async function settled\([\s\S]*?^\}/m);
+  assert.ok(helper, 'UiHelpers must export settled');
+  const wait = new Function(`${stripTypeScriptTypes(helper[0].replace('export ', ''))}; return settled;`)();
+  const a = { left: 0, top: 1, right: 10, bottom: 11 };
+  const b = { ...a, top: 2 };
+  // 连续三次相同才稳定：两次相同、缺失或变化都要重新计数。
+  for (const frames of [[null, a, b, b, b], [a, null, a, a, a], [a, a, b, b, b]]) {
+    let polls = 0;
+    const driver = {
+      findComponent: async () => {
+        const rect = frames[polls++];
+        return rect === null ? null : { getBounds: async () => rect };
+      },
+      delayMs: async ms => assert.equal(ms, 100)
+    };
+    await wait(driver, {}, 3000);
+    assert.equal(polls, frames.length);
+  }
+  await assert.rejects(wait({ findComponent: async () => null, delayMs: async () => {} }, {}, 0), /stable|settle/i);
+});
+
+test('backToToday fast path returns only when today has no checked overlay', async () => {
+  const source = readFileSync(join(root, helpers), 'utf8');
+  const helper = source.match(/^export async function backToToday\([\s\S]*?^\}/m)[0];
+  const archive = '起不再出现，历史与统计保留。';
+  const back = new Function('ON', 'MatchPattern', 'KeyCode',
+    `${stripTypeScriptTypes(helper.replace('export ', ''))}; return backToToday;`)(
+    { id: value => value, text: value => value }, { ENDS_WITH: 1 }, { KEYCODE_BACK: 2 });
+  const queried = [];
+  await back({ findComponent: async selector => {
+    queried.push(selector);
+    return selector === 'today-add' ? {} : null;
+  } });
+  assert.deepEqual(queried, ['today-add', 'today-menu-edit', archive, 'record-close']);
+  for (const overlay of ['today-menu-edit', archive, 'record-close']) {
+    await assert.rejects(back({
+      findComponent: async selector => selector === 'today-add' || selector === overlay ? {} : null,
+      triggerKey: async () => { throw new Error('fallback reached'); }
+    }), /fallback reached/);
+  }
+});
+
 test('device tests avoid unsupported withinComponent queries', () => {
   assert.deepEqual(checkDirectory(deviceTests, withinComponentViolations), [],
     'withinComponent blocks the app main thread until the watchdog kills it');
