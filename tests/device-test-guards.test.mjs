@@ -102,7 +102,7 @@ test('recordedDays reads both Text with Spans and wrapping child Texts', async (
 
 test('large-font history lookup starts from the bottom of its own scroll container', () => {
   const source = readFileSync(join(deviceTests, 'test/AccessUi.test.ets'), 'utf8');
-  assert.match(source, /byId\(driver, 'history-day-scroll'\)\)\.scrollToBottom\(\)/);
+  assert.match(source, /byId\(driver, 'history-day-scroll'\)\)\.scrollToBottom\(FAST_SCROLL\)/);
   assert.match(source, /reachable\(driver, taskSelector\('history-row-', name\), 'history-day-scroll', true\)/);
   assert.match(readFileSync(join(root, 'entry/src/main/ets/pages/history/HistoryPage.ets'), 'utf8'),
     /\.id\('history-day-scroll'\)/);
@@ -135,6 +135,63 @@ function checkDirectory(directory, checker) {
   }
   return violations;
 }
+
+test('device top and bottom positioning always uses FAST_SCROLL', () => {
+  const violations = checkDirectory(join(deviceTests, 'test'), (source, file) =>
+    [...source.matchAll(/\.scrollTo(?:Top|Bottom)\s*\(([^)]*)\)/g)]
+      .filter(call => call[1].trim() !== 'FAST_SCROLL')
+      .map(call => `${file}:${source.slice(0, call.index).split('\n').length}`));
+  assert.deepEqual(violations, []);
+  assert.match(readFileSync(join(root, helpers), 'utf8'), /export const FAST_SCROLL: number = 20000;/);
+});
+
+test('device typing overwrites without clearing or forcing clipboard paste', () => {
+  const source = readFileSync(join(root, helpers), 'utf8');
+  const type = source.match(/^export async function type\([\s\S]*?^\}/m)?.[0];
+  assert.ok(type, 'UiHelpers must export type');
+  assert.match(type, /await found\.inputText\(text,\s*\{\s*addition:\s*false\s*\}\)/);
+  assert.doesNotMatch(type, /clearText/);
+  assert.deepEqual(checkDirectory(join(deviceTests, 'test'), (text, file) =>
+    /\bpaste\s*:\s*true\b/.test(text) ? [file] : []), []);
+});
+
+test('settingsField checks visible bounds before scrollSearch', () => {
+  const source = readFileSync(join(deviceTests, 'test/SettingsUi.test.ets'), 'utf8');
+  const helper = source.match(/^async function settingsField\([\s\S]*?^\}/m)?.[0];
+  assert.ok(helper);
+  assert.match(helper, /findComponent\(ON\.id\(id\)\)[\s\S]*getBounds\(\)[\s\S]*scrollSearch\(ON\.id\(id\)\)/);
+  assert.match(helper, /rect\.top >= bounds\.top && rect\.bottom <= bounds\.bottom && rect\.bottom > rect\.top/);
+});
+
+test('settingsField scrolls only for missing, clipped, empty or stale rows and preserves failure', async () => {
+  const source = readFileSync(join(deviceTests, 'test/SettingsUi.test.ets'), 'utf8');
+  const helper = source.match(/^async function settingsField\([\s\S]*?^\}/m)[0];
+  const field = new Function('byId', 'ON', `${stripTypeScriptTypes(helper)}; return settingsField;`)(
+    async (driver, id) => { assert.equal(id, 'settings-list'); return driver.list; }, { id: id => id });
+  for (const [top, bottom, stale, visible] of [
+    [10, 90, false, true], [20, 80, false, true], [9, 80, false, false],
+    [20, 91, false, false], [20, 20, false, false], [30, 20, false, false],
+    [20, 80, true, false], [null, null, false, false]
+  ]) {
+    let searches = 0;
+    const row = { getBounds: async () => {
+      if (stale) throw new Error('stale handle');
+      return { top, bottom };
+    } };
+    const fallback = {};
+    const driver = {
+      list: {
+        getBounds: async () => ({ top: 10, bottom: 90 }),
+        scrollSearch: async id => { assert.equal(id, 'row'); searches++; return fallback; }
+      },
+      findComponent: async id => { assert.equal(id, 'row'); return top === null ? null : row; }
+    };
+    assert.equal(await field(driver, 'row'), visible ? row : fallback);
+    assert.equal(searches, visible ? 0 : 1);
+    driver.list.scrollSearch = async () => null;
+    if (!visible) await assert.rejects(field(driver, 'row'), /No settings field row/);
+  }
+});
 
 function fixedDelayViolations(source, file) {
   const lines = source.split('\n');

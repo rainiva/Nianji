@@ -6,6 +6,8 @@ import { KeyCode } from '@kit.InputKit';
 import { UITEST_DATABASE_PARAM } from '../../../main/ets/application/DatabaseSetup';
 
 const WAIT_MS: number = 5000;
+/** 滚到顶或底只为定位，不看过程；默认 600 px/s 每次约 6.5 秒。 */
+export const FAST_SCROLL: number = 20000;
 let usingTestDatabase: boolean = false;
 let checkedFile: string = '';
 let initialization: Promise<string> | null = null;
@@ -117,8 +119,8 @@ export async function tapText(driver: Driver, text: string): Promise<void> {
 }
 
 export async function type(found: Component, text: string): Promise<void> {
-  await found.clearText();
-  await found.inputText(text);
+  // 覆盖模式直接替换原内容，省去单独清空。
+  await found.inputText(text, { addition: false });
 }
 
 export async function shows(driver: Driver, text: string): Promise<boolean> {

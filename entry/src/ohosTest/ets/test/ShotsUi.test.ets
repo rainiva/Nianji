@@ -6,7 +6,7 @@ import { appServices } from '../../../main/ets/infrastructure/AppServices';
 import { monthDay } from '../../../main/ets/presentation/Format';
 import { refresh, seedArchivedTask, seedCountTask, seedFixedTask, seedFreeDay, seedQuantity, seedScripture, seedSequenceDay, seedSequenceTask, seedToday } from './Seed';
 import {
-  backToToday, byId, closeKeyboard, formField, gone, initializeUiDatabase,
+  backToToday, byId, closeKeyboard, FAST_SCROLL, formField, gone, initializeUiDatabase,
   openPanel, requireTestDatabase, settled, type
 } from './UiHelpers';
 
@@ -48,7 +48,7 @@ async function reachable(driver: Driver, selector: On, container: string): Promi
 }
 
 async function top(driver: Driver, container: string): Promise<void> {
-  await (await byId(driver, container)).scrollToTop();
+  await (await byId(driver, container)).scrollToTop(FAST_SCROLL);
   await settled(driver, ON.id(container));
 }
 
@@ -105,7 +105,7 @@ async function history(driver: Driver): Promise<void> {
   await gone(driver, ON.text('正在读取…'));
   const scroll: Component | null = await driver.waitForComponent(ON.type('Scroll'), 5000);
   if (scroll === null || scroll === undefined) throw new Error('No history scroll');
-  await scroll.scrollToTop();
+  await scroll.scrollToTop(FAST_SCROLL);
   await settled(driver, ON.id('history-day-title'));
 }
 

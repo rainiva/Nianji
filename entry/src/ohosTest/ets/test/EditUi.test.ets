@@ -6,7 +6,7 @@ import { startDateText } from '../../../main/ets/presentation/TaskForm';
 import { historyDates, HistoryDates } from './HistoryDates';
 import { refresh, seedCountTask, seedQuantity, seedToday } from './Seed';
 import {
-  backToToday, byId, closeKeyboard, formField, gone, initializeUiDatabase, openPanel,
+  backToToday, byId, closeKeyboard, FAST_SCROLL, formField, gone, initializeUiDatabase, openPanel,
   requireTestDatabase, saveTask, settled, shows, tapText, type
 } from './UiHelpers';
 
@@ -35,7 +35,7 @@ async function taskRow(driver: Driver, prefix: string, name: string): Promise<Co
   // 行号只用来找下一个滚动锚点，任务身份始终按本例专属名称确定。
   const next = `${prefix}${Number(id.slice(prefix.length)) + 1}`;
   // 先在列表底部识别末行，避免 scrollSearch 搜索不存在的下一行而长时间阻塞。
-  await (await pageScroll(driver)).scrollToBottom();
+  await (await pageScroll(driver)).scrollToBottom(FAST_SCROLL);
   await settled(driver, ON.id('history-day-scroll'));
   const atBottom = await driver.findComponent(ON.id(id));
   const following = await driver.findComponent(ON.id(next));
@@ -47,7 +47,7 @@ async function taskRow(driver: Driver, prefix: string, name: string): Promise<Co
 
 /** List 只查询有限次可见窗口；每次滚动后重取，避免搜索不存在的末行锚点。 */
 async function todayRow(driver: Driver, name: string): Promise<Component> {
-  await (await byId(driver, 'today-list')).scrollToTop();
+  await (await byId(driver, 'today-list')).scrollToTop(FAST_SCROLL);
   await settled(driver, ON.id('today-row-0'));
   const viewport = await (await byId(driver, 'today-list')).getBounds();
   for (let attempt: number = 0; attempt < 30; attempt++) {
@@ -101,7 +101,7 @@ async function archive(driver: Driver, name: string): Promise<void> {
 
 async function absentToday(driver: Driver, name: string): Promise<void> {
   // 本例新建任务排在末尾；真机长列表中 scrollSearch 搜索不存在的项会长时间阻塞。
-  await (await byId(driver, 'today-list')).scrollToBottom();
+  await (await byId(driver, 'today-list')).scrollToBottom(FAST_SCROLL);
   await settled(driver, ON.id('today-list'));
   const found = await driver.findComponent(rowSelector('today-row-', name));
   expect(found === null || found === undefined).assertTrue();
@@ -123,7 +123,7 @@ async function practiceDates(driver: Driver): Promise<HistoryDates> {
 async function pickYesterday(driver: Driver, day: HistoryDates): Promise<void> {
   await (await formField(driver, 'task-more')).click();
   // 沿用 HistoryUi 的设备实测方式：开始日期可能被保存栏挡住，先把表单滚到底。
-  await (await byId(driver, 'task-form')).scrollToBottom();
+  await (await byId(driver, 'task-form')).scrollToBottom(FAST_SCROLL);
   expect(await shows(driver, startDateText(day.today, day.today))).assertTrue();
   await (await formField(driver, 'task-start')).click();
   await bySelector(driver, ON.type('DatePicker'));
@@ -183,7 +183,7 @@ async function sheetTitle(driver: Driver): Promise<string> {
 
 /** 管理列表还含未开始的日课，不能把今日位置当成管理位置。 */
 async function manageRowId(driver: Driver, name: string): Promise<string> {
-  await (await byId(driver, 'task-manage-list')).scrollToTop();
+  await (await byId(driver, 'task-manage-list')).scrollToTop(FAST_SCROLL);
   await settled(driver, ON.id('task-manage-row-0'));
   const rect = await (await byId(driver, 'task-manage-list')).getBounds();
   for (let attempt: number = 0; attempt < 30; attempt++) {
@@ -213,7 +213,7 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       // 只保证有两项可拖动；共享数据库中真正的前两项按现场名称识别。
       await countTask(driver, `拖动甲${suffix}`);
       await countTask(driver, `拖动乙${suffix}`);
-      await (await byId(driver, 'today-list')).scrollToTop();
+      await (await byId(driver, 'today-list')).scrollToTop(FAST_SCROLL);
       await settled(driver, ON.id('today-row-0'));
       const firstName = await rowName(driver, 'today-row-0');
       const secondName = await rowName(driver, 'today-row-1');
@@ -305,7 +305,7 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await byId(driver, 'stats-detail-scroll');
       await scrollTo(driver, ON.type('Text').text(name));
       // 新建日课排在末尾；归档行无 id，滚到底后重取名称与其下方的说明，避免仅看到了行顶。
-      await (await pageScroll(driver)).scrollToBottom();
+      await (await pageScroll(driver)).scrollToBottom(FAST_SCROLL);
       const title = await byText(driver, name);
       const bounds = await title.getBounds();
       const noteText = `${monthDay(day.today)}起已归档 · 未设长期目标`;
@@ -323,7 +323,7 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       const archived = await list.scrollSearch(ON.type('Text').text('已归档'));
       expect(archived === null || archived === undefined).assertFalse();
       await list.scrollSearch(ON.type('Text').text(name));
-      await (await byId(driver, 'task-manage-list')).scrollToBottom();
+      await (await byId(driver, 'task-manage-list')).scrollToBottom(FAST_SCROLL);
       // 真机管理行容器没有文本；用名称 Text 的纵向范围匹配同一行的按钮。
       const manageBounds = await (await byText(driver, name)).getBounds();
       const buttons = await driver.findComponents(ON.id('task-manage-unarchive-', MatchPattern.STARTS_WITH));
@@ -363,7 +363,7 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await seedQuantity(recordedId, await seedToday(), 1);
       await refresh(driver, rowSelector('today-row-', recorded));
       await edit(driver, recorded);
-      await (await byId(driver, 'task-form')).scrollToBottom();
+      await (await byId(driver, 'task-form')).scrollToBottom(FAST_SCROLL);
       expect(await driver.findComponent(ON.id('task-edit-delete')) === null).assertTrue();
     });
 

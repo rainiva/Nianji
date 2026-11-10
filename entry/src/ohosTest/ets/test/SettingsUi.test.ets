@@ -1,12 +1,12 @@
 import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
 import { bundleManager, common } from '@kit.AbilityKit';
 import { KeyCode } from '@kit.InputKit';
-import { Component, Driver, MatchPattern, ON, On } from '@kit.TestKit';
+import { Component, Driver, MatchPattern, ON, On, Rect } from '@kit.TestKit';
 import { refresh, seedScripture, seedSequenceTask } from './Seed';
 import { DEFAULT_DAY_START_HOUR } from '../../../main/ets/domain/LocalDate';
 import { dayStartExplanation, dayStartLabel } from '../../../main/ets/presentation/SettingsView';
 import {
-  backToToday, byId, createUiScripture, formField, gone, initializeUiDatabase,
+  backToToday, byId, createUiScripture, FAST_SCROLL, formField, gone, initializeUiDatabase,
   requireTestDatabase, settled, shows, tapText
 } from './UiHelpers';
 
@@ -17,7 +17,19 @@ async function bySelector(driver: Driver, selector: On): Promise<Component> {
 }
 
 // 用页面 ID 排除导航页下方的标签页 Scroll；仅搜索确定存在的入口，避免无界滚动。
+// 行已完整落在列表视口内时直接返回，省去滚动搜索。
 async function settingsField(driver: Driver, id: string): Promise<Component> {
+  const list: Component = await byId(driver, 'settings-list');
+  try {
+    const bounds: Rect = await list.getBounds();
+    const visible: Component | null = await driver.findComponent(ON.id(id));
+    if (visible !== null && visible !== undefined) {
+      const rect: Rect = await visible.getBounds();
+      if (rect.top >= bounds.top && rect.bottom <= bounds.bottom && rect.bottom > rect.top) return visible;
+    }
+  } catch {
+    // 页面重建可能使边界读取的句柄失效，交给下方滚动搜索重新定位。
+  }
   const found = await (await byId(driver, 'settings-list')).scrollSearch(ON.id(id));
   if (found === null || found === undefined) throw new Error(`No settings field ${id}`);
   return found;
@@ -58,7 +70,7 @@ async function selectDayStart(driver: Driver, hour: number): Promise<void> {
   if (found === null || found === undefined) throw new Error(`No day-start field ${hour}`);
   await found.click();
   // 说明在服务保存成功后更新；不能只等原生点击或动画结束就离开页面。
-  await scroll.scrollToTop();
+  await scroll.scrollToTop(FAST_SCROLL);
   expect(await shows(driver, dayStartExplanation(hour))).assertTrue();
 }
 
@@ -69,7 +81,7 @@ async function openScriptures(driver: Driver): Promise<void> {
 }
 
 async function scriptureListBottom(driver: Driver): Promise<void> {
-  await (await byId(driver, 'scripture-list')).scrollToBottom();
+  await (await byId(driver, 'scripture-list')).scrollToBottom(FAST_SCROLL);
   await settled(driver, ON.id('scripture-new'));
 }
 
@@ -268,7 +280,7 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await byId(driver, 'scripture-form');
       // 保存按钮启用才表示经典与引用状态已加载，避免把加载中的隐藏删除按钮当作通过。
       await bySelector(driver, ON.id('scripture-save').enabled(true));
-      await (await byId(driver, 'scripture-form')).scrollToBottom();
+      await (await byId(driver, 'scripture-form')).scrollToBottom(FAST_SCROLL);
       await settled(driver, ON.id('scripture-save'));
       const remove = await driver.findComponent(ON.id('scripture-delete'));
       expect(remove === null || remove === undefined).assertTrue();

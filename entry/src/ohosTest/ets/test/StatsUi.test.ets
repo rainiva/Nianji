@@ -4,7 +4,7 @@ import { Component, Driver, MatchPattern, ON, On } from '@kit.TestKit';
 import { KeyCode } from '@kit.InputKit';
 import { refresh, seedCountTask, seedFixedTask, seedQuantity, seedScripture, seedSequenceDay, seedSequenceTask, seedToday } from './Seed';
 import {
-  backToToday, byId, closeKeyboard, formField, gone, initializeUiDatabase,
+  backToToday, byId, closeKeyboard, FAST_SCROLL, formField, gone, initializeUiDatabase,
   requireTestDatabase, saveTask, shows, tapText, type
 } from './UiHelpers';
 
@@ -44,7 +44,7 @@ async function stats(driver: Driver): Promise<void> {
   if (!ready) throw new Error('Statistics page did not appear after tapping the tab');
   const scroll = await driver.waitForComponent(ON.id('stats-list-scroll'), 5000);
   if (scroll === null || scroll === undefined) throw new Error('No page scroll container');
-  await scroll.scrollToTop();
+  await scroll.scrollToTop(FAST_SCROLL);
   await byId(driver, 'stats-days');
 }
 
@@ -229,7 +229,7 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       await closeKeyboard(driver, 'task-save');
       await saveTask(driver, 'stats-detail-scroll');
       // 旧详情保留到重读完成；等待新目标的事实，而不是仅等待页面容器。
-      await (await byId(driver, 'stats-detail-scroll')).scrollToTop();
+      await (await byId(driver, 'stats-detail-scroll')).scrollToTop(FAST_SCROLL);
       const refreshedGoal = await driver.waitForComponent(
         ON.type('Text').text('长期目标 10 声').within(ON.id(id)), 5000);
       if (refreshedGoal === null || refreshedGoal === undefined) {
