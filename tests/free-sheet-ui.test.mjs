@@ -35,7 +35,7 @@ test('scripture chips align left and chapter grid has a cap without fixed height
   assert.match(choices, /\.constraintSize\(\{ maxHeight: stackedAt\(textScaleSignal.fontScale\) \? undefined : 162 \}\)/);
   assert.doesNotMatch(choices, /\.height\(162\)/);
   assert.match(choices, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : 108\)/);
-  assert.equal([...choices.matchAll(/\.height\(stackedAt\(textScaleSignal.fontScale\) \? iconSizeAt\(MIN_TOUCH, textScaleSignal.fontScale\) : BUTTON_HEIGHT\)/g)].length, 2);
+  assert.equal([...choices.matchAll(/\.height\(stackedAt\(textScaleSignal.fontScale\) \? STEPPER_LARGE : BUTTON_HEIGHT\)/g)].length, 2);
   assert.equal([...choices.matchAll(/\.responseRegion\(stackedAt\(textScaleSignal.fontScale\)/g)].length, 2);
   assert.doesNotMatch(choices, /\.padding\(\{ top: 4, bottom: 4 \}\)/);
 });

@@ -60,11 +60,23 @@ test('icons use live capped scaling unless explicitly fixed; navigation icons op
   }
   assert.match(read('Index'), /Icon\(\{\s*fixed: true/);
 });
-test('steppers gain visible control rings and growing circular bounds', () => {
+test('large stepper size stays at 56 and covers the minimum touch area', () => {
+  const theme = read('Theme');
+  const value = name => Number(theme.match(new RegExp(`export const ${name}: number = (\\d+);`))?.[1]);
+  assert.equal(value('STEPPER_LARGE'), 56);
+  assert.ok(value('STEPPER_LARGE') >= value('MIN_TOUCH'));
+});
+test('steppers use fixed large circular bounds and preserve default sizes', () => {
+  for (const file of pages()) {
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /iconSizeAt\(\s*MIN_TOUCH\s*,/, file.pathname);
+  }
   for (const name of ['today/FreeSheet', 'today/SequenceSheet']) {
     const source = read(name);
-    assert.ok((source.match(/\.border\(\{ width: stackedAt\(textScaleSignal.fontScale\) \? 1 : 0, color: \$r\('app.color.control'\)/g) ?? []).length >= 2);
-    assert.equal((source.match(/\.(?:width|height)\(stackedAt\(textScaleSignal.fontScale\) \? iconSizeAt\(MIN_TOUCH, textScaleSignal.fontScale\)/g) ?? []).length, 4);
+    assert.match(source, /import\s*\{[^}]*\bSTEPPER_LARGE\b[^}]*\}\s*from '\.\.\/Theme'/);
+    assert.equal((source.match(/\.border\(\{ width: stackedAt\(textScaleSignal.fontScale\) \? 1 : 0, color: \$r\('app.color.control'\), radius: stackedAt\(textScaleSignal.fontScale\) \? STEPPER_LARGE \/ 2 : undefined \}\)/g) ?? []).length, 2);
+    assert.equal((source.match(/\.width\(stackedAt\(textScaleSignal.fontScale\) \? STEPPER_LARGE : MIN_TOUCH\)/g) ?? []).length, 2);
+    const defaultHeight = name === 'today/FreeSheet' ? 'BUTTON_HEIGHT' : 'MIN_TOUCH';
+    assert.equal((source.match(new RegExp(`\\.height\\(stackedAt\\(textScaleSignal.fontScale\\) \\? STEPPER_LARGE : ${defaultHeight}\\)`, 'g')) ?? []).length, 2);
   }
 });
 test('fixed button heights no longer clip enlarged labels', () => {

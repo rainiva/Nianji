@@ -19,6 +19,7 @@ export const RADIUS_PILL: number = 999;
 
 export const GUTTER: number = 20;          // 页面左右留白
 export const MIN_TOUCH: number = 48;       // 可点区域的最小边长
+export const STEPPER_LARGE: number = 56;   // 大字号下加减圆框的边长，略大于最小可点区域
 export const BUTTON_HEIGHT: number = 36;   // 按钮看上去的高度，可点区域用 TOUCH_REGION 外扩到 48
 export const OUTLINE_ICON_SIZE: number = 20;
 export const WIDE_BUTTON_HEIGHT: number = 52;

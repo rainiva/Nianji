@@ -5,7 +5,7 @@ import type { SequencePreview } from '../../application/SequenceService';
 import { appServices } from '../../infrastructure/AppServices';
 import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
-import { iconSizeAt, stackedAt } from '../../presentation/TextScale';
+import { stackedAt } from '../../presentation/TextScale';
 import { monthDay } from '../../presentation/Format';
 import { deleteWarning, SaveAction } from '../../presentation/RecordPanel';
 import {
@@ -17,7 +17,7 @@ import { ImpactPreview } from '../record/ImpactPreview';
 import { appearEffect } from '../Motion';
 import { ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST } from '../form/FormParts';
 import {
-  BUTTON_HEIGHT, FS_BODY, FS_INPUT, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
+  BUTTON_HEIGHT, FS_BODY, FS_INPUT, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, STEPPER_LARGE,
   RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
@@ -193,9 +193,9 @@ export struct SequenceSheet {
       Button({ type: ButtonType.Circle }) {
         Icon({ path: 'M5 12 L19 12' })
       }.id('sequence-minus')
-        .width(stackedAt(textScaleSignal.fontScale) ? iconSizeAt(MIN_TOUCH, textScaleSignal.fontScale) : MIN_TOUCH)
-        .height(stackedAt(textScaleSignal.fontScale) ? iconSizeAt(MIN_TOUCH, textScaleSignal.fontScale) : MIN_TOUCH)
-        .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control') }).backgroundColor($r('app.color.paper'))
+        .width(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : MIN_TOUCH)
+        .height(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : MIN_TOUCH)
+        .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control'), radius: stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE / 2 : undefined }).backgroundColor($r('app.color.paper'))
         .accessibilityText(`减一${this.task.unit}`).onClick((): void => this.step(-1))
       if (!stackedAt(textScaleSignal.fontScale)) {
         this.quantityInput()
@@ -203,9 +203,9 @@ export struct SequenceSheet {
       Button({ type: ButtonType.Circle }) {
         Icon({ path: ICON_PLUS })
       }.id('sequence-plus')
-        .width(stackedAt(textScaleSignal.fontScale) ? iconSizeAt(MIN_TOUCH, textScaleSignal.fontScale) : MIN_TOUCH)
-        .height(stackedAt(textScaleSignal.fontScale) ? iconSizeAt(MIN_TOUCH, textScaleSignal.fontScale) : MIN_TOUCH)
-        .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control') }).backgroundColor($r('app.color.paper'))
+        .width(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : MIN_TOUCH)
+        .height(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : MIN_TOUCH)
+        .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control'), radius: stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE / 2 : undefined }).backgroundColor($r('app.color.paper'))
         .accessibilityText(`加一${this.task.unit}`).onClick((): void => this.step(1))
     }.width('100%').justifyContent(FlexAlign.Center).enabled(!this.busy && this.view === 'EDIT')
     Text('点数字可直接输入').fontSize(FS_NOTE).fontColor($r('app.color.muted'))

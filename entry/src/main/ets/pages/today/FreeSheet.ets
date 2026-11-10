@@ -2,7 +2,7 @@ import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { ChapterChoice, ScriptureChoice, FREE_EMPTY_LIBRARY, freeDeleteWarning, freeDateSegments, freeCaptionSegments } from '../../presentation/FreePanel';
 import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
-import { iconSizeAt, stackedAt } from '../../presentation/TextScale';
+import { stackedAt } from '../../presentation/TextScale';
 import { FreeSheetFlow, FreeSheetState, FreeSheetView } from '../../presentation/FreeSheetFlow';
 import { chapterLabel } from '../../presentation/Format';
 import { SaveAction } from '../../presentation/RecordPanel';
@@ -10,7 +10,7 @@ import { ConfirmActions, OutlineWideButton } from '../form/FormParts';
 import { appearEffect } from '../Motion';
 import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
-  BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
+  BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, STEPPER_LARGE,
   RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
@@ -163,9 +163,9 @@ export struct FreeSheet {
             Row({ space: 4 }) {
             Button({ type: ButtonType.Circle }) {
               Icon({ path: 'M5 12 L19 12', color: $r('app.color.text'), iconSize: 20 })
-            }.id(`free-minus-${chapter.ordinal}`).width(stackedAt(textScaleSignal.fontScale) ? iconSizeAt(MIN_TOUCH, textScaleSignal.fontScale) : MIN_TOUCH)
-              .height(stackedAt(textScaleSignal.fontScale) ? iconSizeAt(MIN_TOUCH, textScaleSignal.fontScale) : BUTTON_HEIGHT)
-              .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control') })
+            }.id(`free-minus-${chapter.ordinal}`).width(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : MIN_TOUCH)
+              .height(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : BUTTON_HEIGHT)
+              .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control'), radius: stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE / 2 : undefined })
               .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor(Color.Transparent)
               .accessibilityText(`${chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)}减少一次`)
               .responseRegion(stackedAt(textScaleSignal.fontScale)
@@ -179,9 +179,9 @@ export struct FreeSheet {
             }
             Button({ type: ButtonType.Circle }) {
               Icon({ path: ICON_PLUS, color: $r('app.color.text'), iconSize: 20 })
-            }.id(`free-plus-${chapter.ordinal}`).width(stackedAt(textScaleSignal.fontScale) ? iconSizeAt(MIN_TOUCH, textScaleSignal.fontScale) : MIN_TOUCH)
-              .height(stackedAt(textScaleSignal.fontScale) ? iconSizeAt(MIN_TOUCH, textScaleSignal.fontScale) : BUTTON_HEIGHT)
-              .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control') })
+            }.id(`free-plus-${chapter.ordinal}`).width(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : MIN_TOUCH)
+              .height(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : BUTTON_HEIGHT)
+              .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control'), radius: stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE / 2 : undefined })
               .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor(Color.Transparent)
               .accessibilityText(`${chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)}增加一次`)
               .responseRegion(stackedAt(textScaleSignal.fontScale)
