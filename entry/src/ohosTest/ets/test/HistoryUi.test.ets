@@ -274,34 +274,6 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       }
     });
 
-    it('historyBackfillsYesterdayAndMarksTheDay', 0, async (): Promise<void> => {
-      requireTestDatabase();
-      const driver = Driver.create();
-      const day = await dates(driver);
-      await history(driver);
-      await newTask(driver);
-      await type(await formField(driver, 'task-name'), '历史补记测试');
-      await closeKeyboard(driver, 'task-save');
-      await (await formField(driver, 'task-unit-0')).click();
-      await type(await formField(driver, 'task-target'), '100');
-      await closeKeyboard(driver, 'task-save');
-      await pickYesterday(driver, day);
-      await saveTask(driver);
-      await history(driver);
-      await selectDay(driver, day.yesterday, day.today);
-      const row = await taskRow(driver, 'history-row-', '历史补记测试');
-      // 补记是行内文字；点击整行进入原来的记录面板。
-      expect((await row.getText()).includes('补记')).assertTrue();
-      await openPanel(driver, await row.getId());
-      await type(await byId(driver, 'record-input'), '80');
-      await closeKeyboard(driver, 'record-save');
-      await saveSheet(driver, 'record-save');
-      const savedRow = await taskRow(driver, 'history-row-', '历史补记测试');
-      const saved = await driver.waitForComponent(ON.id(await savedRow.getId()).text('80', MatchPattern.CONTAINS), 5000);
-      expect(saved !== null && saved !== undefined).assertTrue();
-      // 日期格“已记录”的样式由 presentation-history 守护；设备上的测试框架读不到读屏文字（2026-11-07 实测），这里不断言。
-    });
-
     it('freeChaptersAreSavedFromTodayAndClearedFromHistory', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();

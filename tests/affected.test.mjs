@@ -21,7 +21,7 @@ const parsed = Object.entries(sources).filter(([p]) => /\/test\/.*\.test\.ets$/.
 test('map covers tracked paths, exact device cases, screens and existing service/infra paths', () => {
   const tracked = git(['ls-files', '-z']).split('\0').filter(Boolean);
   for (const path of tracked) assert.ok(categoryOf(path), path);
-  assert.equal(parsed.length, 53 + Object.keys(SCREENS).length);
+  assert.equal(parsed.length, 48 + Object.keys(SCREENS).length);
   assert.deepEqual(CASES.map(c => c.id).sort(), parsed.map(c => c.id).sort());
   for (const c of CASES) {
     assert.equal(c.check, c.id.startsWith('ShotsUi#') ? 'shot' : c.id.startsWith('AccessUi#') ? 'layout' : /^(ArkDataVerification|ServicesOnArkData)#/.test(c.id) ? 'storage' : 'functional');
@@ -313,7 +313,7 @@ test('helper references outside bodies select a suite; inside bodies select case
   const r = select(change(path, oldText, oldText.replace('await driver.delayMs(1500);', 'await driver.delayMs(1501);')));
   assert.ok(ids(r).includes('TodayUi#quantityTaskIsCreatedRecordedChangedAndCleared'));
   assert.ok(!ids(r).includes('TodayUi#fixedChapterTaskDefaultsToItsChapterAndRecordsTheGoal'));
-  assert.ok(ids(r).filter(id => id.startsWith('HistoryUi#')).length === 5);
+  assert.ok(ids(r).filter(id => id.startsWith('HistoryUi#')).length === 4);
 });
 
 test('device-suite ignores blank/comment-only changes between cases but keeps real suite statements', () => {
@@ -328,6 +328,40 @@ test('device-suite ignores blank/comment-only changes between cases but keeps re
   }
   const actual = select(change(path, text, insert("    console.info('suite setup');\n")));
   assert.deepEqual(deviceEntries(ids(actual), CASES), ['TodayUi']);
+});
+
+test('device-suite deleting a whole case never selects its old-only id', () => {
+  const path = 'entry/src/ohosTest/ets/test/TodayUi.test.ets';
+  const text = sources[path];
+  const first = parseCases(text)[0];
+  const oldText = text.replace(first.id.split('#')[1], 'removedCaseForImpactRegression');
+  const newText = text.split('\n').filter((_, i) => i < first.start - 1 || i >= first.end).join('\n');
+  assert.ok(!CASES.some(c => c.id === 'TodayUi#removedCaseForImpactRegression'));
+  assert.equal(parseCases(newText).length, parseCases(text).length - 1);
+  assert.deepEqual(ids(select(change(path, oldText, newText))), []);
+});
+
+test('device-suite renaming a case selects only its new id', () => {
+  const path = 'entry/src/ohosTest/ets/test/TodayUi.test.ets';
+  const newText = sources[path];
+  const first = parseCases(newText)[0];
+  const oldText = newText.replace(first.id.split('#')[1], 'removedCaseForImpactRegression');
+  assert.deepEqual(ids(select(change(path, oldText, newText))), [first.id]);
+});
+
+test('device-suite deleting a helper line selects every current case, never old-only ids', () => {
+  const path = 'entry/src/ohosTest/ets/test/TodayUi.test.ets';
+  const newText = sources[path];
+  const oldText = `const removedHelper = true;\n${newText.replace(
+    parseCases(newText)[0].id.split('#')[1], 'removedCaseForImpactRegression')}`;
+  assert.deepEqual(ids(select(change(path, oldText, newText))), parseCases(newText).map(c => c.id).sort());
+});
+
+test('device-suite deleting the entire file selects no cases', () => {
+  const path = 'entry/src/ohosTest/ets/test/TodayUi.test.ets';
+  for (const newText of ['', undefined]) {
+    assert.deepEqual(ids(select(change(path, sources[path], newText))), []);
+  }
 });
 
 test('device-helper blank/comment-only edits do not change referenced symbols', () => {

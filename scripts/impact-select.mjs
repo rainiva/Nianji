@@ -161,7 +161,7 @@ export function selectAffected(changes, sourceTexts) {
     }
   };
   for (const change of changes) {
-    const { path, oldText, newText } = change;
+    const { path, oldText, newText = '' } = change;
     let category = categoryOf(path);
     if (!category) throw new Error(`未登记路径 ${path}；请在 scripts/impact-map.mjs 登记规则。`);
     if (category === 'page' && !screensOf(path).length) throw new Error(`请在 scripts/impact-map.mjs 的 SCREENS 登记 ${path}`);
@@ -231,11 +231,13 @@ export function selectAffected(changes, sourceTexts) {
       if (category === 'shared-page') result.files.at(-1).kind = kind = maxKind(usedKinds);
     }
     if (category === 'device-suite') {
+      const currentIds = new Set(parseCases(newText).map(c => c.id));
       for (const [text, lines] of [[oldText, diff.removed], [newText, diff.added]]) {
         const cases = parseCases(text);
         for (const line of lines) {
           const c = cases.find(c => c.start <= line && line <= c.end);
-          for (const id of c ? [c.id] : cases.map(c => c.id)) add(id, `${path}:${line}`, path.endsWith('/ShotsUi.test.ets'));
+          // Removed bodies only affect surviving cases; suite-level edits affect the current suite.
+          for (const id of c ? (currentIds.has(c.id) ? [c.id] : []) : currentIds) add(id, `${path}:${line}`, path.endsWith('/ShotsUi.test.ets'));
         }
       }
     }

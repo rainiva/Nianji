@@ -230,19 +230,12 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await openSettings(driver);
       await fontSummaryIs(driver, '黑体 · 较大');
       await restoreFontDefaults(driver);
-      restoreFont = false;
-    });
-
-    it('returningToSystemScaleShowsRestartNote', 0, async (): Promise<void> => {
-      requireTestDatabase();
-      const driver = Driver.create();
-      await openSettings(driver);
-      restoreFont = true;
+      // 切回自选会重置为标准；先核对较大的持久化，再在恢复跟随系统后检查提示。
       await (await fontField(driver, 'settings-font', 'settings-list')).click();
-      await (await fontField(driver, 'font-scale-custom')).click();
-      await fontField(driver, 'font-scale-current');
-      await (await fontField(driver, 'font-scale-system')).click();
       await fontField(driver, 'font-follow-restart-note');
+      await (await bySelector(driver, ON.id('font-back').enabled(true))).click();
+      await gone(driver, ON.id('font-list'));
+      restoreFont = false;
     });
 
     it('onlyUnreferencedScripturesCanBeDeleted', 0, async (): Promise<void> => {

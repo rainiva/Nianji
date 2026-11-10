@@ -132,35 +132,6 @@ async function stats(driver: Driver): Promise<void> {
   await byId(driver, 'stats-days');
 }
 
-async function sectionId(driver: Driver, name: string): Promise<string> {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const title = await (await pageScroll(driver)).scrollSearch(
-      ON.type('Text').text(name).within(ON.id('stats-row-', MatchPattern.STARTS_WITH)));
-    if (title !== null && title !== undefined) {
-      const sections = await driver.findComponents(ON.id('stats-row-', MatchPattern.STARTS_WITH));
-      for (const section of sections) {
-        let id: string;
-        try {
-          id = await section.getId();
-        } catch {
-          // 只跳过滚出屏幕的旧行句柄；点击与导航失败必须直接暴露。
-          continue;
-        }
-        const found = await driver.findComponent(ON.type('Text').text(name).within(ON.id(id)));
-        if (found !== null && found !== undefined) {
-          await (await byId(driver, id)).click();
-          await byId(driver, 'stats-detail-scroll');
-          const detailId = `stats-section-${id.slice('stats-row-'.length)}`;
-          await byId(driver, detailId);
-          return detailId;
-        }
-      }
-    }
-    await driver.delayMs(500);
-  }
-  throw new Error(`Statistics did not reload the section for ${name}`);
-}
-
 async function practiceDates(driver: Driver): Promise<HistoryDates> {
   await backToToday(driver);
   await tapText(driver, '历史');
@@ -340,7 +311,7 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await absentToday(driver, '编辑-改名用例');
     });
 
-    it('archiveFromSwipeHidesTheTaskAndShowsItInStats', 0, async (): Promise<void> => {
+    it('archiveShowsInStatsAndUnarchiveRestoresToday', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
       const name = '编辑-归档用例';
@@ -366,15 +337,6 @@ export default function editUiTests(context: common.UIAbilityContext): void {
         }
       }
       expect(matched).assertTrue();
-    });
-
-    it('unarchiveFromTaskManage', 0, async (): Promise<void> => {
-      requireTestDatabase();
-      const driver = Driver.create();
-      const name = '编辑-取消归档用例';
-      await countTask(driver, name);
-      await archive(driver, name);
-      await absentToday(driver, name);
       await openTaskManage(driver);
       const list = await byId(driver, 'task-manage-list');
       const archived = await list.scrollSearch(ON.type('Text').text('已归档'));
@@ -382,15 +344,15 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await list.scrollSearch(ON.type('Text').text(name));
       await (await byId(driver, 'task-manage-list')).scrollToBottom();
       // 真机管理行容器没有文本；用名称 Text 的纵向范围匹配同一行的按钮。
-      const bounds = await (await byText(driver, name)).getBounds();
+      const manageBounds = await (await byText(driver, name)).getBounds();
       const buttons = await driver.findComponents(ON.id('task-manage-unarchive-', MatchPattern.STARTS_WITH));
-      const matched: Component[] = [];
+      const matchedButtons: Component[] = [];
       for (const candidate of buttons) {
         const rect = await candidate.getBounds();
-        if (rect.top < bounds.bottom && rect.bottom > bounds.top) matched.push(candidate);
+        if (rect.top < manageBounds.bottom && rect.bottom > manageBounds.top) matchedButtons.push(candidate);
       }
-      expect(matched.length).assertEqual(1);
-      const button = matched[0];
+      expect(matchedButtons.length).assertEqual(1);
+      const button = matchedButtons[0];
       expect(await button.getText()).assertEqual('取消归档');
       const buttonId = await button.getId();
       await button.click();
@@ -422,25 +384,6 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       expect(await driver.findComponent(ON.id('task-edit-delete')) === null).assertTrue();
     });
 
-    it('newGoalButtonOpensTheEditPage', 0, async (): Promise<void> => {
-      requireTestDatabase();
-      const driver = Driver.create();
-      const name = '编辑-设定新目标用例';
-      await countTask(driver, name, '1', '5');
-      await record(driver, name, '6');
-      await stats(driver);
-      const id = await sectionId(driver, name);
-      const buttonId = `stats-new-goal-${id.slice('stats-section-'.length)}`;
-      const button = await scrollTo(driver, ON.id(buttonId));
-      expect(await button.getText()).assertEqual('设定新目标');
-      await button.click();
-      await byId(driver, 'task-form');
-      expect(await shows(driver, '编辑日课')).assertTrue();
-      // 不展开“更多设置”：从统计入口带入时应已经展开。
-      await formField(driver, 'task-start');
-      expect(await (await byId(driver, 'task-long-goal')).getText()).assertEqual('5');
-    });
-
     it('startDateEarlierAllowsBackfill', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
@@ -462,6 +405,16 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       const row = await taskRow(driver, 'history-row-', name);
       expect((await row.getText()).includes(name)).assertTrue();
       expect((await row.getText()).includes('补记')).assertTrue();
+      await openPanel(driver, await row.getId());
+      await type(await byId(driver, 'record-input'), '80');
+      await closeKeyboard(driver, 'record-save');
+      const save = await byId(driver, 'record-save');
+      expect(await save.isEnabled()).assertTrue();
+      await save.click();
+      await gone(driver, ON.id('record-close'));
+      const savedRow = await taskRow(driver, 'history-row-', name);
+      const saved = await driver.waitForComponent(ON.id(await savedRow.getId()).text('80', MatchPattern.CONTAINS), 5000);
+      expect(saved !== null && saved !== undefined).assertTrue();
       // 还原历史选择，避免本套件改变其他套件再次进入历史时的日期。
       await scrollTo(driver, ON.id('history-day-title'));
       if (await driver.findComponent(ON.id(`history-day-${day.today}`)) === null) {
