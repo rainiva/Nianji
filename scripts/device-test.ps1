@@ -5,6 +5,18 @@ param(
   [string]$Cases
 )
 $ErrorActionPreference = 'Stop'
+function Get-CaseRuns {
+  param([string]$Selection)
+  if (-not $Selection) { return ,'' }
+  $entries = @($Selection.Split(',') | ForEach-Object { $_.Trim() })
+  $shots = @($entries | Where-Object { $_ -match '^ShotsUi(?:#|$)' })
+  $others = @($entries | Where-Object { $_ -notmatch '^ShotsUi(?:#|$)' })
+  # A fresh aa test process gives screenshot seeding its own UI database.
+  if ($shots.Count -gt 0 -and $others.Count -gt 0) {
+    return ($others -join ','), ($shots -join ',')
+  }
+  return ,$Selection
+}
 $studio = if ($env:DEVECO_HOME) { $env:DEVECO_HOME } else { 'D:\Apps\DevEco Studio' }
 $hdc = Join-Path $studio 'sdk\default\openharmony\toolchains\hdc.exe'
 $node = Join-Path $studio 'tools\node\node.exe'
@@ -29,18 +41,25 @@ foreach ($hap in @($main, $test)) {
 if ($LASTEXITCODE -ne 0) { throw 'Installing the main HAP failed' }
 & $hdc -t $Target install -r $test
 if ($LASTEXITCODE -ne 0) { throw 'Installing the test HAP failed' }
-$caseArgs = @()
-if ($Cases) { $caseArgs = @('-s', 'class', $Cases) }
-$output = & $hdc -t $Target shell aa test -b com.app.nianji -m entry_test -s unittest NianjiTestRunner -s timeout $TimeoutMs @caseArgs | Out-String
-$hdcCode = $LASTEXITCODE
+$caseRuns = @(Get-CaseRuns $Cases)
+$outputs = @()
+$hdcCodes = @()
 $runFailed = $true
 try {
-  Write-Host $output
-  Set-Content -LiteralPath $log -Value $output -Encoding UTF8
-  if ($hdcCode -ne 0) { throw "hdc exited with $hdcCode" }
+  foreach ($caseRun in $caseRuns) {
+    $caseArgs = @()
+    if ($caseRun) { $caseArgs = @('-s', 'class', $caseRun) }
+    $output = & $hdc -t $Target shell aa test -b com.app.nianji -m entry_test -s unittest NianjiTestRunner -s timeout $TimeoutMs @caseArgs | Out-String
+    $hdcCodes += $LASTEXITCODE
+    Write-Host $output
+    # Keep each invocation boundary so the judge uses its final summary, not interim totals.
+    $outputs += "==> aa test invocation`n$output"
+    [IO.File]::WriteAllText($log, ($outputs -join "`n"), [Text.UTF8Encoding]::new($false))
+  }
   # aa test can exit 0 even when cases fail; the summary judge decides.
   & $node (Join-Path $PSScriptRoot 'device-summary.mjs') $Expected $log
   if ($LASTEXITCODE -ne 0) { throw 'Device tests did not all pass' }
+  if (@($hdcCodes | Where-Object { $_ -ne 0 }).Count -gt 0) { throw "hdc exit codes: $($hdcCodes -join ', ')" }
   $runFailed = $false
 } finally {
   if ($hasShots) {

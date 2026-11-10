@@ -1,3 +1,5 @@
+import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { stackedAt } from '../../presentation/TextScale';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import type { TaskRecord } from '../../application/TaskRepository';
 import { appServices } from '../../infrastructure/AppServices';
@@ -35,7 +37,8 @@ struct ManageTaskRow {
         .attributeModifier(this.lifted ? noPressFeedback : pressFeedback)
       if (this.row.canUnarchive) {
         Button('取消归档').id(`task-manage-unarchive-${this.row.taskId}`)
-          .height(MIN_TOUCH).padding({ left: 4, right: 4 }).fontSize(FS_BODY)
+          .height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH }).padding({ left: 4, right: 4 }).fontSize(FS_BODY)
+          .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
           .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
           .onClick((): void => this.onUnarchive())
       }
@@ -140,7 +143,7 @@ export struct TaskManagePage {
     NavDestination() {
       Column() {
         Row({ space: 4 }) {
-          Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK, color: $r('app.color.ink') }) }
+          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK, color: $r('app.color.ink') }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })
           Text('日课管理').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)

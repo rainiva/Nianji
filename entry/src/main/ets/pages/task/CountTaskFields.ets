@@ -1,3 +1,5 @@
+import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { stackedAt } from '../../presentation/TextScale';
 import { LengthMetrics } from '@kit.ArkUI';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import {
@@ -21,6 +23,7 @@ export interface CountFieldsForm extends TaskForm {
 @ComponentV2
 export struct CountTaskFields {
   @Local fonts: FontSignal = fontSignal;
+  @Local textScale: TextScaleSignal = textScaleSignal;
   @Require @Param form: CountFieldsForm;
   @Param today: string = '';
   @Param names: string[] = [];
@@ -54,19 +57,21 @@ export struct CountTaskFields {
       Column() {
         this.label('子任务（各子项目标之和须等于每日目标）')
         ForEach(this.form.subtasks, (row: CountFormRow, index: number): void => {
-          Row({ space: 8 }) {
+          Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+            alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(8) } }) {
             Column() {
               FormField({ fieldId: `subtask-name-${index}`, text: row.name, placeholder: '子项名称', numeric: false, suffix: '', onInput: (value: string): void => {
                 this.onRowInput(row.id, 'name', value);
               } })
             }
-            .layoutWeight(1)
+            .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+            .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
             Column() {
               FormField({ fieldId: `subtask-target-${index}`, text: row.target, placeholder: '目标', numeric: true, suffix: '', onInput: (value: string): void => {
                 this.onRowInput(row.id, 'target', value);
               } })
             }
-            .width(96)
+            .width(stackedAt(this.textScale.fontScale) ? '100%' : 96)
             Button({ type: ButtonType.Circle }) {
               Icon({ path: ICON_CLOSE, color: $r('app.color.muted') })
             }
@@ -88,7 +93,8 @@ export struct CountTaskFields {
       .margin({ bottom: 16 })
     }
 
-    Row({ space: 12 }) {
+    Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+      alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(12) } }) {
       Column() {
         this.label('长期目标（选填）')
         FormField({ fieldId: 'task-long-goal', text: this.form.longGoal, placeholder: '如 10,000', numeric: true, suffix: this.form.unit, onInput: (value: string): void => {
@@ -97,7 +103,8 @@ export struct CountTaskFields {
         FieldNote({ text: this.errorFor('longGoal'), tone: 'ERROR' })
       }
       .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
+      .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+      .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
       Column() {
         this.label('使用前累计')
         FormField({ fieldId: 'task-baseline', text: this.form.baseline, placeholder: '0', numeric: true, suffix: this.form.unit, onInput: (value: string): void => {
@@ -106,9 +113,9 @@ export struct CountTaskFields {
         FieldNote({ text: this.errorFor('baseline'), tone: 'ERROR' })
       }
       .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-    }
-    .alignItems(VerticalAlign.Top)
+      .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+      .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
+    }.width('100%')
     .margin({ bottom: 16 })
 
     Column() {
@@ -186,7 +193,8 @@ export struct CountTaskFields {
             .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         }
         .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
+        .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+        .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
         Icon({ path: this.more ? ICON_COLLAPSE : ICON_EXPAND, iconSize: 18, color: $r('app.color.text') })
       }
       .id('task-more')

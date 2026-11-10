@@ -4,12 +4,19 @@ import { readFileSync } from 'node:fs';
 const PATTERN = /OHOS_REPORT_RESULT: stream=Tests run: (\d+), Failure: (\d+), Error: (\d+), Pass: (\d+), Ignore: (\d+)/g;
 
 export function judgeSummary(output, expected) {
-  const summaries = [...output.matchAll(PATTERN)];
-  if (summaries.length === 0) return { ok: false, reason: 'No test summary in the output' };
-  const last = summaries[summaries.length - 1];
-  const [run, failure, error, pass, ignore] = last.slice(1).map(Number);
+  // Each aa test invocation may emit interim summaries; only its final totals count.
+  const marker = /^==> aa test invocation\r?\n/m;
+  const runs = marker.test(output) ? output.split(marker).slice(1) : [output];
+  const totals = [0, 0, 0, 0, 0];
+  for (const runOutput of runs) {
+    const summaries = [...runOutput.matchAll(PATTERN)];
+    if (summaries.length === 0) return { ok: false, reason: 'No test summary in an invocation output' };
+    summaries.at(-1).slice(1).map(Number).forEach((value, index) => { totals[index] += value; });
+  }
+  const [run, failure, error, pass, ignore] = totals;
   const ok = run === expected && pass === expected && failure === 0 && error === 0 && ignore === 0;
-  return { ok, reason: ok ? last[0] : `Expected ${expected} passing cases, got: ${last[0]}` };
+  const summary = `Tests run: ${run}, Failure: ${failure}, Error: ${error}, Pass: ${pass}, Ignore: ${ignore}`;
+  return { ok, reason: ok ? summary : `Expected ${expected} passing cases, got: ${summary}` };
 }
 
 if (process.argv[1]?.endsWith('device-summary.mjs')) {

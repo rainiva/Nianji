@@ -148,8 +148,13 @@ export function historyBody(loadError: string | null, view: DayView | null): His
 }
 
 export function dayTitle(date: LocalDate, today: LocalDate): string {
+  return dayTitleSegments(date, today).join(' ');
+}
+
+/** 日期与“今天”各自保持完整，分隔点随日期一起换行。 */
+export function dayTitleSegments(date: LocalDate, today: LocalDate): string[] {
   const base = `${monthDay(date)} ${weekday(date)}`;
-  return date === today ? `${base} · 今天` : base;
+  return date === today ? [`${base} ·`, '今天'] : [base];
 }
 
 /** 未来日只展示可更正的已有记录，保留实际量为 0 的记录。 */

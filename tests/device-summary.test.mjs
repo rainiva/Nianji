@@ -21,3 +21,13 @@ test('the last summary line decides', () => {
   assert.equal(judgeSummary(`${line(8, 0, 0, 8, 0)}\n${line(8, 1, 0, 7, 0)}`, 8).ok, false);
   assert.equal(judgeSummary(`${line(8, 1, 0, 7, 0)}\n${line(8, 0, 0, 8, 0)}`, 8).ok, true);
 });
+
+test('separate invocations aggregate their final summaries without hiding failures', () => {
+  const runs = (...outputs) => outputs.map(output => `==> aa test invocation\n${output}`).join('\n');
+  assert.equal(judgeSummary(runs(line(8, 0, 0, 8, 0), line(2, 0, 0, 2, 0)), 10).ok, true);
+  assert.equal(judgeSummary(runs(line(8, 1, 0, 7, 0), line(2, 0, 0, 2, 0)), 10).ok, false);
+  assert.equal(judgeSummary(runs(line(8, 0, 0, 8, 0), 'no summary'), 8).ok, false);
+  assert.equal(judgeSummary(runs('no summary', line(2, 0, 0, 2, 0)), 2).ok, false);
+  assert.equal(judgeSummary(runs(`${line(1, 0, 0, 1, 0)}\n${line(8, 0, 0, 8, 0)}`,
+    line(2, 0, 0, 2, 0)), 10).ok, true);
+});

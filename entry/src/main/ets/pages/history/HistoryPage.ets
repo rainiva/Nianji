@@ -1,12 +1,13 @@
+import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
-import { CHROME_MAX_FONT_SCALE } from '../../presentation/TextScale';
+import { CHROME_MAX_FONT_SCALE, stackedAt } from '../../presentation/TextScale';
 import { DayTask, DayView, FreeDayLine } from '../../application/DayQueryService';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { saveVibration } from '../../infrastructure/Feedback';
 import { errorMessage } from '../../presentation/Errors';
 import { freeSummaryLine } from '../../presentation/FreePanel';
 import {
-  dayTitle, historyBody, historyRow, historyTasks, HistoryRead, HistoryReadPort, HistoryRowModel, maxNavigableDate, shiftMonth, shiftWeek, weekRange, weekStrip
+  dayTitle, dayTitleSegments, historyBody, historyRow, historyTasks, HistoryRead, HistoryReadPort, HistoryRowModel, maxNavigableDate, shiftMonth, shiftWeek, weekRange, weekStrip
 } from '../../presentation/HistoryView';
 import { daySummary } from '../../presentation/TodayView';
 import { LoadFailure, OutlineWideButton } from '../form/FormParts';
@@ -23,6 +24,7 @@ const circlePressFeedback: PressFeedback = new PressFeedback(MIN_TOUCH / 2);
 @ComponentV2
 export struct HistoryPage {
   @Local fonts: FontSignal = fontSignal;
+  @Local textScale: TextScaleSignal = textScaleSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Param active: boolean = false;
   @Local signals: AppSignals = appSignals;
@@ -140,7 +142,7 @@ export struct HistoryPage {
         .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TITLE)
         .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
       Blank()
-      Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK }) }
+      Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
         .id(this.expanded ? 'history-prev-month' : 'history-prev-week').width(MIN_TOUCH).height(MIN_TOUCH)
         .flexShrink(0)
         .stateEffect(false).attributeModifier(circlePressFeedback)
@@ -153,7 +155,7 @@ export struct HistoryPage {
             .maxFontScale(CHROME_MAX_FONT_SCALE)
             .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
             .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-          Icon({ path: this.expanded ? ICON_COLLAPSE : ICON_EXPAND, iconSize: 18 })
+          Icon({ fixed: true, path: this.expanded ? ICON_COLLAPSE : ICON_EXPAND, iconSize: 18 })
         }
       }
       .id('history-month').constraintSize({ minHeight: MIN_TOUCH }).flexShrink(1)
@@ -161,7 +163,7 @@ export struct HistoryPage {
       .accessibilityText(this.expanded ? '收起整月' : '展开整月')
       .enabled(this.selected !== '' && !this.busy)
       .onClick((): void => { this.expanded = !this.expanded; this.reload(); })
-      Button({ type: ButtonType.Circle }) { Icon({ path: ICON_CHEVRON }) }
+      Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_CHEVRON }) }
         .id(this.expanded ? 'history-next-month' : 'history-next-week').width(MIN_TOUCH).height(MIN_TOUCH)
         .flexShrink(0)
         .stateEffect(false).attributeModifier(circlePressFeedback)
@@ -175,8 +177,18 @@ export struct HistoryPage {
   @Builder
   dayContent(): void {
     if (this.view !== null) {
-      Text(dayTitle(this.view.date, this.today)).fontFamily(this.fonts.title).fontSize(FS_SECTION)
-        .id('history-day-title').fontColor($r('app.color.text')).margin({ top: 18, bottom: 8 })
+      if (stackedAt(this.textScale.fontScale)) {
+        Flex({ wrap: FlexWrap.Wrap }) {
+          ForEach(dayTitleSegments(this.view.date, this.today), (segment: string, index: number): void => {
+            Text(segment).id(index === 0 ? 'history-day-title' : undefined).fontFamily(this.fonts.title).fontSize(FS_SECTION).maxLines(1).flexShrink(0)
+              .fontColor($r('app.color.text')).margin({ right: 5 })
+          }, (segment: string): string => segment)
+        }.width('100%').margin({ top: 18, bottom: 8 })
+          .accessibilityGroup(true).accessibilityText(dayTitle(this.view.date, this.today))
+      } else {
+        Text(dayTitle(this.view.date, this.today)).fontFamily(this.fonts.title).fontSize(FS_SECTION)
+          .id('history-day-title').fontColor($r('app.color.text')).margin({ top: 18, bottom: 8 })
+      }
       if (daySummary(this.view).line !== null) {
         Text(daySummary(this.view).line ?? '').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ bottom: 14 })
       }
@@ -231,7 +243,7 @@ export struct HistoryPage {
             this.dayContent()
           }
         }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, bottom: 24 })
-      }.width('100%').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
+      }.id('history-day-scroll').width('100%').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
     }.width('100%').height('100%').backgroundColor($r('app.color.paper')).expandSafeArea([SafeAreaType.KEYBOARD])
   }
 

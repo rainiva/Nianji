@@ -317,7 +317,8 @@ test('node graph follows dynamic imports, extensionless TS and deleted imports',
 
 test('PowerShell entry points preserve runner filters, count override and shared check blocks', () => {
   const device = readFileSync('scripts/device-test.ps1', 'utf8');
-  assert.match(device, /@\('-s', 'class', \$Cases\)/);
+  assert.match(device, /\$caseRuns = @\(Get-CaseRuns \$Cases\)/);
+  assert.match(device, /@\('-s', 'class', \$caseRun\)/);
   assert.match(device, /--count \$filter/);
   assert.match(device, /PSBoundParameters\.ContainsKey\('Expected'\)/);
   assert.doesNotMatch(device, /Expected\s*=\s*45/);

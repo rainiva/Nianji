@@ -5,7 +5,7 @@ import type { SequencePreview } from '../../application/SequenceService';
 import { appServices } from '../../infrastructure/AppServices';
 import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
-import { stackedAt } from '../../presentation/TextScale';
+import { iconSizeAt, stackedAt } from '../../presentation/TextScale';
 import { monthDay } from '../../presentation/Format';
 import { deleteWarning, SaveAction } from '../../presentation/RecordPanel';
 import {
@@ -177,7 +177,7 @@ export struct SequenceSheet {
           .fontColor($r('app.color.text')).margin({ top: 2, bottom: 14 })
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
       Button({ type: ButtonType.Circle }) {
-        Icon({ path: ICON_CLOSE, color: $r('app.color.text') })
+        Icon({ fixed: true, path: ICON_CLOSE, color: $r('app.color.text') })
       }
       .id('record-close').width(MIN_TOUCH).height(MIN_TOUCH).margin({ top: -12, right: -12 })
       .backgroundColor(Color.Transparent).accessibilityText('关闭').onClick((): void => this.close())
@@ -192,14 +192,20 @@ export struct SequenceSheet {
     Row({ space: 18 }) {
       Button({ type: ButtonType.Circle }) {
         Icon({ path: 'M5 12 L19 12' })
-      }.id('sequence-minus').width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor($r('app.color.paper'))
+      }.id('sequence-minus')
+        .width(stackedAt(textScaleSignal.fontScale) ? iconSizeAt(MIN_TOUCH, textScaleSignal.fontScale) : MIN_TOUCH)
+        .height(stackedAt(textScaleSignal.fontScale) ? iconSizeAt(MIN_TOUCH, textScaleSignal.fontScale) : MIN_TOUCH)
+        .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control') }).backgroundColor($r('app.color.paper'))
         .accessibilityText(`减一${this.task.unit}`).onClick((): void => this.step(-1))
       if (!stackedAt(textScaleSignal.fontScale)) {
         this.quantityInput()
       }
       Button({ type: ButtonType.Circle }) {
         Icon({ path: ICON_PLUS })
-      }.id('sequence-plus').width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor($r('app.color.paper'))
+      }.id('sequence-plus')
+        .width(stackedAt(textScaleSignal.fontScale) ? iconSizeAt(MIN_TOUCH, textScaleSignal.fontScale) : MIN_TOUCH)
+        .height(stackedAt(textScaleSignal.fontScale) ? iconSizeAt(MIN_TOUCH, textScaleSignal.fontScale) : MIN_TOUCH)
+        .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control') }).backgroundColor($r('app.color.paper'))
         .accessibilityText(`加一${this.task.unit}`).onClick((): void => this.step(1))
     }.width('100%').justifyContent(FlexAlign.Center).enabled(!this.busy && this.view === 'EDIT')
     Text('点数字可直接输入').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
@@ -226,7 +232,9 @@ export struct SequenceSheet {
               }, (text: string, index: number): string => `${index}:${text}`)
             }.width('100%').alignItems(HorizontalAlign.Start)
           }.width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : 120)
-            .constraintSize({ maxHeight: 120 }).scrollBar(BarState.Off).align(Alignment.Top)
+          .constraintSize({ maxHeight: stackedAt(textScaleSignal.fontScale) ? undefined : 120 })
+            .scrollable(stackedAt(textScaleSignal.fontScale) ? ScrollDirection.None : ScrollDirection.Vertical)
+            .scrollBar(BarState.Off).align(Alignment.Top)
           if (this.reading()?.more !== null) {
             Text(this.reading()?.more ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
           }
@@ -246,7 +254,7 @@ export struct SequenceSheet {
     Button(this.busy ? '正在保存…' : this.saveAction().label).id('sequence-save')
       .width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
       .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
-      .labelStyle({ maxLines: stackedAt(textScaleSignal.fontScale) ? 2 : 1, overflow: TextOverflow.Ellipsis })
+      .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE })
       .padding(stackedAt(textScaleSignal.fontScale) ? { left: 16, right: 16, top: 12, bottom: 12 } : undefined)
       .margin({ top: 16 }).borderRadius(RADIUS_PILL)
       .fontSize(FS_VALUE).fontWeight(FontWeight.Medium)
@@ -276,7 +284,8 @@ export struct SequenceSheet {
       Row({ space: 10 }) {
         Text('这条记录刚在别处更新过，请重新查看影响').fontSize(FS_BODY)
           .fontColor($r('app.color.text')).layoutWeight(1)
-        Button('重新查看').id('impact-refresh').height(MIN_TOUCH).fontSize(FS_BODY)
+        Button('重新查看').id('impact-refresh').height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH }).fontSize(FS_BODY)
+        .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
           .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent).enabled(!this.busy)
           .onClick((): void => { this.refresh(); })
       }.padding(14).borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice')).margin({ bottom: 14 })
@@ -285,11 +294,11 @@ export struct SequenceSheet {
     if (this.impact() !== null) {
       ImpactPreview({ impact: this.renderedImpact as ImpactView, unit: this.task.unit, dimmed: this.view === 'STALE' })
       Flex({ direction: gripSideAdapter.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row }) {
-        // 保留按钮自身标签，供无障碍与 UI 测试读取；换行交给 labelStyle。
+        // 保留按钮自身标签供无障碍与 UI 测试读取；单行标签在空间不足时缩小。
         Button(this.impact()?.needsReaffirmation ? '确认调整记录' : '保存').id('impact-confirm')
           .layoutWeight(1).height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
           .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
-          .labelStyle({ maxLines: stackedAt(textScaleSignal.fontScale) ? 2 : 1, overflow: TextOverflow.Ellipsis })
+          .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
           .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
           .fontSize(FS_BODY).fontColor($r('app.color.ink'))
           .margin({ left: gripSideAdapter.side === 'LEFT' ? 12 : 0, right: gripSideAdapter.side === 'LEFT' ? 0 : 12 })
@@ -299,7 +308,7 @@ export struct SequenceSheet {
         Button('返回修改').id('impact-back').layoutWeight(1)
           .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
           .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
-          .labelStyle({ maxLines: stackedAt(textScaleSignal.fontScale) ? 2 : 1, overflow: TextOverflow.Ellipsis })
+          .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
           .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
           .fontSize(FS_BODY)
           .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink')).borderRadius(RADIUS_PILL)
@@ -309,7 +318,7 @@ export struct SequenceSheet {
         Button('改用自由选品记录').id('impact-free').width('100%')
           .height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH)
           .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? WIDE_BUTTON_HEIGHT : MIN_TOUCH })
-          .labelStyle({ maxLines: stackedAt(textScaleSignal.fontScale) ? 2 : 1, overflow: TextOverflow.Ellipsis })
+          .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
           .padding(stackedAt(textScaleSignal.fontScale) ? { left: 16, right: 16, top: 12, bottom: 12 } : undefined)
           .fontSize(FS_BODY)
           .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent).enabled(!this.busy)
@@ -326,9 +335,12 @@ export struct SequenceSheet {
         Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
         if (this.canRetry || this.view === 'CONFLICT') {
           Button('重试').id(this.view === 'CONFLICT' ? 'conflict-retry' : 'record-retry')
-            .height(BUTTON_HEIGHT).padding({ left: 8, right: 8 })
-            .fontSize(FS_BODY).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-            .responseRegion(TOUCH_REGION).enabled(!this.busy).onClick((): void => {
+            .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
+            .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT }).padding({ left: 8, right: 8 })
+            .fontSize(FS_BODY)
+            .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+            .responseRegion(stackedAt(textScaleSignal.fontScale)
+              ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION).enabled(!this.busy).onClick((): void => {
               if (this.view === 'CONFLICT') this.flow?.retryConflict();
               else this.retry();
             })

@@ -112,7 +112,7 @@ export struct FontPage {
     NavDestination() {
       Column() {
         Row({ space: 4 }) {
-          Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK }) }
+          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .id('font-back').width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent)
             .accessibilityText('返回').enabled(!this.busy).onClick((): void => { this.stack.pop('back'); })
           Text('字体').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)

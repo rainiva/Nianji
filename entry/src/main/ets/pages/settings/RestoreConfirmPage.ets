@@ -1,3 +1,5 @@
+import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { stackedAt } from '../../presentation/TextScale';
 import { applyFontStyle, FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import type { common } from '@kit.AbilityKit';
 import { RuleViolation } from '../../domain/DailyRecord';
@@ -8,7 +10,7 @@ import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { restoreSummary } from '../../presentation/BackupView';
 import { errorMessage } from '../../presentation/Errors';
 import { Icon, ICON_BACK } from '../Icon';
-import { FS_BODY, FS_SECTION, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT } from '../Theme';
+import { FS_NOTE, FS_BODY, FS_SECTION, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT } from '../Theme';
 import type { RestoreConfirmParam } from './BackupFlow';
 
 @ComponentV2
@@ -66,7 +68,7 @@ export struct RestoreConfirmPage {
     NavDestination() {
       Column() {
         Row({ space: 4 }) {
-          Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK }) }
+          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .enabled(!this.busy).onClick((): void => this.cancel())
           Text(this.title).fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
@@ -80,11 +82,14 @@ export struct RestoreConfirmPage {
               Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
             }
             Button(this.busy ? '正在恢复…' : '恢复').id('restore-confirm')
-              .width('100%').height(WIDE_BUTTON_HEIGHT).borderRadius(RADIUS_PILL).fontSize(FS_BODY)
+              .width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+              .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT }).borderRadius(RADIUS_PILL).fontSize(FS_BODY)
+              .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
               .backgroundColor(Color.Transparent).fontColor($r('app.color.danger'))
               .border({ width: 1, color: $r('app.color.danger') }).enabled(!this.busy && this.text !== '')
               .onClick((): void => { this.restore(); })
-            Button('取消').id('restore-cancel').width('100%').height(MIN_TOUCH).fontSize(FS_BODY)
+            Button('取消').id('restore-cancel').width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH }).fontSize(FS_BODY)
+            .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
               .backgroundColor(Color.Transparent).fontColor($r('app.color.muted')).enabled(!this.busy)
               .onClick((): void => this.cancel())
           }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, top: 24, bottom: 28 })

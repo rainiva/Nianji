@@ -1,3 +1,5 @@
+import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { stackedAt } from '../../presentation/TextScale';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import type { ChapterRecord, ScriptureRecord } from '../../application/ScriptureRepository';
 import type { ScriptureView } from '../../application/ScriptureService';
@@ -91,7 +93,7 @@ export struct ScripturePickPage {
       Column() {
         Row({ space: 4 }) {
           Button({ type: ButtonType.Circle }) {
-            Icon({ path: ICON_BACK, color: $r('app.color.ink') })
+            Icon({ fixed: true, path: ICON_BACK, color: $r('app.color.ink') })
           }
           .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent)
           .accessibilityText('返回')
@@ -124,8 +126,9 @@ export struct ScripturePickPage {
                       .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                   }
                   .alignItems(HorizontalAlign.Start).layoutWeight(1)
-                  Button('编辑').id(`scripture-edit-${index}`).height(MIN_TOUCH)
-                    .fontSize(FS_BODY).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+                  Button('编辑').id(`scripture-edit-${index}`).height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH })
+                    .fontSize(FS_BODY)
+                    .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
                     .onClick((): void => this.edit(view.scripture.id))
                 }
                 .width('100%').constraintSize({ minHeight: 56 }).padding({ left: 10, right: 18, top: 10, bottom: 10 })

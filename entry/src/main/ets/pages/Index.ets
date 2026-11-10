@@ -87,6 +87,7 @@ struct Index {
   tabItem(label: string, icon: string, selected: TabGlyph, index: number): void {
     Column({ space: 3 }) {
       Icon({
+        fixed: true,
         path: this.tab === index ? selected.stroke : icon,
         fillPath: this.tab === index ? selected.fill : '',
         knockPath: this.tab === index ? selected.knock : '',

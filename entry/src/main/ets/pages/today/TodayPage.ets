@@ -439,7 +439,7 @@ export struct TodayPage {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       Button({ type: ButtonType.Circle }) {
-        Icon({ path: ICON_PLUS })
+        Icon({ fixed: true, path: ICON_PLUS })
       }
       .id('today-add')
       .width(MIN_TOUCH)
@@ -461,7 +461,7 @@ export struct TodayPage {
         },
       })
       Button({ type: ButtonType.Circle }) {
-        Icon({ path: ICON_SETTINGS, color: $r('app.color.ink') })
+        Icon({ fixed: true, path: ICON_SETTINGS, color: $r('app.color.ink') })
       }
       .id('today-settings').width(MIN_TOUCH).height(MIN_TOUCH)
       .flexShrink(0)
@@ -492,9 +492,11 @@ export struct TodayPage {
       Button('新建日课')
         .id('today-create-first')
         .width('100%')
-        .height(WIDE_BUTTON_HEIGHT)
+        .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+        .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
         .borderRadius(RADIUS_PILL)
         .fontSize(FS_VALUE)
+        .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE })
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.on_ink'))
         .backgroundColor($r('app.color.ink'))
@@ -519,7 +521,8 @@ export struct TodayPage {
           Text(this.systemRestoreNotice).id('today-system-restore-notice')
             .fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
           Button('关闭').id('today-system-restore-dismiss')
-            .fontSize(FS_NOTE).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+            .fontSize(FS_NOTE)
+            .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_NOTE }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
             .constraintSize({ minWidth: MIN_TOUCH, minHeight: MIN_TOUCH })
             .enabled(!this.dismissingNotice).onClick((): void => { this.dismissSystemRestoreNotice(); })
         }.width('100%').alignItems(VerticalAlign.Top)

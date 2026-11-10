@@ -3,6 +3,9 @@
  * Path 命令的单位是 px，视口与线宽也写 px，整体再缩放到 size（vp），各密度下比例一致。
  * 设备实测：Shape 内的 if 会使视口缩放失效；初始空命令的 Path 更新后须有显式尺寸才会重新测量。
  */
+import { TextScaleSignal, textScaleSignal } from '../infrastructure/TextScaleSignal';
+import { iconSizeAt } from '../presentation/TextScale';
+
 export const ICON_PLUS: string = 'M12 5 L12 19 M5 12 L19 12';
 export const ICON_CHECK: string = 'M5 12 L10 17 L19 7';
 // 八个等角齿以 7.7px 齿根、10px 齿顶构造；仅用设备支持的绝对命令。
@@ -49,9 +52,11 @@ export const ICON_STATS_SELECTED: TabGlyph = {
   knock: ''
 };
 
-/** 装饰性图标，读屏不读；可点的图标由外层按钮给出读屏文字。 */
+/** 内容图标随字号放大；导航和面板关闭图标显式 fixed。读屏文字由外层按钮持有。 */
 @ComponentV2
 export struct Icon {
+  @Local textScale: TextScaleSignal = textScaleSignal;
+  @Param fixed: boolean = false;
   @Require @Param path: string;
   @Param fillPath: string = '';
   @Param knockPath: string = '';
@@ -87,8 +92,9 @@ export struct Icon {
         .strokeLineCap(LineCapStyle.Round)
     }
     .viewPort({ x: '0px', y: '0px', width: '24px', height: '24px' })
-    .width(this.iconSize)
-    .height(this.iconSize)
+    .width(this.fixed ? this.iconSize : iconSizeAt(this.iconSize, this.textScale.fontScale))
+    .height(this.fixed ? this.iconSize : iconSizeAt(this.iconSize, this.textScale.fontScale))
+    .flexShrink(0)
     .accessibilityLevel('no')
   }
 }

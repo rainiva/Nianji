@@ -175,14 +175,15 @@ export struct RecordSheet {
       .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
       .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
       .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? WIDE_BUTTON_HEIGHT : BUTTON_HEIGHT })
-      .labelStyle({ maxLines: stackedAt(textScaleSignal.fontScale) ? 2 : 1, overflow: TextOverflow.Ellipsis })
+      .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
       .padding({ left: 14, right: 14, top: stackedAt(textScaleSignal.fontScale) ? 12 : 0,
         bottom: stackedAt(textScaleSignal.fontScale) ? 12 : 0 })
       .fontSize(FS_BODY)
       .fontColor($r('app.color.text'))
       .backgroundColor($r('app.color.surface'))
       .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_PILL })
-      .responseRegion(TOUCH_REGION)
+      .responseRegion(stackedAt(textScaleSignal.fontScale)
+        ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
       .onClick(action)
   }
 
@@ -300,7 +301,7 @@ export struct RecordSheet {
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
         Button({ type: ButtonType.Circle }) {
-          Icon({ path: ICON_CLOSE, color: $r('app.color.text') })
+          Icon({ fixed: true, path: ICON_CLOSE, color: $r('app.color.text') })
         }
         .id('record-close')
         .width(MIN_TOUCH)
@@ -369,12 +370,15 @@ export struct RecordSheet {
           if (this.canRetry) {
             Button('重试')
               .id('record-retry')
-              .height(BUTTON_HEIGHT)
+              .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
+              .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT })
               .padding({ left: 8, right: 8 })
               .fontSize(FS_BODY)
+              .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
               .fontColor($r('app.color.ink'))
               .backgroundColor(Color.Transparent)
-              .responseRegion(TOUCH_REGION)
+              .responseRegion(stackedAt(textScaleSignal.fontScale)
+                ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
               .enabled(!this.busy && this.pendingMode === null && (!this.confirmDelete || this.lastWrite === 'DELETE'))
               .onClick((): void => this.retry())
           }
@@ -390,10 +394,10 @@ export struct RecordSheet {
       Button(this.saveAction().label)
         .id('record-save')
         .width('100%')
-        // 大字号允许标签换行，同时放开高度，避免第二行被固定按钮高度裁掉。
+        // 大字号保留单行标签并放开高度，避免放大的文字被裁掉。
         .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
         .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
-        .labelStyle({ maxLines: stackedAt(textScaleSignal.fontScale) ? 2 : 1, overflow: TextOverflow.Ellipsis })
+        .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE })
         .padding(stackedAt(textScaleSignal.fontScale) ? { left: 16, right: 16, top: 12, bottom: 12 } : undefined)
         .margin({ top: 16 })
         .borderRadius(RADIUS_PILL)

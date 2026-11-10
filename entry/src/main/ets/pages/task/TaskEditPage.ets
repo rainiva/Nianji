@@ -1,3 +1,5 @@
+import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { stackedAt } from '../../presentation/TextScale';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import type { ChapterRecord } from '../../application/ScriptureRepository';
 import type { ScriptureView } from '../../application/ScriptureService';
@@ -22,7 +24,7 @@ import { ConfirmActions, FieldNote, LinkRow, LoadFailure, SegmentSwitch } from '
 import { Icon, ICON_BACK } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
-import { FS_BODY, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT } from '../Theme';
+import { FS_NOTE, FS_BODY, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT } from '../Theme';
 import { CountFieldsForm, CountFormRow, CountTaskFields } from './CountTaskFields';
 import { FixedTaskFields } from './FixedTaskFields';
 import { SequenceTaskFields } from './SequenceTaskFields';
@@ -411,8 +413,10 @@ export struct TaskEditPage {
     } else {
       FieldNote({ text: this.failure, tone: 'ERROR' })
     }
-    Button(this.unitLine === null ? '保存' : '仍然保存').id('task-save').width('100%').height(WIDE_BUTTON_HEIGHT)
-      .fontSize(FS_VALUE).fontWeight(FontWeight.Medium).borderRadius(RADIUS_PILL)
+    Button(this.unitLine === null ? '保存' : '仍然保存').id('task-save').width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+      .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
+      .fontSize(FS_VALUE)
+      .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE }).fontWeight(FontWeight.Medium).borderRadius(RADIUS_PILL)
       .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
       .enabled(this.view !== null && !this.busy).onClick((): void => { this.save(); })
   }
@@ -421,7 +425,7 @@ export struct TaskEditPage {
     NavDestination() {
       Column() {
         Row({ space: 4 }) {
-          Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK, color: $r('app.color.ink') }) }
+          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK, color: $r('app.color.ink') }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })
           Text('编辑日课').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
@@ -438,12 +442,16 @@ export struct TaskEditPage {
                   alignItems: ItemAlign.Center }) {
                 Button() {
                   Text('确认调整记录').fontSize(FS_BODY).fontColor($r('app.color.on_ink')).textAlign(TextAlign.Center)
+                    .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
+                    .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
                 }.id('impact-confirm').constraintSize({ minHeight: WIDE_BUTTON_HEIGHT }).layoutWeight(1)
                   .padding({ left: 12, right: 12, top: 8, bottom: 8 })
                   .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
                   .onClick((): void => { this.confirmBaseline(); })
                 Button() {
                   Text('返回修改').fontSize(FS_BODY).fontColor($r('app.color.ink')).textAlign(TextAlign.Center)
+                    .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
+                    .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
                 }.id('impact-back').constraintSize({ minHeight: MIN_TOUCH }).layoutWeight(1)
                   .padding({ left: 12, right: 12, top: 8, bottom: 8 })
                   .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)

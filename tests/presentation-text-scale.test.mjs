@@ -3,6 +3,15 @@ import assert from 'node:assert/strict';
 import { stackedAt, STACK_FONT_SCALE } from '../entry/src/main/ets/presentation/TextScale.ts';
 import * as textScale from '../entry/src/main/ets/presentation/TextScale.ts';
 
+test('content icons grow from their base size up to the chrome cap', () => {
+  assert.equal(typeof textScale.iconSizeAt, 'function');
+  for (const base of [18, 20, 24]) {
+    for (const scale of [0.8, 1, 1.25, 1.5, 1.75, 2, 3]) {
+      assert.equal(textScale.iconSizeAt(base, scale), base * Math.max(1, Math.min(scale, textScale.CHROME_MAX_FONT_SCALE)));
+    }
+  }
+});
+
 test('chrome remains enlarged but below the maximum app scale', () => {
   assert.ok(textScale.CHROME_MAX_FONT_SCALE > 1 && textScale.CHROME_MAX_FONT_SCALE < 2);
 });

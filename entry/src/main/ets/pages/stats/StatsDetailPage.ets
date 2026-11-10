@@ -92,7 +92,7 @@ export struct StatsDetailPage {
     NavDestination() {
       Column() {
         Row({ space: 4 }) {
-          Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK }) }
+          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .flexShrink(0)
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })

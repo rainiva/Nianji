@@ -7,6 +7,15 @@ import { monthDay } from './Format';
 
 export const FREE_EMPTY_LIBRARY: string = '还没有经典。先新建一部，再回来选品目。';
 
+/** 分段只决定换行边界，整句读屏由面板组合。 */
+export function freeDateSegments(date: LocalDate, today: LocalDate): string[] {
+  return date === today ? [monthDay(date), '今天'] : [monthDay(date)];
+}
+
+export function freeCaptionSegments(totalText: string): string[] {
+  return [`${totalText} ·`, '不计入顺序通读'];
+}
+
 /** 仅在自由面板自动补读成功后显示；其他记录面板仍使用各自的恢复方式。 */
 export const FREE_STALE_RECORD: string = '这一天的自由选品刚在别处改过，已重新读取，请核对后再保存';
 export const FREE_FUTURE_MISSING: string = '这一天的已有记录已不存在，未来日期只能修改已有记录';

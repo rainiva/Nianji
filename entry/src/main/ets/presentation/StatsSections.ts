@@ -78,6 +78,7 @@ export interface ArchivedLine {
 export interface StatsPageModel {
   empty: boolean;
   daysText: TextPart[];
+  daysSegments: TextPart[][];
   explanation: string;
   sections: TaskSection[];
   tables: ChapterTable[];
@@ -224,13 +225,17 @@ export function statsPage(view: StatsView): StatsPageModel {
     if (owner === undefined) tables.push(table);
     else owner.chapters = table;
   }
-  const daysText: TextPart[] = [
-    { text: '记录 ', strong: false }, { text: grouped(view.recordedDays), strong: true },
-    { text: ' 天 · 达标 ', strong: false }, { text: grouped(view.reachedDays), strong: true }, { text: ' 天', strong: false },
+  const daysSegments: TextPart[][] = [
+    [{ text: '记录 ', strong: false }, { text: grouped(view.recordedDays), strong: true }, { text: ' 天 ·', strong: false }],
+    [{ text: '达标 ', strong: false }, { text: grouped(view.reachedDays), strong: true }, { text: ' 天', strong: false }],
   ];
+  // 连续文本与换行分段来自同一投影，保留默认字号的行内样式与整句读屏。
+  const daysText: TextPart[] = daysSegments[0].concat([{ text: ' ', strong: false }], daysSegments[1]);
   const page: StatsPageModel = {
     empty: view.tasks.length === 0 && view.scriptures.length === 0,
-    daysText: daysText, explanation: DAY_EXPLANATION, sections: sections, tables: tables, archived: archived,
+    daysText: daysText,
+    daysSegments: daysSegments,
+    explanation: DAY_EXPLANATION, sections: sections, tables: tables, archived: archived,
   };
   return page;
 }

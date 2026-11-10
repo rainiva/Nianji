@@ -75,8 +75,9 @@ export struct StatsTaskSection {
   @Builder
   newGoalButton(): void {
     if (this.section.newGoalAction) {
-      Button('设定新目标').id(`stats-new-goal-${this.section.taskId}`).height(MIN_TOUCH)
-        .padding({ left: 0, right: 8 }).fontSize(FS_BODY).fontColor($r('app.color.ink'))
+      Button('设定新目标').id(`stats-new-goal-${this.section.taskId}`).height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH })
+        .padding({ left: 0, right: 8 }).fontSize(FS_BODY)
+        .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY }).fontColor($r('app.color.ink'))
         .backgroundColor(Color.Transparent).onClick((): void => this.onNewGoal())
     }
   }

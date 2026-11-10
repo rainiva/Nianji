@@ -48,14 +48,17 @@ async function stats(driver: Driver): Promise<void> {
 }
 
 async function recordedDays(driver: Driver): Promise<number> {
-  await byId(driver, 'stats-days');
-  const texts = await driver.findComponents(ON.type('Text').within(ON.id('stats-days')));
-  // stats-days 是分段 Text 的父 Row；空状态也有这行，不能用父组件 getText 推断为零。
-  for (const text of texts) {
-    const value = (await text.getText()).replace(/,/g, '');
-    if (/^\d+$/.test(value)) return Number(value);
+  let line: string = await (await byId(driver, 'stats-days')).getText();
+  // 默认字号是带 Span 的 Text；大字号换行容器需按顺序拼接子 Text。
+  if (line === '') {
+    const texts = await driver.findComponents(ON.type('Text').within(ON.id('stats-days')));
+    if (texts !== null && texts !== undefined) {
+      for (const text of texts) line += await text.getText();
+    }
   }
-  throw new Error('No recorded-day number in stats-days');
+  const match = /记录\s*([\d,]+)\s*天/.exec(line);
+  if (match === null) throw new Error(`No recorded-day number in stats-days: ${line}`);
+  return Number(match[1].replace(/,/g, ''));
 }
 
 async function newTask(driver: Driver): Promise<void> {

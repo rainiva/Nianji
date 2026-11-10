@@ -1,3 +1,5 @@
+import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { stackedAt } from '../../presentation/TextScale';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { LengthMetrics } from '@kit.ArkUI';
 import type { ChapterRecord } from '../../application/ScriptureRepository';
@@ -159,7 +161,7 @@ export struct ScriptureEditPage {
       Column() {
         Row({ space: 4 }) {
           Button({ type: ButtonType.Circle }) {
-            Icon({ path: ICON_BACK, color: $r('app.color.ink') })
+            Icon({ fixed: true, path: ICON_BACK, color: $r('app.color.ink') })
           }
           .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent)
           .accessibilityText('返回')
@@ -228,9 +230,12 @@ export struct ScriptureEditPage {
 
             Row() {
               Text(`各${this.unit}名称，可逐个修改`).fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
-              Button('粘贴品名').id('scripture-paste').height(BUTTON_HEIGHT)
-                .fontSize(FS_BODY).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-                .responseRegion(TOUCH_REGION)
+              Button('粘贴品名').id('scripture-paste').height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
+                .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT })
+                .fontSize(FS_BODY)
+                .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+                .responseRegion(stackedAt(textScaleSignal.fontScale)
+                  ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
                 .onClick((): void => { this.pasteShown = !this.pasteShown; })
             }.width('100%').margin({ top: 6, bottom: 8 })
             if (this.pasteShown) {
@@ -255,12 +260,14 @@ export struct ScriptureEditPage {
             }
             FieldNote({ text: this.errorFor('chapters'), tone: 'ERROR' })
             ForEach(this.draft.titles, (title: string, index: number): void => {
-              Row({ space: 8 }) {
-                Text(`第${index + 1}${this.unit}`).width(56).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+              Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+                alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(8) } }) {
+                Text(`第${index + 1}${this.unit}`).width(stackedAt(textScaleSignal.fontScale) ? '100%' : 56).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                 FormField({ fieldId: `chapter-title-${index}`, text: this.draft.titles[index], onInput: (value: string): void => {
                   this.rename(index, value);
                 } })
-                  .layoutWeight(1)
+                  .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
+                  .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
               }.width('100%').margin({ bottom: 8 })
             }, (title: string, index: number): string => `${index}`)
             if (this.scriptureId !== null && !this.locked && this.ready) {
@@ -290,8 +297,10 @@ export struct ScriptureEditPage {
           } else {
             FieldNote({ text: this.failure, tone: 'ERROR' })
           }
-          Button('保存').id('scripture-save').width('100%').height(WIDE_BUTTON_HEIGHT)
-            .borderRadius(RADIUS_PILL).fontSize(FS_VALUE).fontWeight(FontWeight.Medium)
+          Button('保存').id('scripture-save').width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+          .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
+            .borderRadius(RADIUS_PILL).fontSize(FS_VALUE)
+            .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE }).fontWeight(FontWeight.Medium)
             .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
             .enabled(this.ready && !this.busy)
             .onClick((): void => { this.save(); })

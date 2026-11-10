@@ -1,3 +1,6 @@
+import { LengthMetrics } from '@kit.ArkUI';
+import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { stackedAt } from '../../presentation/TextScale';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import {
   duplicateNameHint, FieldError, SequenceForm, startDateText, targetHint, TaskField
@@ -11,6 +14,7 @@ import { FIELD_HEIGHT, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD } fro
 @ComponentV2
 export struct SequenceTaskFields {
   @Local fonts: FontSignal = fontSignal;
+  @Local textScale: TextScaleSignal = textScaleSignal;
   @Require @Param form: SequenceForm;
   @Param selection: ScripturePickResult | null = null;
   @Param today: string = '';
@@ -50,7 +54,8 @@ export struct SequenceTaskFields {
 
     Column() {
       this.label('使用前进度')
-      Row({ space: 12 }) {
+      Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+        alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(12) } }) {
         Column() {
           this.label('已完成')
           FormField({ fieldId: 'task-baseline-books', text: this.form.baselineBooks, placeholder: '0', numeric: true, suffix: '部', onInput: (value: string): void => {
@@ -58,7 +63,8 @@ export struct SequenceTaskFields {
           } })
         }
         .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
+        .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+        .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
         Column() {
           this.label('这一轮读到第')
           FormField({ fieldId: 'task-baseline-progress', text: this.form.baselineProgress, placeholder: '0', numeric: true, suffix: this.form.segmentUnit, onInput: (value: string): void => {
@@ -66,9 +72,9 @@ export struct SequenceTaskFields {
           } })
         }
         .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
-      }
-      .alignItems(VerticalAlign.Top)
+        .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+        .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
+      }.width('100%')
       FieldNote({ text: `这一轮已读几${this.form.segmentUnit}，0 表示从第1${this.form.segmentUnit}开始`, tone: 'HELP' })
       FieldNote({ text: this.errorFor('baseline'), tone: 'ERROR' })
       if (this.editMode && this.baselineDirty) {
@@ -108,7 +114,8 @@ export struct SequenceTaskFields {
           Text(this.selection === null ? '选择经典' : `${this.selection.title} · ${this.form.chapterCount} ${this.form.segmentUnit}`)
             .fontSize(FS_VALUE)
             .fontColor(this.selection === null ? $r('app.color.muted') : $r('app.color.text'))
-            .layoutWeight(1)
+            .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+            .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
         }
         .id('task-scripture')
         .width('100%')
@@ -150,7 +157,8 @@ export struct SequenceTaskFields {
           Text('长期目标、使用前进度、开始日期').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         }
         .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
+        .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+        .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
         Icon({ path: this.more ? ICON_COLLAPSE : ICON_EXPAND, iconSize: 18, color: $r('app.color.text') })
       }
       .id('task-more')

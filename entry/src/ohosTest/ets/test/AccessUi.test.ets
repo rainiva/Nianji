@@ -408,7 +408,9 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         const today = await (await appServices()).settings.today();
         await selectDay(driver, today, today);
         await assertTabLabels(driver);
-        const historyId = await (await reachable(driver, taskSelector('history-row-', name))).getId();
+        // 新建日课在共享测试库的末尾，从底部找起，避免旧日课耗尽有限滑动次数。
+        await (await byId(driver, 'history-day-scroll')).scrollToBottom();
+        const historyId = await (await reachable(driver, taskSelector('history-row-', name), 'history-day-scroll', true)).getId();
         await assertOnScreen(driver, `${historyId}-value`);
         // 滚动会使旧句柄失效；最终位置重新读取两个矩形，验证上下排布。
         const historyName = await (await byId(driver, `${historyId}-name`)).getBounds();

@@ -1,3 +1,5 @@
+import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { stackedAt } from '../../presentation/TextScale';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import type { TaskRecord } from '../../application/TaskRepository';
 import { appServices } from '../../infrastructure/AppServices';
@@ -13,7 +15,7 @@ import { SequenceTaskFields } from './SequenceTaskFields';
 import { FixedTaskFields } from './FixedTaskFields';
 import { SegmentSwitch } from '../form/FormParts';
 import type { ScripturePickParam, ScripturePickResult } from '../scripture/ScripturePickPage';
-import { FS_BODY, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT } from '../Theme';
+import { FS_NOTE, FS_BODY, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT } from '../Theme';
 
 type CreateKind = 'COUNT' | 'SEQUENTIAL' | 'FIXED';
 
@@ -186,7 +188,7 @@ export struct TaskCreatePage {
     NavDestination() {
       Column() {
         Row({ space: 4 }) {
-          Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK, color: $r('app.color.ink') }) }
+          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK, color: $r('app.color.ink') }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop(); })
           Text('新建日课').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
@@ -239,8 +241,10 @@ export struct TaskCreatePage {
           if (this.failure !== null) {
             Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).margin({ bottom: 8 })
           }
-          Button('保存').id('task-save').width('100%').height(WIDE_BUTTON_HEIGHT).borderRadius(RADIUS_PILL)
-            .fontSize(FS_VALUE).fontWeight(FontWeight.Medium).fontColor($r('app.color.on_ink'))
+          Button('保存').id('task-save').width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+            .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT }).borderRadius(RADIUS_PILL)
+            .fontSize(FS_VALUE)
+            .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE }).fontWeight(FontWeight.Medium).fontColor($r('app.color.on_ink'))
             .backgroundColor($r('app.color.ink')).enabled(!this.busy && this.today !== '')
             .onClick((): void => { this.save(); })
         }.width('100%').alignItems(HorizontalAlign.Start)

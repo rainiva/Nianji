@@ -6,7 +6,7 @@ import { textScaleSignal, TextScaleSignal } from '../../infrastructure/TextScale
 import { stackedAt } from '../../presentation/TextScale';
 import { Icon, ICON_CHEVRON } from '../Icon';
 import {
-  BUTTON_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, RADIUS_PILL,
+  BUTTON_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_PILL,
   ROW_PAD_BOTTOM, ROW_PAD_BOTTOM_DONE, ROW_PAD_TOP, ROW_PAD_TOP_DONE, TOUCH_REGION
 } from '../Theme';
 import { CountCirclesView } from './CountCirclesView';
@@ -68,26 +68,15 @@ export struct TaskRow {
         Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
           alignItems: stackedAt(this.textScale.fontScale) ? ItemAlign.Start : ItemAlign.End,
           space: { main: LengthMetrics.vp(stackedAt(this.textScale.fontScale) ? 0 : 12) } }) {
-          if (stackedAt(this.textScale.fontScale)) {
-            Column() {
-              Text(this.row.name)
-                .fontFamily(this.fonts.name).fontSize(FS_NAME)
-                .fontColor(this.row.recorded ? $r('app.color.muted') : $r('app.color.text')).maxLines(2)
-              if (this.row.nameNote !== null) {
-                Text(this.row.nameNote).fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%')
-              }
-            }.width('100%').alignItems(HorizontalAlign.Start)
-          } else {
-            Row({ space: 8 }) {
-              Text(this.row.name)
-                .fontFamily(this.fonts.name).fontSize(FS_NAME)
-                .fontColor(this.row.recorded ? $r('app.color.muted') : $r('app.color.text')).maxLines(2)
-                .flexShrink(1)
-              if (this.row.nameNote !== null) {
-                Text(this.row.nameNote).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(1)
-              }
-            }.layoutWeight(1).alignItems(VerticalAlign.Bottom)
-          }
+          Column() {
+            Text(this.row.name)
+              .fontFamily(this.fonts.name).fontSize(FS_NAME)
+              .fontColor(this.row.recorded ? $r('app.color.muted') : $r('app.color.text')).maxLines(2)
+            if (this.row.nameNote !== null) {
+              Text(this.row.nameNote).fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%')
+            }
+          }.width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
+            .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1).alignItems(HorizontalAlign.Start)
           Row({ space: 4 }) {
             Text(this.row.valueText)
               .fontSize(FS_VALUE)
@@ -144,14 +133,17 @@ export struct TaskRow {
       if (this.row.primaryLabel !== null) {
         Button(this.row.primaryLabel)
           .type(ButtonType.Capsule)
-          .height(BUTTON_HEIGHT)
+          .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
+          .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT })
           .padding({ left: 14, right: 14 })
           .borderRadius(RADIUS_PILL)
           .fontSize(FS_BODY)
+          .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
           .fontWeight(FontWeight.Medium)
           .fontColor($r('app.color.on_ink'))
           .backgroundColor($r('app.color.ink'))
-          .responseRegion(TOUCH_REGION)
+          .responseRegion(stackedAt(textScaleSignal.fontScale)
+            ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
           .margin({ bottom: 12 })
           .enabled(!this.busy)
           .onAreaChange((oldArea: Area, newArea: Area): void => {

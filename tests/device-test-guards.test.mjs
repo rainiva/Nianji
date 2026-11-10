@@ -4,10 +4,70 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, relative } from 'node:path';
+import { stripTypeScriptTypes } from 'node:module';
+import { execFileSync } from 'node:child_process';
+import { closeSync, mkdtempSync, openSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const deviceTests = join(root, 'entry/src/ohosTest/ets');
 const helpers = 'entry/src/ohosTest/ets/test/UiHelpers.ets';
+
+test('device runner isolates ShotsUi after other suites in a fresh invocation', () => {
+  const source = readFileSync(join(root, 'scripts/device-test.ps1'), 'utf8');
+  const planner = source.match(/^function Get-CaseRuns \{[\s\S]*?^\}/m)?.[0];
+  assert.ok(planner, 'device runner needs an executable case partition');
+  const command = `$ProgressPreference = 'SilentlyContinue'
+    ${planner}
+    $plans = @('', 'ShotsUi', 'TodayUi', 'ShotsUi#capture,TodayUi#record,StatsUi', 'TodayUi, ShotsUi')
+    foreach ($plan in $plans) { ConvertTo-Json -Compress -InputObject @(Get-CaseRuns $plan) }
+  `;
+  const dir = mkdtempSync(join(tmpdir(), 'nianji-case-runs-'));
+  const output = join(dir, 'stdout');
+  const fd = openSync(output, 'w');
+  try {
+    execFileSync('powershell', ['-NoProfile', '-OutputFormat', 'Text', '-EncodedCommand', Buffer.from(command, 'utf16le').toString('base64')],
+      { stdio: ['ignore', fd, fd], windowsHide: true });
+    const plans = readFileSync(output, 'utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));
+    assert.deepEqual(plans, [[''], ['ShotsUi'], ['TodayUi'],
+      ['TodayUi#record,StatsUi', 'ShotsUi#capture'], ['TodayUi', 'ShotsUi']]);
+  } finally {
+    closeSync(fd);
+    rmSync(dir, { recursive: true, force: true });
+  }
+  assert.match(source, /foreach \(\$caseRun in \$caseRuns\)/);
+  assert.match(source, /\$caseRuns = @\(Get-CaseRuns \$Cases\)/);
+  assert.match(source, /@\('-s', 'class', \$caseRun\)/);
+  assert.doesNotMatch(source, /@\('-s', 'class', \$Cases\)/);
+  assert.match(source, /aa test[^\r\n]*@caseArgs/);
+});
+
+test('recordedDays reads both Text with Spans and wrapping child Texts', async () => {
+  const source = readFileSync(join(deviceTests, 'test/StatsUi.test.ets'), 'utf8');
+  const helper = source.match(/^async function recordedDays\([\s\S]*?^\}/m)[0];
+  const readDays = new Function('byId', 'ON', `${stripTypeScriptTypes(helper)}; return recordedDays;`)(
+    driver => driver.parent, { type: () => ({ within: () => ({}) }), id: id => id });
+  for (const [line, children, expected] of [
+    ['记录 1,234 天 · 累计 9,999 声', null, 1234], ['记录 0 天', null, 0],
+    ['', ['记录 ', '2,345', ' 天'], 2345], ['', ['记录 ', '0', ' 天'], 0]
+  ]) {
+    const driver = {
+      parent: { getText: async () => line },
+      findComponents: async () => children?.map(text => ({ getText: async () => text })) ?? null
+    };
+    assert.equal(await readDays(driver), expected);
+  }
+  await assert.rejects(readDays({ parent: { getText: async () => '' }, findComponents: async () => null }),
+    /No recorded-day number in stats-days/);
+});
+
+test('large-font history lookup starts from the bottom of its own scroll container', () => {
+  const source = readFileSync(join(deviceTests, 'test/AccessUi.test.ets'), 'utf8');
+  assert.match(source, /byId\(driver, 'history-day-scroll'\)\)\.scrollToBottom\(\)/);
+  assert.match(source, /reachable\(driver, taskSelector\('history-row-', name\), 'history-day-scroll', true\)/);
+  assert.match(readFileSync(join(root, 'entry/src/main/ets/pages/history/HistoryPage.ets'), 'utf8'),
+    /\.id\('history-day-scroll'\)/);
+});
 
 function withinComponentViolations(source, file) {
   return source.split('\n').flatMap((line, index) =>

@@ -141,12 +141,26 @@ export struct StatsPage {
   days(): void {
     if (this.model !== null) {
       Row() {
-        Text() {
-          ForEach(this.model.daysText, (part: TextPart): void => {
-            Span(part.text).fontSize(FS_VALUE).fontColor($r('app.color.text'))
-              .fontWeight(part.strong ? FontWeight.Bold : FontWeight.Normal)
-          }, (part: TextPart, index: number): string => `${index}-${part.text}`)
-        }.id('stats-days').accessibilityGroup(true).layoutWeight(1)
+        if (stackedAt(this.textScale.fontScale)) {
+          Flex({ wrap: FlexWrap.Wrap }) {
+            ForEach(this.model.daysSegments, (segment: TextPart[], index: number): void => {
+              Text() {
+                ForEach(segment, (part: TextPart): void => {
+                  Span(part.text).fontSize(FS_VALUE).fontColor($r('app.color.text'))
+                    .fontWeight(part.strong ? FontWeight.Bold : FontWeight.Normal)
+                }, (part: TextPart, partIndex: number): string => `${partIndex}-${part.text}`)
+              }.maxLines(1).flexShrink(0).margin({ right: 4 })
+            }, (segment: TextPart[], index: number): string => `${index}`)
+          }.id('stats-days').accessibilityGroup(true).layoutWeight(1)
+            .accessibilityText(this.model.daysText.map((part: TextPart): string => part.text).join(''))
+        } else {
+          Text() {
+            ForEach(this.model.daysText, (part: TextPart): void => {
+              Span(part.text).fontSize(FS_VALUE).fontColor($r('app.color.text'))
+                .fontWeight(part.strong ? FontWeight.Bold : FontWeight.Normal)
+            }, (part: TextPart, index: number): string => `${index}-${part.text}`)
+          }.id('stats-days').accessibilityGroup(true).layoutWeight(1)
+        }
         Button({ type: ButtonType.Circle }) {
           Icon({ path: INFO, iconSize: 18, color: $r('app.color.muted') })
         }.width(MIN_TOUCH).height(MIN_TOUCH).flexShrink(0).stateEffect(false).attributeModifier(circlePressFeedback)

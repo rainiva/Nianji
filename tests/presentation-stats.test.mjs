@@ -42,7 +42,11 @@ test('a large long goal is a lotus with the exact figures beside it', () => {
   const page = statsPage(view({ recordedDays: 126, reachedDays: 98,
     tasks: [taskStats({ baseline: 120000, total: 425400, longGoal: 1000000 })] }));
   assert.equal(page.empty, false);
-  assert.deepEqual(page.daysText.map(p => [p.text, p.strong]), [['记录 ', false], ['126', true], [' 天 · 达标 ', false], ['98', true], [' 天', false]]);
+  assert.equal(page.daysText.map(p => p.text).join(''), '记录 126 天 · 达标 98 天');
+  assert.deepEqual(page.daysSegments.map(parts => parts.map(p => [p.text, p.strong])), [
+    [['记录 ', false], ['126', true], [' 天 ·', false]],
+    [['达标 ', false], ['98', true], [' 天', false]],
+  ]);
   const s = page.sections[0];
   assert.deepEqual([s.taskId, s.name, s.headNote, s.value, s.unit, s.reachedText], ['t1', '念佛', '长期目标 1,000,000 声', '425,400', '声', '']);
   assert.deepEqual([s.goal.figure, s.goal.circles, s.goal.filled, s.goal.reached], ['LOTUS', 108, 45, false]);
