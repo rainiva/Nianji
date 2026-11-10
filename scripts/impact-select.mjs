@@ -34,6 +34,37 @@ function closure(path, sources, seen = new Set()) {
   return seen;
 }
 
+/** Only complete import/call lines qualify; any other executable change retains foundation coverage. */
+function registrationModules(oldText, newText, diff) {
+  const suiteImport = /^import\s+([$A-Z_a-z][\w$]*)\s+from\s+(['"])(\.\.\/test\/[\w.-]+\.test(?:\.ets)?)\2\s*;?$/;
+  const registration = /^([$A-Z_a-z][\w$]*)\s*\(\s*this\s*\.\s*context\s*\)\s*;?$/;
+  const versions = [oldText, newText].map(text => {
+    const lines = mask(text, false).split('\n').map(line => line.trim());
+    const imports = new Map(), calls = new Set();
+    for (const line of lines) {
+      const imported = suiteImport.exec(line), called = registration.exec(line);
+      if (imported) imports.set(imported[1], imported[3]);
+      if (called) calls.add(called[1]);
+    }
+    return { lines, imports, calls };
+  });
+  const importedNames = new Set(versions.flatMap(v => [...v.imports.keys()]));
+  const changed = new Set();
+  for (const [version, lines] of [[versions[0], diff.removed], [versions[1], diff.added]]) {
+    for (const number of lines) {
+      const line = version.lines[number - 1];
+      if (!line) continue;
+      const imported = suiteImport.exec(line), called = registration.exec(line);
+      if (imported) changed.add(imported[1]);
+      else if (called && importedNames.has(called[1])) changed.add(called[1]);
+      else return null;
+    }
+  }
+  // Rebinding an unchanged registration also changes its suite; unused imports select nothing.
+  return [...new Set([...changed].filter(name => versions.some(v => v.calls.has(name)))
+    .flatMap(name => versions.flatMap(v => v.imports.has(name) ? [v.imports.get(name)] : [])))];
+}
+
 /** Reference positions exclude imports and comments; helper/hook references lift to whole suite. */
 function references(text, names) {
   const clean = mask(text, false).replace(/^[ \t]*import\b[\s\S]*?;/gm, m => m.replace(/[^\r\n]/g, ' '));
@@ -82,7 +113,7 @@ export function selectAffected(changes, sourceTexts) {
   const suites = Object.keys(sources).filter(p => /^entry\/src\/ohosTest\/ets\/test\/[^/]+\.test\.ets$/.test(p));
   const result = { files: [], nodeTests: [], tsc: false, compile: { main: false, test: false }, deviceCases: [], shotCases: [], full: false, screenshots: [], docsOnly: false, nearFull: false };
   const nodes = new Set(), shots = new Map(), devices = new Map(), shotCases = new Map();
-  // Only screenshot impacts and direct edits to ShotsUi may opt into shot cases.
+  // Only screenshot impacts, direct suite edits and explicit registrations may opt into shot cases.
   const add = (id, reason, allowShot = false) => {
     const entry = CASES.find(c => c.id === id);
     if (!entry) throw new Error(`Unmapped device case ${id}; register it in scripts/impact-map.mjs`);
@@ -116,10 +147,12 @@ export function selectAffected(changes, sourceTexts) {
   };
   for (const change of changes) {
     const { path, oldText, newText } = change;
-    const category = categoryOf(path);
+    let category = categoryOf(path);
     if (!category) throw new Error(`未登记路径 ${path}；请在 scripts/impact-map.mjs 登记规则。`);
     if (category === 'page' && !screensOf(path).length) throw new Error(`请在 scripts/impact-map.mjs 的 SCREENS 登记 ${path}`);
     let diff = change.diff ?? changedLines(oldText, newText);
+    const registrations = category === 'device-registration' ? registrationModules(oldText, newText, diff) : null;
+    if (category === 'device-registration' && registrations === null) category = 'full';
     if (category === 'device-suite' || category === 'device-helper') {
       // Mask the whole file first so interior lines of multi-line comments cannot select tests.
       const before = mask(oldText, false).split('\n'), after = mask(newText, false).split('\n');
@@ -139,6 +172,20 @@ export function selectAffected(changes, sourceTexts) {
       if (closure(test, sources).has(path) || closure(test, oldSources).has(path) || (NODE_TEXT_SCANS[test] ?? []).some(pattern => matchesGlob(path, pattern))) nodes.add(test);
       // Fixtures can be consumed via URL/readFile rather than module import.
       if (path.startsWith('tests/fixtures/') && sources[test].includes(path.split('/').at(-1))) nodes.add(test);
+    }
+    if (category === 'device-registration') {
+      for (const spec of registrations) {
+        let found = false;
+        for (const texts of [oldSources, sources]) {
+          const suitePath = importsOf(path, `import suite from '${spec}';`, texts)[0];
+          if (!suitePath || !texts[suitePath]) continue;
+          const cases = parseCases(texts[suitePath]);
+          if (!cases.length) throw new Error(`Cannot resolve registered suite ${spec} in ${path}`);
+          for (const c of cases) add(c.id, `${path} 注册套件 ${c.id.split('#')[0]}`, true);
+          found = true;
+        }
+        if (!found) throw new Error(`Cannot resolve registered suite ${spec} in ${path}`);
+      }
     }
     if (category === 'full') {
       result.full ||= path;

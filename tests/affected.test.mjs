@@ -75,6 +75,63 @@ test('ShotsUi edits select changed bodies or the entire suite for hook changes',
   assert.equal(whole.nearFull, false);
 });
 
+test('TestAbility registration-only commit selects ShotsUi without foundation full', () => {
+  const path = 'entry/src/ohosTest/ets/testability/TestAbility.ets';
+  const before = git(['show', `27b7b27~1:${path}`]);
+  const after = git(['show', `27b7b27:${path}`]);
+  const diff = parseDiff(git(['diff', '-w', '-U0', '27b7b27~1', '27b7b27', '--', path]));
+  for (const c of [{ path, oldText: before, newText: after, diff }, change(path, after, before)]) {
+    const r = select(c);
+    assert.equal(r.full, false);
+    assert.deepEqual(r.compile, { main: false, test: true });
+    assert.equal(r.tsc, false);
+    assert.deepEqual(ids(r), []);
+    assert.deepEqual(deviceEntries(r.shotCases.map(c => c.id)), ['ShotsUi']);
+    assert.deepEqual(r.screenshots, []);
+  }
+});
+
+test('TestAbility resolves registration bindings in old/new text and describe names', () => {
+  const path = 'entry/src/ohosTest/ets/testability/TestAbility.ets';
+  const before = "import run from '../test/Database.test';\n  run(this.context);\n";
+  const after = before.replace('Database.test', 'TodayUi.test');
+  const r = select(change(path, before, after));
+  assert.equal(r.full, false);
+  assert.deepEqual(deviceEntries(ids(r)), ['ArkDataVerification', 'TodayUi']);
+  assert.deepEqual(r.shotCases, []);
+  const renamed = select(change(path, before, before.replaceAll('run', 'renamed')));
+  assert.equal(renamed.full, false);
+  assert.deepEqual(deviceEntries(ids(renamed)), ['ArkDataVerification']);
+  const removedCall = select(change(path, before, before.replace('  run(this.context);\n', '')));
+  assert.deepEqual(deviceEntries(ids(removedCall)), ['ArkDataVerification']);
+  const unused = select(change(path, '', "import run from '../test/Database.test';\n"));
+  assert.equal(unused.full, false);
+  assert.deepEqual(ids(unused), []);
+});
+
+test('TestAbility ignores blank/comments but non-registration code retains full', () => {
+  const path = 'entry/src/ohosTest/ets/testability/TestAbility.ets';
+  const text = sources[path];
+  for (const addition of ['\n', '\n// registration note\n', '\n/* multi-line\n comment */\n']) {
+    const r = select(change(path, text, text + addition));
+    assert.equal(r.full, false);
+    assert.deepEqual(ids(r), []);
+    assert.deepEqual(r.shotCases, []);
+  }
+  for (const statement of ["console.info('extra');", 'notImported(this.context);',
+    'shotsUiTests(otherContext);', "import other from '../test/UiHelpers';",
+    'if (enabled) shotsUiTests(this.context);', 'shotsUiTests(this.context); extra();']) {
+    const r = select(change(path, text, `${text}\n${statement}\n`));
+    assert.equal(r.full, path, statement);
+    assert.equal(r.deviceCases.length, CASES.filter(c => c.check !== 'shot').length);
+    assert.deepEqual(r.shotCases, []);
+  }
+  for (const other of ['testrunner/NianjiTestRunner.ets', 'testability/OtherAbility.ets', 'pages/TestHost.ets']) {
+    assert.ok(select(change(`entry/src/ohosTest/ets/${other}`, 'before', 'after')).full, other);
+  }
+  assert.ok(select(change('entry/src/ohosTest/module.json5', '{}', '{"changed":true}')).full);
+});
+
 test('near-full ratio counts functional cases only, at the threshold boundary', () => {
   const functional = CASES.filter(c => c.check !== 'shot');
   const cases = functional.slice(0, Math.ceil(functional.length * NEAR_FULL_RATIO));

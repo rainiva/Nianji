@@ -162,6 +162,7 @@ export const RULES = [
   { pattern: '^docs/|\\.md$', category: 'docs' },
   { pattern: '^entry/src/main/ets/(domain/Schema\\.ts|application/(DatabaseSetup|SqlPort|SerialDatabase)\\.ts|infrastructure/(RdbDatabase|AppServices|SystemClock|UuidGenerator)\\.ets|entryability/EntryAbility\\.ets)$', category: 'full' },
   { pattern: '^entry/src/main/(module\\.json5|resources/base/profile/.+)$|^entry/(build-profile|oh-package)\\.json5$|^build-profile(?:\\.[^/]+)?\\.json5$|^oh-package[^/]*\\.json5$|^(?:entry/)?hvigorfile\\.ts$|^hvigor/|^AppScope/app\\.json5$', category: 'full' },
+  { pattern: '^entry/src/ohosTest/ets/testability/TestAbility\\.ets$', category: 'device-registration' },
   { pattern: '^entry/src/ohosTest/(?:ets/(?:testrunner|testability|pages)/|module\\.json5$|resources/)', category: 'full' },
   { pattern: '^entry/src/main/ets/pages/(?:Theme|Icon|Motion|PressFeedback|form/FormParts)\\.ets$', category: 'shared-page' },
   { pattern: '^entry/src/main/ets/pages/.+\\.ets$', category: 'page' },
