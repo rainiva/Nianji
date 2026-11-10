@@ -364,6 +364,20 @@ test('device-suite deleting the entire file selects no cases', () => {
   }
 });
 
+test('helper symbol changes never select a case that only the old suite text had', () => {
+  const helper = 'entry/src/ohosTest/ets/test/UiHelpers.ets';
+  const anchor = "await settled(driver, ON.id('record-close'), 4500);";
+  assert.ok(sources[helper].includes(anchor));
+  const suite = 'entry/src/ohosTest/ets/test/TodayUi.test.ets';
+  const first = parseCases(sources[suite])[0];
+  assert.ok(sources[suite].includes('openPanel('));
+  const oldSuite = sources[suite].replace(first.id.split('#')[1], 'removedCaseForImpactRegression');
+  const r = select(change(helper, sources[helper], sources[helper].replace(anchor, anchor.replace('4500', '4501'))),
+    change(suite, oldSuite, sources[suite]));
+  assert.ok(!ids(r).includes('TodayUi#removedCaseForImpactRegression'));
+  assert.ok(ids(r).includes(first.id));
+});
+
 test('device-helper blank/comment-only edits do not change referenced symbols', () => {
   const path = 'entry/src/ohosTest/ets/test/UiHelpers.ets';
   const text = sources[path];

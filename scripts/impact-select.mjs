@@ -153,9 +153,11 @@ export function selectAffected(changes, sourceTexts) {
   };
   const referenceImpact = (path, names, reason) => {
     for (const suite of suites) {
+      // Old suite text finds cases that used the symbol; only cases that still exist can run.
+      const current = new Set(parseCases(sources[suite] ?? '').map(c => c.id));
       for (const texts of [oldSources, sources]) {
         if (importsOf(suite, texts[suite] ?? '', texts).includes(path)) {
-          for (const id of references(texts[suite] ?? '', names)) add(id, reason);
+          for (const id of references(texts[suite] ?? '', names)) if (current.has(id)) add(id, reason);
         }
       }
     }
