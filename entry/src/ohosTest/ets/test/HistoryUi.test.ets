@@ -141,11 +141,11 @@ async function prepareSequence(driver: Driver, day: HistoryDates, name: string):
   await history(driver);
   await selectDay(driver, day.yesterday, day.today);
   await openTask(driver, name);
-  expect(await (await byId(driver, 'sequence-input')).getText()).assertEqual('2');
+  expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('2');
   await saveSheet(driver, 'sequence-save');
   await selectDay(driver, day.today, day.today);
   await openTask(driver, name);
-  await type(await byId(driver, 'sequence-input'), '1');
+  await type(await byId(driver, 'sequence-count'), '1');
   await closeKeyboard(driver, 'sequence-save');
   await saveSheet(driver, 'sequence-save');
   await selectDay(driver, day.yesterday, day.today);
@@ -153,9 +153,10 @@ async function prepareSequence(driver: Driver, day: HistoryDates, name: string):
 
 async function previewOldEdit(driver: Driver, name: string): Promise<void> {
   await openTask(driver, name);
-  expect(await (await byId(driver, 'sequence-input')).getText()).assertEqual('2');
-  await (await byId(driver, 'sequence-minus')).click();
-  expect(await (await byId(driver, 'sequence-input')).getText()).assertEqual('1');
+  expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('2');
+  await type(await byId(driver, 'sequence-count'), '1');
+  await closeKeyboard(driver, 'sequence-save');
+  expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('1');
   await (await byId(driver, 'sequence-save')).click();
   await byId(driver, 'impact-back');
   expect(await shows(driver, `第3品 ${name}丙品 → 第2品 ${name}乙品`)).assertTrue();
@@ -326,7 +327,7 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       if (todayScroll === null || todayScroll === undefined) throw new Error('No today scroll');
       const todayLine = await todayScroll.scrollSearch(ON.id('today-free-0'));
       expect(todayLine !== null && todayLine !== undefined).assertTrue();
-      expect(await todayLine.getText()).assertEqual(summary);
+      // 行为读屏整句，子文字不可单独查找；两行文字由 presentation-free-panel 守护.
       await history(driver);
       await selectDay(driver, day.today, day.today);
       const historyScroll = await driver.waitForComponent(ON.type('Scroll'), 5000);
@@ -359,7 +360,7 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       await prepareSequence(driver, day, name);
       await previewOldEdit(driver, name);
       await (await byId(driver, 'impact-back')).click();
-      expect(await (await byId(driver, 'sequence-input')).getText()).assertEqual('1');
+      expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('1');
       await (await byId(driver, 'sequence-save')).click();
       await byId(driver, 'impact-free');
       expect(await shows(driver, `第3品 ${name}丙品 → 第2品 ${name}乙品`)).assertTrue();
@@ -384,7 +385,7 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       expect((await freeLine.getText()).startsWith(`${name} · `)).assertTrue();
       expect(await freeLine.getText()).assertEqual(`${name} · 1 品次 · 第1品 ×1`);
       await openTask(driver, name);
-      expect(await (await byId(driver, 'sequence-input')).getText()).assertEqual('2');
+      expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('2');
       await (await byId(driver, 'record-close')).click();
       await gone(driver, ON.id('record-close'));
       // 清理自由记录，避免快捷项的最近使用顺序影响后续用例。
@@ -413,7 +414,7 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       await previewOldEdit(driver, name);
       await saveSheet(driver, 'impact-confirm');
       await openTask(driver, name);
-      expect(await (await byId(driver, 'sequence-input')).getText()).assertEqual('1');
+      expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('1');
       await (await byId(driver, 'record-close')).click();
       await gone(driver, ON.id('record-close'));
       await selectDay(driver, day.today, day.today);
@@ -422,8 +423,9 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
         ON.text(`第2品 · 下次第3品 ${name}丙品`, MatchPattern.CONTAINS), 5000);
       expect(note !== null && note !== undefined).assertTrue();
       await openTask(driver, name);
-      expect(await (await byId(driver, 'sequence-input')).getText()).assertEqual('1');
-      expect(await shows(driver, `第2品 ${name}乙品`)).assertTrue();
+      expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('1');
+      expect(await shows(driver, '第2品')).assertTrue();
+      expect(await shows(driver, `${name}乙品 → ${name}乙品`)).assertTrue();
       await (await byId(driver, 'record-close')).click();
       await gone(driver, ON.id('record-close'));
     });

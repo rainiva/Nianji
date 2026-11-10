@@ -4,6 +4,7 @@ import { CHROME_MAX_FONT_SCALE, stackedAt } from '../../presentation/TextScale';
 import { LengthMetrics } from '@kit.ArkUI';
 import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { motionReduced } from '../../infrastructure/Feedback';
+import { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_ALERT, ICON_CHEVRON } from '../Icon';
 import { pressFeedback } from '../PressFeedback';
 import {
@@ -15,7 +16,8 @@ type NoteTone = 'HELP' | 'INK' | 'ERROR';
 /** 优先整段换行；单段超过可用宽度时允许段内换行，避免放大文字被裁切。 */
 @ComponentV2
 export struct SegmentLine {
-  @Require @Param segments: string[];
+  @Param segments: string[] = [];
+  @Param styledSegments: TextPart[][] = [];
   @Require @Param fontSize: number;
   @Require @Param fontColor: ResourceColor;
   @Param fontFamily: string | Resource | undefined = undefined;
@@ -23,12 +25,28 @@ export struct SegmentLine {
 
   build() {
     Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(4) } }) {
-      ForEach(this.segments, (segment: string, index: number): void => {
-        Text(segment).id(index === 0 ? this.firstSegmentId : undefined)
-          .fontSize(this.fontSize).fontColor(this.fontColor).fontFamily(this.fontFamily)
-          .constraintSize({ maxWidth: '100%' }).flexShrink(0)
-      }, (segment: string, index: number): string => `${index}-${segment}`)
-    }.width('100%').accessibilityGroup(true).accessibilityText(this.segments.join(' '))
+      if (this.styledSegments.length > 0) {
+        // 一段只建一个 Text，让标签与数字优先一起换行，超宽时仍可在段内折行。
+        ForEach(this.styledSegments, (segment: TextPart[], index: number): void => {
+          Text() {
+            ForEach(segment, (part: TextPart): void => {
+              Span(part.text)
+                .fontWeight(part.strong ? FontWeight.Medium : FontWeight.Normal)
+            }, (part: TextPart, partIndex: number): string => `${partIndex}-${part.text}`)
+          }.id(index === 0 ? this.firstSegmentId : undefined)
+            .fontSize(this.fontSize).fontColor(this.fontColor).fontFamily(this.fontFamily)
+            .constraintSize({ maxWidth: '100%' }).flexShrink(0)
+        }, (segment: TextPart[], index: number): string => `${index}-${segment.map((part: TextPart): string => part.text).join('')}`)
+      } else {
+        ForEach(this.segments, (segment: string, index: number): void => {
+          Text(segment).id(index === 0 ? this.firstSegmentId : undefined)
+            .fontSize(this.fontSize).fontColor(this.fontColor).fontFamily(this.fontFamily)
+            .constraintSize({ maxWidth: '100%' }).flexShrink(0)
+        }, (segment: string, index: number): string => `${index}-${segment}`)
+      }
+    }.width('100%').accessibilityGroup(true).accessibilityText(this.styledSegments.length > 0
+      ? this.styledSegments.map((segment: TextPart[]): string => segment.map((part: TextPart): string => part.text).join('')).join(' ')
+      : this.segments.join(' '))
   }
 }
 
@@ -279,6 +297,30 @@ export struct FieldNote {
   }
 }
 
+/** 选择只改变浅底和边框；终点加粗边框，日期的未选中格保留透明底。 */
+export class ChoiceFrame implements AttributeModifier<CommonAttribute> {
+  private selected: boolean;
+  private radius: number;
+  private end: boolean;
+  private plain: boolean;
+  private restingColor: ResourceColor;
+
+  constructor(selected: boolean, radius: number, end: boolean = false, plain: boolean = false,
+    restingColor: ResourceColor = $r('app.color.paper')) {
+    this.selected = selected;
+    this.radius = radius;
+    this.end = end;
+    this.plain = plain;
+    this.restingColor = restingColor;
+  }
+
+  applyNormalAttribute(instance: CommonAttribute): void {
+    instance.backgroundColor(this.selected ? $r('app.color.ink_soft') : (this.plain ? Color.Transparent : this.restingColor))
+      .border({ width: this.selected ? (this.end ? 2 : 1) : (this.plain ? 0 : 0.5),
+        color: this.selected ? $r('app.color.ink') : $r('app.color.control'), radius: this.radius });
+  }
+}
+
 @ComponentV2
 export struct UnitChip {
   @Require @Param label: string;
@@ -297,8 +339,7 @@ export struct UnitChip {
       .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
       .fontWeight(this.selected ? FontWeight.Medium : FontWeight.Normal)
       .fontColor(this.selected ? $r('app.color.ink') : $r('app.color.text'))
-      .backgroundColor(this.selected ? $r('app.color.ink_soft') : $r('app.color.surface'))
-      .border({ width: this.selected ? 1 : 0.5, color: this.selected ? $r('app.color.ink') : $r('app.color.control'), radius: RADIUS_PILL })
+      .attributeModifier(new ChoiceFrame(this.selected, RADIUS_PILL, false, false, $r('app.color.surface')))
       .responseRegion(stackedAt(textScaleSignal.fontScale)
         ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
       .accessibilityText(this.selected ? `${this.label}，已选中` : this.label)

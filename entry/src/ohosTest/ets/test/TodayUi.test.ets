@@ -94,17 +94,17 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       expect(await shows(driver, '下次第1品 甲品')).assertTrue();
       await tapText(driver, '记录品数');
       await driver.delayMs(1500);
-      expect(await shows(driver, '第1品 甲品')).assertTrue();
-      expect(await shows(driver, '第2品 乙品')).assertTrue();
+      expect(await shows(driver, '第1～2品')).assertTrue();
+      expect(await shows(driver, '甲品 → 乙品')).assertTrue();
       await tapText(driver, '将今日设为 2 品');
       expect(await shows(driver, '第1～2品 · 下次第3品 丙品')).assertTrue();
       // 等记录面板收起再点这一行，否则这一下落在正在收起的面板遮罩上。
       await driver.delayMs(1000);
       await tapText(driver, '第1～2品 · 下次第3品 丙品');
       await driver.delayMs(1500);
-      expect(await (await byId(driver, 'sequence-input')).getText()).assertEqual('2');
-      await (await byId(driver, 'sequence-plus')).click();
-      expect(await (await byId(driver, 'sequence-input')).getText()).assertEqual('3');
+      expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('2');
+      await (await byId(driver, 'sequence-chapter-0-3')).click();
+      expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('3');
       await tapText(driver, '将今日设为 3 品');
       expect(await shows(driver, '第1～3品 · 下次第1品 甲品 · 读完一部')).assertTrue();
       expect(await shows(driver, '第 2 部 · 0/3 品')).assertTrue();

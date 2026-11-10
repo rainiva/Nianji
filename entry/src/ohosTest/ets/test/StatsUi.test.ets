@@ -90,7 +90,7 @@ async function record(driver: Driver, name: string, sequence: boolean, value: st
   if (row === null || row === undefined) throw new Error('No matching component after scrolling');
   await openPanel(driver, await row.getId());
   const saveId = sequence ? 'sequence-save' : 'record-save';
-  await type(await byId(driver, sequence ? 'sequence-input' : 'record-input'), value);
+  await type(await byId(driver, sequence ? 'sequence-count' : 'record-input'), value);
   await closeKeyboard(driver, saveId);
   await (await byId(driver, saveId)).click();
   await gone(driver, ON.id('record-close'));

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as sequential from '../entry/src/main/ets/domain/Sequential.ts';
 import { readFileSync } from 'node:fs';
 import {
   projectSequential, compareHistory, chapterVisitCounts, findAnchorConflicts, bookCompletions
@@ -8,6 +9,26 @@ import {
 const vectors = JSON.parse(readFileSync(new URL('./fixtures/engine-vectors.json', import.meta.url), 'utf8'));
 const zero = { completedBooks: 0, progressChapters: 0 };
 const days = counts => counts.map((quantity, i) => ({ date: `2026-11-${String(i + 1).padStart(2, '0')}`, quantity }));
+
+test('local day reach matches full projection for starts, wraparound and many books', () => {
+  assert.equal(typeof sequential.projectSequentialDay, 'function');
+  for (const count of [1, 2, 8, 28, 1000]) {
+    for (const chapter of [1, Math.ceil(count / 2), count]) {
+      for (const book of [1, 6]) {
+        for (const quantity of [1, count, count + 1, count * 3 + 7]) {
+          const reach = sequential.projectSequentialDay(count, { book, chapter }, quantity);
+          const full = projectSequential(count, { completedBooks: book - 1, progressChapters: chapter - 1 },
+            [{ date: '2026-11-10', quantity }]).days[0];
+          for (const key of ['quantity', 'startChapter', 'booksCompletedOnDay', 'booksAfterDay', 'progressAfterDay', 'nextChapterAfterDay']) {
+            assert.equal(reach[key], full[key], `${count}/${book}/${chapter}/${quantity}/${key}`);
+          }
+          assert.equal(reach.endChapter, full.chapterPreview.at(-1));
+          assert.equal(reach.endBook, book + Math.floor((chapter + quantity - 2) / count));
+        }
+      }
+    }
+  }
+});
 
 for (const c of vectors.sequentialCases) {
   test(`golden ${c.id}`, () => {
@@ -66,6 +87,16 @@ test('editing only the latest day needs no reaffirmation', () => {
 test('deleting an old day reaffirms the shifted later days', () => {
   const impact = compareHistory(8, { baseline: zero, days: days([2, 2]) }, { baseline: zero, days: [{ date: '2026-11-02', quantity: 2 }] }, '2026-11-01');
   assert.equal(impact.requiresReaffirmation, true);
+});
+
+test('chapter previews include every chapter across complete rounds', () => {
+  for (const quantity of [20, 28]) {
+    const projection = projectSequential(8, { completedBooks: 0, progressChapters: 6 }, days([quantity]));
+    const expected = [7, 8, 1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8, 1, 2,
+      3, 4, 5, 6, 7, 8, 1, 2].slice(0, quantity);
+    assert.deepEqual(projection.days[0].chapterPreview, expected);
+    assert.equal('previewTruncated' in projection.days[0], false);
+  }
 });
 
 test('chapter visits count whole rounds and the remainder', () => {

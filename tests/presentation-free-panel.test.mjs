@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as panel from '../entry/src/main/ets/presentation/FreePanel.ts';
 import {
   freeItems, freeSaveAction, freeSummaryLine, freeTotalText, orderScriptures, prefillCounts, stepCount, toggleChapter
@@ -61,4 +62,37 @@ test('the day summary names the scripture, the total and each chapter', () => {
     { chapterId: 'c2', ordinal: 2, title: '方便品', repeatCount: 1 }, { chapterId: 'c16', ordinal: 16, title: '如来寿量品', repeatCount: 2 },
     { chapterId: 'c25', ordinal: 25, title: '观世音菩萨普门品', repeatCount: 1 }] };
   assert.equal(freeSummaryLine(line), '法华经 · 4 品次 · 第2品 ×1 · 第16品 ×2 · 第25品 ×1');
+  assert.equal(typeof panel.freeSummaryRows, 'function');
+  assert.deepEqual(panel.freeSummaryRows(line), {
+    title: '法华经 · 4 品次', detail: '第2品 ×1 · 第16品 ×2 · 第25品 ×1',
+  });
+});
+
+test('today free rows retain a whole-sentence accessible press target and show a muted chevron', () => {
+  const source = readFileSync(new URL('../entry/src/main/ets/pages/today/TodayPage.ets', import.meta.url), 'utf8');
+  const rows = source.slice(source.indexOf('ForEach(this.view.freeDays'), source.indexOf(".id('today-list')"));
+  assert.match(rows, /Text\(freeSummaryRows\(line\)\.title\)/);
+  assert.match(rows, /Text\(freeSummaryRows\(line\)\.detail\)\.fontSize\(FS_NOTE\)\.fontColor\(\$r\('app.color.muted'\)\)/);
+  assert.match(rows, /ICON_CHEVRON[\s\S]*app.color.muted/);
+  assert.match(rows, /\}\.id\(`today-free-\$\{index\}`\)/);
+  assert.match(rows, /accessibilityGroup\(true\)\.accessibilityText\(freeSummaryLine\(line\)\)/);
+  assert.match(rows, /attributeModifier\(pressFeedback\)/);
+  assert.match(rows, /top: index === 0 \? 1 : 0, bottom: 1/);
+});
+
+test('unit, scripture and chapter choices share a soft selected frame', () => {
+  const read = path => readFileSync(new URL(`../entry/src/main/ets/pages/${path}.ets`, import.meta.url), 'utf8');
+  const parts = read('form/FormParts');
+  const frame = parts.slice(parts.indexOf('export class ChoiceFrame'), parts.indexOf('@ComponentV2', parts.indexOf('export class ChoiceFrame')));
+  assert.match(frame, /implements AttributeModifier<CommonAttribute>/);
+  assert.match(frame, /app.color.ink_soft/);
+  assert.match(frame, /this.end \? 2 : 1/);
+  assert.match(frame, /app.color.ink/);
+  assert.match(parts.slice(parts.indexOf('export struct UnitChip')), /new ChoiceFrame\(this.selected, RADIUS_PILL, false, false, \$r\('app.color.surface'\)\)/);
+  const full = read('today/FreeSheet');
+  const free = full.slice(full.indexOf('  scriptureChoices()'), full.indexOf('  deleteConfirmation()'));
+  assert.match(free, /new ChoiceFrame\(this.selectedScriptureId === scripture.id, RADIUS_PILL\)/);
+  assert.match(free, /new ChoiceFrame\(this.counts.has\(chapter.id\), RADIUS_FIELD\)/);
+  assert.doesNotMatch(free, /app.color.on_ink/);
+  assert.equal((free.match(/fontWeight\([^\n]*FontWeight.Medium/g) ?? []).length >= 3, true);
 });

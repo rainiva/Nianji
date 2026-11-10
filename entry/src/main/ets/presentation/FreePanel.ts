@@ -89,9 +89,20 @@ export function freeSaveAction(date: LocalDate, today: LocalDate, selected: numb
   return action;
 }
 
-export function freeSummaryLine(line: FreeDayLine): string {
+export interface FreeSummaryRows {
+  title: string;
+  detail: string;
+}
+
+/** 两行展示与整句读屏共用同一份内容，避免经名、品次与明细各自拼接。 */
+export function freeSummaryRows(line: FreeDayLine): FreeSummaryRows {
   const items = line.items.map((item: FreeItemLine): string => `第${item.ordinal}${line.segmentUnit} ×${item.repeatCount}`);
-  return [`${line.title} · ${line.instances} 品次`].concat(items).join(' · ');
+  return { title: `${line.title} · ${line.instances} 品次`, detail: items.join(' · ') };
+}
+
+export function freeSummaryLine(line: FreeDayLine): string {
+  const rows = freeSummaryRows(line);
+  return rows.detail === '' ? rows.title : `${rows.title} · ${rows.detail}`;
 }
 
 export function freeDeleteWarning(date: LocalDate, today: LocalDate): string {

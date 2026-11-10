@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as sequencePanel from '../entry/src/main/ets/presentation/SequencePanel.ts';
+import { readFileSync } from 'node:fs';
+import { projectSequential } from '../entry/src/main/ets/domain/Sequential.ts';
 
 test('sequence subtitle segments preserve date, day wording and unit', () => {
   assert.equal(typeof sequencePanel.sequenceTitleSegments, 'function');
   for (const [date, word, unit] of [['2026-11-10', '今天', '品'], ['2026-11-09', '当天', '卷']]) {
     const segments = sequencePanel.sequenceTitleSegments(date, '2026-11-10', unit);
     const day = date === '2026-11-10' ? '11月10日' : '11月9日';
-    assert.deepEqual(segments, [`${day} ·`, `${word}按顺序读了几${unit}`]);
-    assert.equal(segments.join(' '), `${day} · ${word}按顺序读了几${unit}`);
+    assert.deepEqual(segments, [`${day} ·`, `${word}读到第几${unit}`]);
+    assert.equal(segments.join(' '), `${day} · ${word}读到第几${unit}`);
   }
 });
 import {
@@ -19,11 +21,34 @@ import {
 const D = '2026-11-07';
 const titles = ['序品', '方便品', '譬喻品', '信解品', '药草喻品', '授记品', '化城喻品', '五百弟子受记品'];
 const day = (changes = {}) => ({
-  date: D, quantity: 2, startChapter: 3, chapterPreview: [3, 4], previewTruncated: false,
+  date: D, quantity: 2, startChapter: 3, chapterPreview: [3, 4],
   booksCompletedOnDay: 0, booksAfterDay: 5, progressAfterDay: 4, nextChapterAfterDay: 5, ...changes,
 });
 const projection = (days, changes = {}) => ({ totalBooks: 5, newBooksDuringApp: 5, progressChapters: 4, nextChapter: 5, days, ...changes });
 const task = (changes = {}) => ({ actual: null, target: 2, unit: '品', ...changes });
+
+test('reach picker disables already read chapters, selects across books and marks only the end', () => {
+  assert.equal(typeof sequencePanel.sequencePicker, 'function');
+  const picker = sequencePanel.sequencePicker({ book: 6, chapter: 7 }, 4, titles, '品');
+  assert.equal(picker.books.length, 2);
+  assert.equal(picker.books[1].heading, '下一部');
+  assert.deepEqual(picker.books[0].chapters.slice(0, 6).map(c => c.state), Array(6).fill('READ'));
+  assert.deepEqual(picker.books.flatMap(b => b.chapters).filter(c => c.selected).map(c => c.id),
+    ['sequence-chapter-0-7', 'sequence-chapter-0-8', 'sequence-chapter-1-1', 'sequence-chapter-1-2']);
+  assert.equal(picker.books[1].chapters[1].end, true);
+  assert.equal(picker.books[1].chapters[1].accessibility, '第2品 方便品，已选');
+  assert.equal(picker.books[0].chapters[0].accessibility, '第1品 序品，已读');
+  assert.equal(picker.books[0].chapters[6].start, true);
+  assert.equal(picker.books[1].chapters[1].quantity, 4);
+  assert.equal(picker.range, '第7品～下一部第2品');
+  assert.equal(picker.titles, '化城喻品 → 方便品');
+  assert.equal(sequencePanel.sequencePicker({ book: 6, chapter: 3 }, 5, titles, '品').range, '第3～7品');
+  assert.equal(sequencePanel.sequencePicker({ book: 6, chapter: 2 }, 1, titles, '品').range, '第2品');
+  assert.equal(sequencePanel.sequencePicker({ book: 6, chapter: 1 }, 2, titles, '品').range, '第1～2品');
+  const large = sequencePanel.sequencePicker({ book: 6, chapter: 3 }, 1000000, titles, '品');
+  assert.equal(large.books.flatMap(b => b.chapters).some(c => c.end), false);
+  assert.equal(large.range, '第3品～第125006部第2品');
+});
 
 test('baseline impact has a baseline heading and shares day rows without an edited date', () => {
   const before = { completedBooks: 3, progressChapters: 6 };
@@ -86,15 +111,28 @@ test('the save button sets the day, or deletes it when cleared', () => {
 
 test('the reading lines name each chapter and where the reading will stand', () => {
   assert.deepEqual(readingLines(day(), titles, 8, '品'), {
-    chapters: ['第3品 譬喻品', '第4品 信解品'], more: null,
+    chapters: ['第3品 譬喻品', '第4品 信解品'],
     after: '读完后 第 6 部 · 4/8 品', next: '下次第5品 药草喻品', finished: null,
   });
-  const long = readingLines(day({ quantity: 20, chapterPreview: [5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4],
-    previewTruncated: true, booksCompletedOnDay: 2, booksAfterDay: 7, progressAfterDay: 0, nextChapterAfterDay: 1 }), titles, 8, '品');
-  assert.equal(long.more, '共 20 品，只列前 16 品');
-  assert.equal(long.finished, '这天读完 2 部');
+  const projected = projectSequential(8, { completedBooks: 5, progressChapters: 4 }, [{ date: D, quantity: 20 }]);
+  const long = readingLines(projected.days[0], titles, 8, '品');
+  assert.deepEqual(long.chapters, [5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8]
+    .map(ordinal => `第${ordinal}品 ${titles[ordinal - 1]}`));
+  assert.equal('more' in long, false);
+  assert.equal(long.finished, '这天读完 3 部');
   assert.equal(readingLines(day({ booksCompletedOnDay: 1 }), titles, 8, '品').finished, '这天读完一部');
-  assert.equal(long.after, '读完后 第 8 部 · 0/8 品');
+  assert.equal(long.after, '读完后 第 9 部 · 0/8 品');
+});
+
+test('sequence picker replaces the chapter list with a fixed scroll grid and range', () => {
+  const sheet = readFileSync(new URL('../entry/src/main/ets/pages/today/SequenceSheet.ets', import.meta.url), 'utf8');
+  const panel = readFileSync(new URL('../entry/src/main/ets/presentation/SequencePanel.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(sheet + panel, /只列前|PREVIEW_LIMIT|\.more\b/);
+  assert.doesNotMatch(sheet, /reading\(\)\?\.chapters|按顺序推定的品目/);
+  assert.match(sheet, /\.height\(162\)/);
+  assert.match(sheet, /this.renderedPicker\?\.range/);
+  // 普通 TS 模型不是可观察对象；复用旧 key 会留下上次的选中/终点/起点闭包。
+  assert.ok(sheet.includes('`${book.heading}:${this.renderedValue}:${book.chapters[0].quantity}`'));
 });
 
 test('the impact view lists later days whose start moves and the progress change', () => {

@@ -93,10 +93,12 @@ test('month cells omit weekdays; recorded days carry an ink dot and past days sh
   assert.match(strip, /if \(this\.day\.state !== 'FUTURE'\) this\.onSelect/);
   assert.match(strip, /if \(this\.day\.state !== 'FUTURE'\) return \$r\('app\.color\.text'\)/);
   assert.match(strip, /if \(this\.day\.state === 'RECORDED' \|\| this\.day\.state === 'FUTURE_RECORDED'\) \{\s*Circle\(\)/);
-  assert.match(strip, /\.fill\(this\.day\.selected \? \$r\('app\.color\.on_ink'\) : \$r\('app\.color\.ink'\)\)/);
-  assert.match(strip, /if \(this\.day\.selected\) return \$r\('app\.color\.on_ink'\)/);
-  assert.match(strip, /backgroundColor\(this\.day\.selected \? \$r\('app\.color\.ink'\)/);
-  assert.doesNotMatch(strip, /FontWeight\.Medium/);
+  assert.match(strip, /\.fill\(\$r\('app\.color\.ink'\)\)/);
+  assert.match(strip, /if \(this\.day\.selected\) return \$r\('app\.color\.ink'\)/);
+  assert.match(strip, /new ChoiceFrame\(this.day.selected, RADIUS_FIELD, false, true\)/);
+  assert.match(strip, /this.day.selected \? FontWeight.Medium : FontWeight.Normal/);
+  assert.match(strip, /Text\(this.day.weekday\)[^\n]*\n\s*\.fontWeight\(this.day.selected \? FontWeight.Medium : FontWeight.Normal\)/);
+  assert.doesNotMatch(strip, /app.color.on_ink/);
 });
 
 test('a future day is clickable only when it already holds a record', () => {

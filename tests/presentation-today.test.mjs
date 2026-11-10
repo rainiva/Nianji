@@ -27,7 +27,23 @@ test('any date shares the today header overview, including empty and untargeted 
     view({ recorded: 0, total: 0, reached: 0, targeted: 0 }, []),
   ]) {
     const header = todayHeader(day, at(6, 21, 36));
-    assert.deepEqual(todayView.daySummary(day), { line: header.summaryLine, parts: header.summaryParts });
+    assert.deepEqual(todayView.daySummary(day), { line: header.summaryLine, parts: header.summaryParts, segments: header.summarySegments });
+  }
+});
+
+test('overview segments keep two-digit counts styled and preserve the joined text', () => {
+  for (const [summary, tasks, expected] of [
+    [{ recorded: 10, total: 12, reached: 9, targeted: 12 }, [task()],
+      [[plain('已记录 '), bold('10/12'), plain(' ·')], [plain('达标 '), bold('9/12')]]],
+    [{ recorded: 1, total: 1, reached: 0, targeted: 0 }, [task()], [[plain('已记录 '), bold('1/1')]]],
+    [{ recorded: 0, total: 0, reached: 0, targeted: 0 }, [], []],
+  ]) {
+    const day = view(summary, tasks);
+    const result = todayView.daySummary(day);
+    assert.deepEqual(result.segments, expected);
+    assert.equal(result.segments.map(segment => segment.map(part => part.text).join('')).join(' '), result.line ?? '');
+    assert.equal(result.parts.map(part => part.text).join(''), result.line ?? '');
+    assert.deepEqual(todayHeader(day, at(6, 21, 36)).summarySegments, expected);
   }
 });
 
@@ -48,6 +64,7 @@ test('the header shows the date, the overview line and the lotus state', () => {
     title: '今日日课', dateText: '11月6日 周五', hint: null,
     summaryLine: '已记录 4/6 · 达标 1/5',
     summaryParts: [plain('已记录 '), bold('4/6'), plain(' · 达标 '), bold('1/5')],
+    summarySegments: [[plain('已记录 '), bold('4/6'), plain(' ·')], [plain('达标 '), bold('1/5')]],
     lotus: 'PARTIAL', lotusLabel: '今天已有记录',
   });
   assert.equal(todayHeader(view({ recorded: 0, total: 2, reached: 0, targeted: 1 }), at(6, 10, 5)).lotus, 'EMPTY');
@@ -196,14 +213,14 @@ test('a sequential row shows where the reading stands and opens the panel', () =
 });
 
 test('a recorded sequential row names the chapters read and any finished book', () => {
-  const day = { quantity: 3, startChapter: 8, chapterTitles: [], truncated: false, booksCompletedOnDay: 0 };
+  const day = { quantity: 3, startChapter: 8, chapterTitles: [], booksCompletedOnDay: 0 };
   const row = taskRow(reading({ actual: 3, status: 'REACHED', mode: 'SEQUENTIAL',
     sequence: sequenceState({ progressChapters: 10, nextChapter: 11, nextChapterTitle: '法师品', day }) }));
   assert.deepEqual([row.nameNote, row.valueText, row.note, row.primaryLabel],
     ['第 6 部 · 10/28 品', '3 品 · 已达标', '第8～10品 · 下次第11品 法师品', null]);
   const crossing = taskRow(reading({ actual: 4, status: 'REACHED', mode: 'SEQUENTIAL', sequence: sequenceState({
     totalBooks: 6, progressChapters: 2, nextChapter: 3, nextChapterTitle: '譬喻品',
-    day: { quantity: 4, startChapter: 27, chapterTitles: [], truncated: false, booksCompletedOnDay: 1 } }) }));
+    day: { quantity: 4, startChapter: 27, chapterTitles: [], booksCompletedOnDay: 1 } }) }));
   assert.equal(crossing.note, '第27～2品 · 下次第3品 譬喻品 · 读完一部');
 });
 
@@ -222,10 +239,10 @@ test('a fixed-chapter row names its scripture and chapter first', () => {
 
 test('sequential chapter notes handle one chapter, multiple books and custom units', () => {
   const single = taskRow(reading({ unit: '卷', actual: 1, status: 'RECORDED', mode: 'SEQUENTIAL',
-    sequence: sequenceState({ day: { quantity: 1, startChapter: 7, chapterTitles: [], truncated: false, booksCompletedOnDay: 0 } }) }));
+    sequence: sequenceState({ day: { quantity: 1, startChapter: 7, chapterTitles: [], booksCompletedOnDay: 0 } }) }));
   assert.equal(single.note, '第7卷 · 下次第8卷 五百弟子受记品');
   const multiple = taskRow(reading({ actual: 56, status: 'REACHED', mode: 'SEQUENTIAL',
-    sequence: sequenceState({ day: { quantity: 56, startChapter: 8, chapterTitles: [], truncated: false, booksCompletedOnDay: 2 } }) }));
+    sequence: sequenceState({ day: { quantity: 56, startChapter: 8, chapterTitles: [], booksCompletedOnDay: 2 } }) }));
   assert.equal(multiple.note, '第8～7品 · 下次第8品 五百弟子受记品 · 读完 2 部');
   assert.equal(multiple.circles.overflowText, '+54 品');
 });

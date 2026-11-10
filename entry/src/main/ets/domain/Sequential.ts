@@ -16,12 +16,44 @@ export interface Baseline {
   progressChapters: number;
 }
 
+/** 当天起点：部次与品目均从 1 开始；由已校验的当天预览提供。 */
+export interface SequenceStart {
+  book: number;
+  chapter: number;
+}
+
+export interface SequentialReach {
+  quantity: number;
+  startChapter: number;
+  endChapter: number;
+  endBook: number;
+  booksCompletedOnDay: number;
+  booksAfterDay: number;
+  progressAfterDay: number;
+  nextChapterAfterDay: number;
+}
+
+/** 与历史投影共用的单日算术；不展开逐品数组，键盘输入多部时也只占常量空间。 */
+export function projectSequentialDay(chapterCount: number, start: SequenceStart, quantity: number): SequentialReach {
+  const total = start.chapter - 1 + quantity;
+  const gained = Math.floor(total / chapterCount);
+  const progress = total % chapterCount;
+  const books = start.book - 1 + gained;
+  if (!Number.isSafeInteger(books)) throw new Error('Unsafe book count');
+  return {
+    quantity, startChapter: start.chapter,
+    endChapter: ((total - 1) % chapterCount) + 1,
+    endBook: start.book + Math.floor((total - 1) / chapterCount),
+    booksCompletedOnDay: gained, booksAfterDay: books,
+    progressAfterDay: progress, nextChapterAfterDay: progress + 1,
+  };
+}
+
 export interface DayProjection {
   date: LocalDate;
   quantity: number;
   startChapter: number;
-  chapterPreview: number[]; // 仅用于界面的前若干段，可能截断
-  previewTruncated: boolean;
+  chapterPreview: number[]; // 当天全部推定段落，跨部时保留重复品目
   booksCompletedOnDay: number;
   booksAfterDay: number;
   progressAfterDay: number;
@@ -71,8 +103,7 @@ function assertNonNegativeSafeInteger(n: number, name: string): void {
 export function projectSequential(
   chapterCount: number,
   baseline: Baseline,
-  rawDays: SequentialDay[],
-  chapterPreviewLimit: number = 16
+  rawDays: SequentialDay[]
 ): SequentialProjection {
   if (!Number.isSafeInteger(chapterCount) || chapterCount < 1 || chapterCount > MAX_CHAPTERS) {
     throw new Error('Invalid chapterCount');
@@ -80,7 +111,6 @@ export function projectSequential(
   assertNonNegativeSafeInteger(baseline.completedBooks, 'baseline.completedBooks');
   assertNonNegativeSafeInteger(baseline.progressChapters, 'baseline.progressChapters');
   if (baseline.progressChapters >= chapterCount) throw new Error('Invalid baseline progress');
-  if (!Number.isSafeInteger(chapterPreviewLimit) || chapterPreviewLimit < 0) throw new Error('Invalid preview limit');
 
   const sorted = rawDays.slice().sort((a: SequentialDay, b: SequentialDay): number => a.date.localeCompare(b.date));
   let currentProgress = baseline.progressChapters;
@@ -97,15 +127,12 @@ export function projectSequential(
     }
     lastDate = day.date;
     const startChapter = currentProgress + 1;
-    const total = currentProgress + day.quantity;
-    const gained = Math.floor(total / chapterCount);
-    currentProgress = total % chapterCount;
-    completedBooks += gained;
-    if (!Number.isSafeInteger(completedBooks)) throw new Error('Unsafe book count');
+    const reach = projectSequentialDay(chapterCount, { book: completedBooks + 1, chapter: startChapter }, day.quantity);
+    currentProgress = reach.progressAfterDay;
+    completedBooks = reach.booksAfterDay;
 
-    const length = Math.min(day.quantity, chapterPreviewLimit);
     const chapterPreview: number[] = [];
-    for (let i = 0; i < length; i++) {
+    for (let i = 0; i < day.quantity; i++) {
       chapterPreview.push(((startChapter - 1 + i) % chapterCount) + 1);
     }
     dayResults.push({
@@ -113,8 +140,7 @@ export function projectSequential(
       quantity: day.quantity,
       startChapter,
       chapterPreview,
-      previewTruncated: day.quantity > chapterPreviewLimit,
-      booksCompletedOnDay: gained,
+      booksCompletedOnDay: reach.booksCompletedOnDay,
       booksAfterDay: completedBooks,
       progressAfterDay: currentProgress,
       nextChapterAfterDay: currentProgress + 1

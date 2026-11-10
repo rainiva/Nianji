@@ -10,12 +10,12 @@ import { motionReduced, saveVibration } from '../../infrastructure/Feedback';
 import { clockReading } from '../../infrastructure/SystemClock';
 import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage } from '../../presentation/Errors';
-import { freeSummaryLine } from '../../presentation/FreePanel';
+import { freeSummaryLine, freeSummaryRows } from '../../presentation/FreePanel';
 import { archiveConfirm } from '../../presentation/TaskEditForm';
 import { rowSetChanged } from '../../presentation/RowSetChanged';
 import { moveItem, todayReorder } from '../../presentation/TaskManage';
 import { targetRecord, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader, TodayRead, TodayReadPort } from '../../presentation/TodayView';
-import { Icon, ICON_PLUS, ICON_SETTINGS } from '../Icon';
+import { Icon, ICON_CHEVRON, ICON_PLUS, ICON_SETTINGS } from '../Icon';
 import {
   FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, ROW_ENTER_EXIT_MS, ROW_SETTLE_MS, WIDE_BUTTON_HEIGHT
 } from '../Theme';
@@ -25,7 +25,7 @@ import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { TaskRow } from './TaskRow';
 import type { TaskEditParam } from '../task/TaskEditPage';
 import { openBackupRestore } from '../settings/BackupFlow';
-import { LIFTED_CARD, LoadFailure, OutlineWideButton, RESTING_ITEM } from '../form/FormParts';
+import { LIFTED_CARD, LoadFailure, OutlineWideButton, RESTING_ITEM, SegmentLine } from '../form/FormParts';
 import { pressFeedback } from '../PressFeedback';
 
 interface RowHeight {
@@ -57,8 +57,8 @@ struct TodaySwipeActions {
         .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
         .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
         .enabled(!this.busy).onClick((): void => this.onArchive())
-    // ArkUI 将 margin 计入侧滑宽度；覆盖按压外扩之外的留白，收起时不露空带，右端仍贴屏。
-    }.height(this.rowHeight).margin({ left: -(GUTTER - 10) })
+    // 菜单绘制在内容上方；不加负边距，确保收起后完整退到屏外。
+    }.height(this.rowHeight)
   }
 }
 
@@ -533,16 +533,21 @@ export struct TodayPage {
       if (this.header !== null && this.header.lotus !== null && this.header.summaryLine !== null) {
         Row({ space: 10 }) {
           LotusMark({ state: this.header.lotus, label: this.header.lotusLabel ?? '' })
-          Row() {
-            ForEach(this.header.summaryParts, (part: TextPart): void => {
-              Text(part.text)
-                .fontSize(FS_BODY)
-                .fontColor($r('app.color.text'))
-                .fontWeight(part.strong ? FontWeight.Medium : FontWeight.Normal)
-            }, (part: TextPart, index: number): string => `${index}-${part.text}`)
+          if (stackedAt(textScaleSignal.fontScale)) {
+            SegmentLine({ styledSegments: this.header.summarySegments, fontSize: FS_BODY,
+              fontColor: $r('app.color.text') }).layoutWeight(1)
+          } else {
+            Row() {
+              ForEach(this.header.summaryParts, (part: TextPart): void => {
+                Text(part.text)
+                  .fontSize(FS_BODY)
+                  .fontColor($r('app.color.text'))
+                  .fontWeight(part.strong ? FontWeight.Medium : FontWeight.Normal)
+              }, (part: TextPart, index: number): string => `${index}-${part.text}`)
+            }
+            .accessibilityGroup(true)
+            .accessibilityText(this.header.summaryLine)
           }
-          .accessibilityGroup(true)
-          .accessibilityText(this.header.summaryLine)
         }
         .width('100%')
         .padding({ left: GUTTER, right: GUTTER, bottom: 14 })
@@ -602,15 +607,25 @@ export struct TodayPage {
             ListItem() {
             Column({ space: 8 }) {
               Text('今天的自由选品').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-                .margin({ left: 10, right: 10 })
               ForEach(this.view.freeDays, (line: FreeDayLine, index: number): void => {
-                Text(freeSummaryLine(line)).id(`today-free-${index}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
-                  .width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ left: 10, right: 10, top: 10, bottom: 10 })
-                  .onClick((): void => { this.openFree(line.scriptureId); })
-                  .attributeModifier(pressFeedback)
+                // 分隔线独立于圆角按压底色，边界与日课行同在 GUTTER。
+                Column() {
+                  Row({ space: 8 }) {
+                    Column({ space: 5 }) {
+                      Text(freeSummaryRows(line).title).fontSize(FS_BODY).fontColor($r('app.color.text'))
+                      Text(freeSummaryRows(line).detail).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                    }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+                    Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') }).flexShrink(0)
+                  }.id(`today-free-${index}`).width('100%').constraintSize({ minHeight: MIN_TOUCH })
+                    .padding({ top: 12, bottom: 12 })
+                    .accessibilityGroup(true).accessibilityText(freeSummaryLine(line))
+                    .onClick((): void => { this.openFree(line.scriptureId); })
+                    .attributeModifier(pressFeedback)
+                }.width('100%')
+                  .border({ width: { top: index === 0 ? 1 : 0, bottom: 1 }, color: $r('app.color.rule') })
               }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
             }.width('100%').alignItems(HorizontalAlign.Start)
-              .padding({ left: GUTTER - 10, right: GUTTER - 10, top: 24 })
+              .padding({ left: GUTTER, right: GUTTER, top: 24 })
             }
           }
       }

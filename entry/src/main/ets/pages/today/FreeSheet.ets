@@ -6,7 +6,7 @@ import { stackedAt } from '../../presentation/TextScale';
 import { FreeSheetFlow, FreeSheetState, FreeSheetView } from '../../presentation/FreeSheetFlow';
 import { chapterLabel } from '../../presentation/Format';
 import { SaveAction } from '../../presentation/RecordPanel';
-import { ConfirmActions, OutlineWideButton, SegmentLine } from '../form/FormParts';
+import { ChoiceFrame, ConfirmActions, OutlineWideButton, SegmentLine } from '../form/FormParts';
 import { appearEffect } from '../Motion';
 import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
@@ -107,8 +107,9 @@ export struct FreeSheet {
             .id(`free-scripture-${index}`).height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH })
             .padding({ left: 16, right: 16 }).fontSize(FS_BODY)
             .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY }).borderRadius(RADIUS_PILL)
-            .fontColor(this.selectedScriptureId === scripture.id ? $r('app.color.on_ink') : $r('app.color.text'))
-            .backgroundColor(this.selectedScriptureId === scripture.id ? $r('app.color.ink') : $r('app.color.paper'))
+            .fontColor(this.selectedScriptureId === scripture.id ? $r('app.color.ink') : $r('app.color.text'))
+            .fontWeight(this.selectedScriptureId === scripture.id ? FontWeight.Medium : FontWeight.Normal)
+            .attributeModifier(new ChoiceFrame(this.selectedScriptureId === scripture.id, RADIUS_PILL))
             .accessibilityText(`${scripture.title}，${this.selectedScriptureId === scripture.id ? '已选中' : '未选'}`)
             .enabled(!this.busy)
             .onClick((): void => { this.flow?.selectScripture(scripture.id); })
@@ -130,8 +131,9 @@ export struct FreeSheet {
             .id(`free-chapter-${chapter.ordinal}`).width(MIN_TOUCH).height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH }).padding(0)
             .margin({ right: 6, bottom: 6 }).fontSize(FS_BODY)
             .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY }).borderRadius(RADIUS_FIELD)
-            .fontColor(this.counts.has(chapter.id) ? $r('app.color.on_ink') : $r('app.color.text'))
-            .backgroundColor(this.counts.has(chapter.id) ? $r('app.color.ink') : $r('app.color.paper'))
+            .fontColor(this.counts.has(chapter.id) ? $r('app.color.ink') : $r('app.color.text'))
+            .fontWeight(this.counts.has(chapter.id) ? FontWeight.Medium : FontWeight.Normal)
+            .attributeModifier(new ChoiceFrame(this.counts.has(chapter.id), RADIUS_FIELD))
             .accessibilityText(`${chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)}，${this.counts.has(chapter.id) ? '已选中' : '未选'}`)
             .enabled(!this.busy && this.view === 'EDIT')
             .onClick((): void => { this.flow?.toggle(chapter.id); })

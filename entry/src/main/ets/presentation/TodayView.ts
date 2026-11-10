@@ -49,6 +49,7 @@ export interface TodayHeader {
   hint: string | null;          // 尚未到日界时间时提示仍记为前一天
   summaryLine: string | null;   // 概览整句，读屏用；没有日课时为 null
   summaryParts: TextPart[];     // 同一句拆成段，数字加粗
+  summarySegments: TextPart[][]; // 大字号优先整段换行，分隔点留在前段
   lotus: LotusState | null;
   lotusLabel: string | null;    // 莲花的读屏文字
 }
@@ -117,21 +118,29 @@ const LOTUS_LABELS: Map<LotusState, string> = new Map<LotusState, string>([
 export interface DaySummaryText {
   line: string | null;
   parts: TextPart[];
+  segments: TextPart[][];
 }
 
 /** 今日与历史共用概览；只含日课，不把自由选品算入完成情况。 */
 export function daySummary(view: DayView): DaySummaryText {
   const summary = view.summary;
   const summaryParts: TextPart[] = [];
+  const segments: TextPart[][] = [];
   if (view.tasks.length > 0) {
-    summaryParts.push(textPart('已记录 ', false), textPart(`${summary.recorded}/${summary.total}`, true));
+    const recorded: TextPart[] = [textPart('已记录 ', false), textPart(`${summary.recorded}/${summary.total}`, true)];
+    summaryParts.push(...recorded);
+    segments.push(recorded);
     if (summary.targeted > 0) {
-      summaryParts.push(textPart(' · 达标 ', false), textPart(`${summary.reached}/${summary.targeted}`, true));
+      const reached = textPart(`${summary.reached}/${summary.targeted}`, true);
+      summaryParts.push(textPart(' · 达标 ', false), reached);
+      recorded.push(textPart(' ·', false));
+      segments.push([textPart('达标 ', false), reached]);
     }
   }
   const result: DaySummaryText = {
     line: summaryParts.length === 0 ? null : summaryParts.map((part: TextPart): string => part.text).join(''),
     parts: summaryParts,
+    segments: segments,
   };
   return result;
 }
@@ -145,6 +154,7 @@ export function todayHeader(view: DayView, now: ClockReading): TodayHeader {
     title: '今日日课', dateText: `${monthDay(view.date)} ${weekday(view.date)}`, hint: hint,
     summaryLine: summary.line,
     summaryParts: summary.parts,
+    summarySegments: summary.segments,
     lotus: lotus, lotusLabel: lotus === null ? null : LOTUS_LABELS.get(lotus) as string,
   };
   return header;

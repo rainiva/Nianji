@@ -70,7 +70,7 @@ test('steppers use fixed large circular bounds and preserve default sizes', () =
   for (const file of pages()) {
     assert.doesNotMatch(readFileSync(file, 'utf8'), /iconSizeAt\(\s*MIN_TOUCH\s*,/, file.pathname);
   }
-  for (const name of ['today/FreeSheet', 'today/SequenceSheet']) {
+  for (const name of ['today/FreeSheet']) {
     const source = read(name);
     assert.match(source, /import\s*\{[^}]*\bSTEPPER_LARGE\b[^}]*\}\s*from '\.\.\/Theme'/);
     assert.equal((source.match(/\.border\(\{ width: stackedAt\(textScaleSignal.fontScale\) \? 1 : 0, color: \$r\('app.color.control'\), radius: stackedAt\(textScaleSignal.fontScale\) \? STEPPER_LARGE \/ 2 : undefined \}\)/g) ?? []).length, 2);
@@ -88,16 +88,15 @@ test('free stepper row gains large-font spacing while preserving default spacing
   assert.ok(Number(spacing[1]) >= 16, 'large free stepper spacing must be at least 16');
 });
 
-test('sequence stepper row clears the stacked input without changing default layout', () => {
+test('sequence picker keeps a fixed scroll viewport and touch-sized chips at every font scale', () => {
   const source = read('today/SequenceSheet');
-  const minus = source.indexOf(".id('sequence-minus')");
-  const row = source.slice(source.lastIndexOf('Row(', minus), source.indexOf("Text('点数字可直接输入')", minus));
-  assert.match(row, /^Row\(\{ space: 18 \}\)/);
-  // Match the row's modifier chain, so a button margin cannot satisfy the guard.
-  const modifiers = row.slice(row.lastIndexOf("}.width('100%')"));
-  const margin = modifiers.match(/\.margin\(\{ top: stackedAt\(textScaleSignal.fontScale\) \? (\d+) : undefined \}\)/);
-  assert.ok(margin, 'sequence stepper row must gain top margin only at large scale');
-  assert.ok(Number(margin[1]) >= 12, 'stacked input needs at least 12 of clearance');
+  assert.doesNotMatch(source, /sequence-minus|sequence-plus|sequence-input/);
+  assert.match(source, /\.id\('sequence-grid'\)\.width\('100%'\)\.height\(162\)/);
+  assert.match(source, /\.width\(MIN_TOUCH\)\.height\(MIN_TOUCH\)/);
+  assert.match(source, /new ChoiceFrame\(chip.selected, RADIUS_FIELD, chip.end\)/);
+  assert.match(source, /\.id\('sequence-count'\)/);
+  assert.match(source, /this.chapterScroller.scrollTo\(/);
+  assert.match(source, /scrollForward: NestedScrollMode.PARENT_FIRST/);
 });
 
 test('fixed button heights no longer clip enlarged labels', () => {
@@ -139,13 +138,29 @@ test('shared segments wrap as units and oversized units can wrap without clippin
   assert.match(source, /\.constraintSize\(\{ maxWidth: '100%' \}\)/);
   assert.match(source, /\.flexShrink\(0\)/);
   assert.doesNotMatch(source, /\.maxLines\(1\)/);
-  assert.match(source, /\.accessibilityText\(this.segments.join\(' '\)\)/);
+  assert.match(source, /\.accessibilityGroup\(true\)\.accessibilityText\(/);
+  assert.match(source, /this.segments.join\(' '\)/);
   assert.match(source, /\.id\(index === 0 \? this.firstSegmentId : undefined\)/);
   assert.match(read('history/HistoryPage'), /firstSegmentId: 'history-day-title'/);
   const stats = read('stats/StatsPage').split('ForEach(this.model.daysSegments')[1].split(".id('stats-days')")[0];
   assert.match(stats, /Span\(part.text\)/);
   assert.match(stats, /\.constraintSize\(\{ maxWidth: '100%' \}\)/);
   assert.doesNotMatch(stats, /\.maxLines\(1\)/);
+});
+
+test('today overview uses styled wrapping segments beside the lotus only at large scale', () => {
+  const source = read('today/TodayPage').split('LotusMark({ state: this.header.lotus')[1].split('// 页头与概览固定')[0];
+  assert.match(source, /if \(stackedAt\(textScaleSignal.fontScale\)\) \{\s*SegmentLine\(\{ styledSegments: this.header.summarySegments/);
+  assert.match(source, /SegmentLine\([\s\S]*?\}\)\.layoutWeight\(1\)/);
+  assert.match(source, /\} else \{\s*Row\(\) \{\s*ForEach\(this.header.summaryParts/);
+  assert.match(source, /\.accessibilityGroup\(true\)\s*\.accessibilityText\(this.header.summaryLine\)/);
+  const shared = read('form/FormParts').split('export struct SegmentLine')[1].split('\n@ComponentV2')[0];
+  assert.match(shared, /@Param styledSegments: TextPart\[\]\[\] = \[\]/);
+  assert.match(shared, /ForEach\(this.styledSegments/);
+  assert.match(shared, /Text\(\) \{[\s\S]*?Span\(part.text\)\s*\.fontWeight\(part.strong \? FontWeight.Medium : FontWeight.Normal\)/);
+  const styled = shared.split('if (this.styledSegments.length > 0)')[1].split('} else {')[0];
+  assert.match(styled, /\.fontSize\(this.fontSize\)[\s\S]*?\.constraintSize\(\{ maxWidth: '100%' \}\)\.flexShrink\(0\)/);
+  assert.doesNotMatch(shared, /\.maxLines\(/);
 });
 
 test('fixed history date chrome caps weekday and day labels', () => {
@@ -155,14 +170,14 @@ test('fixed history date chrome caps weekday and day labels', () => {
     assert.match(block, /\.maxFontScale\(CHROME_MAX_FONT_SCALE\)/);
   }
 });
-test('large sheets release inner scroll caps so the outer body owns scrolling', () => {
+test('free sheet releases large-font scroll caps while sequence keeps its picker viewport', () => {
   const free = read('today/FreeSheet');
   assert.doesNotMatch(free, /\.height\(108\)/);
   assert.match(free, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : 108\)/);
   assert.match(free, /maxHeight: stackedAt\(textScaleSignal.fontScale\) \? undefined : 162/);
   const sequence = read('today/SequenceSheet');
-  assert.doesNotMatch(sequence, /\.constraintSize\(\{ maxHeight: 120 \}\)/);
-  assert.match(sequence, /maxHeight: stackedAt\(textScaleSignal.fontScale\) \? undefined : 120/);
+  assert.match(sequence, /\.id\('sequence-grid'\)\.width\('100%'\)\.height\(162\)/);
+  assert.match(sequence, /\.id\('sequence-scroll'\)[\s\S]*?\.layoutWeight\(1\)/);
 });
 test('today name and sequence note share one vertical name block at every scale', () => {
   const source = read('today/TaskRow');

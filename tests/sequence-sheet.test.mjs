@@ -14,7 +14,11 @@ const preview = (quantity, reaffirm = false, books = false) => ({
   impact: { requiresReaffirmation: reaffirm, changedDays: books ? [
     { date: '2026-11-08', oldBooksAfter: 0, newBooksAfter: 1, oldDailyBooks: 0, newDailyBooks: 1 },
   ] : [],
-    before: { totalBooks: 0, days: [] }, after: { totalBooks: books ? 1 : 0, days: [] } },
+    before: { totalBooks: 0, days: [] }, after: { totalBooks: books ? 1 : 0, days: [
+      { date: D, quantity, startChapter: 1, booksCompletedOnDay: Math.floor(quantity / 2),
+        booksAfterDay: Math.floor(quantity / 2), progressAfterDay: quantity % 2, nextChapterAfterDay: quantity % 2 + 1,
+        chapterPreview: [] },
+    ] } },
 });
 
 function sheet(overrides = {}) {
@@ -73,24 +77,26 @@ test('publishes replacement states for input, pending saves and asynchronous res
   assert.notEqual(s.states.at(-1), s.states[0]);
 });
 
-test('quantity edits invalidate immediately, debounce and discard late or closed previews', async () => {
+test('opening reads the start once; edits before and after that read project immediately without queries or timers', async () => {
   const requests = [];
   const s = sheet({ previewDay: async (_id, _date, n) => { const p = deferred(); requests.push([n, p]); return p.promise; } });
   s.instance.start(); await tick();
   s.instance.changeQuantity('3');
   assert.equal(s.instance.preview, null);
-  assert.equal(s.timers.size, 1);
+  assert.equal(s.timers.size, 0);
+  assert.equal(s.instance.state.picker, null);
   requests[0][1].resolve(preview(2)); await tick();
-  assert.equal(s.instance.preview, null);
-  await s.flush();
-  assert.equal(requests[1][0], 3);
-  s.instance.changeQuantity('4'); await s.flush();
-  requests[2][1].resolve(preview(4)); await tick();
-  requests[1][1].resolve(preview(3)); await tick();
-  assert.equal(s.instance.preview.edit.quantity, 4);
-  s.instance.changeQuantity('5'); await s.flush();
+  assert.equal(s.instance.state.picker.range, '第1品～下一部第1品');
+  s.instance.changeQuantity('4');
+  assert.equal(s.instance.state.picker.range, '第1品～下一部第2品');
+  assert.equal(requests.length, 1);
+  s.instance.selectChapter(s.instance.state.picker.books[1].chapters[0]);
+  assert.equal(s.instance.state.value, 3);
+  s.instance.selectChapter(s.instance.state.picker.books[0].chapters[0]);
+  assert.equal(s.instance.state.value, 1);
+  s.instance.changeQuantity('0');
+  assert.equal(s.instance.state.picker.books.flatMap(b => b.chapters).some(c => c.selected), false);
   s.instance.dispose();
-  requests[3][1].resolve(preview(5)); await tick();
   assert.equal(s.instance.preview, null);
 });
 
@@ -106,6 +112,26 @@ test('save re-previews mismatched input and locks the impact snapshot until goin
   assert.equal(s.confirms[0][0], locked);
   assert.equal(s.confirms[0][1], true);
   assert.deepEqual(s.done, [[true, 7, 't']]);
+});
+
+test('cancel deletion before the initial start arrives reloads that start and keeps the empty draft', async () => {
+  const requests = [];
+  const s = sheet({ previewDay: (_id, _date, value) => {
+    const result = deferred(); requests.push([value, result]); return result.promise;
+  } });
+  s.instance.start();
+  s.instance.changeQuantity('');
+  await s.instance.save();
+  assert.equal(s.instance.view, 'CONFIRM_DELETE');
+  s.instance.back();
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1][0], 1);
+  requests[1][1].resolve(preview(1)); await tick();
+  assert.equal(s.instance.state.quantityText, '');
+  assert.ok(s.instance.state.picker);
+  assert.equal(s.instance.state.picker.books[0].chapters.some(c => c.selected), false);
+  requests[0][1].resolve(preview(2)); await tick();
+  assert.equal(s.instance.preview.edit.quantity, 1);
 });
 
 test('book-only impact saves without reaffirmation; deletion requires its inline confirmation', async () => {

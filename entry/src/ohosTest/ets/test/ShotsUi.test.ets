@@ -171,7 +171,7 @@ async function seed(driver: Driver): Promise<void> {
   await closeKeyboard(driver, 'task-save');
   await saveTask(driver);
   await openTask(driver, SEQUENCE);
-  await type(await byId(driver, 'sequence-input'), '2');
+  await type(await byId(driver, 'sequence-count'), '2');
   await closeKeyboard(driver, 'sequence-save');
   await saveSheet(driver, 'sequence-save', 'sequence-scroll');
 
@@ -313,7 +313,7 @@ export default function shotsUiTests(context: common.UIAbilityContext): void {
     it('sequenceSheet', 0, async (): Promise<void> => {
       const driver: Driver = Driver.create();
       await openTask(driver, SEQUENCE);
-      await capturePair(context, driver, 'sequence-sheet', 'sequence-input', 'sequence-scroll');
+      await capturePair(context, driver, 'sequence-sheet', 'sequence-count', 'sequence-scroll');
     });
     it('history', 0, async (): Promise<void> => {
       const driver: Driver = Driver.create();

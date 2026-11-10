@@ -2,12 +2,12 @@
 import type { DayTask, DayView } from '../application/DayQueryService';
 import type { SequencePreview } from '../application/SequenceService';
 import { RuleViolation } from '../domain/DailyRecord';
-import type { DayProjection } from '../domain/Sequential';
+import type { DayProjection, SequenceStart } from '../domain/Sequential';
 import { errorMessage, retryable } from './Errors';
 import type { SaveAction } from './RecordPanel';
 import {
-  CONFLICT_READ_FAILURE, conflictLines, impactView, type ImpactView, parseChapters, previewFits, readingLines, type ReadingLines,
-  sequencePrefill, sequenceSaveAction, showsBookChange, stepChapters
+  CONFLICT_READ_FAILURE, conflictLines, impactView, type ImpactView, parseChapters, previewFits,
+  sequencePrefill, sequenceSaveAction, showsBookChange, sequencePicker, type SequencePicker, type SequenceChapterChip
 } from './SequencePanel';
 
 export type SheetView = 'EDIT' | 'CONFIRM_DELETE' | 'IMPACT' | 'STALE' | 'CONFLICT';
@@ -17,8 +17,6 @@ export interface SequenceSheetServices {
   previewDay(taskId: string, date: string, quantity: number): Promise<SequencePreview>;
   confirmEdit(preview: SequencePreview, reaffirmed: boolean): Promise<void>;
   dayView(date: string): Promise<DayView>;
-  schedule(callback: () => void, delay: number): number;
-  cancel(timer: number): void;
 }
 
 export interface SequenceSheetContext {
@@ -41,8 +39,8 @@ export interface SequenceSheetState {
   canRetry: boolean;
   value: number | null;
   action: SaveAction;
-  reading: ReadingLines | null;
   impact: ImpactView | null;
+  picker: SequencePicker | null;
 }
 
 export class SequenceSheetFlow {
@@ -56,7 +54,7 @@ export class SequenceSheetFlow {
   canRetry: boolean = false;
   private alive: boolean = true;
   private request: number = 0;
-  private timer: number = -1;
+  private startPoint: SequenceStart | null = null;
   private lastOperation: Operation = 'PREVIEW';
   private context: SequenceSheetContext;
   private services: SequenceSheetServices;
@@ -83,7 +81,8 @@ export class SequenceSheetFlow {
     return {
       view: this.view, quantityText: this.quantityText, preview: this.preview, snapshot: this.snapshot,
       conflicts: this.conflicts, busy: this.busy, failure: this.failure, canRetry: this.canRetry,
-      value: this.value(), action: this.saveAction(), reading: this.reading(), impact: this.impact(),
+      value: this.value(), action: this.saveAction(), impact: this.impact(),
+      picker: this.picker(),
     };
   }
 
@@ -102,8 +101,6 @@ export class SequenceSheetFlow {
   }
 
   private invalidate(): number {
-    if (this.timer !== -1) this.services.cancel(this.timer);
-    this.timer = -1;
     this.preview = null;
     return ++this.request;
   }
@@ -134,31 +131,25 @@ export class SequenceSheetFlow {
     return sequenceSaveAction(this.context.date, this.context.today, this.value(), this.context.task.unit, this.context.task.actual !== null);
   }
 
-  changeQuantity(text: string, debounce: boolean = true): void {
+  changeQuantity(text: string): void {
     if (this.busy || this.view !== 'EDIT') return;
     this.quantityText = text;
     this.failure = null;
-    const request = this.invalidate();
-    const value = this.value();
+    // 初次读取仍须返回当天起点，输入不能使它失效；保存预览只与原品数匹配。
+    this.preview = null;
     this.changed();
-    if (value === null || value === 0) return;
-    if (debounce) {
-      this.timer = this.services.schedule((): void => {
-        this.timer = -1;
-        this.loadPreview(value, request);
-      }, 300);
-    } else this.loadPreview(value, request);
   }
 
-  step(delta: number): void {
-    this.changeQuantity(String(stepChapters(this.value() ?? 0, delta)), false);
+  selectChapter(chip: SequenceChapterChip): void {
+    if (chip.state !== 'READ') this.changeQuantity(String(chip.quantity));
   }
 
   previewCurrent(): void {
     const request = this.invalidate();
+    this.startPoint = null;
     const value = this.value();
     this.changed();
-    if (value !== null && value > 0) this.loadPreview(value, request);
+    this.loadPreview(value !== null && value > 0 ? value : 1, request);
   }
 
   private async loadPreview(value: number, request: number): Promise<void> {
@@ -166,6 +157,7 @@ export class SequenceSheetFlow {
       if (!this.current(request)) return;
       const preview = await this.services.previewDay(this.context.task.taskId, this.context.date, value);
       if (this.current(request)) {
+        this.captureStart(preview);
         this.preview = preview;
         this.changed();
       }
@@ -252,7 +244,9 @@ export class SequenceSheetFlow {
     this.snapshot = null;
     this.failure = null;
     this.view = 'EDIT';
-    this.previewCurrent();
+    // 初次读取未返回就进入删除确认时，请求已作废；取消后补读，不能永久停在推算中。
+    if (this.startPoint === null) this.previewCurrent();
+    else this.changed();
   }
 
   retry(): void {
@@ -282,6 +276,7 @@ export class SequenceSheetFlow {
           ? cached : await this.services.previewDay(this.context.task.taskId, this.context.date, value);
         if (!this.current(request) || chosen === null) return;
         this.preview = chosen;
+        this.captureStart(chosen);
         // 删除也会改变后续完成部次，即使起始品不变也须先展示影响。
         if (chosen.impact.requiresReaffirmation || showsBookChange(chosen)) {
           this.snapshot = chosen;
@@ -310,10 +305,17 @@ export class SequenceSheetFlow {
     }
   }
 
-  private reading(): ReadingLines | null {
-    if (this.preview === null) return null;
-    const day = this.preview.impact.after.days.find((item: DayProjection): boolean => item.date === this.context.date);
-    return day === undefined ? null : readingLines(day, this.context.titles, this.context.titles.length, this.context.task.unit);
+  private captureStart(preview: SequencePreview): void {
+    // 删除预览没有当天结果；保留此前起点，返回编辑时仍能直接选择。
+    const day = preview.impact.after.days.find((item: DayProjection): boolean => item.date === this.context.date);
+    if (day !== undefined) this.startPoint = {
+      book: day.booksAfterDay - day.booksCompletedOnDay + 1, chapter: day.startChapter,
+    };
+  }
+
+  private picker(): SequencePicker | null {
+    return this.startPoint === null ? null
+      : sequencePicker(this.startPoint, this.value() ?? 0, this.context.titles, this.context.task.unit);
   }
 
   private impact(): ImpactView | null {

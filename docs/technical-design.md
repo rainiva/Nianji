@@ -124,7 +124,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 
 - 普门品这类单篇以“部”为单位的数量任务，其“部”属于该任务，不与顺序完整部数合并。
 - 不同单位或不同任务的数值不相加成“总功课数”。
-- 顺序投影每天只做一次整除和取模，不把品数展开成逐条记录；重算复杂度与该任务有记录的天数成正比。统计每次全量现算、不缓存；日记录与分项明细按任务各一次查询读出（`entriesFrom`），查询次数不随天数增长。多年数据下的读取耗时仍超线，见[工作清单](work.md)。
+- 顺序投影的部数与进度每天用整除和取模计算，不把品数展开成逐条存储记录；当天全部推定品目由领域投影生成，查询与面板直接使用，不另设截断规则。品目数组的生成时间与空间随记录的总品数增长。统计每次全量现算、不缓存；日记录与分项明细按任务各一次查询读出（`entriesFrom`），查询次数不随天数增长。多年数据下的读取耗时仍超线，见[工作清单](work.md)。
 
 ## 历史更正与影响预览
 
@@ -210,7 +210,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 - **键盘避让**：整个应用设为压缩页面（`KeyboardAvoidMode.RESIZE`），页面不被整体上推到状态栏下；今日页只被记录面板盖住，不需要让位，设 `expandSafeArea([SafeAreaType.KEYBOARD])` 不参与压缩（否则列表会滚走一截、关面板后不复位）。记录面板关闭自带避让，按键盘高度在底部留白，整块面板露在键盘上方。
 - **面板宿主**：数量、顺序、自由选品三种面板只经 `pages/record/DaySheetHost` 打开（今日页与历史页共用）；页面发打开请求（`SheetRequest`，带打开那一刻的日期），宿主负责绑定与导航，关闭后打开、新建与返回重开的决策由 `presentation/SheetSessions` 持有，旧面板关闭的回调不会关掉新面板。自由选品面板的流程在 `FreeSheetFlow`；经典快捷项按 `FreeChapterService.scripturesByRecentUse` 排序，未来已有记录日只提供当天已有自由记录的经典，补读发现记录消失后禁存并说明原因。今日页与历史页从其他标签切回时重读，共用 `presentation/LatestRead` 的请求编号守卫，只接受最新一次结果与错误；连接服务和读取修习日也计入本次请求。
 - **历史导航**：日期查询同时包含可见周/月与今天以后的已有记录，以今天和最晚记录日中较晚者为前进上限。未来空格仍禁用；换周/月保留星期或日数意图后落到最近的可选日，未来已有记录日只更正已有记录。
-- **顺序记录面板**：会话状态、异步请求与影响确认由纯展示层 `SequenceSheetFlow` 持有，`SequenceSheet` 只绑定状态和渲染。品数每变一次就经 `SequenceService.previewDay` 取推定结果（只读事务，经 `SerialDatabase` 排队），页面不推算品目；改动品数立即作废旧预览，确认时只用与当前输入一致的那份（`previewFits`）。只改当天且之后没有日子时直接保存；之后日期的起始品、完成部数或完成日期会变时先在面板内显示影响（`showsBookChange`、`impactView`）。`ANCHOR_CONFLICT` 不带日期，面板重读当天视图列出冲突。
+- **顺序记录面板**：会话状态、异步请求与影响确认由纯展示层 `SequenceSheetFlow` 持有，`SequenceSheet` 只绑定状态和渲染。打开时经 `SequenceService.previewDay` 读取当天起点；之后选择与输入只调用领域纯函数 `projectSequentialDay` 即时推算区间和进度，与完整历史投影共用同一单日算术，不展开逐品数组。改动品数立即作废旧保存预览，确认时只用与当前输入一致的那份（`previewFits`），服务仍在事务内重算真实历史。只改当天且之后没有日子时直接保存；之后日期的起始品、完成部数或完成日期会变时先在面板内显示影响（`showsBookChange`、`impactView`）。`ANCHOR_CONFLICT` 不带日期，面板重读当天视图列出冲突。
 - **滚动条**：所有可滚动容器（Scroll、List、Grid、WaterFlow）一律隐藏滚动条（`scrollBar(BarState.Off)`），由 `tests/scrollbars.test.mjs` 守护。
 - **统计页**：显示模型归 `presentation/StatsSections`（各节文字与读屏整句、各品次数表挂在哪一节、已归档与空状态的判断），瓣数与圈数仍由 `domain/CountCircles` 换算；108瓣的螺旋排布是确定性规则，归 `presentation/LotusLayout`，由测试逐瓣与 `docs/design/stats.html` 比对守护，输出预先换算成 px 的两条路径（已填、未填），绘制同上条“矢量图形”。`StatsService` 的任务统计带归档日与所属经典，只供页面摆放，不参与计算。页面切回与回到前台时重读，重读期间保留已显示的内容。
 - **统计列表模型与详情**：`presentation/StatsListRows.statsListRows` 从同一节模型生成行文案与目标颜色，不保存派生值。统计页固定纸色页头，只有紧凑列表滚动；日课、独立次数表与归档入口分别导航到详情。固定品的经名、品序与分段单位由 `StatsService` 从已读取的经典定义提供，不从日课名推断。`stats-task` 只传 taskId，`stats-table` 只传 scriptureId，`stats-archived` 不传统计数据；详情重新调用 `StatsService.overview()` 并经 `statsPage` 按 id 定位，共用节、次数表和归档行的渲染。编辑返回后重新读取；找不到目标与读取失败分开显示。

@@ -8,15 +8,15 @@ import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { deleteWarning, SaveAction } from '../../presentation/RecordPanel';
 import {
-  ImpactView, parseChapters, ReadingLines, sequenceTitleSegments
+  ImpactView, parseChapters, sequenceTitleSegments, SequencePicker, SequencePickerBook, SequenceChapterChip
 } from '../../presentation/SequencePanel';
 import { SequenceSheetFlow, SequenceSheetState, SheetView } from '../../presentation/SequenceSheetFlow';
-import { Icon, ICON_ALERT, ICON_CLOSE, ICON_PLUS } from '../Icon';
+import { Icon, ICON_ALERT, ICON_CLOSE } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import { appearEffect } from '../Motion';
-import { ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, SegmentLine } from '../form/FormParts';
+import { ChoiceFrame, ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, SegmentLine } from '../form/FormParts';
 import {
-  BUTTON_HEIGHT, FS_BODY, FS_INPUT, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, STEPPER_LARGE,
+  BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
   RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
@@ -43,14 +43,16 @@ export struct SequenceSheet {
   @Local canRetry: boolean = false;
   @Local renderedValue: number | null = null;
   @Local renderedAction: SaveAction = { label: '', enabled: false, danger: false };
-  @Local renderedReading: ReadingLines | null = null;
   @Local renderedImpact: ImpactView | null = null;
+  @Local renderedPicker: SequencePicker | null = null;
   @Local keyboardHeight: number = 0;
   private flow: SequenceSheetFlow | null = null;
   private alive: boolean = true;
   private sheetHold: number | null = null;
   private inputHold: number | null = null;
   private appWindow: window.Window | null = null;
+  private chapterScroller: Scroller = new Scroller();
+  private startScrolled: boolean = false;
   private onKeyboard = (height: number): void => {
     this.keyboardHeight = this.getUIContext().px2vp(height);
   };
@@ -74,8 +76,6 @@ export struct SequenceSheet {
         const services = await appServices();
         return services.days.dayView(date);
       },
-      schedule: (callback: () => void, delay: number): number => setTimeout(callback, delay),
-      cancel: (timer: number): void => clearTimeout(timer),
     }, (saved: boolean, session: number, taskId: string): void => {
       this.releaseSheet();
       this.onDone(saved, session, taskId);
@@ -90,8 +90,8 @@ export struct SequenceSheet {
       this.canRetry = state.canRetry;
       this.renderedValue = state.value;
       this.renderedAction = state.action;
-      this.renderedReading = state.reading;
       this.renderedImpact = state.impact;
+      this.renderedPicker = state.picker;
     }, (date: string, scriptureId: string): void => {
       this.releaseSheet();
       this.onSwitchToFree(date, scriptureId, this.session);
@@ -139,31 +139,32 @@ export struct SequenceSheet {
 
   @Builder
   quantityInput(): void {
-    TextInput({ text: this.quantityText }).id('sequence-input').type(InputType.Number)
-      .fontSize(FS_INPUT).fontWeight(FontWeight.Medium).textAlign(TextAlign.Center)
-      .backgroundColor(Color.Transparent).layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
-      .height(stackedAt(textScaleSignal.fontScale) ? FS_INPUT * textScaleSignal.fontScale + 24 : 64)
-      .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
-      .accessibilityText(`当天${this.task.unit}数`)
+    Row({ space: 4 }) {
+      Text('共').fontSize(FS_BODY).fontColor($r('app.color.muted'))
+      TextInput({ text: this.quantityText }).id('sequence-count').type(InputType.Number)
+      .fontSize(FS_BODY).fontWeight(FontWeight.Medium).textAlign(TextAlign.Center)
+      .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+      .height(MIN_TOUCH).width(112).padding({ left: 8, right: 8 })
+      .accessibilityText(`共${this.quantityText}${this.task.unit}，点此输入当天总数`)
       .attributeModifier(this.inputFocused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
       .onFocus((): void => this.focusInput())
       .onBlur((): void => this.releaseInput())
       .onDisAppear((): void => this.releaseInput())
       .enabled(!this.busy && this.view === 'EDIT')
       .onChange((text: string): void => this.changeQuantity(text))
+      Text(this.task.unit).fontSize(FS_BODY).fontColor($r('app.color.muted'))
+    }.margin({ top: 8, bottom: 8 })
   }
 
   private value(): number | null { return this.renderedValue; }
   private saveAction(): SaveAction { return this.renderedAction; }
   private changeQuantity(text: string): void { this.flow?.changeQuantity(text); }
-  private step(delta: number): void { this.flow?.step(delta); }
   private save(): void { this.flow?.save(); }
   private remove(): void { this.flow?.remove(); }
   private confirmImpact(): void { this.flow?.confirmImpact(); }
   private refresh(): void { this.flow?.refresh(); }
   private back(): void { this.flow?.back(); }
   private retry(): void { this.flow?.retry(); }
-  private reading(): ReadingLines | null { return this.renderedReading; }
   private impact(): ImpactView | null { return this.renderedImpact; }
 
   @Builder
@@ -189,70 +190,75 @@ export struct SequenceSheet {
   }
 
   @Builder
-  editor(): void {
-    if (stackedAt(textScaleSignal.fontScale)) {
-      this.quantityInput()
+  chapterGrid(): void {
+    if (this.renderedPicker !== null) {
+      Text(`起点：${this.renderedPicker.books[0].heading} · 第${this.renderedPicker.books[0].chapters.find((chip: SequenceChapterChip): boolean => chip.start)?.ordinal ?? 1}${this.task.unit}`)
+        .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 8 })
+      Scroll(this.chapterScroller) {
+        Column() {
+          ForEach(this.renderedPicker.books, (book: SequencePickerBook, index: number): void => {
+            if (index === 1) {
+              Text(book.heading).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                .width('100%').margin({ top: 8, bottom: 8 })
+            }
+            Flex({ wrap: FlexWrap.Wrap }) {
+              ForEach(book.chapters, (chip: SequenceChapterChip): void => {
+                Button(`${chip.ordinal}`).id(chip.id).width(MIN_TOUCH).height(MIN_TOUCH).padding(0)
+                  .margin({ right: 6, bottom: 6 }).fontSize(FS_BODY)
+                  .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
+                  .fontColor(chip.selected ? $r('app.color.ink') : $r('app.color.text'))
+                  .fontWeight(chip.selected ? FontWeight.Medium : FontWeight.Normal)
+                  .attributeModifier(new ChoiceFrame(chip.selected, RADIUS_FIELD, chip.end))
+                  .opacity(chip.state === 'READ' ? 0.4 : 1)
+                  .accessibilityText(chip.accessibility).accessibilityDescription(chip.end ? '读到这里' : (chip.start ? '当天起点' : ''))
+                  .enabled(chip.state !== 'READ' && !this.busy && this.view === 'EDIT')
+                  .onClick((): void => { this.flow?.selectChapter(chip); })
+              }, (chip: SequenceChapterChip): string => chip.id)
+            }.width('100%')
+          // TS 模型不是深层可观察对象；品数或起点变时刷新闭包，测试 id 保持不变。
+          }, (book: SequencePickerBook): string => `${book.heading}:${this.renderedValue}:${book.chapters[0].quantity}`)
+        }.width('100%').alignItems(HorizontalAlign.Start)
+      }.id('sequence-grid').width('100%').height(162)
+        .scrollBar(BarState.Off).align(Alignment.Top)
+        .nestedScroll({ scrollForward: NestedScrollMode.PARENT_FIRST, scrollBackward: NestedScrollMode.SELF_FIRST })
+        .onAreaChange((oldArea: Area, area: Area): void => { this.scrollToStart(Number(area.width)); })
+    } else if (this.failure === null) {
+      Text('正在推算…').fontSize(FS_BODY).fontColor($r('app.color.muted')).height(162)
     }
-    Row({ space: 18 }) {
-      Button({ type: ButtonType.Circle }) {
-        Icon({ path: 'M5 12 L19 12' })
-      }.id('sequence-minus')
-        .width(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : MIN_TOUCH)
-        .height(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : MIN_TOUCH)
-        .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control'), radius: stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE / 2 : undefined }).backgroundColor($r('app.color.paper'))
-        .accessibilityText(`减一${this.task.unit}`).onClick((): void => this.step(-1))
-      if (!stackedAt(textScaleSignal.fontScale)) {
-        this.quantityInput()
-      }
-      Button({ type: ButtonType.Circle }) {
-        Icon({ path: ICON_PLUS })
-      }.id('sequence-plus')
-        .width(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : MIN_TOUCH)
-        .height(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : MIN_TOUCH)
-        .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control'), radius: stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE / 2 : undefined }).backgroundColor($r('app.color.paper'))
-        .accessibilityText(`加一${this.task.unit}`).onClick((): void => this.step(1))
-    }.width('100%').justifyContent(FlexAlign.Center).enabled(!this.busy && this.view === 'EDIT')
-      .margin({ top: stackedAt(textScaleSignal.fontScale) ? 12 : undefined })
-    Text('点数字可直接输入').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-      .width('100%').textAlign(TextAlign.Center).margin({ top: 8, bottom: 16 })
-    // 普通字号保留固定预览区以稳定步进器；大字号让正文展开并由面板正文滚动。
+  }
+
+  private scrollToStart(width: number): void {
+    if (this.startScrolled || width <= 0 || this.renderedPicker === null) return;
+    const start = this.renderedPicker.books[0].chapters.findIndex((chip: SequenceChapterChip): boolean => chip.start);
+    const columns = Math.max(1, Math.floor(width / (MIN_TOUCH + 6)));
+    // 与方块的 48vp + 6vp 间距一致；首次布局后定位，不在每次选择时拉回起点。
+    this.chapterScroller.scrollTo({ xOffset: 0, yOffset: Math.floor(start / columns) * (MIN_TOUCH + 6) });
+    this.startScrolled = true;
+  }
+
+  @Builder
+  editor(): void {
+    this.chapterGrid()
+    this.quantityInput()
+    // 默认字号固定区间区，选到下一部时按钮也不随文案换行移动。
     Column() {
       if (parseChapters(this.quantityText, this.task.actual !== null).error !== null) {
         Text(parseChapters(this.quantityText, this.task.actual !== null).error ?? '')
           .fontSize(FS_NOTE).fontColor($r('app.color.danger'))
       } else if (this.value() === 0) {
         Text('删除后这天不再有记录').fontSize(FS_BODY).fontColor($r('app.color.muted'))
-      } else if (this.value() !== null) {
-        if (this.reading() === null) {
-          Text('正在推算…').fontSize(FS_BODY).fontColor($r('app.color.muted'))
-        } else {
-          Text('按顺序推定的品目').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-          Scroll() {
-            Column() {
-              ForEach(this.reading()?.chapters ?? [], (text: string): void => {
-                Text(text).fontFamily(this.fonts.name).fontSize(FS_VALUE).fontColor($r('app.color.text'))
-                  .lineHeight(stackedAt(textScaleSignal.fontScale) ? undefined : 24)
-                  .width('100%').padding({ top: 8, bottom: 8 })
-                  .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
-              }, (text: string, index: number): string => `${index}:${text}`)
-            }.width('100%').alignItems(HorizontalAlign.Start)
-          }.width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : 120)
-          .constraintSize({ maxHeight: stackedAt(textScaleSignal.fontScale) ? undefined : 120 })
-            .scrollable(stackedAt(textScaleSignal.fontScale) ? ScrollDirection.None : ScrollDirection.Vertical)
-            .scrollBar(BarState.Off).align(Alignment.Top)
-          if (this.reading()?.more !== null) {
-            Text(this.reading()?.more ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-          }
-        }
+      } else if (this.value() !== null && this.value() !== 0) {
+        Text(this.renderedPicker?.range ?? '').fontSize(FS_BODY).fontColor($r('app.color.ink'))
+        Text(this.renderedPicker?.titles ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       }
-    }.width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : 170).alignItems(HorizontalAlign.Start)
+    }.width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : 52).alignItems(HorizontalAlign.Start)
     // 普通字号保留结果行避免按钮跳动；大字号不以固定行高裁掉结果。
     Column() {
-      Text(this.reading()?.after ?? '').fontSize(FS_BODY).fontColor($r('app.color.text'))
+      Text(this.renderedPicker?.after ?? '').fontSize(FS_BODY).fontColor($r('app.color.text'))
         .height(stackedAt(textScaleSignal.fontScale) ? undefined : 24)
-      Text(this.reading()?.finished ?? '').fontSize(FS_BODY).fontColor($r('app.color.gold_text'))
+      Text(this.renderedPicker?.finished ?? '').fontSize(FS_BODY).fontColor($r('app.color.gold_text'))
         .height(stackedAt(textScaleSignal.fontScale) ? undefined : 24).margin({ top: 6 })
-      Text(this.reading()?.next ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+      Text(this.renderedPicker?.next ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         .height(stackedAt(textScaleSignal.fontScale) ? undefined : 18).margin({ top: 6 })
     }.width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : 90)
       .alignItems(HorizontalAlign.Start).padding({ top: 12 })

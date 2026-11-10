@@ -205,7 +205,7 @@ async function prepareSequence(driver: Driver, day: HistoryDates, name: string):
   await saveSheet(driver, 'sequence-save');
   await selectDay(driver, day.today, day.today);
   await openTask(driver, 'history-row-', name);
-  await type(await byId(driver, 'sequence-input'), '1');
+  await type(await byId(driver, 'sequence-count'), '1');
   await closeKeyboard(driver, 'sequence-save');
   await saveSheet(driver, 'sequence-save');
 }
@@ -332,7 +332,8 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         await history(driver);
         await selectDay(driver, day.yesterday, day.today);
         await openTask(driver, 'history-row-', sequence);
-        await (await reachable(driver, ON.id('sequence-minus'), 'sequence-scroll', false, 'sequence-minus')).click();
+        await type(await reachable(driver, ON.id('sequence-count'), 'sequence-scroll', false, 'sequence-count'), '1');
+        await closeKeyboard(driver, 'sequence-save');
         await settle(driver);
         await (await reachable(driver, ON.id('sequence-save'), 'sequence-scroll', false, 'sequence-save')).click();
         await assertOnScreen(driver, 'impact-confirm', 'sequence-scroll');

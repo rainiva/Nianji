@@ -1,6 +1,7 @@
 import { DayCell, dayCellText, maxNavigableDate, monthGrid, weekRange, weekStrip } from '../../presentation/HistoryView';
 import { CHROME_MAX_FONT_SCALE } from '../../presentation/TextScale';
 import { FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD } from '../Theme';
+import { ChoiceFrame } from '../form/FormParts';
 
 /** 独立日期格使 V2 的选中态与记录状态随 @Param 刷新，不把状态传入带参数的构建器。 */
 @ComponentV2
@@ -10,7 +11,7 @@ struct DateCell {
   @Event onSelect: (date: string) => void = (date: string): void => {};
 
   private color(): ResourceColor {
-    if (this.day.selected) return $r('app.color.on_ink');
+    if (this.day.selected) return $r('app.color.ink');
     if (this.day.state !== 'FUTURE') return $r('app.color.text');
     return $r('app.color.control');
   }
@@ -19,14 +20,15 @@ struct DateCell {
     Column({ space: 2 }) {
       if (this.showWeekday) {
         Text(this.day.weekday).fontSize(FS_NOTE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor(this.color())
+          .fontWeight(this.day.selected ? FontWeight.Medium : FontWeight.Normal)
       }
       Text(this.day.day).fontSize(FS_VALUE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor(this.color())
-        .fontWeight(FontWeight.Normal)
+        .fontWeight(this.day.selected ? FontWeight.Medium : FontWeight.Normal)
       // 空日保留同样的点位高度，记录状态变化时日期数字不会上下跳动。
       Row() {
         if (this.day.state === 'RECORDED' || this.day.state === 'FUTURE_RECORDED') {
           Circle().width(5).height(5)
-            .fill(this.day.selected ? $r('app.color.on_ink') : $r('app.color.ink'))
+            .fill($r('app.color.ink'))
             .id(`history-dot-${this.day.date}`)
             .accessibilityLevel('no')
         }
@@ -38,7 +40,7 @@ struct DateCell {
     .padding({ top: 8, bottom: 8 })
     .justifyContent(FlexAlign.Center)
     .borderRadius(RADIUS_FIELD)
-    .backgroundColor(this.day.selected ? $r('app.color.ink') : Color.Transparent)
+    .attributeModifier(new ChoiceFrame(this.day.selected, RADIUS_FIELD, false, true))
     .opacity(this.day.state === 'FUTURE' ? 0.4 : 1)
     .enabled(this.day.state !== 'FUTURE')
     .accessibilityGroup(true)

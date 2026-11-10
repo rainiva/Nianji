@@ -20,26 +20,20 @@ test('Today keeps content at GUTTER and the lifted frame at its original inset',
     'the modifier sets its own padding, so it must wrap rather than overwrite the inner 10vp');
   assert.equal((list.match(/\.padding\(\{ left: GUTTER, right: GUTTER \}\)/g) ?? []).length, 2,
     'load failure and empty state must both retain the full content gutter');
-  assert.match(list, /\.padding\(\{ left: GUTTER - 10, right: GUTTER - 10, top: 24 \}\)/,
-    'free-day text retains its existing inner 10vp and press area');
+  assert.match(list, /\.padding\(\{ left: GUTTER, right: GUTTER, top: 24 \}\)/,
+    'free-day dividers align with TaskRow bounds at the full gutter');
 });
 
-test('Today swipe menu overlaps only the trailing space beyond the pressed tint', () => {
+test('Today swipe menu has no negative margin that leaves actions visible at rest', () => {
   const actions = source.slice(source.indexOf('struct TodaySwipeActions'), source.indexOf('export struct TodayPage'));
-  assert.match(actions, /\}\.height\(this\.rowHeight\)\.margin\(\{ left: -\(GUTTER - 10\) \}\)/,
-    'the menu must cover the content gutter beyond TaskRow\'s 10vp press extension');
-  // ArkUI measures the menu margin box, places it at itemWidth + swipeOffset,
-  // and slides the content by the same offset. Check both default/large menus
-  // throughout closing: menu left == pressed-tint right, and open right == screen.
-  for (const buttonWidth of [72, 96]) {
-    const screen = 360, gutter = 20, extension = 10;
-    const margin = -(gutter - extension);
-    const reveal = 2 * buttonWidth + margin;
-    for (const offset of [-reveal, -reveal / 2, -1]) {
-      const menuLeft = screen + offset + margin;
-      const tintRight = screen - gutter + extension + offset;
-      assert.equal(menuLeft, tintRight);
-    }
-    assert.equal(screen - reveal + margin + 2 * buttonWidth, screen);
-  }
+  assert.match(actions, /\}\.height\(this\.rowHeight\)/);
+  assert.doesNotMatch(actions, /\.margin\([^)]*-/, 'actions drawn above content must rest fully off-screen');
+});
+
+test('free-day straight dividers belong to a wrapper outside rounded press feedback', () => {
+  const free = list.slice(list.indexOf('ForEach(this.view.freeDays'), list.indexOf('}, (line: FreeDayLine)'));
+  assert.match(free, /Column\(\)\s*\{\s*Row\(\{ space: 8 \}\)/);
+  assert.match(free, /\.attributeModifier\(pressFeedback\)\s*\}\.width\('100%'\)\s*\.border\(\{ width: \{ top: index === 0 \? 1 : 0, bottom: 1 \}, color: \$r\('app.color.rule'\) \}\)/);
+  assert.doesNotMatch(free, /\.padding\(\{ left: 10, right: 10/,
+    'text stays at the same gutter when dividers move inward');
 });

@@ -1,18 +1,86 @@
 /**
- * 顺序记录面板：品数的解析与加减、推定品目与读完后的进度、保存或删除按钮、影响预览与记录对不上的说明。
- * 推定结果一律来自 SequenceService.previewDay，这里不推算品目。
+ * 顺序记录面板：品数解析、读到哪品的方块与区间、保存或删除按钮、影响与冲突说明。
+ * 当天起点来自服务；选择后的区间委托领域单日投影，历史影响仍由服务计算。
  */
 import type { SequencePreview } from '../application/SequenceService';
 import type { LocalDate } from '../domain/LocalDate';
 import {
-  MAX_DAILY_QUANTITY, type AnchorConflict, type Baseline, type ChangedDay, type DayProjection, type SequentialProjection
+  MAX_DAILY_QUANTITY, projectSequentialDay, type SequenceStart, type SequentialReach,
+  type AnchorConflict, type Baseline, type ChangedDay, type DayProjection, type SequentialProjection
 } from '../domain/Sequential';
 import { amount, chapterLabel, grouped, monthDay } from './Format';
 import { clearLabel, type ParsedQuantity, type SaveAction } from './RecordPanel';
 
 /** 日期与顺序阅读说明各自成段，默认字号仍用空格拼接的完整文案。 */
 export function sequenceTitleSegments(date: LocalDate, today: LocalDate, unit: string): string[] {
-  return [`${monthDay(date)} ·`, `${date === today ? '今天' : '当天'}按顺序读了几${unit}`];
+  return [`${monthDay(date)} ·`, `${date === today ? '今天' : '当天'}读到第几${unit}`];
+}
+
+export interface SequenceChapterChip {
+  id: string;
+  ordinal: number;
+  quantity: number;
+  state: 'READ' | 'SELECTED' | 'AVAILABLE';
+  selected: boolean;
+  start: boolean;
+  end: boolean;
+  accessibility: string;
+}
+
+export interface SequencePickerBook {
+  heading: string;
+  chapters: SequenceChapterChip[];
+}
+
+export interface SequencePicker {
+  books: SequencePickerBook[];
+  range: string;
+  titles: string;
+  after: string;
+  next: string;
+  finished: string | null;
+}
+
+/** 只呈现本部和下一部；更长的输入保留真实终点，不能把可见末格误标成终点。 */
+export function sequencePicker(start: SequenceStart, quantity: number, titles: string[], unit: string): SequencePicker {
+  const count = titles.length;
+  const reach = quantity > 0 ? projectSequentialDay(count, start, quantity) : null;
+  const books: SequencePickerBook[] = [];
+  for (let book = 0; book < 2; book++) {
+    const chapters: SequenceChapterChip[] = [];
+    for (let ordinal = 1; ordinal <= count; ordinal++) {
+      const distance = book * count + ordinal - start.chapter + 1;
+      const read = distance <= 0;
+      const selected = !read && distance <= quantity;
+      chapters.push({
+        id: `sequence-chapter-${book}-${ordinal}`, ordinal, quantity: distance,
+        state: read ? 'READ' : (selected ? 'SELECTED' : 'AVAILABLE'), selected,
+        start: book === 0 && ordinal === start.chapter, end: selected && distance === quantity,
+        accessibility: `${chapterText(ordinal, titles, unit)}，${read ? '已读' : (selected ? '已选' : '未选')}`,
+      });
+    }
+    books.push({ heading: book === 0 ? `第 ${start.book} 部` : '下一部', chapters });
+  }
+  const endPrefix = reach === null || reach.endBook === start.book ? ''
+    : (reach.endBook === start.book + 1 ? '下一部' : `第${reach.endBook}部`);
+  const range = reach === null ? '' : (endPrefix === ''
+    ? `${start.chapter === reach.endChapter ? `第${start.chapter}` : `第${start.chapter}～${reach.endChapter}`}${unit}`
+    : `第${start.chapter}${unit}～${endPrefix}第${reach.endChapter}${unit}`);
+  return {
+    books, range, titles: reach === null ? '' : `${titles[start.chapter - 1]} → ${titles[reach.endChapter - 1]}`,
+    after: reach === null ? '' : reachAfter(reach, count, unit),
+    next: reach === null ? '' : `下次${chapterText(reach.nextChapterAfterDay, titles, unit)}`,
+    finished: reach === null ? null : reachFinished(reach),
+  };
+}
+
+function reachAfter(day: SequentialReach | DayProjection, count: number, unit: string): string {
+  return `读完后 第 ${day.booksAfterDay + 1} 部 · ${day.progressAfterDay}/${count} ${unit}`;
+}
+
+function reachFinished(day: SequentialReach | DayProjection): string | null {
+  return day.booksCompletedOnDay === 0 ? null
+    : (day.booksCompletedOnDay === 1 ? '这天读完一部' : `这天读完 ${day.booksCompletedOnDay} 部`);
 }
 
 export interface SequenceTaskBrief {
@@ -22,8 +90,7 @@ export interface SequenceTaskBrief {
 }
 
 export interface ReadingLines {
-  chapters: string[];      // “第3品 譬喻品”，至多 16 行
-  more: string | null;     // 超过 16 品时“共 20 品，只列前 16 品”
+  chapters: string[];      // “第3品 譬喻品”，按顺序列出当天全部品目
   after: string;           // “读完后 第 6 部 · 4/8 品”
   next: string;            // “下次第5品 药草喻品”
   finished: string | null; // 这天读完一部或多部时“这天读完 2 部”
@@ -49,7 +116,6 @@ export interface ImpactView {
 
 const WAITING_LABEL: string = '填写品数后保存';
 export const CONFLICT_READ_FAILURE: string = '没有读出是哪几天';
-const PREVIEW_LIMIT: number = 16;
 
 function chapterText(ordinal: number, titles: string[], unit: string): string {
   return chapterLabel(ordinal, titles[ordinal - 1], unit);
@@ -102,11 +168,9 @@ export function chapterCountText(value: number, unit: string): string {
 export function readingLines(day: DayProjection, titles: string[], chapterCount: number, unit: string): ReadingLines {
   const lines: ReadingLines = {
     chapters: day.chapterPreview.map((ordinal: number): string => chapterText(ordinal, titles, unit)),
-    more: day.previewTruncated ? `共 ${day.quantity} ${unit}，只列前 ${PREVIEW_LIMIT} ${unit}` : null,
-    after: `读完后 第 ${day.booksAfterDay + 1} 部 · ${day.progressAfterDay}/${chapterCount} ${unit}`,
+    after: reachAfter(day, chapterCount, unit),
     next: `下次${chapterText(day.nextChapterAfterDay, titles, unit)}`,
-    finished: day.booksCompletedOnDay === 0 ? null
-      : (day.booksCompletedOnDay === 1 ? '这天读完一部' : `这天读完 ${day.booksCompletedOnDay} 部`),
+    finished: reachFinished(day),
   };
   return lines;
 }

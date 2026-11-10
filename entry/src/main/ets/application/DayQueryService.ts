@@ -35,8 +35,7 @@ export interface SubtaskLine {
 export interface SequenceDayView {
   quantity: number;
   startChapter: number;
-  chapterTitles: string[]; // 至多 16 个
-  truncated: boolean;      // 段数超过 16，只列了前 16 个
+  chapterTitles: string[]; // 当天全部推定品目，跨部时保留重复
   booksCompletedOnDay: number;
 }
 
@@ -126,7 +125,6 @@ function sequenceView(sequence: SequenceSnapshot, date: LocalDate): SequenceStat
       quantity: projected.quantity,
       startChapter: projected.startChapter,
       chapterTitles: projected.chapterPreview.map((ordinal: number): string => chapters[ordinal - 1].title),
-      truncated: projected.previewTruncated,
       booksCompletedOnDay: projected.booksCompletedOnDay,
     };
     day = view;

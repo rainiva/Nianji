@@ -91,7 +91,7 @@ test('a sequential task shows the chapters read that day and where the reading s
   assert.deepEqual(task.sequence, {
     chapterCount: 8, baselineBooks: 2, totalBooks: 2, progressChapters: 7, nextChapter: 8, nextChapterTitle: '五百弟子受记品',
     conflicts: [],
-    day: { quantity: 3, startChapter: 5, chapterTitles: ['药草喻品', '授记品', '化城喻品'], truncated: false, booksCompletedOnDay: 0 },
+    day: { quantity: 3, startChapter: 5, chapterTitles: ['药草喻品', '授记品', '化城喻品'], booksCompletedOnDay: 0 },
   });
   const [quiet] = (await days.dayView('2026-11-04')).tasks;
   assert.deepEqual({ status: quiet.status, day: quiet.sequence.day, next: quiet.sequence.nextChapter }, { status: 'NOT_RECORDED', day: null, next: 8 });
@@ -102,15 +102,18 @@ test('a sequential task shows the chapters read that day and where the reading s
   assert.deepEqual(conflicted.sequence.conflicts, [{ date: D, confirmedStart: 2, projectedStart: 5 }]);
 });
 
-test('a long sequential day reports the books it completed and that its chapter list is cut short', async () => {
+test('a long sequential day reports completed books and every inferred chapter', async () => {
   const services = await openServices();
   const { days, sequences } = services;
   const lotus = await scripture(services, '法华经', '品', lotusTitles);
   const id = await create(services, countDef({ kind: 'SEQUENTIAL', name: '法华经', unit: null, scriptureId: lotus.id }));
-  await sequences.confirmEdit(await sequences.previewDay(id, D, 20), false);
-  const { day } = (await days.dayView(D)).tasks[0].sequence;
-  assert.deepEqual({ books: day.booksCompletedOnDay, truncated: day.truncated, titles: day.chapterTitles.length, first: day.chapterTitles[0], ninth: day.chapterTitles[8] },
-    { books: 2, truncated: true, titles: 16, first: '序品', ninth: '序品' });
+  for (const quantity of [20, 28]) {
+    await sequences.confirmEdit(await sequences.previewDay(id, D, quantity), false);
+    const { day } = (await days.dayView(D)).tasks[0].sequence;
+    assert.equal(day.booksCompletedOnDay, quantity === 20 ? 2 : 3);
+    assert.deepEqual(day.chapterTitles, [...lotusTitles, ...lotusTitles, ...lotusTitles, ...lotusTitles].slice(0, quantity));
+    assert.equal('truncated' in day, false);
+  }
 });
 
 test('a day lists its free-chapter records, which do not count toward the day\'s tasks', async () => {
