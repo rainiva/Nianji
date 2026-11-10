@@ -5,6 +5,39 @@ param(
   [string]$Cases
 )
 $ErrorActionPreference = 'Stop'
+# Identify the runner by the uitest daemon's pid; another app process can outlive it
+# and leave aa test blocked forever, so watch the runner from the PC.
+function Invoke-WatchedRun {
+  param([string]$hdc, [string]$node, [string]$Target, [int]$TimeoutMs, [string[]]$caseArgs, [string]$caseRun)
+  $started = [Diagnostics.Stopwatch]::StartNew()
+  $job = Start-Job -ArgumentList $hdc, $Target, $TimeoutMs, $caseArgs -ScriptBlock {
+    param($hdc, $Target, $TimeoutMs, $caseArgs)
+    $output = & $hdc -t $Target shell aa test -b com.app.nianji -m entry_test -s unittest NianjiTestRunner -s timeout $TimeoutMs @caseArgs | Out-String
+    [pscustomobject]@{ Output = $output; ExitCode = $LASTEXITCODE }
+  }
+  $seenAlive = $false
+  $misses = 0
+  while (-not (Wait-Job -Job $job -Timeout 10)) {
+    $psText = & $hdc -t $Target shell ps -ef | Out-String
+    $psText | & $node (Join-Path $PSScriptRoot 'device-runner-alive.mjs')
+    if ($LASTEXITCODE -eq 0) {
+      $seenAlive = $true
+      $misses = 0
+    } else {
+      $misses++
+    }
+    if (($seenAlive -and $misses -ge 2) -or (-not $seenAlive -and $started.Elapsed.TotalSeconds -ge 90)) {
+      Stop-Job -Job $job
+      Remove-Job -Job $job -Force
+      $output = "Test process for '$caseRun' is gone from the device; group aborted (the device-side aa test may linger until reboot)."
+      Write-Warning $output
+      return [pscustomobject]@{ Output = $output; ExitCode = 1 }
+    }
+  }
+  $result = Receive-Job -Job $job
+  Remove-Job -Job $job
+  return $result
+}
 $studio = if ($env:DEVECO_HOME) { $env:DEVECO_HOME } else { 'D:\Apps\DevEco Studio' }
 $hdc = Join-Path $studio 'sdk\default\openharmony\toolchains\hdc.exe'
 $node = Join-Path $studio 'tools\node\node.exe'
@@ -39,8 +72,9 @@ $runFailed = $true
 try {
   foreach ($caseRun in $caseRuns) {
     $caseArgs = @('-s', 'class', $caseRun)
-    $output = & $hdc -t $Target shell aa test -b com.app.nianji -m entry_test -s unittest NianjiTestRunner -s timeout $TimeoutMs @caseArgs | Out-String
-    $hdcCodes += $LASTEXITCODE
+    $result = Invoke-WatchedRun $hdc $node $Target $TimeoutMs $caseArgs $caseRun
+    $output = $result.Output
+    $hdcCodes += $result.ExitCode
     Write-Host $output
     # Keep each invocation boundary so the judge uses its final summary, not interim totals.
     $outputs += "==> aa test invocation`n$output"

@@ -49,6 +49,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1 -Task 'oh
 # -Cases 取判定脚本给出的列表（套件名或 套件#用例，逗号分隔）；不带 -Cases 为全量，须经审批
 # 含 ShotsUi 截图用例时，截图拉回 entry/build/shots/（失败也拉回）；手机须亮屏解锁
 # 每个套件以独立进程和新测试库单独运行（分组见 node scripts/affected.mjs --runs <用例列表|all>），ShotsUi 最后，合并判定结果
+# 每 10 秒核对手机上的测试进程（以 uitest 守护进程登记的 pid 为准）；它消失后该组约 20 秒内中止并判失败，接着跑下一组
+# 手机上残留的 aa test 命令无权结束，重启手机后消失
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/device-test.ps1 -Target <设备标识> -Cases "<用例列表>"
 ```
 

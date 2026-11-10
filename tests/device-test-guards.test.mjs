@@ -51,6 +51,36 @@ test('device runner runs each suite group from affected.mjs --runs in its own in
   assert.match(source, /aa test[^\r\n]*@caseArgs/);
 });
 
+test('device runner aborts a group when the test process disappears from the device', () => {
+  const source = readFileSync(join(root, 'scripts/device-test.ps1'), 'utf8');
+  assert.match(source, /^[\x00-\x7F]*$/);
+  const watched = source.match(/^function Invoke-WatchedRun\b[\s\S]*?^\}/m)?.[0];
+  assert.ok(watched, 'Expected a watched device invocation');
+  assert.match(watched, /Start-Job -ArgumentList \$hdc, \$Target, \$TimeoutMs, \$caseArgs -ScriptBlock/);
+  assert.match(watched, /param\(\$hdc, \$Target, \$TimeoutMs, \$caseArgs\)/);
+  assert.match(watched, /Output = \$output; ExitCode = \$LASTEXITCODE/);
+  assert.match(watched, /while \(-not \(Wait-Job -Job \$job -Timeout 10\)\)/);
+  assert.doesNotMatch(source, /\bpidof\b/);
+  assert.match(watched, /param\(\[string\]\$hdc, \[string\]\$node,/);
+  assert.match(watched, /\$psText = & \$hdc -t \$Target shell ps -ef \| Out-String/);
+  assert.match(watched, /\$psText \| & \$node \(Join-Path \$PSScriptRoot 'device-runner-alive\.mjs'\)/);
+  assert.match(watched, /\$seenAlive = \$false/);
+  assert.match(watched, /if \(\$LASTEXITCODE -eq 0\)\s*\{\s*\$seenAlive = \$true\s*\$misses = 0\s*\} else \{\s*\$misses\+\+/);
+  assert.match(watched, /\$seenAlive -and \$misses -ge 2/);
+  assert.match(watched, /\$started = \[Diagnostics\.Stopwatch\]::StartNew\(\)/);
+  assert.match(watched, /-not \$seenAlive -and \$started\.Elapsed\.TotalSeconds -ge 90/);
+  assert.match(watched, /Stop-Job -Job \$job\s*Remove-Job -Job \$job -Force/);
+  assert.match(watched, /Write-Warning \$output\s*return \[pscustomobject\]@\{ Output = \$output; ExitCode = 1 \}/);
+  assert.match(watched, /\$result = Receive-Job -Job \$job\s*Remove-Job -Job \$job\s*return \$result/);
+  // Both completion paths return to the same log boundary, including aborted groups.
+  const group = source.match(/foreach \(\$caseRun in \$caseRuns\) \{[\s\S]*?^  \}/m)?.[0];
+  assert.ok(group);
+  assert.match(group, /\$result = Invoke-WatchedRun \$hdc \$node \$Target \$TimeoutMs \$caseArgs \$caseRun/);
+  assert.match(group, /\$output = \$result\.Output\s*\$hdcCodes \+= \$result\.ExitCode\s*Write-Host \$output/);
+  assert.match(group, /\$outputs \+= "==> aa test invocation`n\$output"/);
+  assert.doesNotMatch(group, /\bcontinue\b/);
+});
+
 test('recordedDays reads both Text with Spans and wrapping child Texts', async () => {
   const source = readFileSync(join(deviceTests, 'test/StatsUi.test.ets'), 'utf8');
   const helper = source.match(/^async function recordedDays\([\s\S]*?^\}/m)[0];
