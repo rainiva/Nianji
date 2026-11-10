@@ -208,6 +208,7 @@ export struct SequenceSheet {
         .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control'), radius: stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE / 2 : undefined }).backgroundColor($r('app.color.paper'))
         .accessibilityText(`加一${this.task.unit}`).onClick((): void => this.step(1))
     }.width('100%').justifyContent(FlexAlign.Center).enabled(!this.busy && this.view === 'EDIT')
+      .margin({ top: stackedAt(textScaleSignal.fontScale) ? 12 : undefined })
     Text('点数字可直接输入').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       .width('100%').textAlign(TextAlign.Center).margin({ top: 8, bottom: 16 })
     // 普通字号保留固定预览区以稳定步进器；大字号让正文展开并由面板正文滚动。

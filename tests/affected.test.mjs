@@ -167,6 +167,41 @@ test('Theme numeric constant changes take screenshots only', () => {
   assert.equal(r.full, false);
 });
 
+test('new shared numeric export leaves large-font width users selecting only layout cases', () => {
+  const theme = page('Theme'), sheet = page('today/FreeSheet');
+  const beforeTheme = 'export const MIN_TOUCH: number = 48;\n';
+  const beforeSheet = "import { MIN_TOUCH } from '../Theme';\nText(x).width(MIN_TOUCH)\n";
+  const afterSheet = "import { MIN_TOUCH, NEW } from '../Theme';\nText(x).width(stackedAt(x) ? NEW : MIN_TOUCH)\n";
+  const screens = Object.entries(SCREENS).filter(([, files]) => files.includes(sheet)).map(([s]) => s).sort();
+  const expected = CASES.filter(c => c.check === 'layout' && c.screens.some(s => screens.includes(s))).map(c => c.id).sort();
+  assert.ok(expected.length > 0);
+  for (const comment of ['', ' // large-font stepper']) {
+    const afterTheme = `${beforeTheme}export const NEW: number = 56;${comment}\n`;
+    const fixture = { ...sources, [theme]: afterTheme, [sheet]: afterSheet };
+    const r = selectAffected([change(theme, beforeTheme, afterTheme), change(sheet, beforeSheet, afterSheet)], fixture);
+    assert.deepEqual(ids(r), expected);
+    assert.equal(r.files.find(f => f.path === theme).kind, 'style');
+    assert.equal(r.files.find(f => f.path === sheet).kind, 'layout');
+    assert.deepEqual(r.screenshots, screens);
+    const constantOnly = selectAffected([change(theme, beforeTheme, afterTheme)], fixture);
+    assert.deepEqual(ids(constantOnly), []);
+  }
+});
+
+test('new shared exported function still selects functional cases through its page users', () => {
+  const theme = page('Theme'), sheet = page('today/FreeSheet');
+  const beforeTheme = 'export const MIN_TOUCH: number = 48;\n';
+  const afterTheme = `${beforeTheme}export function newWidth(): number { return 56; }\n`;
+  const sheetText = "import { newWidth } from '../Theme';\nText(x).width(newWidth())\n";
+  const screens = Object.entries(SCREENS).filter(([, files]) => files.includes(sheet)).map(([s]) => s).sort();
+  const expected = CASES.filter(c => c.check !== 'shot' && c.screens.some(s => screens.includes(s))).map(c => c.id).sort();
+  assert.ok(expected.some(id => CASES.find(c => c.id === id).check === 'functional'));
+  const r = selectAffected([change(theme, beforeTheme, afterTheme)], { ...sources, [theme]: afterTheme, [sheet]: sheetText });
+  assert.equal(r.files[0].kind, 'structural');
+  assert.deepEqual(ids(r), expected);
+  assert.deepEqual(r.screenshots, screens);
+});
+
 test('style replacement, comments and pure added ids are device neutral', () => {
   const r = select(change(page('today/TaskRow'), 'Text(name).fontSize(FS_NAME)', 'Text(name).fontSize(FS_VALUE)'));
   assert.equal(r.files[0].kind, 'style');

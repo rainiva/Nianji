@@ -244,6 +244,9 @@ export function lineKinds(oldText, newText, diff = changedLines(oldText, newText
       return ['neutral', 'style', 'layout'].find(kind => kinds.includes(kind));
     }
     if (!base || /^[{};]+$/.test(base)) return maxKind(effects.map(e => e.kind));
+    // A new shared numeric literal has no behavior of its own; classify its users' edits separately.
+    if (numericConstants && side === 1 && !counterpart.length &&
+      /^export\s+const\s+\w+\s*:\s*number\s*=\s*[-+]?\d+(?:\.\d+)?\s*;\s*$/.test(raw[side][n - 1])) return 'style';
     if (numericConstants && counterpart.some(k => numeric(raw[1 - side][k - 1].trim()) === numeric(line) && numeric(line) !== line)) return 'style';
     return 'structural';
   };

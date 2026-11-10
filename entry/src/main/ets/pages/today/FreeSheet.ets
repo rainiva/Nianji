@@ -160,7 +160,7 @@ export struct FreeSheet {
               Text(`${this.counts.get(chapter.id) ?? 1}`).id(`free-count-${chapter.ordinal}`)
                 .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
             }
-            Row({ space: 4 }) {
+            Row({ space: stackedAt(textScaleSignal.fontScale) ? 24 : 4 }) {
             Button({ type: ButtonType.Circle }) {
               Icon({ path: 'M5 12 L19 12', color: $r('app.color.text'), iconSize: 20 })
             }.id(`free-minus-${chapter.ordinal}`).width(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : MIN_TOUCH)

@@ -79,6 +79,27 @@ test('steppers use fixed large circular bounds and preserve default sizes', () =
     assert.equal((source.match(new RegExp(`\\.height\\(stackedAt\\(textScaleSignal.fontScale\\) \\? STEPPER_LARGE : ${defaultHeight}\\)`, 'g')) ?? []).length, 2);
   }
 });
+test('free stepper row gains large-font spacing while preserving default spacing', () => {
+  const source = read('today/FreeSheet');
+  const minus = source.indexOf('.id(`free-minus-');
+  const row = source.slice(source.lastIndexOf('Row(', minus), minus);
+  const spacing = row.match(/^Row\(\{ space: stackedAt\(textScaleSignal.fontScale\) \? (\d+) : 4 \}\)/);
+  assert.ok(spacing, 'free stepper row must switch spacing only at large scale');
+  assert.ok(Number(spacing[1]) >= 16, 'large free stepper spacing must be at least 16');
+});
+
+test('sequence stepper row clears the stacked input without changing default layout', () => {
+  const source = read('today/SequenceSheet');
+  const minus = source.indexOf(".id('sequence-minus')");
+  const row = source.slice(source.lastIndexOf('Row(', minus), source.indexOf("Text('点数字可直接输入')", minus));
+  assert.match(row, /^Row\(\{ space: 18 \}\)/);
+  // Match the row's modifier chain, so a button margin cannot satisfy the guard.
+  const modifiers = row.slice(row.lastIndexOf("}.width('100%')"));
+  const margin = modifiers.match(/\.margin\(\{ top: stackedAt\(textScaleSignal.fontScale\) \? (\d+) : undefined \}\)/);
+  assert.ok(margin, 'sequence stepper row must gain top margin only at large scale');
+  assert.ok(Number(margin[1]) >= 12, 'stacked input needs at least 12 of clearance');
+});
+
 test('fixed button heights no longer clip enlarged labels', () => {
   for (const file of pages()) {
     const source = readFileSync(file, 'utf8');
