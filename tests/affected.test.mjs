@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { git } from '../scripts/impact-git.mjs';
 import { loadSources, selectAffected, classifyPage, parseCases, categoryOf, deviceEntries, countCases, importsOf, changedSymbols, layoutLines, jsonSummary, gitChanges } from '../scripts/affected.mjs';
-import { CASES, SCREENS, SHARED_PAGE_FILES, INFRA, NODE_TEXT_SCANS } from '../scripts/impact-map.mjs';
+import { CASES, SCREENS, SHOT_CASES, SHARED_PAGE_FILES, INFRA, NODE_TEXT_SCANS, NEAR_FULL_RATIO } from '../scripts/impact-map.mjs';
 import { symbolKinds, parseDiff } from '../scripts/impact-source.mjs';
 
 const sources = loadSources();
@@ -18,10 +18,10 @@ const parsed = Object.entries(sources).filter(([p]) => /\/test\/.*\.test\.ets$/.
 test('map covers tracked paths, exact device cases, screens and existing service/infra paths', () => {
   const tracked = git(['ls-files', '-z']).split('\0').filter(Boolean);
   for (const path of tracked) assert.ok(categoryOf(path), path);
-  assert.equal(parsed.length, 53);
+  assert.equal(parsed.length, 53 + Object.keys(SCREENS).length);
   assert.deepEqual(CASES.map(c => c.id).sort(), parsed.map(c => c.id).sort());
   for (const c of CASES) {
-    assert.equal(c.check, c.id.startsWith('AccessUi#') ? 'layout' : /^(ArkDataVerification|ServicesOnArkData)#/.test(c.id) ? 'storage' : 'functional');
+    assert.equal(c.check, c.id.startsWith('ShotsUi#') ? 'shot' : c.id.startsWith('AccessUi#') ? 'layout' : /^(ArkDataVerification|ServicesOnArkData)#/.test(c.id) ? 'storage' : 'functional');
     for (const s of c.screens) assert.ok(SCREENS[s], `${c.id}: ${s}`);
     for (const p of c.services ?? []) assert.ok(existsSync(p), p);
   }
@@ -37,6 +37,61 @@ test('map covers tracked paths, exact device cases, screens and existing service
   }
 });
 
+test('every screen has exactly one shot case and every shot belongs to one screen', () => {
+  const shots = CASES.filter(c => c.check === 'shot');
+  assert.equal(shots.length, Object.keys(SCREENS).length);
+  for (const screen of Object.keys(SCREENS)) {
+    assert.equal(shots.filter(c => c.screens.includes(screen)).length, 1, screen);
+  }
+  for (const c of shots) {
+    assert.deepEqual(c.screens.length, 1, c.id);
+    assert.ok(SCREENS[c.screens[0]], c.id);
+    assert.equal(c.id, `ShotsUi#${c.screens[0].replace(/-([a-z])/g, (_, ch) => ch.toUpperCase())}`);
+    assert.equal(SHOT_CASES[c.screens[0]], c.id);
+  }
+});
+
+test('shots are isolated from foundation, infrastructure, helpers and other suites', () => {
+  for (const path of [`${main}domain/Schema.ts`, `${main}infrastructure/FontSignal.ets`,
+    'entry/src/ohosTest/ets/test/UiHelpers.ets', 'entry/src/ohosTest/ets/test/TodayUi.test.ets']) {
+    const text = sources[path];
+    const r = select(change(path, text, `${text}\nconsole.info('changed');`));
+    assert.deepEqual(r.shotCases, [], path);
+    assert.ok(r.deviceCases.every(c => !c.id.startsWith('ShotsUi#')), path);
+  }
+  const full = select(change(`${main}domain/Schema.ts`, 'a', 'b'));
+  assert.equal(full.nearFull, true, 'shot cases must not dilute the functional denominator');
+});
+
+test('ShotsUi edits select changed bodies or the entire suite for hook changes', () => {
+  const path = 'entry/src/ohosTest/ets/test/ShotsUi.test.ets';
+  const text = sources[path];
+  assert.ok(text);
+  const one = select(change(path, text, text.replace("'today', 'today-list'", "'today', 'today-add'")));
+  assert.deepEqual(one.shotCases.map(c => c.id), ['ShotsUi#today']);
+  assert.deepEqual(one.deviceCases, []);
+  const whole = select(change(path, text, text.replace('setFontSizeScale(1)', 'setFontSizeScale(1.0)')));
+  assert.equal(whole.shotCases.length, Object.keys(SCREENS).length);
+  assert.equal(whole.nearFull, false);
+});
+
+test('near-full ratio counts functional cases only, at the threshold boundary', () => {
+  const functional = CASES.filter(c => c.check !== 'shot');
+  const cases = functional.slice(0, Math.ceil(functional.length * NEAR_FULL_RATIO));
+  const suites = [...new Set(cases.map(c => c.id.split('#')[0]))];
+  const changes = suites.map(suite => {
+    const path = parsed.find(c => c.id.startsWith(`${suite}#`)).path;
+    const body = cases.filter(c => c.id.startsWith(`${suite}#`)).map(c =>
+      `  it('${c.id.split('#')[1]}', 0, () => { oldCall(); });`).join('\n');
+    const text = `describe('${suite}', () => {\n${body}\n});`;
+    return change(path, text, text.replaceAll('oldCall()', 'newCall()'));
+  });
+  const r = select(...changes);
+  assert.equal(r.deviceCases.length, cases.length);
+  assert.deepEqual(r.shotCases, []);
+  assert.equal(r.nearFull, true);
+});
+
 test('Theme numeric constant changes take screenshots only', () => {
   const path = page('Theme');
   const r = select(change(path, sources[path], sources[path].replace('FS_NAME: number = 18', 'FS_NAME: number = 17')));
@@ -44,7 +99,13 @@ test('Theme numeric constant changes take screenshots only', () => {
   const users = Object.entries(sources).filter(([p, t]) => p.startsWith(`${main}pages/`) && p !== path && /\bFS_NAME\b/.test(t));
   const screens = Object.entries(SCREENS).filter(([, files]) => users.some(([p]) => files.includes(p))).map(([s]) => s);
   assert.deepEqual(r.screenshots, screens.sort());
-  assert.deepEqual(r.compile, { main: true, test: false });
+  assert.deepEqual(r.shotCases.map(c => c.id).sort(), CASES.filter(c => c.check === 'shot' && screens.includes(c.screens[0])).map(c => c.id).sort());
+  assert.ok(r.shotCases.every(c => c.reasons.some(reason => reason.startsWith('截图核对: '))));
+  assert.deepEqual(r.shotCases[0].reasons, [`截图核对: ${path}: #FS_NAME (style)`]);
+  assert.deepEqual(r.compile, { main: true, test: true });
+  const summary = JSON.parse(jsonSummary(r));
+  assert.ok(summary.deviceCommand.includes('ShotsUi#'));
+  assert.deepEqual(summary.shotCases, r.shotCases);
   assert.equal(r.tsc, false);
   assert.equal(r.full, false);
 });
@@ -70,7 +131,7 @@ test('stacked branch wrapper selects only layout cases on stats-list, else is st
 
 test('structural task-manage impact follows screen map', () => {
   const r = select(change(page('task/TaskManagePage'), 'save(old)', 'save(next)'));
-  assert.deepEqual(ids(r), CASES.filter(c => c.screens.includes('task-manage')).map(c => c.id).sort());
+  assert.deepEqual(ids(r), CASES.filter(c => c.check !== 'shot' && c.screens.includes('task-manage')).map(c => c.id).sort());
 });
 
 test('removed ids reach referencing suites beyond the page screens', () => {
@@ -91,7 +152,7 @@ test('application selects matching storage cases and transitive node importers; 
 
 test('storage foundation is full and docs alone are docs-only', () => {
   const full = select(change(`${main}domain/Schema.ts`, 'a', 'b'));
-  assert.equal(full.deviceCases.length, parsed.length);
+  assert.equal(full.deviceCases.length, parsed.length - Object.keys(SCREENS).length);
   assert.ok(full.full);
   assert.equal(full.nearFull, true);
   const docs = select(change('docs/work.md', 'a', 'b'));
@@ -203,6 +264,12 @@ test('PowerShell entry points preserve runner filters, count override and shared
   assert.match(device, /--count \$filter/);
   assert.match(device, /PSBoundParameters\.ContainsKey\('Expected'\)/);
   assert.doesNotMatch(device, /Expected\s*=\s*45/);
+  assert.match(device, /\$Cases\.Split\(','\)/);
+  assert.match(device, /\^ShotsUi\(\?:#\|\$\)/);
+  assert.match(device, /file recv '\/data\/app\/el2\/100\/base\/com\.app\.nianji\/cache\/shots\/' \$shots/);
+  assert.ok(device.indexOf('file recv') > device.indexOf("throw 'Device tests did not all pass'"));
+  assert.match(device, /Remove-Item -LiteralPath \$shots -Recurse -Force/);
+  assert.doesNotMatch(device, /shell\s+rm/);
   const check = readFileSync('scripts/check.ps1', 'utf8');
   assert.equal([...check.matchAll(/& \$node \$tsc --noEmit/g)].length, 1);
   assert.match(check, /\$nodeTests\.Count -gt 0/);

@@ -10,6 +10,7 @@ import statsUiTests from '../test/StatsUi.test';
 import editUiTests from '../test/EditUi.test';
 import settingsUiTests from '../test/SettingsUi.test';
 import accessUiTests from '../test/AccessUi.test';
+import shotsUiTests from '../test/ShotsUi.test';
 
 export default class TestAbility extends UIAbility {
   onWindowStageCreate(stage: window.WindowStage): void {
@@ -28,6 +29,7 @@ export default class TestAbility extends UIAbility {
         editUiTests(this.context);
         settingsUiTests(this.context);
         accessUiTests(this.context);
+        shotsUiTests(this.context);
       });
     });
   }

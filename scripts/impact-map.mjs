@@ -27,7 +27,11 @@ export const SHARED_PAGE_FILES = [
   'entry/src/main/ets/pages/form/FormParts.ets',
 ];
 
+export const SHOT_CASES = Object.fromEntries(Object.keys(SCREENS).map(screen =>
+  [screen, `ShotsUi#${screen.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase())}`]));
+
 export const CASES = [
+  ...Object.entries(SHOT_CASES).map(([screen, id]) => ({ id, screens: [screen], check: 'shot' })),
   { id: 'ArkDataVerification#prepareCreatesSchemaAndEnablesForeignKeys', screens: [], check: 'storage' },
   { id: 'ArkDataVerification#prepareIsRepeatableAndKeepsDatasetId', screens: [], check: 'storage' },
   { id: 'ArkDataVerification#dateCheckRejectsImpossibleDates', screens: [], check: 'storage' },

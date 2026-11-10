@@ -1,5 +1,5 @@
 // Pure selection policy: repository texts are inputs, never read from disk here.
-import { CASES, SCREENS, RULES, INFRA, LAYOUT_MODULES, NODE_TEXT_SCANS, NEAR_FULL_RATIO } from './impact-map.mjs';
+import { CASES, SCREENS, SHOT_CASES, RULES, INFRA, LAYOUT_MODULES, NODE_TEXT_SCANS, NEAR_FULL_RATIO } from './impact-map.mjs';
 import { changedLines, changedSymbols, classifyPage, importsOf, matchesGlob, parseCases, word, mask, symbolKinds, maxKind } from './impact-source.mjs';
 
 export function categoryOf(path) {
@@ -80,12 +80,20 @@ export function selectAffected(changes, sourceTexts) {
     [...(text ?? '').matchAll(/^export\s+(?:const|let|function|class|struct|interface|type|enum)\s+(\w+)/gm)].map(m => m[1]))))];
   const nodeTests = Object.keys(sources).filter(p => /^tests\/[^/]+\.test\.mjs$/.test(p)).sort();
   const suites = Object.keys(sources).filter(p => /^entry\/src\/ohosTest\/ets\/test\/[^/]+\.test\.ets$/.test(p));
-  const result = { files: [], nodeTests: [], tsc: false, compile: { main: false, test: false }, deviceCases: [], full: false, screenshots: [], docsOnly: false, nearFull: false };
-  const nodes = new Set(), shots = new Set(), devices = new Map();
-  const add = (id, reason) => {
-    if (!CASES.some(c => c.id === id)) throw new Error(`Unmapped device case ${id}; register it in scripts/impact-map.mjs`);
-    if (!devices.has(id)) devices.set(id, new Set());
-    devices.get(id).add(reason);
+  const result = { files: [], nodeTests: [], tsc: false, compile: { main: false, test: false }, deviceCases: [], shotCases: [], full: false, screenshots: [], docsOnly: false, nearFull: false };
+  const nodes = new Set(), shots = new Map(), devices = new Map(), shotCases = new Map();
+  // Only screenshot impacts and direct edits to ShotsUi may opt into shot cases.
+  const add = (id, reason, allowShot = false) => {
+    const entry = CASES.find(c => c.id === id);
+    if (!entry) throw new Error(`Unmapped device case ${id}; register it in scripts/impact-map.mjs`);
+    if (entry.check === 'shot' && !allowShot) return;
+    const target = entry.check === 'shot' ? shotCases : devices;
+    if (!target.has(id)) target.set(id, new Set());
+    target.get(id).add(reason);
+  };
+  const screenshot = (screen, reason) => {
+    if (!shots.has(screen)) shots.set(screen, new Set());
+    shots.get(screen).add(reason);
   };
   const entries = (list, reason) => {
     countCases(list.join(','), CASES);
@@ -93,7 +101,7 @@ export function selectAffected(changes, sourceTexts) {
   };
   const screenImpact = (screens, kind, reason) => {
     if (kind === 'neutral') return;
-    for (const screen of screens) shots.add(screen);
+    for (const screen of screens) screenshot(screen, reason);
     if (kind === 'style') return;
     for (const c of CASES) if ((kind !== 'layout' || c.check === 'layout') && c.screens.some(s => screens.includes(s))) add(c.id, reason);
   };
@@ -165,7 +173,7 @@ export function selectAffected(changes, sourceTexts) {
         const cases = parseCases(text);
         for (const line of lines) {
           const c = cases.find(c => c.start <= line && line <= c.end);
-          for (const id of c ? [c.id] : cases.map(c => c.id)) add(id, `${path}:${line}`);
+          for (const id of c ? [c.id] : cases.map(c => c.id)) add(id, `${path}:${line}`, path.endsWith('/ShotsUi.test.ets'));
         }
       }
     }
@@ -203,7 +211,7 @@ export function selectAffected(changes, sourceTexts) {
             for (const [p, text] of Object.entries(sources)) if (p.startsWith('entry/src/main/ets/pages/') && text.includes(`app.${type}.${name}`)) screenImpact(screensOf(p), 'style', reason);
           }
         }
-      } else for (const screen of Object.keys(SCREENS)) shots.add(screen);
+      } else for (const screen of Object.keys(SCREENS)) screenshot(screen, reason);
       if (path.includes('/rawfile/fonts/')) nodes.add('tests/font-coverage.test.mjs');
     }
     if (category === 'node-test') {
@@ -223,9 +231,16 @@ export function selectAffected(changes, sourceTexts) {
   result.docsOnly = changes.some(c => categoryOf(c.path) === 'docs') && changes.every(c => ['docs', 'ignore'].includes(categoryOf(c.path)));
   if (result.docsOnly) { nodes.clear(); nodes.add('tests/docs-maintenance.test.mjs'); }
   result.nodeTests = [...nodes].filter(p => Object.hasOwn(sources, p) && !changes.some(c => c.path === p && !c.newText)).sort();
+  for (const [screen, reasons] of shots) add(SHOT_CASES[screen], `截图核对: ${collapseReasons([...reasons]).join('; ')}`, true);
   result.deviceCases = [...devices].sort(([a], [b]) => a.localeCompare(b)).map(([id, reasons]) => ({ id, reasons: collapseReasons([...reasons]) }));
-  result.compile.test ||= devices.size > 0;
-  result.screenshots = [...shots].sort();
-  result.nearFull = devices.size >= CASES.length * NEAR_FULL_RATIO;
+  result.shotCases = [...shotCases].sort(([a], [b]) => a.localeCompare(b)).map(([id, reasons]) => {
+    // Screenshot reasons are already formatted; collapse only raw suite line references.
+    const raw = [...reasons].filter(reason => !reason.startsWith('截图核对: '));
+    const formatted = [...reasons].filter(reason => reason.startsWith('截图核对: '));
+    return { id, reasons: [...collapseReasons(raw), ...formatted].sort() };
+  });
+  result.compile.test ||= devices.size + shotCases.size > 0;
+  result.screenshots = [...shots.keys()].sort();
+  result.nearFull = devices.size >= CASES.filter(c => c.check !== 'shot').length * NEAR_FULL_RATIO;
   return result;
 }

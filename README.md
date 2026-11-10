@@ -47,6 +47,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1 -Task 'oh
 
 # 设备测试（需已签名两个目标，并获授权安装到指定设备；设备标识见 hdc list targets）
 # -Cases 取判定脚本给出的列表（套件名或 套件#用例，逗号分隔）；不带 -Cases 为全量，须经审批
+# 含 ShotsUi 截图用例时，截图拉回 entry/build/shots/（失败也拉回）；手机须亮屏解锁
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/device-test.ps1 -Target <设备标识> -Cases "<用例列表>"
 ```
 
