@@ -20,13 +20,22 @@ async function bySelector(driver: Driver, selector: On): Promise<Component> {
 // 行已完整落在列表视口内时直接返回，省去滚动搜索。
 async function settingsField(driver: Driver, id: string): Promise<Component> {
   const list: Component = await byId(driver, 'settings-list');
-  try {
-    const bounds: Rect = await list.getBounds();
+  const fullyVisible = async (currentList: Component): Promise<Component | null> => {
+    const bounds: Rect = await currentList.getBounds();
     const visible: Component | null = await driver.findComponent(ON.id(id));
     if (visible !== null && visible !== undefined) {
       const rect: Rect = await visible.getBounds();
       if (rect.top >= bounds.top && rect.bottom <= bounds.bottom && rect.bottom > rect.top) return visible;
     }
+    return null;
+  };
+  try {
+    let visible: Component | null = await fullyVisible(list);
+    if (visible !== null) return visible;
+    // 底部半露的入口先快速滚到完整可见，再重取句柄；仍不可见才滚动搜索。
+    await list.scrollToBottom(FAST_SCROLL);
+    visible = await fullyVisible(await byId(driver, 'settings-list'));
+    if (visible !== null) return visible;
   } catch {
     // 页面重建可能使边界读取的句柄失效，交给下方滚动搜索重新定位。
   }

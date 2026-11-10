@@ -166,14 +166,17 @@ test('settingsField checks visible bounds before scrollSearch', () => {
 test('settingsField scrolls only for missing, clipped, empty or stale rows and preserves failure', async () => {
   const source = readFileSync(join(deviceTests, 'test/SettingsUi.test.ets'), 'utf8');
   const helper = source.match(/^async function settingsField\([\s\S]*?^\}/m)[0];
-  const field = new Function('byId', 'ON', `${stripTypeScriptTypes(helper)}; return settingsField;`)(
-    async (driver, id) => { assert.equal(id, 'settings-list'); return driver.list; }, { id: id => id });
+  const fastScroll = Number(readFileSync(join(root, helpers), 'utf8')
+    .match(/export const FAST_SCROLL: number = (\d+);/)[1]);
+  const field = new Function('byId', 'ON', 'FAST_SCROLL', `${stripTypeScriptTypes(helper)}; return settingsField;`)(
+    async (driver, id) => { assert.equal(id, 'settings-list'); return driver.list; }, { id: id => id }, fastScroll);
   for (const [top, bottom, stale, visible] of [
     [10, 90, false, true], [20, 80, false, true], [9, 80, false, false],
     [20, 91, false, false], [20, 20, false, false], [30, 20, false, false],
     [20, 80, true, false], [null, null, false, false]
   ]) {
     let searches = 0;
+    const scrolls = [];
     const row = { getBounds: async () => {
       if (stale) throw new Error('stale handle');
       return { top, bottom };
@@ -182,14 +185,46 @@ test('settingsField scrolls only for missing, clipped, empty or stale rows and p
     const driver = {
       list: {
         getBounds: async () => ({ top: 10, bottom: 90 }),
+        scrollToBottom: async speed => { scrolls.push(speed); },
         scrollSearch: async id => { assert.equal(id, 'row'); searches++; return fallback; }
       },
       findComponent: async id => { assert.equal(id, 'row'); return top === null ? null : row; }
     };
     assert.equal(await field(driver, 'row'), visible ? row : fallback);
     assert.equal(searches, visible ? 0 : 1);
+    if (stale) assert.ok(scrolls.length <= 1);
+    else assert.deepEqual(scrolls, visible ? [] : [fastScroll]);
     driver.list.scrollSearch = async () => null;
     if (!visible) await assert.rejects(field(driver, 'row'), /No settings field row/);
+  }
+  // 首次只露出半行；滚动后必须重取视口与行，仍不完整时才搜索。
+  for (const afterScroll of ['visible', 'clipped', 'stale']) {
+    const calls = [];
+    let scrolled = false;
+    const initial = { getBounds: async () => ({ top: 80, bottom: 100 }) };
+    const current = { getBounds: async () => {
+      if (afterScroll === 'stale') throw new Error('stale handle');
+      return { top: 50, bottom: afterScroll === 'visible' ? 70 : 85 };
+    } };
+    const fallback = {};
+    const driver = {
+      list: {
+        getBounds: async () => {
+          calls.push('bounds');
+          return scrolled ? { top: 20, bottom: 80 } : { top: 10, bottom: 90 };
+        },
+        scrollToBottom: async speed => { calls.push(speed); scrolled = true; },
+        scrollSearch: async id => { assert.equal(id, 'row'); calls.push('search'); return fallback; }
+      },
+      findComponent: async id => {
+        assert.equal(id, 'row');
+        calls.push('row');
+        return scrolled ? current : initial;
+      }
+    };
+    assert.equal(await field(driver, 'row'), afterScroll === 'visible' ? current : fallback);
+    assert.deepEqual(calls, ['bounds', 'row', fastScroll, 'bounds', 'row',
+      ...(afterScroll === 'visible' ? [] : ['search'])]);
   }
 });
 
@@ -263,6 +298,20 @@ test('backToToday fast path returns only when today has no checked overlay', asy
       triggerKey: async () => { throw new Error('fallback reached'); }
     }), /fallback reached/);
   }
+});
+
+test('backToToday recognizes pushed pages before tab destinations and waits for their exit', () => {
+  const source = readFileSync(join(root, helpers), 'utf8');
+  const helper = source.match(/^export async function backToToday\([\s\S]*?^\}/m)[0];
+  assert.match(helper, /for \(let attempt = 0; attempt <= 5; attempt\+\+\) \{\s*let pushedTop: Component \| null = null;/);
+  assert.doesNotMatch(helper, /\bnavDepth\b|remaining\.length\s*</);
+  const settle = helper.slice(helper.indexOf('while (true)'), helper.indexOf('const destinations:'));
+  assert.match(settle, /ON\.id\('record-close'\)[\s\S]*ON\.id\('today-add'\)[\s\S]*const pushed = await driver\.findComponents\(ON\.type\('NavDestination'\)\);/);
+  assert.match(settle, /if \(pushed !== null && pushed !== undefined && pushed\.length > 0\) \{\s*pushedTop = pushed\[0\];\s*break;\s*\}/);
+  const back = helper.slice(helper.lastIndexOf('if (attempt < 5)'));
+  assert.match(back, /await driver\.triggerKey\(KeyCode\.KEYCODE_BACK\);\s*if \(pushedTop !== null\)/);
+  assert.match(back, /const until = Date\.now\(\) \+ 2000;\s*while \(Date\.now\(\) < until\) \{\s*try \{\s*await pushedTop\.getBounds\(\);\s*\} catch \{\s*break;\s*\}\s*const remaining = await driver\.findComponents\(ON\.type\('NavDestination'\)\);\s*if \(remaining === null \|\| remaining === undefined \|\| remaining\.length === 0\) break;\s*await driver\.delayMs\(100\);/);
+  assert.match(back, /\} else if \(sheetOpen\)/);
 });
 
 test('device tests avoid unsupported withinComponent queries', () => {

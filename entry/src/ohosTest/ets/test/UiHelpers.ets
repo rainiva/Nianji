@@ -154,6 +154,7 @@ export async function backToToday(driver: Driver): Promise<void> {
     if (!covered) return;
   }
   for (let attempt = 0; attempt <= 5; attempt++) {
+    let pushedTop: Component | null = null;
     const layers: On[] = [
       ON.id('today-menu-edit'),
       ON.text('起不再出现，历史与统计保留。', MatchPattern.ENDS_WITH)
@@ -191,6 +192,12 @@ export async function backToToday(driver: Driver): Promise<void> {
       }
       const entry = await driver.findComponent(ON.id('today-add'));
       if (entry !== null && entry !== undefined) return;
+      // 只能查到屏幕上那一层，层数不能反映栈深；按返回前记住顶层页面，句柄失效即已出栈。
+      const pushed = await driver.findComponents(ON.type('NavDestination'));
+      if (pushed !== null && pushed !== undefined && pushed.length > 0) {
+        pushedTop = pushed[0];
+        break;
+      }
       // 统计页滚离页头时，通过任务节或已归档说明识别标签。
       const destinations: On[] = [
         ON.id('history-month'),
@@ -217,7 +224,20 @@ export async function backToToday(driver: Driver): Promise<void> {
     }
     if (attempt < 5) {
       await driver.triggerKey(KeyCode.KEYCODE_BACK);
-      if (sheetOpen) {
+      if (pushedTop !== null) {
+        // 2 秒上限：返回键可能只收起了键盘或弹窗，页面不变时进入下一轮。
+        const until = Date.now() + 2000;
+        while (Date.now() < until) {
+          try {
+            await pushedTop.getBounds();
+          } catch {
+            break;
+          }
+          const remaining = await driver.findComponents(ON.type('NavDestination'));
+          if (remaining === null || remaining === undefined || remaining.length === 0) break;
+          await driver.delayMs(100);
+        }
+      } else if (sheetOpen) {
         // 面板也可能在首轮查询后才出现；同样等待其退场。
         for (let poll = 0; poll < 30; poll++) {
           const remaining = await driver.findComponent(ON.id('record-close'));
