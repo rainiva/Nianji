@@ -4,11 +4,11 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { resolve, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDiff, parseCases } from './impact-source.mjs';
-import { selectAffected, deviceEntries, countCases } from './impact-select.mjs';
+import { selectAffected, deviceEntries, countCases, runGroups } from './impact-select.mjs';
 import { git } from './impact-git.mjs';
 import { NEAR_FULL_RATIO } from './impact-map.mjs';
 export { classifyPage, parseCases, changedLines, changedSymbols, layoutLines, importsOf, parseDiff } from './impact-source.mjs';
-export { selectAffected, categoryOf, deviceEntries, countCases, collapseReasons } from './impact-select.mjs';
+export { selectAffected, categoryOf, deviceEntries, countCases, runGroups, collapseReasons } from './impact-select.mjs';
 
 export const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const isTextPath = path => /\.(?:mjs|ts|ets|json|json5|md|ps1|txt|css|html)$/.test(path) || path.startsWith('.githooks/') || /^\.git(?:attributes|ignore)$/.test(path);
@@ -82,17 +82,18 @@ export function jsonSummary(result) {
 }
 
 function main(args) {
-  let base = 'HEAD', json = false, count;
+  let base = 'HEAD', json = false, count, runs;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--json') json = true;
     else if (args[i] === '--base' && args[i + 1]) base = args[++i];
     else if (args[i] === '--count' && args[i + 1]) count = args[++i];
+    else if (args[i] === '--runs' && args[i + 1]) runs = args[++i];
     else throw new Error(`Unknown or incomplete argument: ${args[i]}`);
   }
   const sources = loadSources();
-  if (count !== undefined) {
+  if (count !== undefined || runs !== undefined) {
     const cases = Object.entries(sources).filter(([p]) => /^entry\/src\/ohosTest\/ets\/test\/[^/]+\.test\.ets$/.test(p)).flatMap(([, t]) => parseCases(t));
-    console.log(countCases(count, cases));
+    console.log(runs !== undefined ? runGroups(runs, cases).join('\n') : countCases(count, cases));
     return;
   }
   const result = selectAffected(gitChanges(base), sources);

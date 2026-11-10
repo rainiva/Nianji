@@ -18,6 +18,21 @@ export function countCases(list, cases) {
   return ids.size;
 }
 
+/** One invocation per suite; screenshot seeding always runs after functional suites. */
+export function runGroups(list, cases) {
+  countCases(list, cases);
+  const entries = list === 'all' ? cases.map(c => c.id.split('#')[0]) : list.split(',').map(entry => entry.trim());
+  const groups = new Map();
+  for (const entry of new Set(entries)) {
+    const suite = entry.split('#')[0];
+    if (!groups.has(suite)) groups.set(suite, []);
+    groups.get(suite).push(entry);
+  }
+  return [...groups.keys()].sort((a, b) =>
+    a === 'ShotsUi' ? 1 : b === 'ShotsUi' ? -1 : a < b ? -1 : 1
+  ).map(suite => groups.get(suite).includes(suite) ? suite : groups.get(suite).join(','));
+}
+
 export function deviceEntries(ids, cases = CASES) {
   const selected = new Set(ids), entries = [];
   for (const suite of [...new Set([...selected].map(id => id.split('#')[0]))].sort()) {

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, closeSync, mkdtempSync, openSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { git } from '../scripts/impact-git.mjs';
 import { loadSources, selectAffected, classifyPage, parseCases, categoryOf, deviceEntries, countCases, importsOf, changedSymbols, layoutLines, jsonSummary, gitChanges } from '../scripts/affected.mjs';
 import { CASES, SCREENS, SHOT_CASES, SHARED_PAGE_FILES, INFRA, NODE_TEXT_SCANS, NEAR_FULL_RATIO } from '../scripts/impact-map.mjs';
@@ -266,6 +269,44 @@ test('suite body is case precise; helper/import/hook changes select whole suite'
   assert.throws(() => countCases('TodayUi#typo', parsed), /Unknown/);
 });
 
+test('device run groups isolate suites, preserve case order and put ShotsUi last', async () => {
+  const { runGroups } = await import('../scripts/affected.mjs');
+  assert.equal(typeof runGroups, 'function');
+  const suites = [...new Set(parsed.map(c => c.id.split('#')[0]))];
+  assert.deepEqual(runGroups('all', parsed), [...suites.filter(s => s !== 'ShotsUi').sort(), 'ShotsUi']);
+  const today = 'TodayUi#quantityTaskIsCreatedRecordedChangedAndCleared';
+  assert.ok(parsed.some(c => c.id === today));
+  assert.ok(parsed.some(c => c.id === 'ShotsUi#today'));
+  assert.deepEqual(runGroups(`ShotsUi#today,${today},StatsUi`, parsed), ['StatsUi', today, 'ShotsUi#today']);
+  assert.deepEqual(runGroups(`TodayUi,${today}`, parsed), ['TodayUi']);
+  assert.deepEqual(runGroups(`${today},TodayUi`, parsed), ['TodayUi']);
+  const pair = parsed.filter(c => c.id.startsWith('TodayUi#')).slice(0, 2).map(c => c.id).reverse();
+  assert.equal(pair.length, 2);
+  assert.deepEqual(runGroups(` ${pair[0]} , ${pair[1]},${pair[0]} `, parsed), [pair.join(',')]);
+  assert.deepEqual(runGroups(' StatsUi ,StatsUi', parsed), ['StatsUi']);
+  for (const entry of ['UnknownSuite', 'TodayUi#typo', `TodayUi,TodayUi#typo`, '']) {
+    assert.throws(() => runGroups(entry, parsed), /Unknown device case or suite:/);
+  }
+});
+
+test('runs CLI prints the same suite groups as the selection API and rejects unknown entries', async () => {
+  const { runGroups } = await import('../scripts/affected.mjs');
+  // Match impact-git's file-backed stdio to avoid Windows sandbox pipe restrictions.
+  const dir = mkdtempSync(join(tmpdir(), 'nianji-runs-'));
+  const output = join(dir, 'stdout'), errors = join(dir, 'stderr');
+  const stdout = openSync(output, 'w'), stderr = openSync(errors, 'w');
+  try {
+    const options = { stdio: ['ignore', stdout, stderr], windowsHide: true };
+    execFileSync(process.execPath, ['scripts/affected.mjs', '--runs', 'all'], options);
+    assert.equal(readFileSync(output, 'utf8').trimEnd(), runGroups('all', parsed).join('\n'));
+    assert.throws(() => execFileSync(process.execPath, ['scripts/affected.mjs', '--runs', 'TodayUi#typo'], options),
+      error => error.status === 2 && /Unknown device case or suite: TodayUi#typo/.test(readFileSync(errors, 'utf8')));
+  } finally {
+    closeSync(stdout); closeSync(stderr);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('helper references outside bodies select a suite; inside bodies select cases', () => {
   const path = 'entry/src/ohosTest/ets/test/UiHelpers.ets';
   const oldText = sources[path];
@@ -352,7 +393,7 @@ test('node graph follows dynamic imports, extensionless TS and deleted imports',
 
 test('PowerShell entry points preserve runner filters, count override and shared check blocks', () => {
   const device = readFileSync('scripts/device-test.ps1', 'utf8');
-  assert.match(device, /\$caseRuns = @\(Get-CaseRuns \$Cases\)/);
+  assert.match(device, /\$caseRuns = @\(\$runs \| Where-Object \{ \$_ \}\)/);
   assert.match(device, /@\('-s', 'class', \$caseRun\)/);
   assert.match(device, /--count \$filter/);
   assert.match(device, /PSBoundParameters\.ContainsKey\('Expected'\)/);

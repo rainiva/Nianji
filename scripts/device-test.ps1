@@ -5,18 +5,6 @@ param(
   [string]$Cases
 )
 $ErrorActionPreference = 'Stop'
-function Get-CaseRuns {
-  param([string]$Selection)
-  if (-not $Selection) { return ,'' }
-  $entries = @($Selection.Split(',') | ForEach-Object { $_.Trim() })
-  $shots = @($entries | Where-Object { $_ -match '^ShotsUi(?:#|$)' })
-  $others = @($entries | Where-Object { $_ -notmatch '^ShotsUi(?:#|$)' })
-  # A fresh aa test process gives screenshot seeding its own UI database.
-  if ($shots.Count -gt 0 -and $others.Count -gt 0) {
-    return ($others -join ','), ($shots -join ',')
-  }
-  return ,$Selection
-}
 $studio = if ($env:DEVECO_HOME) { $env:DEVECO_HOME } else { 'D:\Apps\DevEco Studio' }
 $hdc = Join-Path $studio 'sdk\default\openharmony\toolchains\hdc.exe'
 $node = Join-Path $studio 'tools\node\node.exe'
@@ -41,14 +29,16 @@ foreach ($hap in @($main, $test)) {
 if ($LASTEXITCODE -ne 0) { throw 'Installing the main HAP failed' }
 & $hdc -t $Target install -r $test
 if ($LASTEXITCODE -ne 0) { throw 'Installing the test HAP failed' }
-$caseRuns = @(Get-CaseRuns $Cases)
+# Each suite gets a fresh app process and UI test database; shared database growth slows later suites.
+$runs = & $node (Join-Path $PSScriptRoot 'affected.mjs') --runs $filter
+if ($LASTEXITCODE -ne 0) { throw 'Device run grouping failed' }
+$caseRuns = @($runs | Where-Object { $_ })
 $outputs = @()
 $hdcCodes = @()
 $runFailed = $true
 try {
   foreach ($caseRun in $caseRuns) {
-    $caseArgs = @()
-    if ($caseRun) { $caseArgs = @('-s', 'class', $caseRun) }
+    $caseArgs = @('-s', 'class', $caseRun)
     $output = & $hdc -t $Target shell aa test -b com.app.nianji -m entry_test -s unittest NianjiTestRunner -s timeout $TimeoutMs @caseArgs | Out-String
     $hdcCodes += $LASTEXITCODE
     Write-Host $output
