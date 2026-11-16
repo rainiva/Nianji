@@ -11,6 +11,7 @@ import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, OUTLINE_ICON_SIZE, RADIUS_FIELD,
   RADIUS_PILL, SPACE_L, SPACE_S, SPACE_XS, TOUCH_REGION
 } from '../Theme';
+import { appearEffect } from '../Motion';
 
 type NoteTone = 'HELP' | 'INK' | 'ERROR';
 
@@ -217,6 +218,7 @@ export struct LoadFailure {
           ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION).enabled(this.canRetry).onClick((): void => this.onRetry())
     }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 })
       .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
+      .transition(appearEffect())
   }
 }
 
@@ -327,6 +329,7 @@ export struct FieldNote {
           .fontSize(FS_NOTE)
           .fontColor(this.tone === 'ERROR' ? $r('app.color.danger') : (this.tone === 'INK' ? $r('app.color.ink') : $r('app.color.muted')))
           .margin({ top: SPACE_XS })
+          .transition(appearEffect())
       }
     }
     .alignItems(HorizontalAlign.Start)

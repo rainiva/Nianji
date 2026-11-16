@@ -8,12 +8,15 @@ import { FreeSheetFlow, FreeSheetState, FreeSheetView } from '../../presentation
 import { chapterLabel } from '../../presentation/Format';
 import { SaveAction } from '../../presentation/RecordPanel';
 import { ChoiceFrame, ConfirmActions, OutlineWideButton, revealInScroll, SegmentLine } from '../form/FormParts';
-import { appearEffect } from '../Motion';
+import { appearEffect, rowEnterExitEffect } from '../Motion';
 import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
   BUTTON_HEIGHT, CHIP_GRID_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL,
   SPACE_L, SPACE_M, SPACE_S, SPACE_XS, STEPPER_LARGE, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
+import { motionReduced } from '../../infrastructure/Feedback';
+import { rowSetChanged } from '../../presentation/RowSetChanged';
+import { ROW_ENTER_EXIT_MS } from '../Theme';
 
 // 已选品目列表的可视高度（普通字号）；大字号不限高，由面板正文滚动
 const SELECTED_LIST_HEIGHT: number = 108;
@@ -47,6 +50,9 @@ export struct FreeSheet {
   private listScroller: Scroller = new Scroller();
   // 刚在方块里新点的一品：它在已选列表里出现后滚进可视区
   private revealId: string | null = null;
+  // 面板刚打开时已选列表直接显示，之后的增减才带动画。
+  private listShown: boolean = false;
+
   aboutToAppear(): void {
     if (this.sheetHold === null) this.sheetHold = gripSideAdapter.hold();
     this.stateChanged();
@@ -62,7 +68,17 @@ export struct FreeSheet {
     this.segmentUnit = state.segmentUnit;
     this.chapters = state.chapters;
     this.counts = state.counts;
-    this.selectedChapters = state.chapters.filter((chapter: ChapterChoice): boolean => state.counts.has(chapter.id));
+    const selected = state.chapters.filter((chapter: ChapterChoice): boolean => state.counts.has(chapter.id));
+    // 点一品加入或移出已选列表时，行淡入淡出、其余行补位；只改次数时直接更新。
+    if (this.listShown && !motionReduced() && rowSetChanged(this.selectedChapters.map((chapter: ChapterChoice): string => chapter.id),
+      selected.map((chapter: ChapterChoice): string => chapter.id))) {
+      this.getUIContext().animateTo({ duration: ROW_ENTER_EXIT_MS, curve: Curve.EaseOut }, (): void => {
+        this.selectedChapters = selected;
+      });
+    } else {
+      this.selectedChapters = selected;
+    }
+    this.listShown = true;
     this.totalText = state.totalText;
     this.action = state.action;
     this.busy = state.busy;
@@ -215,9 +231,11 @@ export struct FreeSheet {
                 right: !stackedAt(textScaleSignal.fontScale) && this.grip.side === 'LEFT' ? SPACE_XS : 0 })
           }.id(`free-row-${chapter.ordinal}`).width('100%')
             // 分隔线只画在行与行之间：列表结尾不留横线，滚到底撤掉渐隐时也不会冒出一条线
-            .border({ width: { bottom: index < this.selectedChapters.length - 1 ? 1 : 0 }, color: $r('app.color.rule') })
+            // 线画在除第一行外每行的上沿：不依赖行号，行增减时保留原节点，补位动画不闪
+            .border({ width: { top: this.selectedChapters[0]?.id === chapter.id ? 0 : 1 }, color: $r('app.color.rule') })
             .onAreaChange((): void => this.reveal(chapter))
-        }, (chapter: ChapterChoice, index: number): string => `${chapter.id}:${index === this.selectedChapters.length - 1}`)
+            .transition(rowEnterExitEffect())
+        }, (chapter: ChapterChoice): string => chapter.id)
       }.width('100%').alignItems(HorizontalAlign.Start)
     }.id('free-selected-list').width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : SELECTED_LIST_HEIGHT)
       .fadingEdge(!stackedAt(textScaleSignal.fontScale), { fadingEdgeLength: LengthMetrics.vp(SPACE_L) })

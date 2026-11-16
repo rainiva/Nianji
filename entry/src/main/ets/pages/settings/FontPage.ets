@@ -8,8 +8,9 @@ import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK, ICON_CHECK } from '../Icon';
 import {
-  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
+  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
+import { appearEffect, expandAnimation, expandEffect } from '../Motion';
 
 /** Only committed settings drive the page; native slider state is rebuilt after failed saves. */
 @ComponentV2
@@ -59,7 +60,7 @@ export struct FontPage {
     try {
       const services = await appServices();
       await services.settings.setFontScale(scale);
-      this.chosenScale = scale;
+      this.getUIContext().animateTo(expandAnimation(), (): void => { this.chosenScale = scale; });
       try {
         applyFontScale(this.getUIContext().getHostContext() as common.UIAbilityContext, scale);
       } catch (_) {
@@ -130,9 +131,10 @@ export struct FontPage {
               Column({ space: SPACE_S }) {
                 Text('念佛').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
                 Text('今日 30,000 / 50,000 声').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-                Text('记 20,000 声').fontSize(FS_BODY).fontColor($r('app.color.on_ink'))
+                // 与今日页台账行主按钮同为空心胶囊
+                Text('记 20,000 声').fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
                   .padding({ left: 14, right: 14, top: 8, bottom: 8 })
-                  .backgroundColor($r('app.color.ink_fill')).borderRadius(999)
+                  .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
               }.id('font-preview').width('100%').alignItems(HorizontalAlign.Start)
                 .padding({ top: 16, bottom: 20 })
                 .accessibilityGroup(true).accessibilityText('预览，念佛，今日 30,000 / 50,000 声，记 20,000 声')
@@ -150,11 +152,12 @@ export struct FontPage {
               this.scaleRow(true, '跟随系统', '随手机设置里的字体大小变化')
               if (this.chosenScale === 'SYSTEM' && this.followPaused) {
                 Text(FOLLOW_RESTART_NOTE).id('font-follow-restart-note').fontSize(FS_NOTE)
-                  .fontColor($r('app.color.muted')).margin({ bottom: SPACE_S })
+                  .fontColor($r('app.color.muted')).margin({ bottom: SPACE_S }).transition(appearEffect())
               }
               Divider().strokeWidth(1).color($r('app.color.rule'))
               this.scaleRow(false, '自选', '')
               if (this.chosenScale !== 'SYSTEM') {
+                Column() {
                 Text(this.levels[this.scaleIndex()].label).id('font-scale-current')
                   .fontSize(FS_BODY).fontColor($r('app.color.text'))
                 ForEach([this.revision], (revision: number): void => {
@@ -175,9 +178,11 @@ export struct FontPage {
                 }.width('100%')
                 Text('只改变念迹里的字，不影响其他应用。').fontSize(FS_NOTE)
                   .fontColor($r('app.color.muted')).margin({ top: SPACE_S })
+                }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
               }
               if (this.saveFailure !== null) {
                 Text(this.saveFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).margin({ top: SPACE_M })
+                  .transition(appearEffect())
               }
             }.width('100%').alignItems(HorizontalAlign.Start)
               .padding({ left: GUTTER, right: GUTTER, bottom: 28 })

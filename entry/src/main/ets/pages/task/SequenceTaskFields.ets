@@ -6,7 +6,7 @@ import {
   duplicateNameHint, FieldError, SequenceForm, startDateText, targetHint, TaskField
 } from '../../presentation/TaskForm';
 import { FieldNote, FormField, OutlineWideButton } from '../form/FormParts';
-import { expandAnimation, expandEffect, ExpandChevron } from '../Motion';
+import { appearEffect, expandAnimation, ExpandChevron, expandEffect } from '../Motion';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
 import {
   FIELD_HEIGHT, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, SPACE_M, SPACE_S, SPACE_XS
@@ -81,7 +81,7 @@ export struct SequenceTaskFields {
       FieldNote({ text: this.errorFor('baseline'), tone: 'ERROR' })
       if (this.editMode && this.baselineDirty) {
         OutlineWideButton({ label: '预览影响', buttonId: 'task-baseline-preview',
-          onTap: (): void => this.onBaselinePreview() })
+          onTap: (): void => this.onBaselinePreview() }).transition(appearEffect())
       }
     }
     .alignItems(HorizontalAlign.Start)

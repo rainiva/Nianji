@@ -19,6 +19,7 @@ import {
   FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_L, SPACE_S, SPACE_XS,
   WIDE_BUTTON_HEIGHT
 } from '../Theme';
+import { appearEffect, expandAnimation, expandEffect } from '../Motion';
 
 type CreateKind = 'COUNT' | 'SEQUENTIAL' | 'FIXED';
 
@@ -212,9 +213,14 @@ export struct TaskCreatePage {
                 { label: '固定品', value: 'FIXED', id: 'task-kind-fixed' }
               ],
               selected: this.kind, canSelect: !this.busy,
-              onSelect: (value: string): void => { this.kind = value as CreateKind; this.errors = []; this.failure = null; }
+              onSelect: (value: string): void => {
+                this.getUIContext().animateTo(expandAnimation(), (): void => {
+                  this.kind = value as CreateKind; this.errors = []; this.failure = null;
+                });
+              }
             }).margin({ bottom: SPACE_L })
             if (this.kind === 'COUNT') {
+              Column() {
               CountTaskFields({ form: this.count, today: this.today, names: this.names, errors: this.errors,
                 customUnit: this.count.customUnit, more: this.count.more,
                 onInput: (field: TaskField, value: string): void => this.count.set(field, value),
@@ -231,19 +237,24 @@ export struct TaskCreatePage {
                     else row.target = value;
                   }
                 }, onStartDate: (): void => this.pickStartDate() })
+              }.width('100%').transition(expandEffect())
             } else if (this.kind === 'SEQUENTIAL') {
+              Column() {
               SequenceTaskFields({ form: this.sequence, selection: this.sequencePick, today: this.today,
                 names: this.names, errors: this.errors, more: this.sequence.more,
                 onInput: (field: string, value: string): void => this.sequence.set(field, value),
                 onPick: (): void => this.pickScripture(false), onMore: (): void => { this.sequence.more = !this.sequence.more; },
                 onStartDate: (): void => this.pickStartDate() })
+              }.width('100%').transition(expandEffect())
             } else {
+              Column() {
               FixedTaskFields({ form: this.fixed, selection: this.fixedPick, today: this.today,
                 names: this.names, errors: this.errors, customUnit: this.fixed.customUnit, more: this.fixed.more,
                 onInput: (field: TaskField, value: string): void => this.fixed.set(field, value),
                 onUnit: (custom: boolean, unit: string): void => { this.fixed.customUnit = custom; this.fixed.unit = unit; },
                 onPick: (): void => this.pickScripture(true), onMore: (): void => { this.fixed.more = !this.fixed.more; },
                 onStartDate: (): void => this.pickStartDate() })
+              }.width('100%').transition(expandEffect())
             }
           }.alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, top: 4, bottom: 16 })
             .onAreaChange((): void => this.raiseBar())
@@ -252,6 +263,7 @@ export struct TaskCreatePage {
         Column() {
           if (this.failure !== null) {
             Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).margin({ bottom: SPACE_S })
+              .transition(appearEffect())
           }
           Button('保存').id('task-save').width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
             .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT }).borderRadius(RADIUS_PILL)

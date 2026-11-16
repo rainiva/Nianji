@@ -13,7 +13,7 @@ import { daySummary } from '../../presentation/TodayView';
 import { LoadFailure, OutlineWideButton, SegmentLine } from '../form/FormParts';
 import { pillPressFeedback, PressFeedback, pressFeedback } from '../PressFeedback';
 import { Icon, ICON_BACK, ICON_CHEVRON, ICON_PLUS } from '../Icon';
-import { expandAnimation, ExpandChevron } from '../Motion';
+import { expandAnimation, ExpandChevron, expandEffect } from '../Motion';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import {
   FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
@@ -88,7 +88,8 @@ export struct HistoryPage {
         this.rows = this.tasks.map((task: DayTask): HistoryRowModel => historyRow(task));
         this.loading = false;
       };
-      if (expanded !== this.expanded) this.getUIContext().animateTo(expandAnimation(), apply);
+      // 首次读取直接显示；之后换周、换天、展开收起与补记保存都在同一个动画里换，日子内容淡入淡出。
+      if (this.view !== null) this.getUIContext().animateTo(expandAnimation(), apply);
       else apply();
     } catch (error) {
       if (selected !== this.selected) return;
@@ -247,7 +248,10 @@ export struct HistoryPage {
           } else if (historyBody(this.loadError, this.view) === 'LOADING') {
             Text('正在读取…').fontSize(FS_BODY).fontColor($r('app.color.muted'))
           } else {
-            this.dayContent()
+            // 以日期为键：换到另一天时旧内容淡出、新内容淡入；同一天补记后只更新数值并补位。
+            ForEach([this.view?.date ?? ''], (date: string): void => {
+              Column() { this.dayContent() }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
+            }, (date: string): string => date)
           }
         }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, bottom: 24 })
       }.id('history-day-scroll').width('100%').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)

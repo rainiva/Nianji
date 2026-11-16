@@ -20,7 +20,7 @@ import {
   FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, ROW_ENTER_EXIT_MS,
   ROW_SETTLE_MS, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, WIDE_BUTTON_HEIGHT
 } from '../Theme';
-import { rowEnterExitEffect } from '../Motion';
+import { appearEffect, expandAnimation, expandEffect, rowEnterExitEffect } from '../Motion';
 import { LotusMark } from './LotusMark';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { TaskRow } from './TaskRow';
@@ -192,7 +192,15 @@ export struct TodayPage {
         return port;
       });
       if (view === null) return;
-      this.view = view;
+      // 空态与列表互换、自由选品小结出现或消失时，整段淡入淡出并补位，与行增减同一参数。
+      const sectionsChanged = this.view !== null && !motionReduced()
+        && ((this.view.tasks.length === 0) !== (view.tasks.length === 0)
+          || (this.view.freeDays.length === 0) !== (view.freeDays.length === 0));
+      if (sectionsChanged) {
+        this.getUIContext().animateTo({ duration: ROW_ENTER_EXIT_MS, curve: Curve.EaseOut }, (): void => { this.view = view; });
+      } else {
+        this.view = view;
+      }
       this.header = todayHeader(view, clockReading());
       const rows = view.tasks.map((task: DayTask): TaskRowModel => taskRow(task));
       const membershipChanged = rowSetChanged(this.rows.map((row: TaskRowModel): string => row.taskId),
@@ -235,7 +243,7 @@ export struct TodayPage {
     try {
       const services = await appServices();
       await services.backups.clearSystemRestoreNotice();
-      this.systemRestoreNotice = null;
+      this.getUIContext().animateTo(expandAnimation(), (): void => { this.systemRestoreNotice = null; });
     } catch (error) { this.toast(errorMessage(error as Error, 'BACKUP')); }
     finally { this.dismissingNotice = false; }
   }
@@ -434,7 +442,7 @@ export struct TodayPage {
         if (this.header !== null) {
           Text(this.header.dateText).fontSize(FS_BODY).fontColor($r('app.color.muted'))
           if (this.header.hint !== null) {
-            Text(this.header.hint).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+            Text(this.header.hint).fontSize(FS_NOTE).fontColor($r('app.color.muted')).transition(appearEffect())
           }
         }
       }
@@ -508,6 +516,7 @@ export struct TodayPage {
         onTap: (): void => { this.restoreBackup(); } }).margin({ top: SPACE_M })
       if (this.restoreFailure !== null) {
         Text(this.restoreFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
+          .transition(appearEffect())
       }
     }
     .alignItems(HorizontalAlign.Start)
@@ -530,6 +539,7 @@ export struct TodayPage {
         }.width('100%').alignItems(VerticalAlign.Top)
           .padding({ left: GUTTER, right: GUTTER, bottom: 10 })
           .backgroundColor($r('app.color.paper'))
+          .transition(expandEffect())
       }
       if (this.header !== null && this.header.lotus !== null && this.header.summaryLine !== null) {
         Row({ space: SPACE_S }) {
@@ -565,7 +575,7 @@ export struct TodayPage {
           } else if (this.view !== null && this.view.tasks.length === 0) {
             ListItem() {
               Column() { this.emptyToday() }.width('100%').padding({ left: GUTTER, right: GUTTER })
-            }
+            }.transition(rowEnterExitEffect())
           } else {
               ForEach(this.rows, (row: TaskRowModel): void => {
                 ListItem() {
@@ -627,7 +637,7 @@ export struct TodayPage {
               }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
             }.width('100%').alignItems(HorizontalAlign.Start)
               .padding({ left: GUTTER, right: GUTTER, top: 24 })
-            }
+            }.transition(rowEnterExitEffect())
           }
       }
       .id('today-list').width('100%')

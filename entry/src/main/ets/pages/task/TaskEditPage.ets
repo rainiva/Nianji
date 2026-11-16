@@ -30,7 +30,7 @@ import {
 import { CountFieldsForm, CountFormRow, CountTaskFields } from './CountTaskFields';
 import { FixedTaskFields } from './FixedTaskFields';
 import { SequenceTaskFields } from './SequenceTaskFields';
-import { expandAnimation, expandEffect } from '../Motion';
+import { appearEffect, expandAnimation, expandEffect } from '../Motion';
 
 export interface TaskEditParam {
   taskId: string;
@@ -268,7 +268,8 @@ export struct TaskEditPage {
         completedBooks: Number(this.initial.sequence.baselineBooks), progressChapters: Number(this.initial.sequence.baselineProgress),
       };
       this.preview = preview;
-      this.impact = baselineImpactView(preview, this.selection?.title ?? '', this.titles, this.sequence.segmentUnit, before, baseline);
+      const impact = baselineImpactView(preview, this.selection?.title ?? '', this.titles, this.sequence.segmentUnit, before, baseline);
+      this.getUIContext().animateTo(expandAnimation(), (): void => { this.impact = impact; });
       this.canRetry = false;
     } catch (error) { this.failed(error as Error, 'PREVIEW'); }
     finally { this.busy = false; }
@@ -289,7 +290,7 @@ export struct TaskEditPage {
       this.sequence.baselineBooks = (saved.sequence as SequenceForm).baselineBooks;
       this.sequence.baselineProgress = (saved.sequence as SequenceForm).baselineProgress;
       this.preview = null;
-      this.impact = null;
+      this.getUIContext().animateTo(expandAnimation(), (): void => { this.impact = null; });
       this.canRetry = false;
     } catch (error) {
       stale = error instanceof RuleViolation && error.code === 'STALE_PREVIEW';
@@ -414,6 +415,7 @@ export struct TaskEditPage {
   footer(): void {
     if (this.view !== null && this.initial !== null) {
       if (this.result().showGoalStart) {
+        Column() {
         SegmentSwitch({
           options: [
             { label: '从明天起', value: 'TOMORROW', id: 'task-goal-start-tomorrow' },
@@ -423,6 +425,7 @@ export struct TaskEditPage {
           onSelect: (value: string): void => { this.goalStart = value as GoalStart; },
         })
         FieldNote({ text: '以前的日子不变', tone: 'HELP' })
+        }.width('100%').alignItems(HorizontalAlign.Start).transition(appearEffect())
       }
       FieldNote({ text: this.unitLine, tone: 'HELP' })
     }
@@ -452,9 +455,12 @@ export struct TaskEditPage {
           Column() {
             if (this.initial !== null) {
               if (this.impact === null) {
-                this.fields()
-                this.actionRows()
+                Column() {
+                  this.fields()
+                  this.actionRows()
+                }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
               } else {
+                Column() {
                 ImpactPreview({ impact: this.impact, unit: this.sequence.segmentUnit })
                 Flex({ direction: this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row,
                   alignItems: ItemAlign.Center }) {
@@ -473,8 +479,12 @@ export struct TaskEditPage {
                 }.id('impact-back').constraintSize({ minHeight: MIN_TOUCH }).layoutWeight(1)
                   .padding({ left: 12, right: 12, top: 8, bottom: 8 })
                   .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-                  .onClick((): void => { this.preview = null; this.impact = null; this.failure = null; this.canRetry = false; })
+                  .onClick((): void => {
+                    this.preview = null; this.failure = null; this.canRetry = false;
+                    this.getUIContext().animateTo(expandAnimation(), (): void => { this.impact = null; });
+                  })
                 }.width('100%')
+                }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
               }
             }
           }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, bottom: 16 })

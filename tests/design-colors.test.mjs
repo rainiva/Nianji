@@ -109,6 +109,11 @@ test('today row primary button is a hollow capsule', () => {
   assert.match(button, /\.fontColor\(\$r\('app\.color\.ink'\)\)/);
   assert.match(button, /\.border\(\{ width: 1, color: \$r\('app\.color\.ink'\) \}\)/);
   assert.doesNotMatch(button, /ink_fill|on_ink/);
+  // 字体页的静态预览照今日行画，同为空心
+  const preview = read('entry/src/main/ets/pages/settings/FontPage.ets');
+  const sample = preview.slice(preview.indexOf("Text('记 20,000 声')"), preview.indexOf(".id('font-preview')"));
+  assert.match(sample, /\.border\(\{ width: 1, color: \$r\('app\.color\.ink'\)/);
+  assert.doesNotMatch(sample, /ink_fill|on_ink/);
 });
 
 // 统计页口径入口为灰色 ⓘ 图标按钮，读屏仍读“口径说明”（2026-11-16 用户选定改回）。

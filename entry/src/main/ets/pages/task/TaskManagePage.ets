@@ -12,6 +12,10 @@ import {
 import type { TaskEditParam } from './TaskEditPage';
 import { LIFTED_CARD, LoadFailure, RESTING_ITEM } from '../form/FormParts';
 import { noPressFeedback, pressFeedback } from '../PressFeedback';
+import { rowEnterExitEffect } from '../Motion';
+import { motionReduced } from '../../infrastructure/Feedback';
+import { rowSetChanged } from '../../presentation/RowSetChanged';
+import { ROW_ENTER_EXIT_MS } from '../Theme';
 
 /** 行的输入随排序更新；导航和取消归档始终绑定业务 id，不绑定旧的数组位置。 */
 @ComponentV2
@@ -77,6 +81,9 @@ export struct TaskManagePage {
     return this.archivedRows.find((row: ManageRow): boolean => row.taskId === taskId) as ManageRow;
   }
 
+  // 首次读取直接显示，之后取消归档等增减才带动画。
+  private listShown: boolean = false;
+
   private async reload(): Promise<void> {
     this.busy = true;
     try {
@@ -86,8 +93,16 @@ export struct TaskManagePage {
       const model = manageModel(tasks, today);
       this.tasks = tasks;
       this.today = today;
-      this.activeRows = model.active;
-      this.archivedRows = model.archived;
+      // 取消归档时行从下方移到上方：同一个动画里改两段，行淡出淡入、其余行补位。
+      const moved = rowSetChanged(this.activeRows.map((row: ManageRow): string => row.taskId),
+        model.active.map((row: ManageRow): string => row.taskId));
+      const apply = (): void => {
+        this.activeRows = model.active;
+        this.archivedRows = model.archived;
+      };
+      if (moved && this.listShown && !motionReduced()) this.getUIContext().animateTo({ duration: ROW_ENTER_EXIT_MS, curve: Curve.EaseOut }, apply);
+      else apply();
+      this.listShown = true;
     } catch (error) { this.failure = errorMessage(error as Error, 'TASK_EDIT'); }
     finally { this.busy = false; }
   }
@@ -165,6 +180,7 @@ export struct TaskManagePage {
                 onUnarchive: (): void => { this.unarchive(row.taskId); } })
             }
               .attributeModifier(this.draggingId === row.taskId ? LIFTED_CARD : RESTING_ITEM)
+              .transition(rowEnterExitEffect())
           }, (row: ManageRow): string => row.taskId)
             .onMove(this.busy ? undefined : (from: number, to: number): void => { this.reorder(from, to); }, this.dragEvents())
           if (this.archivedRows.length > 0) {
@@ -179,7 +195,7 @@ export struct TaskManagePage {
                   archived: true, busy: this.busy,
                   onOpen: (): void => this.edit(row.taskId),
                   onUnarchive: (): void => { this.unarchive(row.taskId); } })
-              }
+              }.transition(rowEnterExitEffect())
             }, (row: ManageRow): string => row.taskId)
           }
         }.id('task-manage-list').width('100%').layoutWeight(1).scrollBar(BarState.Off)

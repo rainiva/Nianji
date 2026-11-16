@@ -9,6 +9,7 @@ import { Icon, ICON_BACK, ICON_CHECK } from '../Icon';
 import {
   FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_M, SPACE_XS
 } from '../Theme';
+import { appearEffect } from '../Motion';
 
 function dayStartHours(): number[] {
   const hours: number[] = [];
@@ -79,6 +80,7 @@ export struct DayStartPage {
               }, (hour: number): string => String(hour))
               if (this.saveFailure !== null) {
                 Text(this.saveFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
+                  .transition(appearEffect())
               }
             }.width('100%').padding({ left: GUTTER, right: GUTTER, top: 16, bottom: 28 })
           }.id('day-start-list').width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)

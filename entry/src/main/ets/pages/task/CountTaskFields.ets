@@ -80,15 +80,16 @@ export struct CountTaskFields {
             .height(MIN_TOUCH)
             .backgroundColor(Color.Transparent)
             .accessibilityText('删除这项')
-            .onClick((): void => this.onRemoveRow(row.id))
+            .onClick((): void => { this.getUIContext().animateTo(expandAnimation(), (): void => this.onRemoveRow(row.id)); })
           }
           .width('100%')
           .margin({ bottom: SPACE_S })
+          .transition(expandEffect())
         }, (row: CountFormRow): string => `${row.id}`)
         FieldNote({ text: subtaskSumHint(this.form.dailyTarget, this.form.subtasks), tone: 'HELP' })
         FieldNote({ text: this.errorFor('subtasks'), tone: 'ERROR' })
         OutlineWideButton({ label: '添加子项', icon: ICON_PLUS, buttonId: 'subtask-add',
-          onTap: (): void => this.onAddRow() })
+          onTap: (): void => { this.getUIContext().animateTo(expandAnimation(), (): void => this.onAddRow()); } })
       }
       .alignItems(HorizontalAlign.Start)
       .margin({ bottom: SPACE_M })

@@ -76,7 +76,7 @@ test('pending requests win over create navigation and a dead host does nothing',
 });
 
 // 不画滚动条时，靠边缘渐隐提示还能滑：方块网格、已选列表与顺序面板的方块网格都开渐隐；
-// 点在渐隐区里的方块会滚进清晰区，新点的一品出现在已选列表后也滚进来；列表结尾不画分隔线。
+// 点在渐隐区里的方块会滚进清晰区，新点的一品出现在已选列表后也滚进来；列表结尾不画分隔线，行增减淡入淡出。
 test('chapter grids and the selected list fade at a scrollable edge and reveal what was just picked', () => {
   const fade = /\.fadingEdge\(!stackedAt\(textScaleSignal.fontScale\), \{ fadingEdgeLength: LengthMetrics.vp\(SPACE_L\) \}\)/g;
   assert.equal((free.match(fade) ?? []).length, 2);
@@ -87,7 +87,9 @@ test('chapter grids and the selected list fade at a scrollable edge and reveal w
   assert.match(free, /revealInScroll\(this\.getUIContext\(\), this\.gridScroller, 'free-chapter-grid', `free-chapter-\$\{chapter\.ordinal\}`,\s*CHIP_GRID_HEIGHT\)/);
   assert.match(free, /Scroll\(this\.gridScroller\)[\s\S]*\.id\('free-chapter-grid'\)/);
   assert.match(free, /revealInScroll\(this\.getUIContext\(\), this\.listScroller, 'free-selected-list', `free-row-\$\{chapter\.ordinal\}`, SELECTED_LIST_HEIGHT\)/);
-  assert.match(free, /\.border\(\{ width: \{ bottom: index < this\.selectedChapters\.length - 1 \? 1 : 0 \}/);
+  // 线画在除第一行外每行的上沿，结尾自然没有线；键只用品目，增减时保留原行，补位动画不闪。
+  assert.match(free, /\.border\(\{ width: \{ top: this\.selectedChapters\[0\]\?\.id === chapter\.id \? 0 : 1 \}/);
+  assert.match(free, /\.transition\(rowEnterExitEffect\(\)\)\s*\}, \(chapter: ChapterChoice\): string => chapter\.id\)/);
   const parts = read('form/FormParts');
   const helper = parts.slice(parts.indexOf('export function revealInScroll'), parts.indexOf('/**\n * 底部保存栏'));
   assert.match(helper, /viewport - SPACE_L/);

@@ -15,7 +15,7 @@ import {
 import type { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_ALERT, ICON_CLOSE } from '../Icon';
 import { ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, SegmentLine, SegmentSwitch } from '../form/FormParts';
-import { appearEffect } from '../Motion';
+import { appearEffect, expandAnimation, expandEffect } from '../Motion';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_INPUT, FS_NAME, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
   RADIUS_FIELD, RADIUS_PILL, SPACE_M, SPACE_S, SPACE_XS, TOUCH_REGION, WIDE_BUTTON_HEIGHT
@@ -123,8 +123,11 @@ export struct RecordSheet {
 
   private requestMode(mode: EntryMode): void {
     if (mode === this.mode) return;
-    if (switchWarning(this.task.mode, mode, this.date, this.today) === null) this.mode = mode;
-    else this.pendingMode = mode;
+    // 输入区整块换掉或提示条插入时，下方内容随面板平滑让位。
+    this.getUIContext().animateTo(expandAnimation(), (): void => {
+      if (switchWarning(this.task.mode, mode, this.date, this.today) === null) this.mode = mode;
+      else this.pendingMode = mode;
+    });
   }
 
   private async run(kind: Write, write: () => Promise<void>): Promise<void> {
@@ -340,10 +343,12 @@ export struct RecordSheet {
                 .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
               ConfirmActions({ confirmLabel: '切换', confirmId: 'record-mode-confirm',
                 onCancel: (): void => {
-                  this.pendingMode = null;
+                  this.getUIContext().animateTo(expandAnimation(), (): void => { this.pendingMode = null; });
                 }, onConfirm: (): void => {
-                  this.mode = this.pendingMode as EntryMode;
-                  this.pendingMode = null;
+                  this.getUIContext().animateTo(expandAnimation(), (): void => {
+                    this.mode = this.pendingMode as EntryMode;
+                    this.pendingMode = null;
+                  });
                 } })
             }.width('100%').alignItems(HorizontalAlign.Start)
           }
@@ -359,9 +364,9 @@ export struct RecordSheet {
       // 切换或删除待确认时冻结输入，避免确认期间保存另一份尚未确认的内容。
       Column() {
         if (this.mode === 'DIRECT') {
-          this.directInput()
+          Column() { this.directInput() }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
         } else {
-          this.subtaskInputs()
+          Column() { this.subtaskInputs() }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
         }
       }
       .width('100%')
@@ -417,7 +422,7 @@ export struct RecordSheet {
         .border({ width: this.saveAction().danger ? 1.2 : 0, color: $r('app.color.danger'), radius: RADIUS_PILL })
         .enabled(this.canSave())
         .onClick((): void => {
-          if (this.saveAction().danger) this.confirmDelete = true;
+          if (this.saveAction().danger) this.getUIContext().animateTo(expandAnimation(), (): void => { this.confirmDelete = true; });
           else this.save();
         })
       Text(this.pendingMode === null
@@ -435,7 +440,8 @@ export struct RecordSheet {
               Text(deleteWarning(this.date, this.today, this.task.actual, this.task.unit))
                 .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
               ConfirmActions({ confirmLabel: '删除', confirmId: 'record-delete-confirm', danger: true, canAct: !this.busy,
-                onCancel: (): void => { this.confirmDelete = false; }, onConfirm: (): void => this.remove() })
+                onCancel: (): void => { this.getUIContext().animateTo(expandAnimation(), (): void => { this.confirmDelete = false; }); },
+                onConfirm: (): void => this.remove() })
             }.width('100%').alignItems(HorizontalAlign.Start)
           }
           .width('100%')

@@ -19,7 +19,7 @@ import {
 import { ScripturePickParam } from '../scripture/ScripturePickPage';
 import { openBackupRestore } from './BackupFlow';
 import { ConfirmActions, LinkRow, LoadFailure } from '../form/FormParts';
-import { expandAnimation, expandEffect } from '../Motion';
+import { appearEffect, expandAnimation, expandEffect } from '../Motion';
 
 @ComponentV2
 struct SettingsGroupTitle {
@@ -244,6 +244,7 @@ export struct SettingsPage {
               }, (revision: number): string => String(revision))
               if (this.appearanceFailure !== null) {
                 Text(this.appearanceFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
+                  .transition(appearEffect())
               }
               Divider().strokeWidth(1).color($r('app.color.rule'))
               LinkRow({ rowId: 'settings-font', title: '字体', detail: this.fontDetail,
@@ -264,6 +265,7 @@ export struct SettingsPage {
                 }, (revision: number): string => String(revision))
                 if (this.gripFailure !== null) {
                   Text(this.gripFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
+                    .transition(appearEffect())
                 }
               }
               SettingsGroupTitle({ title: '数据' })
@@ -291,9 +293,11 @@ export struct SettingsPage {
               }
               if (this.backupNote !== '') {
                 Text(this.backupNote).fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
+                  .transition(appearEffect())
               }
               if (this.backupReadFailure !== null) {
                 Text(this.backupReadFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
+                  .transition(appearEffect())
               }
               SettingsGroupTitle({ title: '关于' })
               LinkRow({ rowId: 'settings-feedback', title: '问题反馈', note: '联网打开飞书表单',
