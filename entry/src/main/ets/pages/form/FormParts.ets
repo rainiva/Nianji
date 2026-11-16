@@ -8,7 +8,8 @@ import { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_ALERT, ICON_CHEVRON } from '../Icon';
 import { pressFeedback } from '../PressFeedback';
 import {
-  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, OUTLINE_ICON_SIZE, RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION
+  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, OUTLINE_ICON_SIZE, RADIUS_FIELD,
+  RADIUS_PILL, SPACE_S, SPACE_XS, TOUCH_REGION
 } from '../Theme';
 
 type NoteTone = 'HELP' | 'INK' | 'ERROR';
@@ -24,7 +25,7 @@ export struct SegmentLine {
   @Param firstSegmentId: string | undefined = undefined;
 
   build() {
-    Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(4) } }) {
+    Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(SPACE_XS) } }) {
       if (this.styledSegments.length > 0) {
         // 一段只建一个 Text，让标签与数字优先一起换行，超宽时仍可在段内折行。
         ForEach(this.styledSegments, (segment: TextPart[], index: number): void => {
@@ -118,7 +119,7 @@ export struct ConfirmActions {
 
   build() {
     Flex({ direction: this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row,
-      alignItems: ItemAlign.Center, justifyContent: FlexAlign.End, space: { main: LengthMetrics.vp(10) } }) {
+      alignItems: ItemAlign.Center, justifyContent: FlexAlign.End, space: { main: LengthMetrics.vp(SPACE_S) } }) {
       Button(this.confirmLabel).id(this.confirmId === '' ? undefined : this.confirmId).type(ButtonType.Capsule)
         .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
         .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT }).padding({ left: 14, right: 14 }).fontSize(FS_BODY)
@@ -152,8 +153,8 @@ export struct LinkRow {
   @Event onOpen: () => void = (): void => {};
 
   build() {
-    Row({ space: 8 }) {
-      Column({ space: 5 }) {
+    Row({ space: SPACE_S }) {
+      Column({ space: SPACE_XS }) {
         Text(this.title).fontFamily(this.fonts.name).fontSize(FS_NAME)
           .fontColor(this.danger ? $r('app.color.danger') : $r('app.color.text'))
         if (this.note !== '') {
@@ -187,7 +188,7 @@ export struct LoadFailure {
   @Event onRetry: () => void = (): void => {};
 
   build() {
-    Row({ space: 10 }) {
+    Row({ space: SPACE_S }) {
       Icon({ path: ICON_ALERT, iconSize: 20, color: $r('app.color.text') })
       Text(this.message).fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
       Button('重试').id(this.retryId).height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
@@ -271,7 +272,7 @@ export struct OutlineWideButton {
   build() {
     if (this.icon !== '') {
       Button({ type: ButtonType.Capsule }) {
-        Row({ space: 6 }) {
+        Row({ space: SPACE_XS }) {
           Icon({ path: this.icon, iconSize: OUTLINE_ICON_SIZE, color: $r('app.color.ink') })
           Text(this.label).fontSize(FS_BODY).fontColor($r('app.color.ink'))
             .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
@@ -307,7 +308,7 @@ export struct FieldNote {
         Text(this.text)
           .fontSize(FS_NOTE)
           .fontColor(this.tone === 'ERROR' ? $r('app.color.danger') : (this.tone === 'INK' ? $r('app.color.ink') : $r('app.color.muted')))
-          .margin({ top: 6 })
+          .margin({ top: SPACE_XS })
       }
     }
     .alignItems(HorizontalAlign.Start)
@@ -405,7 +406,7 @@ export struct FormField {
         .onBlur((): void => this.releaseGrip())
         .onChange((value: string): void => this.onInput(value))
       if (this.suffix !== '') {
-        Text(this.suffix).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ left: 8 })
+        Text(this.suffix).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ left: SPACE_S })
       }
     }
     .height(FIELD_HEIGHT)

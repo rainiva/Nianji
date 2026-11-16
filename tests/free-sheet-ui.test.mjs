@@ -32,8 +32,8 @@ test('scripture chips align left and chapter grid has a cap without fixed height
   const chips = section(free, '  scriptureChoices(): void {', '  chapterChoices(): void {');
   assert.match(chips, /\.align\(Alignment.Start\)/);
   const choices = section(free, '  chapterChoices(): void {', '  deleteConfirmation(): void {');
-  assert.match(choices, /\.constraintSize\(\{ maxHeight: stackedAt\(textScaleSignal.fontScale\) \? undefined : 162 \}\)/);
-  assert.doesNotMatch(choices, /\.height\(162\)/);
+  assert.match(choices, /\.constraintSize\(\{ maxHeight: stackedAt\(textScaleSignal.fontScale\) \? undefined : CHIP_GRID_HEIGHT \}\)/);
+  assert.doesNotMatch(choices, /\.height\(CHIP_GRID_HEIGHT\)/);
   assert.match(choices, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : 108\)/);
   assert.equal([...choices.matchAll(/\.height\(stackedAt\(textScaleSignal.fontScale\) \? STEPPER_LARGE : BUTTON_HEIGHT\)/g)].length, 2);
   assert.equal([...choices.matchAll(/\.responseRegion\(stackedAt\(textScaleSignal.fontScale\)/g)].length, 2);

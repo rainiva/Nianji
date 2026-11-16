@@ -16,8 +16,8 @@ import {
 } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
 import {
-  BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
-  RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
+  BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_M, SPACE_S,
+  SPACE_XS, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
 export interface ScriptureEditParam {
@@ -167,7 +167,7 @@ export struct ScriptureEditPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: 4 }) {
+        Row({ space: SPACE_XS }) {
           Button({ type: ButtonType.Circle }) {
             Icon({ fixed: true, path: ICON_BACK })
           }
@@ -185,20 +185,20 @@ export struct ScriptureEditPage {
               Text(lockHint(this.locked) as string)
                 .fontSize(FS_BODY).fontColor($r('app.color.muted')).width('100%')
                 .padding({ left: 10, top: 2, bottom: 2 })
-                .border({ width: { left: 2 }, color: $r('app.color.control') }).margin({ bottom: 16 })
+                .border({ width: { left: 2 }, color: $r('app.color.control') }).margin({ bottom: SPACE_M })
             }
             Column() {
-              Text('名称').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 6 })
+              Text('名称').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
               FormField({ fieldId: 'scripture-title', text: this.title, placeholder: '如：法华经', onInput: (value: string): void => {
                 this.title = value;
               } })
               FieldNote({ text: this.errorFor('title'), tone: 'ERROR' })
-            }.alignItems(HorizontalAlign.Start).margin({ bottom: 16 })
+            }.alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_M })
 
             Column() {
               Text(this.locked ? '分段单位 · 已锁定' : '分段单位')
-                .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 6 })
-              Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(8), cross: LengthMetrics.vp(8) } }) {
+                .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
+              Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(SPACE_S), cross: LengthMetrics.vp(8) } }) {
                 ForEach(SEGMENT_UNITS, (choice: string, index: number): void => {
                   UnitChip({ label: choice, chipId: `scripture-unit-${index}`, selected: !this.customUnit && this.unit === choice,
                     onSelect: (): void => {
@@ -213,7 +213,7 @@ export struct ScriptureEditPage {
                     this.unit = '';
                     this.resize();
                   } })
-              }.margin({ bottom: 8 })
+              }.margin({ bottom: SPACE_S })
               if (this.customUnit) {
                 FormField({ fieldId: 'scripture-unit-custom', text: this.unit, placeholder: '填写单位', onInput: (value: string): void => {
                   this.unit = value;
@@ -222,11 +222,11 @@ export struct ScriptureEditPage {
               }
               FieldNote({ text: this.errorFor('unit'), tone: 'ERROR' })
             }
-            .alignItems(HorizontalAlign.Start).margin({ bottom: 16 }).enabled(!this.locked).opacity(this.locked ? 0.7 : 1)
+            .alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_M }).enabled(!this.locked).opacity(this.locked ? 0.7 : 1)
 
             Column() {
               Text(this.locked ? '段数 · 已锁定' : '段数')
-                .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 6 })
+                .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
               FormField({ fieldId: 'scripture-count', text: this.count, placeholder: '填写段数', numeric: true,
                 onInput: (value: string): void => {
                   this.count = value;
@@ -234,7 +234,7 @@ export struct ScriptureEditPage {
                 } })
               FieldNote({ text: this.errorFor('count'), tone: 'ERROR' })
             }
-            .alignItems(HorizontalAlign.Start).margin({ bottom: 16 }).enabled(!this.locked).opacity(this.locked ? 0.7 : 1)
+            .alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_M }).enabled(!this.locked).opacity(this.locked ? 0.7 : 1)
 
             Row() {
               Text(`各${this.unit}名称，可逐个修改`).fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
@@ -245,7 +245,7 @@ export struct ScriptureEditPage {
                 .responseRegion(stackedAt(textScaleSignal.fontScale)
                   ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
                 .onClick((): void => { this.pasteShown = !this.pasteShown; })
-            }.width('100%').margin({ top: 6, bottom: 8 })
+            }.width('100%').margin({ top: SPACE_XS, bottom: SPACE_S })
             if (this.pasteShown) {
               Column() {
                 TextArea({ text: this.pasteText, placeholder: '一行一个品名，空行会忽略' })
@@ -264,19 +264,21 @@ export struct ScriptureEditPage {
                 FieldNote({ text: this.pasteError, tone: 'ERROR' })
                 OutlineWideButton({ label: '填入', buttonId: 'scripture-paste-apply',
                   onTap: (): void => this.applyPaste() })
-              }.width('100%').alignItems(HorizontalAlign.Start).margin({ bottom: 8 })
+              }.width('100%').alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_S })
             }
             FieldNote({ text: this.errorFor('chapters'), tone: 'ERROR' })
             ForEach(this.draft.titles, (title: string, index: number): void => {
+              // 并排时标签与输入框上下居中；大字号改上下排列时标签顶左。
               Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
-                alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(8) } }) {
+                alignItems: stackedAt(textScaleSignal.fontScale) ? ItemAlign.Start : ItemAlign.Center,
+                space: { main: LengthMetrics.vp(SPACE_S) } }) {
                 Text(`第${index + 1}${this.unit}`).width(stackedAt(textScaleSignal.fontScale) ? '100%' : 56).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                 FormField({ fieldId: `chapter-title-${index}`, text: this.draft.titles[index], onInput: (value: string): void => {
                   this.rename(index, value);
                 } })
                   .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
                   .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
-              }.width('100%').margin({ bottom: 8 })
+              }.width('100%').margin({ bottom: SPACE_S })
             }, (title: string, index: number): string => `${index}`)
             if (this.scriptureId !== null && !this.locked && this.ready) {
               Column() {
@@ -289,7 +291,7 @@ export struct ScriptureEditPage {
                     onCancel: (): void => { this.deleteShown = false; }, onConfirm: (): void => { this.deleteScripture(); } })
                 }
               }
-              .width('100%').alignItems(HorizontalAlign.Start).margin({ top: 16 })
+              .width('100%').alignItems(HorizontalAlign.Start).margin({ top: SPACE_M })
               .border({ width: { top: 1 }, color: $r('app.color.rule') })
             }
           }

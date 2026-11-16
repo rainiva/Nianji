@@ -6,7 +6,9 @@ import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
 import { manageModel, ManageRow, moveItem, reorderedIds } from '../../presentation/TaskManage';
 import { Icon, ICON_BACK, ICON_DRAG_HANDLE } from '../Icon';
-import { FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
+import {
+  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_S, SPACE_XS
+} from '../Theme';
 import type { TaskEditParam } from './TaskEditPage';
 import { LIFTED_CARD, LoadFailure, RESTING_ITEM } from '../form/FormParts';
 import { noPressFeedback, pressFeedback } from '../PressFeedback';
@@ -24,8 +26,8 @@ struct ManageTaskRow {
   @Event onUnarchive: () => void = (): void => {};
 
   build() {
-    Row({ space: 12 }) {
-      Column({ space: 4 }) {
+    Row({ space: SPACE_S }) {
+      Column({ space: SPACE_XS }) {
         Text(this.row.name).fontFamily(this.fonts.name).fontSize(FS_NAME)
           .fontColor(this.archived ? $r('app.color.muted') : $r('app.color.text'))
         if (this.row.note !== '') {
@@ -142,7 +144,7 @@ export struct TaskManagePage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: 4 }) {
+        Row({ space: SPACE_XS }) {
           Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })

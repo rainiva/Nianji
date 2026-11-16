@@ -18,7 +18,7 @@ import { ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, SegmentLine, Seg
 import { appearEffect } from '../Motion';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_INPUT, FS_NAME, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
-  RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
+  RADIUS_FIELD, RADIUS_PILL, SPACE_M, SPACE_S, SPACE_XS, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
 type Write = 'SAVE' | 'DELETE';
@@ -207,7 +207,7 @@ export struct RecordSheet {
         .onChange((value: string): void => {
           this.quantityText = value;
         })
-      Text(this.task.unit).fontSize(FS_VALUE).fontColor($r('app.color.muted')).margin({ left: 8 })
+      Text(this.task.unit).fontSize(FS_VALUE).fontColor($r('app.color.muted')).margin({ left: SPACE_S })
     }
     .height(stackedAt(textScaleSignal.fontScale) ? FS_INPUT * textScaleSignal.fontScale + 24 : 56)
     .padding({ left: 18, right: 18 })
@@ -216,11 +216,11 @@ export struct RecordSheet {
     .attributeModifier(this.focusedInput === 'quantity' ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
     if (parseQuantity(this.quantityText, this.task.actual !== null).error !== null) {
       Text(parseQuantity(this.quantityText, this.task.actual !== null).error ?? '')
-        .fontSize(FS_NOTE).fontColor($r('app.color.danger')).margin({ top: 6 })
+        .fontSize(FS_NOTE).fontColor($r('app.color.danger')).margin({ top: SPACE_XS })
     }
     Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column
       : (this.grip.side === 'RIGHT' ? FlexDirection.RowReverse : FlexDirection.Row),
-      space: { main: LengthMetrics.vp(12) } }) {
+      space: { main: LengthMetrics.vp(SPACE_S) } }) {
       if (this.task.target !== null) {
         this.chip(targetShortcut(this.task.target), 'record-target', (): void => {
           this.quantityText = String(this.task.target);
@@ -232,7 +232,7 @@ export struct RecordSheet {
       }
     }
     .width('100%')
-    .margin({ top: 12 })
+    .margin({ top: SPACE_M })
   }
 
   @Builder
@@ -243,7 +243,7 @@ export struct RecordSheet {
         Text(line.name).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
           .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
         Text(partTarget(line.target)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-          .margin({ left: stackedAt(textScaleSignal.fontScale) ? 0 : 12, right: stackedAt(textScaleSignal.fontScale) ? 0 : 12 })
+          .margin({ left: stackedAt(textScaleSignal.fontScale) ? 0 : SPACE_S, right: stackedAt(textScaleSignal.fontScale) ? 0 : SPACE_S })
         TextInput({ text: this.subtaskTexts[index], placeholder: '未填' })
           .id(`record-subtask-${index}`)
           .type(InputType.Number)
@@ -284,9 +284,9 @@ export struct RecordSheet {
       })
     }
     .width('100%')
-    .margin({ top: 12 })
+    .margin({ top: SPACE_M })
     if (subtaskSum(this.subtaskTexts).error !== null) {
-      Text(subtaskSum(this.subtaskTexts).error ?? '').fontSize(FS_NOTE).fontColor($r('app.color.danger')).margin({ top: 6 })
+      Text(subtaskSum(this.subtaskTexts).error ?? '').fontSize(FS_NOTE).fontColor($r('app.color.danger')).margin({ top: SPACE_XS })
     }
   }
 
@@ -300,7 +300,7 @@ export struct RecordSheet {
             Text(panelTitle(this.date)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
           }
           Text(this.task.name)
-            .fontFamily(this.fonts.name).fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ top: 2, bottom: 14 })
+            .fontFamily(this.fonts.name).fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ top: SPACE_XS, bottom: SPACE_M })
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
@@ -331,8 +331,8 @@ export struct RecordSheet {
           onSelect: (value: string): void => this.requestMode(value as EntryMode)
         })
         if (this.pendingMode !== null) {
-          Row({ space: 10 }) {
-            Column({ space: 10 }) {
+          Row({ space: SPACE_S }) {
+            Column({ space: SPACE_S }) {
               Text(switchWarning(this.task.mode, this.pendingMode, this.date, this.today) ?? '')
                 .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
               ConfirmActions({ confirmLabel: '切换', confirmId: 'record-mode-confirm',
@@ -346,7 +346,7 @@ export struct RecordSheet {
           }
           .width('100%')
           .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-          .margin({ top: 12, bottom: 4 })
+          .margin({ top: SPACE_M, bottom: SPACE_XS })
           .borderRadius(RADIUS_FIELD)
           .backgroundColor($r('app.color.notice'))
           .transition(appearEffect())
@@ -363,12 +363,12 @@ export struct RecordSheet {
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
-      .margin({ top: this.task.subtasks.length > 0 ? 12 : 0 })
+      .margin({ top: this.task.subtasks.length > 0 ? SPACE_S : 0 })
       .opacity(this.pendingMode === null && !this.confirmDelete ? 1 : 0.6)
       .enabled(this.pendingMode === null && !this.confirmDelete && !this.busy)
 
       if (this.failure !== null) {
-        Row({ space: 10 }) {
+        Row({ space: SPACE_S }) {
           Icon({ path: ICON_ALERT, iconSize: 20, color: $r('app.color.text') })
           Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
           if (this.canRetry) {
@@ -389,7 +389,7 @@ export struct RecordSheet {
         }
         .width('100%')
         .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-        .margin({ top: 14 })
+        .margin({ top: SPACE_M })
         .borderRadius(RADIUS_FIELD)
         .backgroundColor($r('app.color.notice'))
         .transition(appearEffect())
@@ -403,7 +403,7 @@ export struct RecordSheet {
         .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
         .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE })
         .padding(stackedAt(textScaleSignal.fontScale) ? { left: 16, right: 16, top: 12, bottom: 12 } : undefined)
-        .margin({ top: 16 })
+        .margin({ top: SPACE_M })
         .borderRadius(RADIUS_PILL)
         .fontSize(FS_VALUE)
         .fontWeight(FontWeight.Medium)
@@ -424,11 +424,11 @@ export struct RecordSheet {
         .textAlign(TextAlign.Center)
         .fontSize(FS_NOTE)
         .fontColor($r('app.color.muted'))
-        .margin({ top: 10 })
+        .margin({ top: SPACE_S })
       if (this.task.actual !== null) {
         if (this.confirmDelete) {
-          Row({ space: 10 }) {
-            Column({ space: 10 }) {
+          Row({ space: SPACE_S }) {
+            Column({ space: SPACE_S }) {
               Text(deleteWarning(this.date, this.today, this.task.actual, this.task.unit))
                 .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
               ConfirmActions({ confirmLabel: '删除', confirmId: 'record-delete-confirm', danger: true, canAct: !this.busy,
@@ -437,7 +437,7 @@ export struct RecordSheet {
           }
           .width('100%')
           .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-          .margin({ top: 12 })
+          .margin({ top: SPACE_M })
           .borderRadius(RADIUS_FIELD)
           .backgroundColor($r('app.color.notice'))
           .transition(appearEffect())

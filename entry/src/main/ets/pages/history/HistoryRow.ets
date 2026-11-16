@@ -6,7 +6,9 @@ import { dotSegments } from '../../presentation/Format';
 import { SegmentLine } from '../form/FormParts';
 import type { HistoryRowModel } from '../../presentation/HistoryView';
 import { pressFeedback } from '../PressFeedback';
-import { FS_BODY, FS_NAME, FS_NOTE, MIN_TOUCH, RADIUS_PILL } from '../Theme';
+import {
+  FS_BODY, FS_NAME, FS_NOTE, MIN_TOUCH, RADIUS_PILL, SPACE_S, SPACE_XS
+} from '../Theme';
 
 /** 历史行只有一个交互与读屏焦点；补记文字与已记录数值都通过整行打开同一面板。 */
 @ComponentV2
@@ -29,8 +31,8 @@ export struct HistoryRow {
       Column() {
         Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
           alignItems: stackedAt(this.textScale.fontScale) ? ItemAlign.Start : ItemAlign.Center,
-          space: { main: LengthMetrics.vp(12) } }) {
-          Row({ space: 8 }) {
+          space: { main: LengthMetrics.vp(SPACE_S) } }) {
+          Row({ space: SPACE_S }) {
             Text(this.row.name)
               .id(`${this.rowId}-name`)
               .fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text')).maxLines(2).flexShrink(1)
@@ -49,7 +51,7 @@ export struct HistoryRow {
               .maxLines(stackedAt(this.textScale.fontScale) ? 1 : undefined)
               .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
           } else {
-            Row({ space: 4 }) {
+            Row({ space: SPACE_XS }) {
               Text(this.row.valueText).fontSize(FS_BODY).fontColor(this.valueColor())
                 .id(`${this.rowId}-value`)
                 .maxLines(stackedAt(this.textScale.fontScale) ? 1 : undefined)
@@ -66,10 +68,10 @@ export struct HistoryRow {
         if (this.row.note !== null) {
           if (stackedAt(this.textScale.fontScale)) {
             SegmentLine({ segments: dotSegments(this.row.note), fontSize: FS_NOTE, fontColor: $r('app.color.muted') })
-              .margin({ top: 6 })
+              .margin({ top: SPACE_XS })
           } else {
             Text(this.row.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-              .width('100%').margin({ top: 6 })
+              .width('100%').margin({ top: SPACE_XS })
           }
         }
       }

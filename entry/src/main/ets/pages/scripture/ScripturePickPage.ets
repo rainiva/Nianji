@@ -8,7 +8,9 @@ import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure, OutlineWideButton } from '../form/FormParts';
 import { pressFeedback } from '../PressFeedback';
 import { Icon, ICON_BACK, ICON_PLUS } from '../Icon';
-import { FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
+import {
+  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
+} from '../Theme';
 import type { ScriptureEditParam } from './ScriptureEditPage';
 
 export interface ScripturePickParam {
@@ -91,7 +93,7 @@ export struct ScripturePickPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: 4 }) {
+        Row({ space: SPACE_XS }) {
           Button({ type: ButtonType.Circle }) {
             Icon({ fixed: true, path: ICON_BACK })
           }
@@ -119,8 +121,8 @@ export struct ScripturePickPage {
           ForEach(this.scriptures, (view: ScriptureView, index: number): void => {
             ListItem() {
               Column() {
-                Row({ space: 12 }) {
-                  Column({ space: 2 }) {
+                Row({ space: SPACE_S }) {
+                  Column({ space: SPACE_XS }) {
                     Text(view.scripture.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
                     Text(`${view.scripture.chapters.length} ${view.scripture.segmentUnit}`)
                       .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
@@ -145,7 +147,7 @@ export struct ScripturePickPage {
                   }, (chapter: ChapterRecord): string => chapter.id)
                 }
                 Divider().color($r('app.color.rule')).strokeWidth(1)
-                  .width('calc(100% - 20vp)').margin({ left: 10, right: 10 })
+                  .width('calc(100% - 20vp)').margin({ left: SPACE_S, right: SPACE_S })
               }
               .width('100%').alignItems(HorizontalAlign.Start)
             }
@@ -153,7 +155,7 @@ export struct ScripturePickPage {
           ListItem() {
             OutlineWideButton({ label: '新建经典', icon: ICON_PLUS, buttonId: 'scripture-new',
               onTap: (): void => this.edit(null) })
-              .width('calc(100% - 20vp)').margin({ left: 10, right: 10, top: 16, bottom: 28 })
+              .width('calc(100% - 20vp)').margin({ left: SPACE_S, right: SPACE_S, top: SPACE_M, bottom: SPACE_L })
           }
         }
         .id('scripture-list').layoutWeight(1).width('100%').scrollBar(BarState.Off)

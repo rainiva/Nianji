@@ -10,8 +10,8 @@ import { ChoiceFrame, ConfirmActions, OutlineWideButton, SegmentLine } from '../
 import { appearEffect } from '../Motion';
 import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
-  BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, STEPPER_LARGE,
-  RADIUS_FIELD, RADIUS_PILL, SPACE_M, TOUCH_REGION, WIDE_BUTTON_HEIGHT
+  BUTTON_HEIGHT, CHIP_GRID_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL,
+  SPACE_L, SPACE_M, SPACE_S, SPACE_XS, STEPPER_LARGE, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
 /** 自由选品只绑定流程状态；读取、草稿、保存与删除确认均由 FreeSheetFlow 持有。 */
@@ -78,7 +78,7 @@ export struct FreeSheet {
   @Builder
   header(): void {
     Row() {
-      Column({ space: 4 }) {
+      Column({ space: SPACE_XS }) {
         Text('自由选品').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
         if (stackedAt(textScaleSignal.fontScale)) {
           SegmentLine({ segments: freeDateSegments(this.date, this.today), fontSize: FS_BODY,
@@ -95,13 +95,13 @@ export struct FreeSheet {
       .onClick((): void => { this.releaseSheet(); this.flow?.close(); })
     }.width('100%').alignItems(VerticalAlign.Top)
     Text('临时诵读的品目，各填次数').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-      .margin({ top: 10, bottom: 12 })
+      .margin({ top: SPACE_S, bottom: SPACE_M })
   }
 
   @Builder
   scriptureChoices(): void {
     Scroll() {
-      Row({ space: 8 }) {
+      Row({ space: SPACE_S }) {
         ForEach(this.scriptures, (scripture: ScriptureChoice, index: number): void => {
           Button(scripture.title)
             .id(`free-scripture-${index}`).height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH })
@@ -117,7 +117,7 @@ export struct FreeSheet {
       }
     }.width('100%').scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
       .align(Alignment.Start)
-      .margin({ bottom: 12 })
+      .margin({ bottom: SPACE_M })
   }
 
   @Builder
@@ -129,7 +129,7 @@ export struct FreeSheet {
           // 按钮自带左右内边距，固定 48 宽时两位数会被省略成“…”，去掉内边距。
           Button(`${chapter.ordinal}`)
             .id(`free-chapter-${chapter.ordinal}`).width(MIN_TOUCH).height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH }).padding(0)
-            .margin({ right: 6, bottom: 6 }).fontSize(FS_BODY)
+            .margin({ right: SPACE_S, bottom: SPACE_S }).fontSize(FS_BODY)
             .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY }).borderRadius(RADIUS_FIELD)
             .fontColor(this.counts.has(chapter.id) ? $r('app.color.ink') : $r('app.color.text'))
             .fontWeight(this.counts.has(chapter.id) ? FontWeight.Medium : FontWeight.Normal)
@@ -139,7 +139,7 @@ export struct FreeSheet {
             .onClick((): void => { this.flow?.toggle(chapter.id); })
         }, (chapter: ChapterChoice): string => chapter.id)
       }.width('100%')
-    }.width('100%').constraintSize({ maxHeight: stackedAt(textScaleSignal.fontScale) ? undefined : 162 })
+    }.width('100%').constraintSize({ maxHeight: stackedAt(textScaleSignal.fontScale) ? undefined : CHIP_GRID_HEIGHT })
       .scrollable(stackedAt(textScaleSignal.fontScale) ? ScrollDirection.None : ScrollDirection.Vertical)
       .scrollBar(BarState.Off).align(Alignment.Top)
     Scroll() {
@@ -158,7 +158,7 @@ export struct FreeSheet {
               Text(`${this.counts.get(chapter.id) ?? 1}`).id(`free-count-${chapter.ordinal}`)
                 .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
             }
-            Row({ space: stackedAt(textScaleSignal.fontScale) ? 24 : 4 }) {
+            Row({ space: stackedAt(textScaleSignal.fontScale) ? SPACE_L : SPACE_XS }) {
             Button({ type: ButtonType.Circle }) {
               Icon({ path: 'M5 12 L19 12', color: $r('app.color.text'), iconSize: 20 })
             }.id(`free-minus-${chapter.ordinal}`).width(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : MIN_TOUCH)
@@ -186,28 +186,28 @@ export struct FreeSheet {
                 ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION).enabled(!this.busy && this.view === 'EDIT')
               .onClick((): void => { this.flow?.step(chapter.id, 1); })
             }.width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined).justifyContent(FlexAlign.Center)
-              .margin({ left: !stackedAt(textScaleSignal.fontScale) && this.grip.side === 'RIGHT' ? 4 : 0,
-                right: !stackedAt(textScaleSignal.fontScale) && this.grip.side === 'LEFT' ? 4 : 0 })
+              .margin({ left: !stackedAt(textScaleSignal.fontScale) && this.grip.side === 'RIGHT' ? SPACE_XS : 0,
+                right: !stackedAt(textScaleSignal.fontScale) && this.grip.side === 'LEFT' ? SPACE_XS : 0 })
           }.width('100%')
             .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
         }, (chapter: ChapterChoice): string => chapter.id)
       }.width('100%').alignItems(HorizontalAlign.Start)
     }.width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : 108)
       .scrollable(stackedAt(textScaleSignal.fontScale) ? ScrollDirection.None : ScrollDirection.Vertical)
-      .scrollBar(BarState.Off).align(Alignment.Top).margin({ top: 12 })
+      .scrollBar(BarState.Off).align(Alignment.Top).margin({ top: SPACE_M })
   }
 
   @Builder
   deleteConfirmation(): void {
     if (this.view === 'CONFIRM_DELETE') {
-      Row({ space: 10 }) {
-        Column({ space: 10 }) {
+      Row({ space: SPACE_S }) {
+        Column({ space: SPACE_S }) {
           Text(freeDeleteWarning(this.date, this.today)).fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
           ConfirmActions({ confirmLabel: '删除', cancelId: 'record-delete-cancel', confirmId: 'record-delete-confirm',
             danger: true, canAct: !this.busy,
             onCancel: (): void => { this.flow?.cancelDelete(); }, onConfirm: (): void => { this.flow?.confirmDelete(); } })
         }.width('100%').alignItems(HorizontalAlign.Start)
-      }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 }).margin({ top: 12 })
+      }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 }).margin({ top: SPACE_M })
         .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
         .transition(appearEffect())
     }
@@ -216,7 +216,7 @@ export struct FreeSheet {
   @Builder
   body(): void {
       if (this.busy) {
-        Text('正在读取…').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 8 })
+        Text('正在读取…').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_S })
       }
       if (this.empty) {
         Text(FREE_EMPTY_LIBRARY)
@@ -249,7 +249,7 @@ export struct FreeSheet {
         this.deleteConfirmation()
       }
       if (this.failure !== null) {
-        Row({ space: 10 }) {
+        Row({ space: SPACE_S }) {
           Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).layoutWeight(1)
           if (this.canRetry) {
             Button('重试').id('record-retry').height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH }).fontSize(FS_BODY)
@@ -257,7 +257,7 @@ export struct FreeSheet {
               .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent).enabled(!this.busy)
               .onClick((): void => { this.flow?.retry(); })
           }
-        }.width('100%').margin({ top: 12 })
+        }.width('100%').margin({ top: SPACE_M })
           .transition(appearEffect())
       }
   }

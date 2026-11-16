@@ -24,7 +24,11 @@ export const SPACE_XS: number = 4;
 export const SPACE_S: number = 8;
 export const SPACE_M: number = 16;
 export const SPACE_L: number = 24;
+
 export const MIN_TOUCH: number = 48;       // 可点区域的最小边长
+// 品目方块网格（自由选品、顺序面板）：方块 MIN_TOUCH 见方，右与下各留 SPACE_S；可视区正好三行，不露半截
+export const CHIP_PITCH: number = MIN_TOUCH + SPACE_S;
+export const CHIP_GRID_HEIGHT: number = 3 * CHIP_PITCH;
 export const STEPPER_LARGE: number = 56;   // 大字号下加减圆框的边长，略大于最小可点区域
 export const BUTTON_HEIGHT: number = 36;   // 按钮看上去的高度，可点区域用 TOUCH_REGION 外扩到 48
 export const OUTLINE_ICON_SIZE: number = 20;

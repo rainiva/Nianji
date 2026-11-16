@@ -1,7 +1,9 @@
 import { FieldError, TaskField } from '../../presentation/TaskForm';
 import { FieldNote } from '../form/FormParts';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
-import { FIELD_HEIGHT, FS_NOTE, FS_VALUE, RADIUS_FIELD } from '../Theme';
+import {
+  FIELD_HEIGHT, FS_NOTE, FS_VALUE, RADIUS_FIELD, SPACE_M, SPACE_XS
+} from '../Theme';
 import { CountTaskFields, CountFieldsForm } from './CountTaskFields';
 
 /** 固定品只增加经与品的选择，其余输入沿用普通日课字段；不开放子任务。 */
@@ -30,7 +32,7 @@ export struct FixedTaskFields {
   build() {
     Column() {
       Column() {
-        Text('经与品').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 6 })
+        Text('经与品').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
         Row() {
           Text(this.selection === null ? '选择经典与品' :
             `${this.selection.title} · 第${this.selection.chapterOrdinal}${this.selection.segmentUnit} ${this.selection.chapterTitle}`)
@@ -42,7 +44,7 @@ export struct FixedTaskFields {
         .border({ width: this.editMode ? 0 : 0.5, color: $r('app.color.control'), radius: RADIUS_FIELD })
         .onClick((): void => { if (!this.editMode) this.onPick(); })
         FieldNote({ text: this.scriptureError(), tone: 'ERROR' })
-      }.alignItems(HorizontalAlign.Start).width('100%').margin({ bottom: 16 })
+      }.alignItems(HorizontalAlign.Start).width('100%').margin({ bottom: SPACE_M })
       CountTaskFields({ form: this.form, today: this.today, names: this.names, errors: this.errors,
         customUnit: this.customUnit, more: this.more, fixed: true, startNote: this.startNote,
         onInput: (field: TaskField, value: string): void => this.onInput(field, value),

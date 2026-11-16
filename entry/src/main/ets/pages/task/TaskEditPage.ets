@@ -24,7 +24,9 @@ import { ConfirmActions, FieldNote, LinkRow, LoadFailure, SAVE_BAR_FLAT, SAVE_BA
 import { Icon, ICON_BACK } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
-import { FS_NOTE, FS_BODY, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT } from '../Theme';
+import {
+  FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_M, SPACE_XS, WIDE_BUTTON_HEIGHT
+} from '../Theme';
 import { CountFieldsForm, CountFormRow, CountTaskFields } from './CountTaskFields';
 import { FixedTaskFields } from './FixedTaskFields';
 import { SequenceTaskFields } from './SequenceTaskFields';
@@ -391,7 +393,7 @@ export struct TaskEditPage {
           onOpen: (): void => this.prepareAction('DELETE') })
       }
       if (this.confirmLine !== null) {
-        Text(this.confirmLine).fontSize(FS_BODY).fontColor($r('app.color.text')).margin({ top: 12 })
+        Text(this.confirmLine).fontSize(FS_BODY).fontColor($r('app.color.text')).margin({ top: SPACE_M })
         ConfirmActions({ confirmLabel: '确认', confirmId: 'task-edit-confirm', danger: this.action === 'DELETE',
           onCancel: (): void => { this.action = 'NONE'; this.confirmLine = null; },
           onConfirm: (): void => { this.confirmAction(); } })
@@ -431,7 +433,7 @@ export struct TaskEditPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: 4 }) {
+        Row({ space: SPACE_XS }) {
           Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })

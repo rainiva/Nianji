@@ -17,7 +17,8 @@ import { moveItem, todayReorder } from '../../presentation/TaskManage';
 import { targetRecord, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader, TodayRead, TodayReadPort } from '../../presentation/TodayView';
 import { Icon, ICON_CHEVRON, ICON_PLUS, ICON_SETTINGS } from '../Icon';
 import {
-  FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, ROW_ENTER_EXIT_MS, ROW_SETTLE_MS, WIDE_BUTTON_HEIGHT
+  FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, ROW_ENTER_EXIT_MS,
+  ROW_SETTLE_MS, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import { rowEnterExitEffect } from '../Motion';
 import { LotusMark } from './LotusMark';
@@ -396,7 +397,7 @@ export struct TodayPage {
   @Builder
   addMenu(): void {
     Column() {
-      Column({ space: 2 }) {
+      Column({ space: SPACE_XS }) {
         Text('自由选品').fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
         Text('临时诵读的品目，各填次数').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       }
@@ -406,7 +407,7 @@ export struct TodayPage {
       .alignItems(HorizontalAlign.Start)
       .justifyContent(FlexAlign.Center)
       .onClick((): void => { this.openFree(null); })
-      Column({ space: 2 }) {
+      Column({ space: SPACE_XS }) {
         Text('新建日课').fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
         Text('普通日课、顺序通读或固定品').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       }
@@ -424,7 +425,7 @@ export struct TodayPage {
   @Builder
   pageHead(): void {
     Row() {
-      Column({ space: 2 }) {
+      Column({ space: SPACE_XS }) {
         Text(this.header === null ? '今日日课' : this.header.title)
           .fontFamily(this.fonts.title).fontSize(FS_TITLE).fontColor($r('app.color.text'))
           .maxFontScale(CHROME_MAX_FONT_SCALE)
@@ -486,10 +487,10 @@ export struct TodayPage {
       LotusMark({ state: 'EMPTY', label: '还没有日课', markSize: 64 })
       Text('从一项日课开始')
         .fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
-        .margin({ top: 20, bottom: 12 })
+        .margin({ top: SPACE_L, bottom: SPACE_M })
       Text('把每天要做的功课建成日课，比如念佛三千声、大悲咒七遍。做完回来记下实际数量，念迹替你累计。')
         .fontSize(FS_VALUE).lineHeight(FS_VALUE * 1.7).fontColor($r('app.color.text'))
-        .margin({ bottom: 28 })
+        .margin({ bottom: SPACE_L })
       Button('新建日课')
         .id('today-create-first')
         .width('100%')
@@ -504,7 +505,7 @@ export struct TodayPage {
         .enabled(!this.busy)
         .onClick((): void => this.createTask())
       OutlineWideButton({ label: '从备份恢复', buttonId: 'today-restore', canTap: !this.busy,
-        onTap: (): void => { this.restoreBackup(); } }).margin({ top: 12 })
+        onTap: (): void => { this.restoreBackup(); } }).margin({ top: SPACE_M })
       if (this.restoreFailure !== null) {
         Text(this.restoreFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
       }
@@ -518,7 +519,7 @@ export struct TodayPage {
     Column() {
       this.pageHead()
       if (this.systemRestoreNotice !== null) {
-        Row({ space: 8 }) {
+        Row({ space: SPACE_S }) {
           Text(this.systemRestoreNotice).id('today-system-restore-notice')
             .fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
           Button('关闭').id('today-system-restore-dismiss')
@@ -531,7 +532,7 @@ export struct TodayPage {
           .backgroundColor($r('app.color.paper'))
       }
       if (this.header !== null && this.header.lotus !== null && this.header.summaryLine !== null) {
-        Row({ space: 10 }) {
+        Row({ space: SPACE_S }) {
           LotusMark({ state: this.header.lotus, label: this.header.lotusLabel ?? '' })
           if (stackedAt(textScaleSignal.fontScale)) {
             SegmentLine({ styledSegments: this.header.summarySegments, fontSize: FS_BODY,
@@ -605,13 +606,13 @@ export struct TodayPage {
           // 独立于日课/空态分支：仅有自由选品的日子也显示小结。
           if (this.loadError === null && this.view !== null && this.view.freeDays.length > 0) {
             ListItem() {
-            Column({ space: 8 }) {
+            Column({ space: SPACE_S }) {
               Text('今天的自由选品').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
               ForEach(this.view.freeDays, (line: FreeDayLine, index: number): void => {
                 // 分隔线独立于圆角按压底色，边界与日课行同在 GUTTER。
                 Column() {
-                  Row({ space: 8 }) {
-                    Column({ space: 5 }) {
+                  Row({ space: SPACE_S }) {
+                    Column({ space: SPACE_XS }) {
                       Text(freeSummaryRows(line).title).fontSize(FS_BODY).fontColor($r('app.color.text'))
                       Text(freeSummaryRows(line).detail).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                     }.layoutWeight(1).alignItems(HorizontalAlign.Start)

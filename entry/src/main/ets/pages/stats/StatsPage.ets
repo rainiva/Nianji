@@ -13,8 +13,9 @@ import { Icon, ICON_CHEVRON } from '../Icon';
 import { pillPressFeedback, pressFeedback } from '../PressFeedback';
 import type { StatsTaskParam } from './StatsTaskPage';
 import type { StatsTableParam } from './StatsTablePage';
-import { FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE,
-  FS_VALUE, GUTTER, MIN_TOUCH } from '../Theme';
+import {
+  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, SPACE_L, SPACE_S, SPACE_XS
+} from '../Theme';
 import { LotusMark } from '../today/LotusMark';
 
 
@@ -33,9 +34,9 @@ struct StatsListItem {
   }
 
   build() {
-    Row({ space: 8 }) {
+    Row({ space: SPACE_S }) {
       if (stackedAt(this.textScale.fontScale)) {
-        Column({ space: 5 }) {
+        Column({ space: SPACE_XS }) {
           Text(this.row.title).id(`stats-row-name-${this.row.taskId || this.row.kind}`)
             .fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text')).width('100%')
           if (this.row.value !== '') {
@@ -50,7 +51,7 @@ struct StatsListItem {
           }
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       } else {
-      Column({ space: 5 }) {
+      Column({ space: SPACE_XS }) {
         Text(this.row.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
           .id(`stats-row-name-${this.row.taskId || this.row.kind}`)
         if (this.row.note !== '') {
@@ -147,7 +148,7 @@ export struct StatsPage {
                   Span(part.text).fontSize(FS_VALUE).fontColor($r('app.color.text'))
                     .fontWeight(part.strong ? FontWeight.Bold : FontWeight.Normal)
                 }, (part: TextPart, partIndex: number): string => `${partIndex}-${part.text}`)
-              }.constraintSize({ maxWidth: '100%' }).flexShrink(0).margin({ right: 4 })
+              }.constraintSize({ maxWidth: '100%' }).flexShrink(0).margin({ right: SPACE_XS })
             }, (segment: TextPart[], index: number): string => `${index}`)
           }.id('stats-days').accessibilityGroup(true).layoutWeight(1)
             .accessibilityText(this.model.daysText.map((part: TextPart): string => part.text).join(''))
@@ -175,7 +176,7 @@ export struct StatsPage {
   content(): void {
     if (this.model !== null) {
       if (this.model.empty) {
-        Column({ space: 20 }) {
+        Column({ space: SPACE_L }) {
           LotusMark({ state: 'EMPTY', markSize: 72, label: '' }).accessibilityLevel('no')
           Text('记录几天后，这里会出现每项日课的累计、长期目标和通读部数。')
             .fontSize(FS_BODY).fontColor($r('app.color.muted')).textAlign(TextAlign.Center)

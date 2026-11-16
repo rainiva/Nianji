@@ -15,7 +15,10 @@ import { SequenceTaskFields } from './SequenceTaskFields';
 import { FixedTaskFields } from './FixedTaskFields';
 import { SAVE_BAR_FLAT, SAVE_BAR_RAISED, SegmentSwitch } from '../form/FormParts';
 import type { ScripturePickParam, ScripturePickResult } from '../scripture/ScripturePickPage';
-import { FS_NOTE, FS_BODY, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT } from '../Theme';
+import {
+  FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_L, SPACE_S, SPACE_XS,
+  WIDE_BUTTON_HEIGHT
+} from '../Theme';
 
 type CreateKind = 'COUNT' | 'SEQUENTIAL' | 'FIXED';
 
@@ -194,7 +197,7 @@ export struct TaskCreatePage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: 4 }) {
+        Row({ space: SPACE_XS }) {
           Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop(); })
@@ -210,7 +213,7 @@ export struct TaskCreatePage {
               ],
               selected: this.kind, canSelect: !this.busy,
               onSelect: (value: string): void => { this.kind = value as CreateKind; this.errors = []; this.failure = null; }
-            }).margin({ bottom: 20 })
+            }).margin({ bottom: SPACE_L })
             if (this.kind === 'COUNT') {
               CountTaskFields({ form: this.count, today: this.today, names: this.names, errors: this.errors,
                 customUnit: this.count.customUnit, more: this.count.more,
@@ -248,7 +251,7 @@ export struct TaskCreatePage {
           .onDidScroll((): void => this.raiseBar()).onAreaChange((): void => this.raiseBar())
         Column() {
           if (this.failure !== null) {
-            Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).margin({ bottom: 8 })
+            Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).margin({ bottom: SPACE_S })
           }
           Button('保存').id('task-save').width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
             .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT }).borderRadius(RADIUS_PILL)

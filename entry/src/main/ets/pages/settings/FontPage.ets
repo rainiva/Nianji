@@ -7,7 +7,9 @@ import { FOLLOW_RESTART_NOTE, fontScaleLevels, FontScaleLevel } from '../../pres
 import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK, ICON_CHECK } from '../Icon';
-import { FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
+import {
+  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
+} from '../Theme';
 
 /** Only committed settings drive the page; native slider state is rebuilt after failed saves. */
 @ComponentV2
@@ -79,8 +81,8 @@ export struct FontPage {
 
   @Builder
   styleRow(style: FontStyle, title: string, note: string): void {
-    Row({ space: 12 }) {
-      Column({ space: 5 }) {
+    Row({ space: SPACE_S }) {
+      Column({ space: SPACE_XS }) {
         Text(title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
         Text(note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
@@ -93,8 +95,8 @@ export struct FontPage {
 
   @Builder
   scaleRow(system: boolean, title: string, note: string): void {
-    Row({ space: 12 }) {
-      Column({ space: 5 }) {
+    Row({ space: SPACE_S }) {
+      Column({ space: SPACE_XS }) {
         Text(title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
         if (note !== '') { Text(note).fontSize(FS_NOTE).fontColor($r('app.color.muted')) }
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
@@ -111,7 +113,7 @@ export struct FontPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: 4 }) {
+        Row({ space: SPACE_XS }) {
           Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .id('font-back').width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent)
             .accessibilityText('返回').enabled(!this.busy).onClick((): void => { this.stack.pop('back'); })
@@ -125,7 +127,7 @@ export struct FontPage {
           Scroll() {
             Column() {
               // Static preview is one reading focus and never opens or writes a practice record.
-              Column({ space: 10 }) {
+              Column({ space: SPACE_S }) {
                 Text('念佛').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
                 Text('今日 30,000 / 50,000 声').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                 Text('记 20,000 声').fontSize(FS_BODY).fontColor($r('app.color.on_ink'))
@@ -135,20 +137,20 @@ export struct FontPage {
                 .padding({ top: 16, bottom: 20 })
                 .accessibilityGroup(true).accessibilityText('预览，念佛，今日 30,000 / 50,000 声，记 20,000 声')
               Text('字体样式').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
-                .margin({ top: 16, bottom: 6 })
+                .margin({ top: SPACE_M, bottom: SPACE_XS })
               this.styleRow('STANDARD', '标准', '页面标题用楷体，如“今日”“设置”；日课名、经名和各项设置用鸿蒙黑体。')
               Divider().strokeWidth(1).color($r('app.color.rule'))
               this.styleRow('KAI', '楷体', '页面标题，以及日课名、经名和各项设置的名称都用楷体。')
               Divider().strokeWidth(1).color($r('app.color.rule'))
               this.styleRow('SANS', '黑体', '全部文字都用鸿蒙黑体，页面标题也是。')
               Text('数字、按钮和说明文字在三种样式下都用鸿蒙黑体，小字号也清楚。楷体没有收录的生僻字会用黑体显示。')
-                .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ top: 8 })
+                .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ top: SPACE_S })
               Text('字体大小').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
-                .margin({ top: 28, bottom: 6 })
+                .margin({ top: SPACE_L, bottom: SPACE_XS })
               this.scaleRow(true, '跟随系统', '随手机设置里的字体大小变化')
               if (this.chosenScale === 'SYSTEM' && this.followPaused) {
                 Text(FOLLOW_RESTART_NOTE).id('font-follow-restart-note').fontSize(FS_NOTE)
-                  .fontColor($r('app.color.muted')).margin({ bottom: 8 })
+                  .fontColor($r('app.color.muted')).margin({ bottom: SPACE_S })
               }
               Divider().strokeWidth(1).color($r('app.color.rule'))
               this.scaleRow(false, '自选', '')
@@ -172,10 +174,10 @@ export struct FontPage {
                   }, (level: FontScaleLevel): string => level.value)
                 }.width('100%')
                 Text('只改变念迹里的字，不影响其他应用。').fontSize(FS_NOTE)
-                  .fontColor($r('app.color.muted')).margin({ top: 8 })
+                  .fontColor($r('app.color.muted')).margin({ top: SPACE_S })
               }
               if (this.saveFailure !== null) {
-                Text(this.saveFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).margin({ top: 12 })
+                Text(this.saveFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).margin({ top: SPACE_M })
               }
             }.width('100%').alignItems(HorizontalAlign.Start)
               .padding({ left: GUTTER, right: GUTTER, bottom: 28 })

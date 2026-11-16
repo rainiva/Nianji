@@ -6,8 +6,8 @@ import { textScaleSignal, TextScaleSignal } from '../../infrastructure/TextScale
 import { stackedAt } from '../../presentation/TextScale';
 import { Icon, ICON_CHEVRON } from '../Icon';
 import {
-  BUTTON_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, MIN_TOUCH, RADIUS_PILL,
-  ROW_PAD_BOTTOM, ROW_PAD_BOTTOM_DONE, ROW_PAD_TOP, ROW_PAD_TOP_DONE, TOUCH_REGION
+  BUTTON_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, MIN_TOUCH, RADIUS_PILL, ROW_PAD_BOTTOM, ROW_PAD_BOTTOM_DONE,
+  ROW_PAD_TOP, ROW_PAD_TOP_DONE, SPACE_M, SPACE_S, SPACE_XS, TOUCH_REGION
 } from '../Theme';
 import { CountCirclesView } from './CountCirclesView';
 import { noPressFeedback, pressFeedback } from '../PressFeedback';
@@ -40,7 +40,7 @@ export struct TaskRow {
       Text('编辑').id('today-menu-edit').width('100%').constraintSize({ minHeight: 56 })
         .padding({ left: 16, right: 16 }).fontSize(FS_BODY).fontColor($r('app.color.text'))
         .onClick((): void => { this.accessibleMenu = false; this.onEdit(); })
-      Column({ space: 2 }) {
+      Column({ space: SPACE_XS }) {
         Text('归档').fontSize(FS_BODY).fontColor($r('app.color.text'))
         Text('今后不再出现，历史保留').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       }.id('today-menu-archive').width('100%').constraintSize({ minHeight: 56 })
@@ -77,7 +77,7 @@ export struct TaskRow {
             }
           }.width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
             .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1).alignItems(HorizontalAlign.Start)
-          Row({ space: 4 }) {
+          Row({ space: SPACE_XS }) {
             Text(this.row.valueText)
               .fontSize(FS_BODY)
               .fontColor(this.valueColor())
@@ -90,9 +90,9 @@ export struct TaskRow {
         }
         .width('100%')
         if (this.row.circles !== null) {
-          CountCirclesView({ circles: this.row.circles, animate: this.animate }).margin({ top: 9 })
+          CountCirclesView({ circles: this.row.circles, animate: this.animate }).margin({ top: SPACE_S })
         }
-        Row({ space: 12 }) {
+        Row({ space: SPACE_S }) {
           Text(this.row.note).fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
             .textAlign(this.grip.side === 'LEFT' && this.row.primaryLabel !== null && !stackedAt(this.textScale.fontScale)
               ? TextAlign.End : TextAlign.Start)
@@ -102,7 +102,7 @@ export struct TaskRow {
         }
         .width('100%')
         .constraintSize({ minHeight: this.row.primaryLabel !== null && !stackedAt(this.textScale.fontScale) ? BUTTON_HEIGHT : 0 })
-        .margin({ top: 8 })
+        .margin({ top: SPACE_S })
         .padding({
           left: this.row.primaryLabel !== null && !stackedAt(this.textScale.fontScale) && this.grip.side === 'LEFT'
             ? this.buttonWidth + 12 : 0,
@@ -144,7 +144,7 @@ export struct TaskRow {
           .backgroundColor($r('app.color.ink_fill'))
           .responseRegion(stackedAt(textScaleSignal.fontScale)
             ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
-          .margin({ bottom: 12 })
+          .margin({ bottom: SPACE_M })
           .enabled(!this.busy)
           .onAreaChange((oldArea: Area, newArea: Area): void => {
             this.buttonWidth = Number(newArea.width);

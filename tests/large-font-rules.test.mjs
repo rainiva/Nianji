@@ -83,15 +83,15 @@ test('free stepper row gains large-font spacing while preserving default spacing
   const source = read('today/FreeSheet');
   const minus = source.indexOf('.id(`free-minus-');
   const row = source.slice(source.lastIndexOf('Row(', minus), minus);
-  const spacing = row.match(/^Row\(\{ space: stackedAt\(textScaleSignal.fontScale\) \? (\d+) : 4 \}\)/);
+  const spacing = row.match(/^Row\(\{ space: stackedAt\(textScaleSignal.fontScale\) \? (SPACE_\w+) : SPACE_XS \}\)/);
   assert.ok(spacing, 'free stepper row must switch spacing only at large scale');
-  assert.ok(Number(spacing[1]) >= 16, 'large free stepper spacing must be at least 16');
+  assert.ok(['SPACE_M', 'SPACE_L'].includes(spacing[1]), 'large free stepper spacing must be at least 16');
 });
 
 test('sequence picker keeps a fixed scroll viewport and touch-sized chips at every font scale', () => {
   const source = read('today/SequenceSheet');
   assert.doesNotMatch(source, /sequence-minus|sequence-plus|sequence-input/);
-  assert.match(source, /\.id\('sequence-grid'\)\.width\('100%'\)\.height\(162\)/);
+  assert.match(source, /\.id\('sequence-grid'\)\.width\('100%'\)\.height\(CHIP_GRID_HEIGHT\)/);
   assert.match(source, /\.width\(MIN_TOUCH\)\.height\(MIN_TOUCH\)/);
   assert.match(source, /new ChoiceFrame\(chip.selected, RADIUS_FIELD, chip.end\)/);
   assert.match(source, /\.id\('sequence-count'\)/);
@@ -111,6 +111,8 @@ test('fixed button heights no longer clip enlarged labels', () => {
 test('scripture chapter labels move above their full-width field at large scale', () => {
   const chapter = read('scripture/ScriptureEditPage').split('ForEach(this.draft.titles')[1].split('if (this.scriptureId')[0];
   assert.match(chapter, /FlexDirection.Column : FlexDirection.Row/);
+  // 并排时标签与输入框垂直居中，不顶在输入框上沿。
+  assert.match(chapter, /alignItems: stackedAt\(textScaleSignal.fontScale\) \? ItemAlign.Start : ItemAlign.Center/);
   assert.match(chapter, /\.width\(stackedAt\(textScaleSignal.fontScale\) \? '100%' : 56\)/);
   assert.match(chapter, /\.layoutWeight\(stackedAt\(textScaleSignal.fontScale\) \? 0 : 1\)/);
 });
@@ -174,13 +176,25 @@ test('free sheet releases large-font scroll caps while sequence keeps its picker
   const free = read('today/FreeSheet');
   assert.doesNotMatch(free, /\.height\(108\)/);
   assert.match(free, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : 108\)/);
-  assert.match(free, /maxHeight: stackedAt\(textScaleSignal.fontScale\) \? undefined : 162/);
+  assert.match(free, /maxHeight: stackedAt\(textScaleSignal.fontScale\) \? undefined : CHIP_GRID_HEIGHT/);
   const sequence = read('today/SequenceSheet');
-  assert.match(sequence, /\.id\('sequence-grid'\)\.width\('100%'\)\.height\(162\)/);
+  assert.match(sequence, /\.id\('sequence-grid'\)\.width\('100%'\)\.height\(CHIP_GRID_HEIGHT\)/);
   assert.match(sequence, /\.id\('sequence-scroll'\)[\s\S]*?\.layoutWeight\(1\)/);
 });
 test('today name and sequence note share one vertical name block at every scale', () => {
   const source = read('today/TaskRow');
   assert.equal((source.match(/Text\(this.row.nameNote\)/g) ?? []).length, 1);
   assert.match(source, /Column\(\)[\s\S]*?Text\(this.row.name\)[\s\S]*?Text\(this.row.nameNote\)[\s\S]*?\.layoutWeight\(stackedAt\(this.textScale.fontScale\) \? 0 : 1\)/);
+});
+
+// 方块网格的可视高度由方块与间隔算出，正好三行；间隔改了也不会露出第四行的半截。
+test('chapter chip grids show exactly whole rows', () => {
+  const theme = read('Theme');
+  assert.match(theme, /export const CHIP_PITCH: number = MIN_TOUCH \+ SPACE_S;/);
+  assert.match(theme, /export const CHIP_GRID_HEIGHT: number = 3 \* CHIP_PITCH;/);
+  for (const name of ['today/FreeSheet', 'today/SequenceSheet']) {
+    const source = read(name);
+    assert.match(source, /\.width\(MIN_TOUCH\)[\s\S]{0,200}\.margin\(\{ right: SPACE_S, bottom: SPACE_S \}\)/, name);
+    assert.doesNotMatch(source, /MIN_TOUCH \+ \d/, name);
+  }
 });

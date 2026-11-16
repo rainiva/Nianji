@@ -8,7 +8,9 @@ import {
 import { FieldNote, FormField, OutlineWideButton } from '../form/FormParts';
 import { Icon, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
-import { FIELD_HEIGHT, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD } from '../Theme';
+import {
+  FIELD_HEIGHT, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, SPACE_M, SPACE_S, SPACE_XS
+} from '../Theme';
 
 /** 顺序表单只展示输入；经典选择、自动名称与进度状态都由新建页持有。 */
 @ComponentV2
@@ -37,7 +39,7 @@ export struct SequenceTaskFields {
 
   @Builder
   label(text: string): void {
-    Text(text).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 6 })
+    Text(text).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
   }
 
   @Builder
@@ -50,12 +52,12 @@ export struct SequenceTaskFields {
       FieldNote({ text: this.errorFor('longGoal'), tone: 'ERROR' })
     }
     .alignItems(HorizontalAlign.Start)
-    .margin({ bottom: 16 })
+    .margin({ bottom: SPACE_M })
 
     Column() {
       this.label('使用前进度')
       Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
-        alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(12) } }) {
+        alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_S) } }) {
         Column() {
           this.label('已完成')
           FormField({ fieldId: 'task-baseline-books', text: this.form.baselineBooks, placeholder: '0', numeric: true, suffix: '部', onInput: (value: string): void => {
@@ -83,7 +85,7 @@ export struct SequenceTaskFields {
       }
     }
     .alignItems(HorizontalAlign.Start)
-    .margin({ bottom: 16 })
+    .margin({ bottom: SPACE_M })
 
     Column() {
       this.label('开始日期')
@@ -103,7 +105,7 @@ export struct SequenceTaskFields {
       FieldNote({ text: this.errorFor('activeFrom'), tone: 'ERROR' })
     }
     .alignItems(HorizontalAlign.Start)
-    .margin({ bottom: 16 })
+    .margin({ bottom: SPACE_M })
   }
 
   build() {
@@ -127,7 +129,7 @@ export struct SequenceTaskFields {
         FieldNote({ text: this.errorFor('scripture'), tone: 'ERROR' })
       }
       .alignItems(HorizontalAlign.Start)
-      .margin({ bottom: 16 })
+      .margin({ bottom: SPACE_M })
 
       Column() {
         this.label('名称')
@@ -138,7 +140,7 @@ export struct SequenceTaskFields {
         FieldNote({ text: duplicateNameHint(this.form.name, this.names), tone: 'HELP' })
       }
       .alignItems(HorizontalAlign.Start)
-      .margin({ bottom: 16 })
+      .margin({ bottom: SPACE_M })
 
       Column() {
         this.label('每日目标（选填）')
@@ -149,10 +151,10 @@ export struct SequenceTaskFields {
         FieldNote({ text: this.errorFor('dailyTarget'), tone: 'ERROR' })
       }
       .alignItems(HorizontalAlign.Start)
-      .margin({ bottom: 16 })
+      .margin({ bottom: SPACE_M })
 
       Row() {
-        Column({ space: 5 }) {
+        Column({ space: SPACE_XS }) {
           Text('更多设置').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
           Text('长期目标、使用前进度、开始日期').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         }

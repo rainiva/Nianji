@@ -8,7 +8,9 @@ import { statsTaskDetail, statsTableDetail } from '../../presentation/StatsDetai
 import { ChapterTable, StatsPageModel, statsPage, TaskSection } from '../../presentation/StatsSections';
 import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
-import { FS_BODY, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
+import {
+  FS_BODY, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_L, SPACE_XS
+} from '../Theme';
 import { TaskEditParam } from '../task/TaskEditPage';
 import { StatsArchivedLines, StatsChapterTable, StatsTaskSection } from './StatsDetailParts';
 
@@ -83,7 +85,7 @@ export struct StatsDetailPage {
         StatsChapterTable({ table: this.table, showTitle: false })
       } else {
         Text('这项日课已不存在').id('stats-detail-missing').fontSize(FS_BODY)
-          .fontColor($r('app.color.muted')).margin({ top: 24 })
+          .fontColor($r('app.color.muted')).margin({ top: SPACE_L })
       }
     }
   }
@@ -91,7 +93,7 @@ export struct StatsDetailPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: 4 }) {
+        Row({ space: SPACE_XS }) {
           Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .flexShrink(0)
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')

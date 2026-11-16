@@ -6,7 +6,9 @@ import { grouped } from '../../presentation/Format';
 import {
   ArchivedLine, ChapterRow, ChapterTable, CompletionLine, TaskSection
 } from '../../presentation/StatsSections';
-import { FS_BODY, FS_INPUT, FS_META, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, SPACE_L, SPACE_S } from '../Theme';
+import {
+  FS_BODY, FS_INPUT, FS_META, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
+} from '../Theme';
 import { GoalCircles } from './GoalCircles';
 import { LotusChart } from './LotusChart';
 
@@ -20,7 +22,7 @@ struct StatsChapterRow {
 
   build() {
     Row() {
-      Column({ space: 3 }) {
+      Column({ space: SPACE_XS }) {
         Text(this.row.ordinal).fontSize(FS_META).fontColor($r('app.color.muted'))
         Text(this.row.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
       }.alignItems(HorizontalAlign.Start).width('48%').padding({ right: 8 })
@@ -48,7 +50,7 @@ export struct StatsChapterTable {
       if (this.showTitle) {
         Text(this.table.title).fontFamily(this.fonts.title).fontSize(FS_NAME).fontColor($r('app.color.text'))
       }
-      Text(this.table.note).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ top: 8, bottom: 8 })
+      Text(this.table.note).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ top: SPACE_S, bottom: SPACE_S })
       Row() {
         Text(this.table.unit).width('48%').fontSize(FS_META).fontColor($r('app.color.muted'))
         Text('顺序').width('13%').textAlign(TextAlign.End).fontSize(FS_META).fontColor($r('app.color.muted'))
@@ -84,7 +86,7 @@ export struct StatsTaskSection {
 
   @Builder
   value(): void {
-    Row({ space: 6 }) {
+    Row({ space: SPACE_XS }) {
       Text(this.section.value).id(`stats-value-${this.section.taskId}`).fontSize(FS_INPUT).fontWeight(FontWeight.Medium)
         .maxLines(stackedAt(this.textScale.fontScale) ? 1 : undefined)
         .minFontSize(stackedAt(this.textScale.fontScale) ? FS_NOTE : undefined)
@@ -103,11 +105,11 @@ export struct StatsTaskSection {
   facts(): void {
     if (this.section.goal !== null) {
       ForEach(this.section.goal.facts, (fact: string): void => {
-        Text(fact).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ top: 4 })
+        Text(fact).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ top: SPACE_XS })
       }, (fact: string): string => fact)
     }
     if (this.section.reachedText !== '') {
-      Text(this.section.reachedText).fontSize(FS_NOTE).fontColor($r('app.color.gold_text')).margin({ top: 6 })
+      Text(this.section.reachedText).fontSize(FS_NOTE).fontColor($r('app.color.gold_text')).margin({ top: SPACE_XS })
     }
     this.newGoalButton()
   }
@@ -119,7 +121,7 @@ export struct StatsTaskSection {
         // 莲花在大字号时让出整行，数字自适应只占扣除单位后的剩余宽度。
         Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
           alignItems: stackedAt(this.textScale.fontScale) ? ItemAlign.Start : ItemAlign.Center,
-          space: { main: LengthMetrics.vp(14) } }) {
+          space: { main: LengthMetrics.vp(SPACE_M) } }) {
           LotusChart({ filled: this.section.goal.filled, reached: this.section.goal.reached,
             label: this.section.goal.accessibility }).id(`stats-lotus-${this.section.taskId}`)
           Column() {
@@ -127,17 +129,17 @@ export struct StatsTaskSection {
             this.facts()
           }.alignItems(HorizontalAlign.Start).layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
             .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
-        }.width('100%').margin({ top: 8 })
+        }.width('100%').margin({ top: SPACE_S })
       } else {
         Column() {
           this.value()
           if (this.section.goal.figure === 'ROW') {
             GoalCircles({ circles: this.section.goal.circles, filled: this.section.goal.filled,
               reached: this.section.goal.reached, label: this.section.goal.accessibility })
-              .id(`stats-round-${this.section.taskId}`).margin({ top: 10 })
+              .id(`stats-round-${this.section.taskId}`).margin({ top: SPACE_S })
           }
           this.facts()
-        }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: 8 })
+        }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: SPACE_S })
       }
     }
   }
@@ -170,19 +172,19 @@ export struct StatsTaskSection {
             .fontColor($r('app.color.text')).margin({ top: SPACE_L - SPACE_S })
         }
         ForEach(this.section.sequence.completions, (line: CompletionLine): void => {
-          Row({ space: 8 }) {
+          Row({ space: SPACE_S }) {
             Text(line.book).layoutWeight(1).fontSize(FS_BODY).fontColor($r('app.color.text'))
             Text(line.date).fontSize(FS_BODY).fontColor($r('app.color.muted'))
           }.width('100%').padding({ top: 8, bottom: 8 })
             .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
         }, (line: CompletionLine): string => `${line.book}-${line.date}`)
-      }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: 8 })
+      }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: SPACE_S })
     }
   }
 
   build() {
     Column() {
-      Row({ space: 8 }) {
+      Row({ space: SPACE_S }) {
         if (this.section.headNote !== '') {
           Text(this.section.headNote).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
             .textAlign(TextAlign.Start)
@@ -195,7 +197,7 @@ export struct StatsTaskSection {
         StatsChapterTable({ table: this.section.chapters })
       }
     }.id(`stats-section-${this.section.taskId}`).width('100%').alignItems(HorizontalAlign.Start)
-      .margin({ top: 10 }).padding({ top: 14, bottom: 8 })
+      .margin({ top: SPACE_S }).padding({ top: 14, bottom: 8 })
   }
 }
 
@@ -205,10 +207,10 @@ export struct StatsArchivedLines {
   @Local fonts: FontSignal = fontSignal;
   @Require @Param lines: ArchivedLine[];
   build() {
-    Column({ space: 12 }) {
+    Column({ space: SPACE_M }) {
       ForEach(this.lines, (line: ArchivedLine): void => {
-        Column({ space: 6 }) {
-          Row({ space: 12 }) {
+        Column({ space: SPACE_XS }) {
+          Row({ space: SPACE_S }) {
             Text(line.name).fontFamily(this.fonts.name).fontSize(FS_NAME).layoutWeight(1).fontColor($r('app.color.muted'))
             Text(line.value).fontSize(FS_VALUE).fontColor($r('app.color.muted'))
           }.width('100%')

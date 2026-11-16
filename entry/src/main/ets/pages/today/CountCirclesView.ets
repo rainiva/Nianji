@@ -1,7 +1,9 @@
 import { LengthMetrics } from '@kit.ArkUI';
 import type { CircleRow, RowCircles } from '../../presentation/TodayView';
 import { circleGroupBefore } from '../../presentation/TodayView';
-import { CIRCLE, CIRCLE_GAP, FS_NOTE } from '../Theme';
+import {
+  CIRCLE, CIRCLE_GAP, FS_NOTE, SPACE_XS
+} from '../Theme';
 
 const EMPTY: RowCircles = { segments: [], overflowText: null, gold: false };
 
@@ -101,7 +103,7 @@ export struct CountCirclesView {
         })
       }, (dot: Dot): string => dot.key)
       if (this.circles.overflowText !== null) {
-        Text(this.circles.overflowText).fontSize(FS_NOTE).fontColor($r('app.color.gold_text')).margin({ left: 4 })
+        Text(this.circles.overflowText).fontSize(FS_NOTE).fontColor($r('app.color.gold_text')).margin({ left: SPACE_XS })
       }
     }
     .accessibilityLevel('no-hide-descendants')

@@ -32,7 +32,7 @@ test('Today swipe menu has no negative margin that leaves actions visible at res
 
 test('free-day straight dividers belong to a wrapper outside rounded press feedback', () => {
   const free = list.slice(list.indexOf('ForEach(this.view.freeDays'), list.indexOf('}, (line: FreeDayLine)'));
-  assert.match(free, /Column\(\)\s*\{\s*Row\(\{ space: 8 \}\)/);
+  assert.match(free, /Column\(\)\s*\{\s*Row\(\{ space: SPACE_S \}\)/);
   assert.match(free, /\.attributeModifier\(pressFeedback\)\s*\}\.width\('100%'\)\s*\.border\(\{ width: \{ top: index === 0 \? 1 : 0, bottom: 1 \}, color: \$r\('app.color.rule'\) \}\)/);
   assert.doesNotMatch(free, /\.padding\(\{ left: 10, right: 10/,
     'text stays at the same gutter when dividers move inward');

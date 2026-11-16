@@ -79,3 +79,25 @@ test('header and navigation icons do not take the main color', () => {
     }
   }
 });
+
+// 版面间距只用 Theme 的四档（SPACE_XS/S/M/L）：元素之间的 margin 与 space 不写数字；负值是光学对齐的外扩，0 表示不留。
+test('margins and stack spacing use the four spacing steps', () => {
+  const pages = fileURLToPath(new URL('../entry/src/main/ets/pages', import.meta.url));
+  const theme = readFileSync(join(pages, 'Theme.ets'), 'utf8');
+  for (const [name, value] of [['SPACE_XS', 4], ['SPACE_S', 8], ['SPACE_M', 16], ['SPACE_L', 24]]) {
+    assert.match(theme, new RegExp(`export const ${name}: number = ${value};`));
+  }
+  const offenders = [];
+  for (const file of etsFiles(pages)) {
+    const source = readFileSync(file, 'utf8');
+    const spots = [
+      ...callArguments(source, '.margin'),
+      ...[...source.matchAll(/\b(?:Row|Column)\(\{ space: ([^}]*)\}/g)].map(m => m[1]),
+      ...[...source.matchAll(/space: \{ main: LengthMetrics\.vp\(([^)]*)\)/g)].map(m => m[1]),
+    ];
+    for (const spot of spots) {
+      for (const [, n] of spot.matchAll(/(?<![-\w.*]|\* )(\d+)(?![\w.])/g)) if (Number(n) !== 0) offenders.push(`${file}: ${spot.trim()}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});

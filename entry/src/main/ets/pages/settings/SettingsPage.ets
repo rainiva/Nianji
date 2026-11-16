@@ -13,7 +13,9 @@ import { fontSummary } from '../../presentation/FontPrefs';
 import { AppearanceSwitch, appearanceSwitches, nextColorMode, dayStartExample, dayStartLabel,
   taskSummary, scriptureSummary } from '../../presentation/SettingsView';
 import { Icon, ICON_BACK } from '../Icon';
-import { FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
+import {
+  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_S, SPACE_XS
+} from '../Theme';
 import { ScripturePickParam } from '../scripture/ScripturePickPage';
 import { openBackupRestore } from './BackupFlow';
 import { ConfirmActions, LinkRow, LoadFailure } from '../form/FormParts';
@@ -191,7 +193,7 @@ export struct SettingsPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: 4 }) {
+        Row({ space: SPACE_XS }) {
           Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .enabled(!this.backupBusy)
@@ -219,12 +221,12 @@ export struct SettingsPage {
               ForEach([this.switchRevision], (revision: number): void => {
                 Column() {
                   Row() {
-                    Column({ space: 5 }) {
+                    Column({ space: SPACE_XS }) {
                       Text('跟随系统').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
                       Text('随手机的深浅色切换').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                     }.layoutWeight(1).alignItems(HorizontalAlign.Start)
                     Toggle({ type: ToggleType.Switch, isOn: appearanceSwitches(this.mode).followSystem })
-                      .id('settings-follow-system').accessibilityText('跟随系统').selectedColor($r('app.color.ink'))
+                      .id('settings-follow-system').accessibilityText('跟随系统').selectedColor($r('app.color.ink_fill'))
                       .onChange((on: boolean): void => { this.changeAppearance('FOLLOW_SYSTEM', on); })
                   }.width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 8, bottom: 8 })
                   Divider().strokeWidth(1).color($r('app.color.rule'))
@@ -233,7 +235,7 @@ export struct SettingsPage {
                       .fontColor(appearanceSwitches(this.mode).darkEnabled ? $r('app.color.text') : $r('app.color.muted'))
                       .layoutWeight(1)
                     Toggle({ type: ToggleType.Switch, isOn: appearanceSwitches(this.mode).dark })
-                      .id('settings-dark').accessibilityText('深色模式').selectedColor($r('app.color.ink'))
+                      .id('settings-dark').accessibilityText('深色模式').selectedColor($r('app.color.ink_fill'))
                       .enabled(appearanceSwitches(this.mode).darkEnabled)
                       .onChange((on: boolean): void => { this.changeAppearance('DARK', on); })
                   }.width('100%').constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 8, bottom: 8 })
@@ -248,13 +250,13 @@ export struct SettingsPage {
               if (this.grip.supported !== false) {
                 Divider().strokeWidth(1).color($r('app.color.rule'))
                 ForEach([this.switchRevision], (revision: number): void => {
-                  Row({ space: 8 }) {
-                    Column({ space: 5 }) {
+                  Row({ space: SPACE_S }) {
+                    Column({ space: SPACE_XS }) {
                       Text('智感握姿').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
                       Text('按握持的手换边；关闭时按右手摆放').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                     }.layoutWeight(1).alignItems(HorizontalAlign.Start)
                     Toggle({ type: ToggleType.Switch, isOn: this.oneHandMode === 'FOLLOW_GRIP' })
-                      .accessibilityText('智感握姿').selectedColor($r('app.color.ink'))
+                      .accessibilityText('智感握姿').selectedColor($r('app.color.ink_fill'))
                       .onChange((on: boolean): void => { this.changeGrip(on); })
                   }.id('settings-grip').width('100%').constraintSize({ minHeight: MIN_TOUCH })
                     .padding({ top: 8, bottom: 8 })
@@ -267,7 +269,7 @@ export struct SettingsPage {
               LinkRow({ rowId: 'settings-export', title: '导出备份', note: this.exportLine,
                 onOpen: (): void => { this.exportConfirm = true; this.backupNote = ''; } })
               if (this.exportConfirm) {
-                Column({ space: 8 }) {
+                Column({ space: SPACE_S }) {
                   Text('备份文件含你的修习记录，未加密，请妥善保管')
                     .fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%')
                   ConfirmActions({ confirmLabel: '继续导出', confirmId: 'settings-export-continue',

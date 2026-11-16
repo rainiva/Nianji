@@ -8,7 +8,7 @@ import {
 import { Icon, ICON_CLOSE, ICON_COLLAPSE, ICON_EXPAND, ICON_PLUS } from '../Icon';
 import { FieldNote, FormField, OutlineWideButton, UnitChip } from '../form/FormParts';
 import {
-  FIELD_HEIGHT, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD
+  FIELD_HEIGHT, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
 
 export interface CountFormRow extends SubtaskRow {
@@ -48,7 +48,7 @@ export struct CountTaskFields {
 
   @Builder
   label(text: string): void {
-    Text(text).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 6 })
+    Text(text).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
   }
 
   @Builder
@@ -58,7 +58,7 @@ export struct CountTaskFields {
         this.label('子任务（各子项目标之和须等于每日目标）')
         ForEach(this.form.subtasks, (row: CountFormRow, index: number): void => {
           Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
-            alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(8) } }) {
+            alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_S) } }) {
             Column() {
               FormField({ fieldId: `subtask-name-${index}`, text: row.name, placeholder: '子项名称', numeric: false, suffix: '', onInput: (value: string): void => {
                 this.onRowInput(row.id, 'name', value);
@@ -82,7 +82,7 @@ export struct CountTaskFields {
             .onClick((): void => this.onRemoveRow(row.id))
           }
           .width('100%')
-          .margin({ bottom: 8 })
+          .margin({ bottom: SPACE_S })
         }, (row: CountFormRow): string => `${row.id}`)
         FieldNote({ text: subtaskSumHint(this.form.dailyTarget, this.form.subtasks), tone: 'HELP' })
         FieldNote({ text: this.errorFor('subtasks'), tone: 'ERROR' })
@@ -90,11 +90,11 @@ export struct CountTaskFields {
           onTap: (): void => this.onAddRow() })
       }
       .alignItems(HorizontalAlign.Start)
-      .margin({ bottom: 16 })
+      .margin({ bottom: SPACE_M })
     }
 
     Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
-      alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(12) } }) {
+      alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_S) } }) {
       Column() {
         this.label('长期目标（选填）')
         FormField({ fieldId: 'task-long-goal', text: this.form.longGoal, placeholder: '如 10,000', numeric: true, suffix: this.form.unit, onInput: (value: string): void => {
@@ -116,7 +116,7 @@ export struct CountTaskFields {
       .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
       .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
     }.width('100%')
-    .margin({ bottom: 16 })
+    .margin({ bottom: SPACE_M })
 
     Column() {
       this.label('开始日期')
@@ -136,7 +136,7 @@ export struct CountTaskFields {
       FieldNote({ text: this.errorFor('activeFrom'), tone: 'ERROR' })
     }
     .alignItems(HorizontalAlign.Start)
-    .margin({ bottom: 16 })
+    .margin({ bottom: SPACE_M })
   }
 
   build() {
@@ -150,11 +150,11 @@ export struct CountTaskFields {
         FieldNote({ text: duplicateNameHint(this.form.name, this.names), tone: 'HELP' })
       }
       .alignItems(HorizontalAlign.Start)
-      .margin({ bottom: 16 })
+      .margin({ bottom: SPACE_M })
 
       Column() {
         this.label('单位')
-        Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(8), cross: LengthMetrics.vp(8) } }) {
+        Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(SPACE_S), cross: LengthMetrics.vp(8) } }) {
           ForEach(UNIT_CHOICES, (choice: string, index: number): void => {
             UnitChip({ label: choice, chipId: `task-unit-${index}`, selected: !this.customUnit && this.form.unit === choice, onSelect: (): void => {
               this.onUnit(false, choice);
@@ -164,7 +164,7 @@ export struct CountTaskFields {
             this.onUnit(true, '');
           } })
         }
-        .margin({ bottom: 8 })
+        .margin({ bottom: SPACE_S })
         if (this.customUnit) {
           FormField({ fieldId: 'task-unit', text: this.form.unit, placeholder: '填写单位', numeric: false, suffix: '', onInput: (value: string): void => {
             this.onInput('unit', value);
@@ -173,7 +173,7 @@ export struct CountTaskFields {
         FieldNote({ text: this.errorFor('unit'), tone: 'ERROR' })
       }
       .alignItems(HorizontalAlign.Start)
-      .margin({ bottom: 16 })
+      .margin({ bottom: SPACE_M })
 
       Column() {
         this.label('每日目标（选填）')
@@ -184,10 +184,10 @@ export struct CountTaskFields {
         FieldNote({ text: this.errorFor('dailyTarget'), tone: 'ERROR' })
       }
       .alignItems(HorizontalAlign.Start)
-      .margin({ bottom: 16 })
+      .margin({ bottom: SPACE_M })
 
       Row() {
-        Column({ space: 5 }) {
+        Column({ space: SPACE_XS }) {
           Text('更多设置').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
           Text(this.fixed ? '长期目标、使用前累计、开始日期' : '长期目标、子任务、使用前累计、开始日期')
             .fontSize(FS_NOTE).fontColor($r('app.color.muted'))

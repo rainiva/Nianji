@@ -14,7 +14,9 @@ import { LoadFailure, OutlineWideButton, SegmentLine } from '../form/FormParts';
 import { pillPressFeedback, PressFeedback, pressFeedback } from '../PressFeedback';
 import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND, ICON_PLUS } from '../Icon';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
-import { FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH } from '../Theme';
+import {
+  FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
+} from '../Theme';
 import { HistoryRow } from './HistoryRow';
 import { DateStrip } from './DateStrip';
 
@@ -149,7 +151,7 @@ export struct HistoryPage {
         .enabled(this.selected !== '' && this.today !== '' && !this.busy)
         .accessibilityText(this.expanded ? '上一月' : '上一周').onClick((): void => this.shift(-1))
       Button({ type: ButtonType.Capsule }) {
-        Row({ space: 4 }) {
+        Row({ space: SPACE_XS }) {
           Text(this.selected === '' ? '月份' : weekStrip(this.selected, this.today, this.recordedDates).monthTitle)
             .id('history-month-title').fontSize(FS_BODY).fontColor($r('app.color.text')).flexShrink(1)
             .maxFontScale(CHROME_MAX_FONT_SCALE)
@@ -180,16 +182,16 @@ export struct HistoryPage {
       if (stackedAt(this.textScale.fontScale)) {
         SegmentLine({ segments: dayTitleSegments(this.view.date, this.today), fontSize: FS_SECTION,
           fontColor: $r('app.color.text'), fontFamily: this.fonts.title, firstSegmentId: 'history-day-title' })
-          .margin({ top: 18, bottom: 8 })
+          .margin({ top: SPACE_M, bottom: SPACE_S })
       } else {
         Text(dayTitle(this.view.date, this.today)).fontFamily(this.fonts.title).fontSize(FS_SECTION)
-          .id('history-day-title').fontColor($r('app.color.text')).margin({ top: 18, bottom: 8 })
+          .id('history-day-title').fontColor($r('app.color.text')).margin({ top: SPACE_M, bottom: SPACE_S })
       }
       if (daySummary(this.view).line !== null) {
-        Text(daySummary(this.view).line ?? '').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ bottom: 14 })
+        Text(daySummary(this.view).line ?? '').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ bottom: SPACE_M })
       }
       if (this.tasks.length === 0) {
-        Text('这一天还没有日课。').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ top: 12, bottom: 12 })
+        Text('这一天还没有日课。').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ top: SPACE_M, bottom: SPACE_M })
       } else {
         Column() {
           ForEach(this.rows, (row: HistoryRowModel, index: number): void => {
@@ -201,7 +203,7 @@ export struct HistoryPage {
         }.width('100%').border({ width: { top: 1 }, color: $r('app.color.rule') })
       }
       // 自由选品不依赖日课列表，只有自由选品的旧日子仍能查看与更正。
-      Column({ space: 8 }) {
+      Column({ space: SPACE_S }) {
         Text('这一天的自由选品').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         ForEach(this.view.freeDays, (line: FreeDayLine, index: number): void => {
           Text(freeSummaryLine(line)).id(`history-free-${index}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
@@ -216,7 +218,7 @@ export struct HistoryPage {
             onTap: (): void => this.openFree(null),
           })
         }
-      }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: 24 })
+      }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: SPACE_L })
     }
   }
 

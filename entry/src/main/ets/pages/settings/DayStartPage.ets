@@ -6,7 +6,9 @@ import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { DAY_START_NOTE, dayStartExplanation, dayStartLabel } from '../../presentation/SettingsView';
 import { Icon, ICON_BACK, ICON_CHECK } from '../Icon';
-import { FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
+import {
+  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_M, SPACE_XS
+} from '../Theme';
 
 function dayStartHours(): number[] {
   const hours: number[] = [];
@@ -51,7 +53,7 @@ export struct DayStartPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: 4 }) {
+        Row({ space: SPACE_XS }) {
           Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })
@@ -63,9 +65,9 @@ export struct DayStartPage {
         }
         if (this.loaded) {
           Scroll() {
-            Column({ space: 12 }) {
+            Column({ space: SPACE_M }) {
               Text(dayStartExplanation(this.selected)).fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
-              Text(DAY_START_NOTE).fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%').margin({ bottom: 16 })
+              Text(DAY_START_NOTE).fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%').margin({ bottom: SPACE_M })
               ForEach(this.hours, (hour: number): void => {
                 Row() {
                   Text(dayStartLabel(hour)).fontFamily(FONT_SYSTEM).fontSize(FS_NAME)

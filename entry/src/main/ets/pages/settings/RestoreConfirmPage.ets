@@ -10,7 +10,9 @@ import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { restoreSummary } from '../../presentation/BackupView';
 import { errorMessage } from '../../presentation/Errors';
 import { Icon, ICON_BACK } from '../Icon';
-import { FS_NOTE, FS_BODY, FS_SECTION, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT } from '../Theme';
+import {
+  FS_BODY, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_L, SPACE_XS, WIDE_BUTTON_HEIGHT
+} from '../Theme';
 import type { RestoreConfirmParam } from './BackupFlow';
 
 @ComponentV2
@@ -67,14 +69,14 @@ export struct RestoreConfirmPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: 4 }) {
+        Row({ space: SPACE_XS }) {
           Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .enabled(!this.busy).onClick((): void => this.cancel())
           Text(this.title).fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
         Scroll() {
-          Column({ space: 20 }) {
+          Column({ space: SPACE_L }) {
             ForEach(this.lines, (line: string): void => {
               Text(line).fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
             }, (line: string): string => line)

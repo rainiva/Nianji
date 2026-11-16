@@ -1,7 +1,9 @@
 import { ImpactRow, ImpactView } from '../../presentation/SequencePanel';
 import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
-import { FS_BODY, FS_NOTE } from '../Theme';
+import {
+  FS_BODY, FS_NOTE, SPACE_M, SPACE_S, SPACE_XS
+} from '../Theme';
 
 /** 日记录与使用前进度共用同一份影响绘制；确认动作由各自的入口持有。 */
 @ComponentV2
@@ -12,13 +14,13 @@ export struct ImpactPreview {
   @Param dimmed: boolean = false;
 
   build() {
-    Column({ space: 12 }) {
+    Column({ space: SPACE_M }) {
       Text(this.impact.heading).fontSize(FS_BODY).fontColor($r('app.color.text'))
       if (this.impact.count !== null) {
         Text(this.impact.count).fontSize(FS_BODY).fontColor($r('app.color.text'))
       }
       if (!stackedAt(this.textScale.fontScale)) {
-        Row({ space: 8 }) {
+        Row({ space: SPACE_S }) {
           Text('日期').width(72).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
           Text(`${this.unit}数`).width(36).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
           Text(`起始${this.unit}`).layoutWeight(1).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
@@ -27,7 +29,7 @@ export struct ImpactPreview {
       }
       ForEach(this.impact.rows, (row: ImpactRow): void => {
         if (stackedAt(this.textScale.fontScale)) {
-          Column({ space: 6 }) {
+          Column({ space: SPACE_XS }) {
             Text(row.date).fontSize(FS_BODY).fontColor($r('app.color.text'))
             if (row.edited) { Text('所改').fontSize(FS_NOTE).fontColor($r('app.color.ink')) }
             Text(`${this.unit}数 ${row.quantity}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
@@ -36,8 +38,8 @@ export struct ImpactPreview {
           }.width('100%').alignItems(HorizontalAlign.Start)
             .padding({ bottom: 10 }).border({ width: { bottom: 1 }, color: $r('app.color.rule') })
         } else {
-          Row({ space: 8 }) {
-            Column({ space: 2 }) {
+          Row({ space: SPACE_S }) {
+            Column({ space: SPACE_XS }) {
               Text(row.date).fontSize(FS_BODY).fontColor($r('app.color.text'))
               if (row.edited) { Text('所改').fontSize(FS_NOTE).fontColor($r('app.color.ink')) }
             }.width(72).alignItems(HorizontalAlign.Start)

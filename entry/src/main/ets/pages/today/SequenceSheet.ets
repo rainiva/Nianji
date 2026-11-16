@@ -17,7 +17,7 @@ import { appearEffect } from '../Motion';
 import { ChoiceFrame, ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, SegmentLine } from '../form/FormParts';
 import {
   BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
-  RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, TOUCH_REGION, WIDE_BUTTON_HEIGHT
+  CHIP_GRID_HEIGHT, CHIP_PITCH, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
 /** 界面只绑定展示层状态机并渲染；窗口与键盘监听由页面持有。 */
@@ -139,7 +139,7 @@ export struct SequenceSheet {
 
   @Builder
   quantityInput(): void {
-    Row({ space: 4 }) {
+    Row({ space: SPACE_XS }) {
       Text('共').fontSize(FS_BODY).fontColor($r('app.color.muted'))
       TextInput({ text: this.quantityText }).id('sequence-count').type(InputType.Number)
       .fontSize(FS_BODY).fontWeight(FontWeight.Medium).textAlign(TextAlign.Center)
@@ -153,7 +153,7 @@ export struct SequenceSheet {
       .enabled(!this.busy && this.view === 'EDIT')
       .onChange((text: string): void => this.changeQuantity(text))
       Text(this.task.unit).fontSize(FS_BODY).fontColor($r('app.color.muted'))
-    }.margin({ top: 8, bottom: 8 })
+    }.margin({ top: SPACE_S, bottom: SPACE_S })
   }
 
   private value(): number | null { return this.renderedValue; }
@@ -179,7 +179,7 @@ export struct SequenceSheet {
             .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         }
         Text(this.scriptureTitle).fontFamily(this.fonts.name).fontSize(FS_SECTION)
-          .fontColor($r('app.color.text')).margin({ top: 2, bottom: 14 })
+          .fontColor($r('app.color.text')).margin({ top: SPACE_XS, bottom: SPACE_M })
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
       Button({ type: ButtonType.Circle }) {
         Icon({ fixed: true, path: ICON_CLOSE, color: $r('app.color.text') })
@@ -193,18 +193,18 @@ export struct SequenceSheet {
   chapterGrid(): void {
     if (this.renderedPicker !== null) {
       Text(`起点：${this.renderedPicker.books[0].heading} · 第${this.renderedPicker.books[0].chapters.find((chip: SequenceChapterChip): boolean => chip.start)?.ordinal ?? 1}${this.task.unit}`)
-        .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 8 })
+        .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_S })
       Scroll(this.chapterScroller) {
         Column() {
           ForEach(this.renderedPicker.books, (book: SequencePickerBook, index: number): void => {
             if (index === 1) {
               Text(book.heading).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-                .width('100%').margin({ top: 8, bottom: 8 })
+                .width('100%').margin({ top: SPACE_S, bottom: SPACE_S })
             }
             Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(book.chapters, (chip: SequenceChapterChip): void => {
                 Button(`${chip.ordinal}`).id(chip.id).width(MIN_TOUCH).height(MIN_TOUCH).padding(0)
-                  .margin({ right: 6, bottom: 6 }).fontSize(FS_BODY)
+                  .margin({ right: SPACE_S, bottom: SPACE_S }).fontSize(FS_BODY)
                   .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
                   .fontColor(chip.selected ? $r('app.color.ink') : $r('app.color.text'))
                   .fontWeight(chip.selected ? FontWeight.Medium : FontWeight.Normal)
@@ -218,21 +218,21 @@ export struct SequenceSheet {
           // TS 模型不是深层可观察对象；品数或起点变时刷新闭包，测试 id 保持不变。
           }, (book: SequencePickerBook): string => `${book.heading}:${this.renderedValue}:${book.chapters[0].quantity}`)
         }.width('100%').alignItems(HorizontalAlign.Start)
-      }.id('sequence-grid').width('100%').height(162)
+      }.id('sequence-grid').width('100%').height(CHIP_GRID_HEIGHT)
         .scrollBar(BarState.Off).align(Alignment.Top)
         .nestedScroll({ scrollForward: NestedScrollMode.PARENT_FIRST, scrollBackward: NestedScrollMode.SELF_FIRST })
         .onAreaChange((oldArea: Area, area: Area): void => { this.scrollToStart(Number(area.width)); })
     } else if (this.failure === null) {
-      Text('正在推算…').fontSize(FS_BODY).fontColor($r('app.color.muted')).height(162)
+      Text('正在推算…').fontSize(FS_BODY).fontColor($r('app.color.muted')).height(CHIP_GRID_HEIGHT)
     }
   }
 
   private scrollToStart(width: number): void {
     if (this.startScrolled || width <= 0 || this.renderedPicker === null) return;
     const start = this.renderedPicker.books[0].chapters.findIndex((chip: SequenceChapterChip): boolean => chip.start);
-    const columns = Math.max(1, Math.floor(width / (MIN_TOUCH + 6)));
-    // 与方块的 48vp + 6vp 间距一致；首次布局后定位，不在每次选择时拉回起点。
-    this.chapterScroller.scrollTo({ xOffset: 0, yOffset: Math.floor(start / columns) * (MIN_TOUCH + 6) });
+    const columns = Math.max(1, Math.floor(width / CHIP_PITCH));
+    // 与方块的 CHIP_PITCH 一致；首次布局后定位，不在每次选择时拉回起点。
+    this.chapterScroller.scrollTo({ xOffset: 0, yOffset: Math.floor(start / columns) * CHIP_PITCH });
     this.startScrolled = true;
   }
 
@@ -277,15 +277,15 @@ export struct SequenceSheet {
       .enabled(this.saveAction().enabled && !this.busy && this.view === 'EDIT')
       .onClick((): void => { this.save(); })
     if (this.view === 'CONFIRM_DELETE') {
-      Row({ space: 10 }) {
-        Column({ space: 10 }) {
+      Row({ space: SPACE_S }) {
+        Column({ space: SPACE_S }) {
           Text(deleteWarning(this.date, this.today, this.task.actual ?? 0, this.task.unit))
             .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
           ConfirmActions({ confirmLabel: '删除', cancelId: 'record-delete-cancel', confirmId: 'record-delete-confirm',
             danger: true, canAct: !this.busy,
             onCancel: (): void => this.back(), onConfirm: (): void => { this.remove(); } })
         }.width('100%').alignItems(HorizontalAlign.Start)
-      }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 }).margin({ top: 12 })
+      }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 }).margin({ top: SPACE_M })
         .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
         .transition(appearEffect())
     }
@@ -294,14 +294,14 @@ export struct SequenceSheet {
   @Builder
   impactContent(): void {
     if (this.view === 'STALE') {
-      Row({ space: 10 }) {
+      Row({ space: SPACE_S }) {
         Text('这条记录刚在别处更新过，请重新查看影响').fontSize(FS_BODY)
           .fontColor($r('app.color.text')).layoutWeight(1)
         Button('重新查看').id('impact-refresh').height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH }).fontSize(FS_BODY)
         .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
           .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent).enabled(!this.busy)
           .onClick((): void => { this.refresh(); })
-      }.padding(14).borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice')).margin({ bottom: 14 })
+      }.padding(14).borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice')).margin({ bottom: SPACE_M })
         .transition(appearEffect())
     }
     if (this.impact() !== null) {
@@ -314,7 +314,7 @@ export struct SequenceSheet {
           .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
           .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
           .fontSize(FS_BODY).fontColor($r('app.color.ink'))
-          .margin({ left: gripSideAdapter.side === 'LEFT' ? 12 : 0, right: gripSideAdapter.side === 'LEFT' ? 0 : 12 })
+          .margin({ left: gripSideAdapter.side === 'LEFT' ? SPACE_S : 0, right: gripSideAdapter.side === 'LEFT' ? 0 : SPACE_S })
           .backgroundColor(Color.Transparent).borderRadius(RADIUS_PILL)
           .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_PILL })
           .enabled(!this.busy && this.view === 'IMPACT').onClick((): void => { this.confirmImpact(); })
@@ -326,7 +326,7 @@ export struct SequenceSheet {
           .fontSize(FS_BODY)
           .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink_fill')).borderRadius(RADIUS_PILL)
           .enabled(!this.busy).onClick((): void => this.back())
-      }.width('100%').margin({ top: 18 })
+      }.width('100%').margin({ top: SPACE_M })
       if (this.view === 'IMPACT' && this.impact()?.needsReaffirmation) {
         Button('改用自由选品记录').id('impact-free').width('100%')
           .height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH)
@@ -343,7 +343,7 @@ export struct SequenceSheet {
   @Builder
   failureRow(): void {
     if (this.failure !== null) {
-      Row({ space: 10 }) {
+      Row({ space: SPACE_S }) {
         Icon({ path: ICON_ALERT, iconSize: 20, color: $r('app.color.text') })
         Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
         if (this.canRetry || this.view === 'CONFLICT') {
@@ -358,7 +358,7 @@ export struct SequenceSheet {
               else this.retry();
             })
         }
-      }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 }).margin({ top: 14 })
+      }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 }).margin({ top: SPACE_M })
         .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
         .transition(appearEffect())
     }
@@ -368,10 +368,10 @@ export struct SequenceSheet {
   body(): void {
         if (this.view === 'CONFLICT') {
           Text('这部经的顺序记录前后对不上，暂时不能修改').fontFamily(this.fonts.title)
-            .fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ bottom: 12 })
+            .fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ bottom: SPACE_M })
           Text('其他日课照常记录，已有记录都没有改动。').fontSize(FS_BODY).fontColor($r('app.color.text'))
           ForEach(this.conflicts, (text: string): void => {
-            Text(text).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ top: 12 })
+            Text(text).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ top: SPACE_M })
           }, (text: string): string => text)
         } else if (this.view === 'IMPACT' || this.view === 'STALE') {
           this.impactContent()

@@ -4,7 +4,9 @@ import { util } from '@kit.ArkTS';
 import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
-import { FS_BODY, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
+import {
+  FS_BODY, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_XS
+} from '../Theme';
 
 @ComponentV2
 export struct LicensePage {
@@ -25,7 +27,7 @@ export struct LicensePage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: 4 }) {
+        Row({ space: SPACE_XS }) {
           Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })

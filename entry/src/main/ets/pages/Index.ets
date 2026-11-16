@@ -5,7 +5,9 @@ import { KeyboardAvoidMode } from '@kit.ArkUI';
 import { appServices } from '../infrastructure/AppServices';
 import { motionReduced } from '../infrastructure/Feedback';
 import { Icon, ICON_HISTORY, ICON_HISTORY_SELECTED, ICON_STATS, ICON_STATS_SELECTED, ICON_TODAY, ICON_TODAY_SELECTED, TabGlyph } from './Icon';
-import { FONT_KAI, FS_BODY, FS_META, FS_SECTION, GUTTER, TABBAR_HEIGHT, TAB_FADE_MS } from './Theme';
+import {
+  FONT_KAI, FS_BODY, FS_META, FS_SECTION, GUTTER, SPACE_M, SPACE_XS, TABBAR_HEIGHT, TAB_FADE_MS
+} from './Theme';
 import { TodayPage } from './today/TodayPage';
 import { HistoryPage } from './history/HistoryPage';
 import { StatsPage } from './stats/StatsPage';
@@ -85,7 +87,7 @@ struct Index {
   // 参数均为固定的标签与几何；选中态仍在构建器内读取，避免按值传递状态。
   @Builder
   tabItem(label: string, icon: string, selected: TabGlyph, index: number): void {
-    Column({ space: 3 }) {
+    Column({ space: SPACE_XS }) {
       Icon({
         fixed: true,
         path: this.tab === index ? selected.stroke : icon,
@@ -115,7 +117,7 @@ struct Index {
 
   build() {
     if (this.failed) {
-      Column({ space: 12 }) {
+      Column({ space: SPACE_M }) {
         Text('念迹没有打开数据').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
         Text('已有记录没有改动。请关闭念迹后重新打开；仍打不开时请勿清除应用数据，先联系开发者。')
           .fontSize(FS_BODY).fontColor($r('app.color.muted'))

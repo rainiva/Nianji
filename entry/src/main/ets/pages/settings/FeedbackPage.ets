@@ -5,7 +5,9 @@ import { feedbackUrl, isFeedbackHost } from '../../presentation/Feedback';
 import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
-import { FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH } from '../Theme';
+import {
+  FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_XS
+} from '../Theme';
 
 @ComponentV2
 export struct FeedbackPage {
@@ -61,7 +63,7 @@ export struct FeedbackPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: 4 }) {
+        Row({ space: SPACE_XS }) {
           Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .id('feedback-back').width(MIN_TOUCH).height(MIN_TOUCH)
             .backgroundColor(Color.Transparent).accessibilityText('返回')

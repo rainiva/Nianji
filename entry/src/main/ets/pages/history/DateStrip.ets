@@ -1,6 +1,8 @@
 import { DayCell, dayCellText, maxNavigableDate, monthGrid, weekRange, weekStrip } from '../../presentation/HistoryView';
 import { CHROME_MAX_FONT_SCALE } from '../../presentation/TextScale';
-import { FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD } from '../Theme';
+import {
+  FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, SPACE_XS
+} from '../Theme';
 import { ChoiceFrame } from '../form/FormParts';
 
 /** 独立日期格使 V2 的选中态与记录状态随 @Param 刷新，不把状态传入带参数的构建器。 */
@@ -17,7 +19,7 @@ struct DateCell {
   }
 
   build() {
-    Column({ space: 2 }) {
+    Column({ space: SPACE_XS }) {
       if (this.showWeekday) {
         Text(this.day.weekday).fontSize(FS_NOTE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor(this.color())
           .fontWeight(this.day.selected ? FontWeight.Medium : FontWeight.Normal)

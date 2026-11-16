@@ -129,7 +129,7 @@ test('sequence picker replaces the chapter list with a fixed scroll grid and ran
   const panel = readFileSync(new URL('../entry/src/main/ets/presentation/SequencePanel.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(sheet + panel, /只列前|PREVIEW_LIMIT|\.more\b/);
   assert.doesNotMatch(sheet, /reading\(\)\?\.chapters|按顺序推定的品目/);
-  assert.match(sheet, /\.height\(162\)/);
+  assert.match(sheet, /\.height\(CHIP_GRID_HEIGHT\)/);
   assert.match(sheet, /this.renderedPicker\?\.range/);
   // 普通 TS 模型不是可观察对象；复用旧 key 会留下上次的选中/终点/起点闭包。
   assert.ok(sheet.includes('`${book.heading}:${this.renderedValue}:${book.chapters[0].quantity}`'));
