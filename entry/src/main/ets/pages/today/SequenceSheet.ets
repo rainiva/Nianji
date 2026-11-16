@@ -219,6 +219,8 @@ export struct SequenceSheet {
           }, (book: SequencePickerBook): string => `${book.heading}:${this.renderedValue}:${book.chapters[0].quantity}`)
         }.width('100%').alignItems(HorizontalAlign.Start)
       }.id('sequence-grid').width('100%').height(CHIP_GRID_HEIGHT)
+        // 不画滚动条：还有下文的一侧淡出，滚到尽头恢复清晰
+        .fadingEdge(true, { fadingEdgeLength: LengthMetrics.vp(SPACE_L) })
         .scrollBar(BarState.Off).align(Alignment.Top)
         .nestedScroll({ scrollForward: NestedScrollMode.PARENT_FIRST, scrollBackward: NestedScrollMode.SELF_FIRST })
         .onAreaChange((oldArea: Area, area: Area): void => { this.scrollToStart(Number(area.width)); })

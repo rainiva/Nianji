@@ -1,3 +1,4 @@
+import { LengthMetrics } from '@kit.ArkUI';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { ChapterChoice, ScriptureChoice, FREE_EMPTY_LIBRARY, freeDeleteWarning, freeDateSegments, freeCaptionSegments } from '../../presentation/FreePanel';
 import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
@@ -7,12 +8,16 @@ import { FreeSheetFlow, FreeSheetState, FreeSheetView } from '../../presentation
 import { chapterLabel } from '../../presentation/Format';
 import { SaveAction } from '../../presentation/RecordPanel';
 import { ChoiceFrame, ConfirmActions, OutlineWideButton, SegmentLine } from '../form/FormParts';
+import { motionReduced } from '../../infrastructure/Feedback';
 import { appearEffect } from '../Motion';
 import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
   BUTTON_HEIGHT, CHIP_GRID_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL,
   SPACE_L, SPACE_M, SPACE_S, SPACE_XS, STEPPER_LARGE, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
+
+// 已选品目列表的可视高度（普通字号）；大字号不限高，由面板正文滚动
+const SELECTED_LIST_HEIGHT: number = 108;
 
 /** 自由选品只绑定流程状态；读取、草稿、保存与删除确认均由 FreeSheetFlow 持有。 */
 @ComponentV2
@@ -39,6 +44,9 @@ export struct FreeSheet {
   @Local canRetry: boolean = false;
   @Local empty: boolean = false;
   private sheetHold: number | null = null;
+  private listScroller: Scroller = new Scroller();
+  // 刚在方块里新点的一品：它在已选列表里出现后滚进可视区
+  private revealId: string | null = null;
   aboutToAppear(): void {
     if (this.sheetHold === null) this.sheetHold = gripSideAdapter.hold();
     this.stateChanged();
@@ -120,6 +128,17 @@ export struct FreeSheet {
       .margin({ bottom: SPACE_M })
   }
 
+  // 新点的一品出现在已选列表后，若不在可视区就滚到它，让人看到列表会动、还能滑。
+  private reveal(id: string, area: Area): void {
+    if (id !== this.revealId || stackedAt(textScaleSignal.fontScale)) return;
+    this.revealId = null;
+    const top = Number(area.position.y);
+    const bottom = top + Number(area.height);
+    const offset = this.listScroller.currentOffset().yOffset;
+    if (top >= offset && bottom <= offset + SELECTED_LIST_HEIGHT) return;
+    this.listScroller.scrollTo({ xOffset: 0, yOffset: Math.max(0, bottom - SELECTED_LIST_HEIGHT), animation: !motionReduced() });
+  }
+
   @Builder
   chapterChoices(): void {
     // 普通字号保留列表高度；大字号释放内层滚动限制，由面板正文滚动完整展示。
@@ -136,13 +155,18 @@ export struct FreeSheet {
             .attributeModifier(new ChoiceFrame(this.counts.has(chapter.id), RADIUS_FIELD))
             .accessibilityText(`${chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)}，${this.counts.has(chapter.id) ? '已选中' : '未选'}`)
             .enabled(!this.busy && this.view === 'EDIT')
-            .onClick((): void => { this.flow?.toggle(chapter.id); })
+            .onClick((): void => {
+              if (!this.counts.has(chapter.id)) this.revealId = chapter.id;
+              this.flow?.toggle(chapter.id);
+            })
         }, (chapter: ChapterChoice): string => chapter.id)
       }.width('100%')
     }.width('100%').constraintSize({ maxHeight: stackedAt(textScaleSignal.fontScale) ? undefined : CHIP_GRID_HEIGHT })
       .scrollable(stackedAt(textScaleSignal.fontScale) ? ScrollDirection.None : ScrollDirection.Vertical)
       .scrollBar(BarState.Off).align(Alignment.Top)
-    Scroll() {
+      // 不画滚动条：还有下文的一侧淡出，滚到尽头恢复清晰
+      .fadingEdge(!stackedAt(textScaleSignal.fontScale), { fadingEdgeLength: LengthMetrics.vp(SPACE_L) })
+    Scroll(this.listScroller) {
       Column() {
         if (this.selectedChapters.length === 0) {
           Text('未选品目').fontSize(FS_BODY).fontColor($r('app.color.muted')).padding({ top: 16, bottom: 16 })
@@ -190,9 +214,11 @@ export struct FreeSheet {
                 right: !stackedAt(textScaleSignal.fontScale) && this.grip.side === 'LEFT' ? SPACE_XS : 0 })
           }.width('100%')
             .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
+            .onAreaChange((_: Area, area: Area): void => this.reveal(chapter.id, area))
         }, (chapter: ChapterChoice): string => chapter.id)
       }.width('100%').alignItems(HorizontalAlign.Start)
-    }.width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : 108)
+    }.width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : SELECTED_LIST_HEIGHT)
+      .fadingEdge(!stackedAt(textScaleSignal.fontScale), { fadingEdgeLength: LengthMetrics.vp(SPACE_L) })
       .scrollable(stackedAt(textScaleSignal.fontScale) ? ScrollDirection.None : ScrollDirection.Vertical)
       .scrollBar(BarState.Off).align(Alignment.Top).margin({ top: SPACE_M })
   }

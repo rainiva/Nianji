@@ -175,7 +175,7 @@ test('fixed history date chrome caps weekday and day labels', () => {
 test('free sheet releases large-font scroll caps while sequence keeps its picker viewport', () => {
   const free = read('today/FreeSheet');
   assert.doesNotMatch(free, /\.height\(108\)/);
-  assert.match(free, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : 108\)/);
+  assert.match(free, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : SELECTED_LIST_HEIGHT\)/);
   assert.match(free, /maxHeight: stackedAt\(textScaleSignal.fontScale\) \? undefined : CHIP_GRID_HEIGHT/);
   const sequence = read('today/SequenceSheet');
   assert.match(sequence, /\.id\('sequence-grid'\)\.width\('100%'\)\.height\(CHIP_GRID_HEIGHT\)/);
@@ -191,7 +191,7 @@ test('today name and sequence note share one vertical name block at every scale'
 test('chapter chip grids show exactly whole rows', () => {
   const theme = read('Theme');
   assert.match(theme, /export const CHIP_PITCH: number = MIN_TOUCH \+ SPACE_S;/);
-  assert.match(theme, /export const CHIP_GRID_HEIGHT: number = 3 \* CHIP_PITCH;/);
+  assert.match(theme, /export const CHIP_GRID_HEIGHT: number = 3 \* CHIP_PITCH - SPACE_S;/);
   for (const name of ['today/FreeSheet', 'today/SequenceSheet']) {
     const source = read(name);
     assert.match(source, /\.width\(MIN_TOUCH\)[\s\S]{0,200}\.margin\(\{ right: SPACE_S, bottom: SPACE_S \}\)/, name);

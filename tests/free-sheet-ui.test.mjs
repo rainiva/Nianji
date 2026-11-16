@@ -34,7 +34,7 @@ test('scripture chips align left and chapter grid has a cap without fixed height
   const choices = section(free, '  chapterChoices(): void {', '  deleteConfirmation(): void {');
   assert.match(choices, /\.constraintSize\(\{ maxHeight: stackedAt\(textScaleSignal.fontScale\) \? undefined : CHIP_GRID_HEIGHT \}\)/);
   assert.doesNotMatch(choices, /\.height\(CHIP_GRID_HEIGHT\)/);
-  assert.match(choices, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : 108\)/);
+  assert.match(choices, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : SELECTED_LIST_HEIGHT\)/);
   assert.equal([...choices.matchAll(/\.height\(stackedAt\(textScaleSignal.fontScale\) \? STEPPER_LARGE : BUTTON_HEIGHT\)/g)].length, 2);
   assert.equal([...choices.matchAll(/\.responseRegion\(stackedAt\(textScaleSignal.fontScale\)/g)].length, 2);
   assert.doesNotMatch(choices, /\.padding\(\{ top: 4, bottom: 4 \}\)/);
@@ -73,4 +73,18 @@ test('pending requests win over create navigation and a dead host does nothing',
   assert.deepEqual(sheets.finishClose(session, true, session, original, () => {}), { open: pending, create: null });
   const next = sheets.open(pending);
   assert.deepEqual(sheets.finishClose(next, true, null, pending, () => {}), { open: null, create: null });
+});
+
+// 不画滚动条时，靠边缘渐隐提示还能滑：方块网格、已选列表与顺序面板的方块网格都开渐隐；
+// 新点的一品出现在已选列表后滚进可视区。
+test('chapter grids and the selected list fade at a scrollable edge and reveal a newly picked chapter', () => {
+  const fade = /\.fadingEdge\(!stackedAt\(textScaleSignal.fontScale\), \{ fadingEdgeLength: LengthMetrics.vp\(SPACE_L\) \}\)/g;
+  assert.equal((free.match(fade) ?? []).length, 2);
+  assert.match(read('today/SequenceSheet'), /\.id\('sequence-grid'\)[^\n]*\n[^\n]*\n\s*\.fadingEdge\(true, \{ fadingEdgeLength: LengthMetrics.vp\(SPACE_L\) \}\)/);
+  assert.match(free, /if \(!this\.counts\.has\(chapter\.id\)\) this\.revealId = chapter\.id;\s*this\.flow\?\.toggle\(chapter\.id\);/);
+  assert.match(free, /Scroll\(this\.listScroller\)/);
+  assert.match(free, /\.onAreaChange\(\(_: Area, area: Area\): void => this\.reveal\(chapter\.id, area\)\)/);
+  const reveal = section(free.slice(free.indexOf('  private reveal(')), '  private reveal(', '  @Builder');
+  assert.match(reveal, /if \(id !== this\.revealId \|\| stackedAt\(textScaleSignal\.fontScale\)\) return;/);
+  assert.match(reveal, /animation: !motionReduced\(\)/);
 });
