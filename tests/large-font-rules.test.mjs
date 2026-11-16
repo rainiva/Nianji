@@ -198,3 +198,15 @@ test('chapter chip grids show exactly whole rows', () => {
     assert.doesNotMatch(source, /MIN_TOUCH \+ \d/, name);
   }
 });
+
+// “更多设置”的副标题只在收起时预告内容；展开后不重复。子任务标签不挂规则，合计规则由实时核对给出。
+test('more-settings summary shows only while collapsed and the subtask label stays short', () => {
+  for (const name of ['task/CountTaskFields', 'task/SequenceTaskFields']) {
+    const source = read(name);
+    assert.match(source, /if \(!this\.more\) \{\s*Text\([^)]*'长期目标/, name);
+  }
+  const count = read('task/CountTaskFields');
+  assert.match(count, /this\.label\('子任务（选填）'\)/);
+  assert.doesNotMatch(count, /各子项目标之和/);
+  assert.match(count, /subtaskSumHint\(this\.form\.dailyTarget, this\.form\.subtasks\)/);
+});

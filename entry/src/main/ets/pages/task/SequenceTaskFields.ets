@@ -156,7 +156,10 @@ export struct SequenceTaskFields {
       Row() {
         Column({ space: SPACE_XS }) {
           Text('更多设置').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
-          Text('长期目标、使用前进度、开始日期').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+          // 只在收起时预告里面有什么；展开后各项就在下面，不再重复
+          if (!this.more) {
+            Text('长期目标、使用前进度、开始日期').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+          }
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)

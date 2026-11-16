@@ -55,7 +55,7 @@ export struct CountTaskFields {
   moreSettings(): void {
     if (!this.fixed) {
       Column() {
-        this.label('子任务（各子项目标之和须等于每日目标）')
+        this.label('子任务（选填）') // 合计须等于每日目标的规则由加子项后的实时核对给出
         ForEach(this.form.subtasks, (row: CountFormRow, index: number): void => {
           Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
             alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_S) } }) {
@@ -189,8 +189,11 @@ export struct CountTaskFields {
       Row() {
         Column({ space: SPACE_XS }) {
           Text('更多设置').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
-          Text(this.fixed ? '长期目标、使用前累计、开始日期' : '长期目标、子任务、使用前累计、开始日期')
-            .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+          // 只在收起时预告里面有什么；展开后各项就在下面，不再重复
+          if (!this.more) {
+            Text(this.fixed ? '长期目标、使用前累计、开始日期' : '长期目标、子任务、使用前累计、开始日期')
+              .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+          }
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
