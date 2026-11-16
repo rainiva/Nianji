@@ -76,15 +76,20 @@ test('pending requests win over create navigation and a dead host does nothing',
 });
 
 // 不画滚动条时，靠边缘渐隐提示还能滑：方块网格、已选列表与顺序面板的方块网格都开渐隐；
-// 新点的一品出现在已选列表后滚进可视区。
-test('chapter grids and the selected list fade at a scrollable edge and reveal a newly picked chapter', () => {
+// 点在渐隐区里的方块会滚进清晰区，新点的一品出现在已选列表后也滚进来；列表结尾不画分隔线。
+test('chapter grids and the selected list fade at a scrollable edge and reveal what was just picked', () => {
   const fade = /\.fadingEdge\(!stackedAt\(textScaleSignal.fontScale\), \{ fadingEdgeLength: LengthMetrics.vp\(SPACE_L\) \}\)/g;
   assert.equal((free.match(fade) ?? []).length, 2);
-  assert.match(read('today/SequenceSheet'), /\.id\('sequence-grid'\)[^\n]*\n[^\n]*\n\s*\.fadingEdge\(true, \{ fadingEdgeLength: LengthMetrics.vp\(SPACE_L\) \}\)/);
+  const sequence = read('today/SequenceSheet');
+  assert.match(sequence, /\.id\('sequence-grid'\)[^\n]*\n[^\n]*\n\s*\.fadingEdge\(true, \{ fadingEdgeLength: LengthMetrics.vp\(SPACE_L\) \}\)/);
+  assert.match(sequence, /this\.flow\?\.selectChapter\(chip\);[\s\S]{0,160}revealInScroll\(this\.getUIContext\(\), this\.chapterScroller, 'sequence-grid', chip\.id, CHIP_GRID_HEIGHT\)/);
   assert.match(free, /if \(!this\.counts\.has\(chapter\.id\)\) this\.revealId = chapter\.id;\s*this\.flow\?\.toggle\(chapter\.id\);/);
-  assert.match(free, /Scroll\(this\.listScroller\)/);
-  assert.match(free, /\.onAreaChange\(\(_: Area, area: Area\): void => this\.reveal\(chapter\.id, area\)\)/);
-  const reveal = section(free.slice(free.indexOf('  private reveal(')), '  private reveal(', '  @Builder');
-  assert.match(reveal, /if \(id !== this\.revealId \|\| stackedAt\(textScaleSignal\.fontScale\)\) return;/);
-  assert.match(reveal, /animation: !motionReduced\(\)/);
+  assert.match(free, /revealInScroll\(this\.getUIContext\(\), this\.gridScroller, 'free-chapter-grid', `free-chapter-\$\{chapter\.ordinal\}`,\s*CHIP_GRID_HEIGHT\)/);
+  assert.match(free, /Scroll\(this\.gridScroller\)[\s\S]*\.id\('free-chapter-grid'\)/);
+  assert.match(free, /revealInScroll\(this\.getUIContext\(\), this\.listScroller, 'free-selected-list', `free-row-\$\{chapter\.ordinal\}`, SELECTED_LIST_HEIGHT\)/);
+  assert.match(free, /\.border\(\{ width: \{ bottom: index < this\.selectedChapters\.length - 1 \? 1 : 0 \}/);
+  const parts = read('form/FormParts');
+  const helper = parts.slice(parts.indexOf('export function revealInScroll'), parts.indexOf('/**\n * 底部保存栏'));
+  assert.match(helper, /viewport - SPACE_L/);
+  assert.match(helper, /animation: !motionReduced\(\)/);
 });

@@ -7,8 +7,7 @@ import { stackedAt } from '../../presentation/TextScale';
 import { FreeSheetFlow, FreeSheetState, FreeSheetView } from '../../presentation/FreeSheetFlow';
 import { chapterLabel } from '../../presentation/Format';
 import { SaveAction } from '../../presentation/RecordPanel';
-import { ChoiceFrame, ConfirmActions, OutlineWideButton, SegmentLine } from '../form/FormParts';
-import { motionReduced } from '../../infrastructure/Feedback';
+import { ChoiceFrame, ConfirmActions, OutlineWideButton, revealInScroll, SegmentLine } from '../form/FormParts';
 import { appearEffect } from '../Motion';
 import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
@@ -44,6 +43,7 @@ export struct FreeSheet {
   @Local canRetry: boolean = false;
   @Local empty: boolean = false;
   private sheetHold: number | null = null;
+  private gridScroller: Scroller = new Scroller();
   private listScroller: Scroller = new Scroller();
   // 刚在方块里新点的一品：它在已选列表里出现后滚进可视区
   private revealId: string | null = null;
@@ -129,20 +129,16 @@ export struct FreeSheet {
   }
 
   // 新点的一品出现在已选列表后，若不在可视区就滚到它，让人看到列表会动、还能滑。
-  private reveal(id: string, area: Area): void {
-    if (id !== this.revealId || stackedAt(textScaleSignal.fontScale)) return;
+  private reveal(chapter: ChapterChoice): void {
+    if (chapter.id !== this.revealId || stackedAt(textScaleSignal.fontScale)) return;
     this.revealId = null;
-    const top = Number(area.position.y);
-    const bottom = top + Number(area.height);
-    const offset = this.listScroller.currentOffset().yOffset;
-    if (top >= offset && bottom <= offset + SELECTED_LIST_HEIGHT) return;
-    this.listScroller.scrollTo({ xOffset: 0, yOffset: Math.max(0, bottom - SELECTED_LIST_HEIGHT), animation: !motionReduced() });
+    revealInScroll(this.getUIContext(), this.listScroller, 'free-selected-list', `free-row-${chapter.ordinal}`, SELECTED_LIST_HEIGHT);
   }
 
   @Builder
   chapterChoices(): void {
     // 普通字号保留列表高度；大字号释放内层滚动限制，由面板正文滚动完整展示。
-    Scroll() {
+    Scroll(this.gridScroller) {
       Flex({ wrap: FlexWrap.Wrap }) {
         ForEach(this.chapters, (chapter: ChapterChoice): void => {
           // 按钮自带左右内边距，固定 48 宽时两位数会被省略成“…”，去掉内边距。
@@ -158,10 +154,15 @@ export struct FreeSheet {
             .onClick((): void => {
               if (!this.counts.has(chapter.id)) this.revealId = chapter.id;
               this.flow?.toggle(chapter.id);
+              // 点在渐隐区里的方块：网格滚一点，让这一行完整露出，选中反馈不被淡化
+              if (!stackedAt(textScaleSignal.fontScale)) {
+                revealInScroll(this.getUIContext(), this.gridScroller, 'free-chapter-grid', `free-chapter-${chapter.ordinal}`,
+                  CHIP_GRID_HEIGHT);
+              }
             })
         }, (chapter: ChapterChoice): string => chapter.id)
       }.width('100%')
-    }.width('100%').constraintSize({ maxHeight: stackedAt(textScaleSignal.fontScale) ? undefined : CHIP_GRID_HEIGHT })
+    }.id('free-chapter-grid').width('100%').constraintSize({ maxHeight: stackedAt(textScaleSignal.fontScale) ? undefined : CHIP_GRID_HEIGHT })
       .scrollable(stackedAt(textScaleSignal.fontScale) ? ScrollDirection.None : ScrollDirection.Vertical)
       .scrollBar(BarState.Off).align(Alignment.Top)
       // 不画滚动条：还有下文的一侧淡出，滚到尽头恢复清晰
@@ -171,7 +172,7 @@ export struct FreeSheet {
         if (this.selectedChapters.length === 0) {
           Text('未选品目').fontSize(FS_BODY).fontColor($r('app.color.muted')).padding({ top: 16, bottom: 16 })
         }
-        ForEach(this.selectedChapters, (chapter: ChapterChoice): void => {
+        ForEach(this.selectedChapters, (chapter: ChapterChoice, index: number): void => {
           Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column
             : (this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row),
             alignItems: ItemAlign.Center }) {
@@ -212,12 +213,13 @@ export struct FreeSheet {
             }.width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined).justifyContent(FlexAlign.Center)
               .margin({ left: !stackedAt(textScaleSignal.fontScale) && this.grip.side === 'RIGHT' ? SPACE_XS : 0,
                 right: !stackedAt(textScaleSignal.fontScale) && this.grip.side === 'LEFT' ? SPACE_XS : 0 })
-          }.width('100%')
-            .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
-            .onAreaChange((_: Area, area: Area): void => this.reveal(chapter.id, area))
-        }, (chapter: ChapterChoice): string => chapter.id)
+          }.id(`free-row-${chapter.ordinal}`).width('100%')
+            // 分隔线只画在行与行之间：列表结尾不留横线，滚到底撤掉渐隐时也不会冒出一条线
+            .border({ width: { bottom: index < this.selectedChapters.length - 1 ? 1 : 0 }, color: $r('app.color.rule') })
+            .onAreaChange((): void => this.reveal(chapter))
+        }, (chapter: ChapterChoice, index: number): string => `${chapter.id}:${index === this.selectedChapters.length - 1}`)
       }.width('100%').alignItems(HorizontalAlign.Start)
-    }.width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : SELECTED_LIST_HEIGHT)
+    }.id('free-selected-list').width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : SELECTED_LIST_HEIGHT)
       .fadingEdge(!stackedAt(textScaleSignal.fontScale), { fadingEdgeLength: LengthMetrics.vp(SPACE_L) })
       .scrollable(stackedAt(textScaleSignal.fontScale) ? ScrollDirection.None : ScrollDirection.Vertical)
       .scrollBar(BarState.Off).align(Alignment.Top).margin({ top: SPACE_M })

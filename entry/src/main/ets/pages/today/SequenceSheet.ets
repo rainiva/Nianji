@@ -14,7 +14,9 @@ import { SequenceSheetFlow, SequenceSheetState, SheetView } from '../../presenta
 import { Icon, ICON_ALERT, ICON_CLOSE } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import { appearEffect } from '../Motion';
-import { ChoiceFrame, ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, SegmentLine } from '../form/FormParts';
+import {
+  ChoiceFrame, ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, revealInScroll, SegmentLine
+} from '../form/FormParts';
 import {
   BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
   CHIP_GRID_HEIGHT, CHIP_PITCH, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, TOUCH_REGION, WIDE_BUTTON_HEIGHT
@@ -212,7 +214,11 @@ export struct SequenceSheet {
                   .opacity(chip.state === 'READ' ? 0.4 : 1)
                   .accessibilityText(chip.accessibility).accessibilityDescription(chip.end ? '读到这里' : (chip.start ? '当天起点' : ''))
                   .enabled(chip.state !== 'READ' && !this.busy && this.view === 'EDIT')
-                  .onClick((): void => { this.flow?.selectChapter(chip); })
+                  .onClick((): void => {
+                    this.flow?.selectChapter(chip);
+                    // 点在渐隐区里的方块：网格滚一点，让这一行完整露出，选中反馈不被淡化
+                    revealInScroll(this.getUIContext(), this.chapterScroller, 'sequence-grid', chip.id, CHIP_GRID_HEIGHT);
+                  })
               }, (chip: SequenceChapterChip): string => chip.id)
             }.width('100%')
           // TS 模型不是深层可观察对象；品数或起点变时刷新闭包，测试 id 保持不变。

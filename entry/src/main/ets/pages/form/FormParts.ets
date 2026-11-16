@@ -9,7 +9,7 @@ import { Icon, ICON_ALERT, ICON_CHEVRON } from '../Icon';
 import { pressFeedback } from '../PressFeedback';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, OUTLINE_ICON_SIZE, RADIUS_FIELD,
-  RADIUS_PILL, SPACE_S, SPACE_XS, TOUCH_REGION
+  RADIUS_PILL, SPACE_L, SPACE_S, SPACE_XS, TOUCH_REGION
 } from '../Theme';
 
 type NoteTone = 'HELP' | 'INK' | 'ERROR';
@@ -60,6 +60,24 @@ class FieldFrame implements AttributeModifier<CommonAttribute> {
   applyNormalAttribute(instance: CommonAttribute): void {
     instance.border({ width: this.focused ? 1 : 0.5, color: this.focused ? $r('app.color.ink') : $r('app.color.control'), radius: RADIUS_FIELD });
   }
+}
+
+/**
+ * 把内层滚动区里的一项完整滚进可视区：上下各避开边缘渐隐的 SPACE_L（滚到尽头处没有渐隐，由滚动区自行收住）。
+ * 已在清晰区内就不动。方块网格点选、已选列表新增一品时共用。
+ */
+export function revealInScroll(ui: UIContext, scroller: Scroller, scrollId: string, itemId: string, viewport: number): void {
+  const utils = ui.getComponentUtils();
+  const box = utils.getRectangleById(scrollId);
+  const item = utils.getRectangleById(itemId);
+  const top = ui.px2vp(item.windowOffset.y - box.windowOffset.y);
+  const bottom = top + ui.px2vp(item.size.height);
+  const offset = scroller.currentOffset().yOffset;
+  let target = offset;
+  if (bottom > viewport - SPACE_L) target = offset + bottom - viewport + SPACE_L;
+  if (top < (offset > 0 ? SPACE_L : 0)) target = offset + top - SPACE_L;
+  if (target === offset) return;
+  scroller.scrollTo({ xOffset: 0, yOffset: Math.max(0, target), animation: !motionReduced() });
 }
 
 /**
