@@ -6,7 +6,7 @@ import { grouped } from '../../presentation/Format';
 import {
   ArchivedLine, ChapterRow, ChapterTable, CompletionLine, TaskSection
 } from '../../presentation/StatsSections';
-import { FS_BODY, FS_INPUT, FS_META, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH } from '../Theme';
+import { FS_BODY, FS_INPUT, FS_META, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, SPACE_L, SPACE_S } from '../Theme';
 import { GoalCircles } from './GoalCircles';
 import { LotusChart } from './LotusChart';
 
@@ -60,7 +60,7 @@ export struct StatsChapterTable {
       ForEach(this.table.rows, (row: ChapterRow, index: number): void => {
         StatsChapterRow({ row: this.table.rows[index], scriptureId: this.table.scriptureId, ordinalNumber: index + 1 })
       }, (row: ChapterRow): string => row.ordinal)
-    }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: 12 })
+    }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: SPACE_L })
   }
 }
 
@@ -145,7 +145,7 @@ export struct StatsTaskSection {
   @Builder
   sequence(): void {
     if (this.section.sequence !== null) {
-      Column({ space: 6 }) {
+      Column({ space: SPACE_S }) {
         this.value()
         Text(this.section.sequence.split).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         if (this.section.sequence.goalText !== '') {
@@ -156,10 +156,10 @@ export struct StatsTaskSection {
         }
         this.newGoalButton()
         Text(this.section.sequence.detailHeading).fontFamily(this.fonts.title).fontSize(FS_NAME)
-          .fontColor($r('app.color.text')).margin({ top: 18 })
+          .fontColor($r('app.color.text')).margin({ top: SPACE_L - SPACE_S })
         GoalCircles({ circles: this.section.sequence.circles, filled: this.section.sequence.filled,
           reached: false, label: this.section.sequence.accessibility })
-          .id(`stats-round-${this.section.taskId}`).margin({ top: 6, bottom: 4 })
+          .id(`stats-round-${this.section.taskId}`)
         if (this.section.sequence.windowText !== '') {
           Text(this.section.sequence.windowText).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         }
@@ -167,7 +167,7 @@ export struct StatsTaskSection {
           .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         if (this.section.sequence.completions.length > 0) {
           Text('各部完成日期').fontFamily(this.fonts.title).fontSize(FS_NAME)
-            .fontColor($r('app.color.text')).margin({ top: 18 })
+            .fontColor($r('app.color.text')).margin({ top: SPACE_L - SPACE_S })
         }
         ForEach(this.section.sequence.completions, (line: CompletionLine): void => {
           Row({ space: 8 }) {

@@ -462,7 +462,7 @@ export struct TodayPage {
         },
       })
       Button({ type: ButtonType.Circle }) {
-        Icon({ fixed: true, path: ICON_SETTINGS, color: $r('app.color.ink') })
+        Icon({ fixed: true, path: ICON_SETTINGS })
       }
       .id('today-settings').width(MIN_TOUCH).height(MIN_TOUCH)
       .flexShrink(0)

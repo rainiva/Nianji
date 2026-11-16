@@ -20,7 +20,7 @@ import {
 import {
   FieldError, parseSequenceForm, SequenceForm, SubtaskRow, TaskField, TaskForm, taskErrorField, UNIT_CHOICES
 } from '../../presentation/TaskForm';
-import { ConfirmActions, FieldNote, LinkRow, LoadFailure, SegmentSwitch } from '../form/FormParts';
+import { ConfirmActions, FieldNote, LinkRow, LoadFailure, SAVE_BAR_FLAT, SAVE_BAR_RAISED, SegmentSwitch } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
@@ -120,6 +120,13 @@ export struct TaskEditPage {
   @Local unitLine: string | null = null;
   @Local errors: FieldError[] = [];
   @Local busy: boolean = false;
+  // 表单内容是否还压在保存栏下：决定保存栏是否浮起投影。
+  @Local barRaised: boolean = false;
+  private formScroller: Scroller = new Scroller();
+
+  private raiseBar(): void {
+    this.barRaised = !this.formScroller.isAtEnd();
+  }
   @Local failure: string | null = null;
   @Local canRetry: boolean = false;
   @Local action: EditAction = 'NONE';
@@ -425,12 +432,12 @@ export struct TaskEditPage {
     NavDestination() {
       Column() {
         Row({ space: 4 }) {
-          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK, color: $r('app.color.ink') }) }
+          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })
           Text('编辑日课').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
-        Scroll() {
+        Scroll(this.formScroller) {
           Column() {
             if (this.initial !== null) {
               if (this.impact === null) {
@@ -460,11 +467,12 @@ export struct TaskEditPage {
               }
             }
           }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, bottom: 16 })
-            .enabled(!this.busy)
+            .enabled(!this.busy).onAreaChange((): void => this.raiseBar())
         }.id('task-form').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
+          .onDidScroll((): void => this.raiseBar()).onAreaChange((): void => this.raiseBar())
         Column() { this.footer() }.width('100%').alignItems(HorizontalAlign.Start).enabled(!this.busy)
-          .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 28 }).backgroundColor($r('app.color.paper'))
-          .border({ width: { top: 1 }, color: $r('app.color.rule') })
+          .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 28 })
+          .attributeModifier(this.barRaised ? SAVE_BAR_RAISED : SAVE_BAR_FLAT)
       }.width('100%').height('100%')
     }.hideTitleBar(true).backgroundColor($r('app.color.paper'))
       // 基线确认会即时写入；未点保存就返回时也须触发调用方 onPop 重读。

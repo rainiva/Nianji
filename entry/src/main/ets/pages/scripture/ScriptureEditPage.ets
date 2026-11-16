@@ -11,12 +11,13 @@ import {
   scriptureDeleteConfirm, ScriptureField, ScriptureFieldError, SEGMENT_UNITS
 } from '../../presentation/ScriptureForm';
 import {
-  ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, FieldNote, FormField, LinkRow, LoadFailure, OutlineWideButton, UnitChip
+  ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, FieldNote, FormField, LinkRow, LoadFailure, OutlineWideButton,
+  SAVE_BAR_FLAT, SAVE_BAR_RAISED, UnitChip
 } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
 import {
   BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
-  RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
+  RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
 export interface ScriptureEditParam {
@@ -37,6 +38,13 @@ export struct ScriptureEditPage {
   @Local locked: boolean = false;
   @Local ready: boolean = false;
   @Local busy: boolean = false;
+  // 表单内容是否还压在保存栏下：决定保存栏是否浮起投影。
+  @Local barRaised: boolean = false;
+  private formScroller: Scroller = new Scroller();
+
+  private raiseBar(): void {
+    this.barRaised = !this.formScroller.isAtEnd();
+  }
   @Local pasteShown: boolean = false;
   @Local pasteText: string = '';
   @Local pasteFocused: boolean = false;
@@ -161,7 +169,7 @@ export struct ScriptureEditPage {
       Column() {
         Row({ space: 4 }) {
           Button({ type: ButtonType.Circle }) {
-            Icon({ fixed: true, path: ICON_BACK, color: $r('app.color.ink') })
+            Icon({ fixed: true, path: ICON_BACK })
           }
           .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent)
           .accessibilityText('返回')
@@ -171,13 +179,13 @@ export struct ScriptureEditPage {
         }
         .width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
 
-        Scroll() {
+        Scroll(this.formScroller) {
           Column() {
             if (this.locked) {
               Text(lockHint(this.locked) as string)
-                .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
-                .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-                .backgroundColor($r('app.color.notice')).borderRadius(RADIUS_FIELD).margin({ bottom: 16 })
+                .fontSize(FS_BODY).fontColor($r('app.color.muted')).width('100%')
+                .padding({ left: 10, top: 2, bottom: 2 })
+                .border({ width: { left: 2 }, color: $r('app.color.control') }).margin({ bottom: 16 })
             }
             Column() {
               Text('名称').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: 6 })
@@ -243,7 +251,7 @@ export struct ScriptureEditPage {
                 TextArea({ text: this.pasteText, placeholder: '一行一个品名，空行会忽略' })
                   .id('scripture-paste-input').width('100%').height(160)
                   .barState(BarState.Off)
-                  .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor($r('app.color.surface'))
+                  .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor(Color.Transparent)
                   .attributeModifier(this.pasteFocused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
                   .onFocus((): void => {
                     this.pasteFocused = true;
@@ -288,8 +296,10 @@ export struct ScriptureEditPage {
           .width('100%').alignItems(HorizontalAlign.Start)
           .enabled(this.ready && !this.busy)
           .padding({ left: GUTTER, right: GUTTER, top: 4, bottom: 16 })
+          .onAreaChange((): void => this.raiseBar())
         }
         .id('scripture-form').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
+        .onDidScroll((): void => this.raiseBar()).onAreaChange((): void => this.raiseBar())
 
         Column() {
           if (!this.ready && this.failure !== null) {
@@ -307,7 +317,7 @@ export struct ScriptureEditPage {
         }
         .width('100%').alignItems(HorizontalAlign.Start)
         .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 28 })
-        .backgroundColor($r('app.color.paper')).border({ width: { top: 1 }, color: $r('app.color.rule') })
+        .attributeModifier(this.barRaised ? SAVE_BAR_RAISED : SAVE_BAR_FLAT)
       }.width('100%').height('100%')
     }
     .hideTitleBar(true).backgroundColor($r('app.color.paper'))

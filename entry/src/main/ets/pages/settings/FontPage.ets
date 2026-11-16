@@ -84,7 +84,7 @@ export struct FontPage {
         Text(title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
         Text(note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      if (this.style === style) { Icon({ path: ICON_CHECK }) }
+      if (this.style === style) { Icon({ path: ICON_CHECK, color: $r('app.color.ink') }) }
     }.id(`font-style-${style}`).width('100%').constraintSize({ minHeight: MIN_TOUCH })
       .padding({ top: 12, bottom: 12 }).enabled(!this.busy)
       .accessibilityGroup(true).accessibilityText(title + '，' + note + (this.style === style ? '，已选中' : ''))
@@ -98,7 +98,7 @@ export struct FontPage {
         Text(title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
         if (note !== '') { Text(note).fontSize(FS_NOTE).fontColor($r('app.color.muted')) }
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      if (system === (this.chosenScale === 'SYSTEM')) { Icon({ path: ICON_CHECK }) }
+      if (system === (this.chosenScale === 'SYSTEM')) { Icon({ path: ICON_CHECK, color: $r('app.color.ink') }) }
     }.id(system ? 'font-scale-system' : 'font-scale-custom').width('100%')
       .constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 12, bottom: 12 }).enabled(!this.busy)
       .accessibilityGroup(true).accessibilityText(title + '，' + note +

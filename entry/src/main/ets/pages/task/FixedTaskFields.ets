@@ -38,8 +38,8 @@ export struct FixedTaskFields {
         }
         .id('task-scripture').width('100%').constraintSize({ minHeight: FIELD_HEIGHT })
         .padding({ left: 14, right: 14, top: 10, bottom: 10 })
-        .backgroundColor(this.editMode ? Color.Transparent : $r('app.color.surface'))
-        .border({ width: this.editMode ? 0 : 1, color: $r('app.color.control'), radius: RADIUS_FIELD })
+        .backgroundColor(Color.Transparent)
+        .border({ width: this.editMode ? 0 : 0.5, color: $r('app.color.control'), radius: RADIUS_FIELD })
         .onClick((): void => { if (!this.editMode) this.onPick(); })
         FieldNote({ text: this.scriptureError(), tone: 'ERROR' })
       }.alignItems(HorizontalAlign.Start).width('100%').margin({ bottom: 16 })

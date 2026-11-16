@@ -30,7 +30,8 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await saveTask(driver);
       const before: number = await rowHeight(driver, 'today-row-0');
       await tapText(driver, '记 500 声');
-      expect(await shows(driver, '500 声 · 已达标')).assertTrue();
+      expect(await shows(driver, '500 声')).assertTrue();
+      expect(await shows(driver, '· 已达标')).assertTrue();
       // 等收紧的过渡结束
       await settled(driver, ON.id('today-row-0'));
       expect(await rowHeight(driver, 'today-row-0') < before).assertTrue();
@@ -77,7 +78,8 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await openPanel(driver, 'today-row-1');
       await (await byId(driver, 'record-all-target')).click();
       await tapText(driver, '将今日设为 450 声');
-      expect(await shows(driver, '450 声 · 已达标')).assertTrue();
+      expect(await shows(driver, '450 声')).assertTrue();
+      expect(await shows(driver, '· 已达标')).assertTrue();
     });
 
     it('sequentialTaskIsCreatedFromANewScriptureAndRecorded', 0, async (): Promise<void> => {
@@ -128,7 +130,8 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await saveTask(driver);
       expect(await shows(driver, '界面测试经 第2品 · 每圈 1 遍')).assertTrue();
       await tapText(driver, '记 1 遍');
-      expect(await shows(driver, '1 遍 · 已达标')).assertTrue();
+      expect(await shows(driver, '1 遍')).assertTrue();
+      expect(await shows(driver, '· 已达标')).assertTrue();
     });
   });
 }

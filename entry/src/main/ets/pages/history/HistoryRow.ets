@@ -6,7 +6,7 @@ import { dotSegments } from '../../presentation/Format';
 import { SegmentLine } from '../form/FormParts';
 import type { HistoryRowModel } from '../../presentation/HistoryView';
 import { pressFeedback } from '../PressFeedback';
-import { FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_PILL } from '../Theme';
+import { FS_BODY, FS_NAME, FS_NOTE, MIN_TOUCH, RADIUS_PILL } from '../Theme';
 
 /** 历史行只有一个交互与读屏焦点；补记文字与已记录数值都通过整行打开同一面板。 */
 @ComponentV2
@@ -17,8 +17,8 @@ export struct HistoryRow {
   @Param rowId: string = '';
   @Event onOpen: () => void = (): void => {};
 
+  // 金色只给“· 已达标”小字；数值保持正文色。
   private valueColor(): ResourceColor {
-    if (this.row.valueTone === 'GOLD') return $r('app.color.gold_text');
     if (this.row.valueTone === 'MUTED') return $r('app.color.muted');
     return $r('app.color.text');
   }
@@ -49,13 +49,18 @@ export struct HistoryRow {
               .maxLines(stackedAt(this.textScale.fontScale) ? 1 : undefined)
               .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
           } else {
-            Text(this.row.valueText).fontSize(FS_VALUE).fontColor(this.valueColor())
-              .id(`${this.rowId}-value`).width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
-              .maxLines(stackedAt(this.textScale.fontScale) ? 1 : undefined)
-              .minFontSize(stackedAt(this.textScale.fontScale) ? FS_NOTE : undefined)
-              .maxFontSize(stackedAt(this.textScale.fontScale) ? FS_VALUE : undefined)
-              .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-              .fontWeight(this.row.valueTone === 'MUTED' ? FontWeight.Normal : FontWeight.Medium).flexShrink(1)
+            Row({ space: 4 }) {
+              Text(this.row.valueText).fontSize(FS_BODY).fontColor(this.valueColor())
+                .id(`${this.rowId}-value`)
+                .maxLines(stackedAt(this.textScale.fontScale) ? 1 : undefined)
+                .minFontSize(stackedAt(this.textScale.fontScale) ? FS_NOTE : undefined)
+                .maxFontSize(stackedAt(this.textScale.fontScale) ? FS_BODY : undefined)
+                .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST).flexShrink(1)
+              if (this.row.valueTag !== null) {
+                Text(this.row.valueTag).fontSize(FS_NOTE).fontColor($r('app.color.gold_text')).maxLines(1).flexShrink(0)
+              }
+            }.alignItems(VerticalAlign.Bottom).flexShrink(1)
+              .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
           }
         }.width('100%')
         if (this.row.note !== null) {

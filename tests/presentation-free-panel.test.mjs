@@ -88,7 +88,7 @@ test('unit, scripture and chapter choices share a soft selected frame', () => {
   assert.match(frame, /app.color.ink_soft/);
   assert.match(frame, /this.end \? 2 : 1/);
   assert.match(frame, /app.color.ink/);
-  assert.match(parts.slice(parts.indexOf('export struct UnitChip')), /new ChoiceFrame\(this.selected, RADIUS_PILL, false, false, \$r\('app.color.surface'\)\)/);
+  assert.match(parts.slice(parts.indexOf('export struct UnitChip')), /new ChoiceFrame\(this.selected, RADIUS_PILL\)/);
   const full = read('today/FreeSheet');
   const free = full.slice(full.indexOf('  scriptureChoices()'), full.indexOf('  deleteConfirmation()'));
   assert.match(free, /new ChoiceFrame\(this.selectedScriptureId === scripture.id, RADIUS_PILL\)/);

@@ -6,7 +6,7 @@ import { textScaleSignal, TextScaleSignal } from '../../infrastructure/TextScale
 import { stackedAt } from '../../presentation/TextScale';
 import { Icon, ICON_CHEVRON } from '../Icon';
 import {
-  BUTTON_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_PILL,
+  BUTTON_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, MIN_TOUCH, RADIUS_PILL,
   ROW_PAD_BOTTOM, ROW_PAD_BOTTOM_DONE, ROW_PAD_TOP, ROW_PAD_TOP_DONE, TOUCH_REGION
 } from '../Theme';
 import { CountCirclesView } from './CountCirclesView';
@@ -56,8 +56,8 @@ export struct TaskRow {
       .padding({ top: 6, bottom: 6 }).enabled(!this.busy)
   }
 
+  // 金色只给“· 已达标”小字与记数圈；数值保持正文色。
   private valueColor(): ResourceColor {
-    if (this.row.valueTone === 'GOLD') return $r('app.color.gold_text');
     if (this.row.valueTone === 'MUTED') return $r('app.color.muted');
     return $r('app.color.text');
   }
@@ -79,11 +79,11 @@ export struct TaskRow {
             .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1).alignItems(HorizontalAlign.Start)
           Row({ space: 4 }) {
             Text(this.row.valueText)
-              .fontSize(FS_VALUE)
-              .fontWeight(this.row.valueTone === 'MUTED' ? FontWeight.Normal : FontWeight.Medium)
+              .fontSize(FS_BODY)
               .fontColor(this.valueColor())
             if (this.row.valueSuffix !== null) {
-              Text(this.row.valueSuffix).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+              Text(this.row.valueSuffix).fontSize(FS_NOTE)
+                .fontColor(this.row.valueTone === 'GOLD' ? $r('app.color.gold_text') : $r('app.color.muted'))
             }
           }
           .alignItems(VerticalAlign.Bottom)

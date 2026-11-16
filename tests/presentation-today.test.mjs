@@ -115,17 +115,17 @@ test('a recorded row has no button and reads its progress as one sentence', () =
   assert.equal(small.accessibilityText, '念佛，进度不到 1 圈，共 10 圈，10 声，目标 500 声');
 });
 
-test('reaching the goal turns the value and the circles gold', () => {
+test('reaching the goal turns the circles and the reached tag gold, not the amount', () => {
   const row = taskRow(task({ name: '往生咒', unit: '遍', target: 108, mode: 'DIRECT', actual: 108, status: 'REACHED' }));
   assert.deepEqual(row.circles, { segments: [{ startIndex: 0, fills: fills(9, 9) }], overflowText: null, gold: true });
-  assert.deepEqual([row.valueText, row.valueSuffix, row.valueTone, row.note], ['108 遍 · 已达标', null, 'GOLD', '每圈 12 遍']);
+  assert.deepEqual([row.valueText, row.valueSuffix, row.valueTone, row.note], ['108 遍', '· 已达标', 'GOLD', '每圈 12 遍']);
   assert.equal(row.accessibilityText, '往生咒，进度 9 圈，共 9 圈，108 遍，已达标');
 });
 
 test('going over the goal marks the excess without adding circles', () => {
   const row = taskRow(task({ mode: 'DIRECT', actual: 3400, status: 'REACHED' }));
   assert.deepEqual(row.circles, { segments: [{ startIndex: 0, fills: fills(10, 10) }], overflowText: '+400 声', gold: true });
-  assert.deepEqual([row.valueText, row.note], ['3,400 声 · 已达标', '每圈 300 声']);
+  assert.deepEqual([row.valueText, row.valueSuffix, row.note], ['3,400 声', '· 已达标', '每圈 300 声']);
   assert.equal(row.accessibilityText, '念佛，进度 10 圈，共 10 圈，3,400 声，目标 3,000 声，超 400 声');
 });
 
@@ -133,7 +133,7 @@ test('overflow tail includes the unit while speech keeps the excess wording', ()
   const row = taskRow(task({ target: 500, mode: 'DIRECT', actual: 700, status: 'REACHED' }));
   assert.equal(row.circles.overflowText, '+200 声');
   assert.equal(row.note, '每圈 50 声');
-  assert.deepEqual([row.valueText, row.valueTone], ['700 声 · 已达标', 'GOLD']);
+  assert.deepEqual([row.valueText, row.valueTone], ['700 声', 'GOLD']);
   assert.equal(row.accessibilityText, '念佛，进度 10 圈，共 10 圈，700 声，目标 500 声，超 200 声');
 });
 
@@ -217,7 +217,7 @@ test('a recorded sequential row names the chapters read and any finished book', 
   const row = taskRow(reading({ actual: 3, status: 'REACHED', mode: 'SEQUENTIAL',
     sequence: sequenceState({ progressChapters: 10, nextChapter: 11, nextChapterTitle: '法师品', day }) }));
   assert.deepEqual([row.nameNote, row.valueText, row.note, row.primaryLabel],
-    ['第 6 部 · 10/28 品', '3 品 · 已达标', '第8～10品 · 下次第11品 法师品', null]);
+    ['第 6 部 · 10/28 品', '3 品', '第8～10品 · 下次第11品 法师品', null]);
   const crossing = taskRow(reading({ actual: 4, status: 'REACHED', mode: 'SEQUENTIAL', sequence: sequenceState({
     totalBooks: 6, progressChapters: 2, nextChapter: 3, nextChapterTitle: '譬喻品',
     day: { quantity: 4, startChapter: 27, chapterTitles: [], booksCompletedOnDay: 1 } }) }));

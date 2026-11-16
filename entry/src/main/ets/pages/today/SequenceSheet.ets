@@ -1,5 +1,5 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
-import { window } from '@kit.ArkUI';
+import { LengthMetrics, window } from '@kit.ArkUI';
 import type { DayTask, DayView } from '../../application/DayQueryService';
 import type { SequencePreview } from '../../application/SequenceService';
 import { appServices } from '../../infrastructure/AppServices';
@@ -17,7 +17,7 @@ import { appearEffect } from '../Motion';
 import { ChoiceFrame, ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, SegmentLine } from '../form/FormParts';
 import {
   BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
-  RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
+  RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
 /** 界面只绑定展示层状态机并渲染；窗口与键盘监听由页面持有。 */
@@ -253,21 +253,23 @@ export struct SequenceSheet {
       }
     }.width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : 52).alignItems(HorizontalAlign.Start)
     // 普通字号保留结果行避免按钮跳动；大字号不以固定行高裁掉结果。
+    // “读完一部”接在读完后同一行，不再为它常留一整行空白；下次位置紧跟其下。
     Column() {
-      Text(this.renderedPicker?.after ?? '').fontSize(FS_BODY).fontColor($r('app.color.text'))
-        .height(stackedAt(textScaleSignal.fontScale) ? undefined : 24)
-      Text(this.renderedPicker?.finished ?? '').fontSize(FS_BODY).fontColor($r('app.color.gold_text'))
-        .height(stackedAt(textScaleSignal.fontScale) ? undefined : 24).margin({ top: 6 })
+      Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Baseline, space: { main: LengthMetrics.vp(SPACE_S) } }) {
+        Text(this.renderedPicker?.after ?? '').fontSize(FS_BODY).fontColor($r('app.color.text'))
+        if ((this.renderedPicker?.finished ?? '') !== '') {
+          Text(this.renderedPicker?.finished ?? '').fontSize(FS_BODY).fontColor($r('app.color.gold_text'))
+        }
+      }.width('100%').constraintSize({ minHeight: 24 })
       Text(this.renderedPicker?.next ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-        .height(stackedAt(textScaleSignal.fontScale) ? undefined : 18).margin({ top: 6 })
-    }.width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : 90)
-      .alignItems(HorizontalAlign.Start).padding({ top: 12 })
+        .height(stackedAt(textScaleSignal.fontScale) ? undefined : 18).margin({ top: SPACE_XS })
+    }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: SPACE_M })
     Button(this.busy ? '正在保存…' : this.saveAction().label).id('sequence-save')
       .width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
       .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
       .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE })
       .padding(stackedAt(textScaleSignal.fontScale) ? { left: 16, right: 16, top: 12, bottom: 12 } : undefined)
-      .margin({ top: 16 }).borderRadius(RADIUS_PILL)
+      .margin({ top: SPACE_L }).borderRadius(RADIUS_PILL)
       .fontSize(FS_VALUE).fontWeight(FontWeight.Medium)
       .fontColor(this.saveAction().danger ? $r('app.color.danger') : $r('app.color.on_ink'))
       .backgroundColor(this.saveAction().danger ? Color.Transparent : $r('app.color.ink_fill'))

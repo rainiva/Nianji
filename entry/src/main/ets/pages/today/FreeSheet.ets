@@ -11,7 +11,7 @@ import { appearEffect } from '../Motion';
 import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
   BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, STEPPER_LARGE,
-  RADIUS_FIELD, RADIUS_PILL, TOUCH_REGION, WIDE_BUTTON_HEIGHT
+  RADIUS_FIELD, RADIUS_PILL, SPACE_M, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
 /** 自由选品只绑定流程状态；读取、草稿、保存与删除确认均由 FreeSheetFlow 持有。 */
@@ -230,10 +230,10 @@ export struct FreeSheet {
         this.chapterChoices()
         if (stackedAt(textScaleSignal.fontScale)) {
           SegmentLine({ segments: freeCaptionSegments(this.totalText), fontSize: FS_BODY,
-            fontColor: $r('app.color.muted') }).margin({ top: 12, bottom: 16 })
+            fontColor: $r('app.color.muted') }).margin({ top: SPACE_M, bottom: SPACE_M })
         } else {
           Text(freeCaptionSegments(this.totalText).join(' ')).fontSize(FS_BODY).fontColor($r('app.color.muted'))
-            .margin({ top: 12, bottom: 16 })
+            .margin({ top: SPACE_M, bottom: SPACE_M })
         }
         Button(this.action.label).id('free-save').width('100%')
           .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)

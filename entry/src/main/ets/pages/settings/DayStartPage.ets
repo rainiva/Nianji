@@ -70,7 +70,7 @@ export struct DayStartPage {
                 Row() {
                   Text(dayStartLabel(hour)).fontFamily(FONT_SYSTEM).fontSize(FS_NAME)
                     .fontColor($r('app.color.text')).layoutWeight(1)
-                  if (this.selected === hour) { Icon({ path: ICON_CHECK }) }
+                  if (this.selected === hour) { Icon({ path: ICON_CHECK, color: $r('app.color.ink') }) }
                 }.id(`day-start-${hour}`).width('100%').height(MIN_TOUCH).enabled(!this.busy)
                   .accessibilityText(dayStartLabel(hour) + (this.selected === hour ? '，已选中' : ''))
                   .onClick((): void => { this.select(hour); })

@@ -37,7 +37,9 @@
   --fs-meta: 12px;  --fs-note: 13px;  --fs-body: 15px;  --fs-value: 17px;
   --fs-name: 18px;  --fs-section: 22px;  --fs-title: 30px;  --fs-figure: 32px;  --fs-input: 32px;
   /* 圆角三级 */
-  --r-field: 12px;  --r-sheet: 24px;  --r-pill: 999px;
+  --r-field: 8px;  --r-sheet: 16px;  --r-pill: 999px;
+  /* 版面间距四档 */
+  --sp-xs: 4px;  --sp-s: 8px;  --sp-m: 16px;  --sp-l: 24px;
   /* 记数圈两种：今日与面板 16，统计页的长列 12 */
   --circle: 16px;  --circle-sm: 12px;
   --gutter: 20px;

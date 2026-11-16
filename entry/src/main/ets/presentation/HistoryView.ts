@@ -36,6 +36,7 @@ export interface HistoryRowModel {
   name: string;
   archivedTag: string | null;
   valueText: string;
+  valueTag: string | null; // 达标时的“· 已达标”，单独上金色
   valueTone: ValueTone;
   note: string | null;
   backfill: boolean; // 当天没有记录：行尾画“补记”胶囊；整行仍是唯一点击区
@@ -213,14 +214,16 @@ export class HistoryRead {
 
 export function historyRow(task: DayTask): HistoryRowModel {
   const row = taskRow(task);
+  const reached = row.valueTone === 'GOLD';
   const value = task.actual === null ? '补记'
-    : row.valueSuffix === null ? row.valueText : `${row.valueText} ${row.valueSuffix}`;
+    : row.valueSuffix === null || reached ? row.valueText : `${row.valueText} ${row.valueSuffix}`;
   // 达标时今日读屏句可能省略目标；历史仍须交代当日生效的目标。
   const goal = task.target === null ? null : `目标 ${amount(task.target, task.unit)}`;
   const spoken = goal !== null && !row.accessibilityText.includes(goal)
     ? `${row.accessibilityText}，${goal}` : row.accessibilityText;
   const model: HistoryRowModel = {
     taskId: row.taskId, name: row.name, valueText: value,
+    valueTag: reached ? row.valueSuffix : null,
     valueTone: row.valueTone,
     // 部次放到第二行，给名称与当日数量留出首行空间。
     note: task.kind === 'SEQUENTIAL' ? `${row.nameNote} · ${row.note}` : null,

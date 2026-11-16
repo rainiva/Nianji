@@ -68,3 +68,14 @@ test('solid fills use ink_fill, and text on a fill appears only beside ink_fill'
     if (source.includes("app.color.on_ink'")) assert.match(source, /app\.color\.ink_fill'/, file);
   }
 });
+
+// 主色只给主按钮、记数圈与选中态：页头的返回、新建与设置图标用正文色（Icon 默认色）。
+test('header and navigation icons do not take the main color', () => {
+  const pages = fileURLToPath(new URL('../entry/src/main/ets/pages', import.meta.url));
+  assert.match(readFileSync(join(pages, 'Icon.ets'), 'utf8'), /@Param color: ResourceColor = \$r\('app\.color\.text'\)/);
+  for (const file of etsFiles(pages)) {
+    for (const arg of callArguments(readFileSync(file, 'utf8'), 'Icon')) {
+      if (/ICON_(BACK|SETTINGS|PLUS)\b/.test(arg)) assert.doesNotMatch(arg, /app\.color\.ink'/, `${file}: Icon(${arg})`);
+    }
+  }
+});

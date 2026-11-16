@@ -77,9 +77,9 @@ export interface TaskRowModel {
   taskId: string;
   name: string;
   nameNote: string | null;     // 名称旁小字：顺序通读的部次与本轮进度
-  valueText: string;           // “1,800”“108 遍 · 已达标”“未记录”
-  valueSuffix: string | null;  // 小字：“/ 3,000 声”；没有目标时为单位
-  valueTone: ValueTone;        // 未记录为次要灰，已达标为金色
+  valueText: string;           // “1,800”“108 遍”“未记录”
+  valueSuffix: string | null;  // 小字：“/ 3,000 声”；没有目标时为单位；达标时为“· 已达标”
+  valueTone: ValueTone;        // 未记录为次要灰；已达标时只有小字“· 已达标”为金色，数值仍为正文色
   circles: RowCircles | null;  // 没有目标不画圈
   note: string;                // 行下方小字：分项、每圈多少、末圈，或“未设目标”
   primaryLabel: string | null; // 只在未记录的行；已记录的行尾是箭头，点整行修改
@@ -273,7 +273,8 @@ export function taskRow(task: DayTask): TaskRowModel {
     primaryLabel = task.kind === 'SEQUENTIAL' ? `记录${task.unit}数` : target === null ? '记录' : `记 ${amount(target, task.unit)}`;
     primaryAction = task.kind === 'SEQUENTIAL' || target === null ? 'OPEN_PANEL' : 'RECORD_TARGET';
   } else if (reached) {
-    valueText = `${amount(task.actual, task.unit)} · 已达标`;
+    valueText = amount(task.actual, task.unit);
+    valueSuffix = '· 已达标';
     valueTone = 'GOLD';
   } else {
     valueText = grouped(task.actual);

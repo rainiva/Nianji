@@ -13,7 +13,7 @@ import { Icon, ICON_BACK } from '../Icon';
 import { CountTaskFields, CountFieldsForm, CountFormRow } from './CountTaskFields';
 import { SequenceTaskFields } from './SequenceTaskFields';
 import { FixedTaskFields } from './FixedTaskFields';
-import { SegmentSwitch } from '../form/FormParts';
+import { SAVE_BAR_FLAT, SAVE_BAR_RAISED, SegmentSwitch } from '../form/FormParts';
 import type { ScripturePickParam, ScripturePickResult } from '../scripture/ScripturePickPage';
 import { FS_NOTE, FS_BODY, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, WIDE_BUTTON_HEIGHT } from '../Theme';
 
@@ -89,6 +89,13 @@ export struct TaskCreatePage {
   @Local errors: FieldError[] = [];
   @Local failure: string | null = null;
   @Local busy: boolean = false;
+  // 表单内容是否还压在保存栏下：决定保存栏是否浮起投影。
+  @Local barRaised: boolean = false;
+  private formScroller: Scroller = new Scroller();
+
+  private raiseBar(): void {
+    this.barRaised = !this.formScroller.isAtEnd();
+  }
   private nextRowId: number = 0;
   private sequenceAutoName: string = '';
   private fixedAutoName: string = '';
@@ -188,12 +195,12 @@ export struct TaskCreatePage {
     NavDestination() {
       Column() {
         Row({ space: 4 }) {
-          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK, color: $r('app.color.ink') }) }
+          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop(); })
           Text('新建日课').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
-        Scroll() {
+        Scroll(this.formScroller) {
           Column() {
             SegmentSwitch({
               options: [
@@ -236,7 +243,9 @@ export struct TaskCreatePage {
                 onStartDate: (): void => this.pickStartDate() })
             }
           }.alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, top: 4, bottom: 16 })
+            .onAreaChange((): void => this.raiseBar())
         }.id('task-form').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
+          .onDidScroll((): void => this.raiseBar()).onAreaChange((): void => this.raiseBar())
         Column() {
           if (this.failure !== null) {
             Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).margin({ bottom: 8 })
@@ -248,8 +257,8 @@ export struct TaskCreatePage {
             .backgroundColor($r('app.color.ink_fill')).enabled(!this.busy && this.today !== '')
             .onClick((): void => { this.save(); })
         }.width('100%').alignItems(HorizontalAlign.Start)
-          .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 28 }).backgroundColor($r('app.color.paper'))
-          .border({ width: { top: 1 }, color: $r('app.color.rule') })
+          .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 28 })
+          .attributeModifier(this.barRaised ? SAVE_BAR_RAISED : SAVE_BAR_FLAT)
       }.width('100%').height('100%')
     }.hideTitleBar(true).backgroundColor($r('app.color.paper'))
   }

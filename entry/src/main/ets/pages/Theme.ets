@@ -13,11 +13,17 @@ export const FS_SECTION: number = 22;
 export const FS_TITLE: number = 30;
 export const FS_INPUT: number = 32;
 
-export const RADIUS_FIELD: number = 12;
-export const RADIUS_SHEET: number = 24;
+export const RADIUS_FIELD: number = 8;
+export const RADIUS_SHEET: number = 16;
 export const RADIUS_PILL: number = 999;
 
 export const GUTTER: number = 20;          // 页面左右留白
+
+// 版面间距只用四档：同一项内部 XS，标签到内容 S，同组之间 M，分组之间 L（控件自身的内边距不在此列）
+export const SPACE_XS: number = 4;
+export const SPACE_S: number = 8;
+export const SPACE_M: number = 16;
+export const SPACE_L: number = 24;
 export const MIN_TOUCH: number = 48;       // 可点区域的最小边长
 export const STEPPER_LARGE: number = 56;   // 大字号下加减圆框的边长，略大于最小可点区域
 export const BUTTON_HEIGHT: number = 36;   // 按钮看上去的高度，可点区域用 TOUCH_REGION 外扩到 48

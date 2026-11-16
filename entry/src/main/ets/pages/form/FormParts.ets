@@ -61,6 +61,23 @@ class FieldFrame implements AttributeModifier<CommonAttribute> {
   }
 }
 
+/**
+ * 底部保存栏：不用常驻上边线；表单内容还压在栏下（没滚到底）时浮起一层淡投影，滚到底或不满一屏时与纸面齐平。
+ */
+class SaveBarFrame implements AttributeModifier<CommonAttribute> {
+  private raised: boolean;
+
+  constructor(raised: boolean) { this.raised = raised; }
+
+  applyNormalAttribute(instance: CommonAttribute): void {
+    instance.backgroundColor($r('app.color.paper'))
+      .shadow(this.raised ? { radius: 16, color: $r('app.color.shadow'), offsetY: -4 } : { radius: 0, color: Color.Transparent });
+  }
+}
+
+export const SAVE_BAR_FLAT: SaveBarFrame = new SaveBarFrame(false);
+export const SAVE_BAR_RAISED: SaveBarFrame = new SaveBarFrame(true);
+
 export const FIELD_FRAME_REST: FieldFrame = new FieldFrame(false);
 export const FIELD_FRAME_FOCUSED: FieldFrame = new FieldFrame(true);
 
@@ -339,7 +356,7 @@ export struct UnitChip {
       .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
       .fontWeight(this.selected ? FontWeight.Medium : FontWeight.Normal)
       .fontColor(this.selected ? $r('app.color.ink') : $r('app.color.text'))
-      .attributeModifier(new ChoiceFrame(this.selected, RADIUS_PILL, false, false, $r('app.color.surface')))
+      .attributeModifier(new ChoiceFrame(this.selected, RADIUS_PILL)) // 未选中与页面同底，只留细边
       .responseRegion(stackedAt(textScaleSignal.fontScale)
         ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
       .accessibilityText(this.selected ? `${this.label}，已选中` : this.label)
@@ -393,7 +410,7 @@ export struct FormField {
     }
     .height(FIELD_HEIGHT)
     .padding({ left: 14, right: 14 })
-    .backgroundColor($r('app.color.surface'))
+    .backgroundColor(Color.Transparent) // 输入框与所在底色同底，只靠细边区分
     .attributeModifier(this.focused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
   }
 }

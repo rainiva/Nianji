@@ -125,7 +125,7 @@ test('unrecorded history rows show muted back-filling text with no secondary not
   const row = historyRow(task());
   assert.deepEqual(row, {
     taskId: 't1', name: '念佛', archivedTag: null,
-    valueText: '补记', valueTone: 'MUTED', note: null, backfill: true,
+    valueText: '补记', valueTag: null, valueTone: 'MUTED', note: null, backfill: true,
     accessibilityText: '念佛，进度 0 圈，共 10 圈，未记录，目标 3,000 声',
   });
 });
@@ -136,11 +136,11 @@ test('only a row without a record is a back-fill row', () => {
   assert.equal(historyRow(task({ mode: 'DIRECT', actual: 3000, status: 'REACHED' })).backfill, false);
 });
 
-test('compact history values keep gold reached text and combine actual, goal and unit', () => {
+test('compact history values keep the reached tag apart for gold and combine actual, goal and unit', () => {
   const reached = historyRow(task({ actual: 3200, status: 'REACHED' }));
-  assert.deepEqual([reached.valueText, reached.valueTone, reached.note], ['3,200 声 · 已达标', 'GOLD', null]);
+  assert.deepEqual([reached.valueText, reached.valueTag, reached.valueTone, reached.note], ['3,200 声', '· 已达标', 'GOLD', null]);
   const partial = historyRow(task({ actual: 80, target: 108, unit: '拜', status: 'RECORDED' }));
-  assert.deepEqual([partial.valueText, partial.valueTone, partial.note], ['80 / 108 拜', 'NORMAL', null]);
+  assert.deepEqual([partial.valueText, partial.valueTag, partial.valueTone, partial.note], ['80 / 108 拜', null, 'NORMAL', null]);
   const untargeted = historyRow(task({ actual: 3, target: null, unit: '遍', status: 'RECORDED' }));
   assert.deepEqual([untargeted.valueText, untargeted.valueTone, untargeted.note], ['3 遍', 'NORMAL', null]);
   assert.equal(historyRow(task({ actual: 0, target: 108, status: 'RECORDED' })).valueText, '0 / 108 声');
@@ -152,7 +152,7 @@ test('sequential history rows start the note with book progress before reading d
     day: { startChapter: 3, quantity: 1, booksCompletedOnDay: 1 },
   };
   const row = historyRow(task({ kind: 'SEQUENTIAL', unit: '品', actual: 1, target: 1, status: 'REACHED', sequence }));
-  assert.equal(row.valueText, '1 品 · 已达标');
+  assert.deepEqual([row.valueText, row.valueTag], ['1 品', '· 已达标']);
   assert.equal(Object.hasOwn(row, 'nameNote'), false);
   assert.equal(row.note, '第 2 部 · 0/3 品 · 第3品 · 下次第1品 甲品 · 读完一部');
   assert.equal(historyRow(task({ kind: 'SEQUENTIAL', unit: '品', sequence: { ...sequence, day: null } })).note, '第 2 部 · 0/3 品 · 下次第1品 甲品');

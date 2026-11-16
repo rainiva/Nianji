@@ -62,7 +62,7 @@ export struct Icon {
   @Param knockPath: string = '';
   @Param knockColor: ResourceColor = $r('app.color.paper');
   @Param iconSize: number = 24;
-  @Param color: ResourceColor = $r('app.color.ink');
+  @Param color: ResourceColor = $r('app.color.text'); // 页头与导航图标用正文色；主色只给主按钮、记数圈与选中态
 
   build() {
     Shape() {

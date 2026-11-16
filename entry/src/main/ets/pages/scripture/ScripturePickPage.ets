@@ -93,7 +93,7 @@ export struct ScripturePickPage {
       Column() {
         Row({ space: 4 }) {
           Button({ type: ButtonType.Circle }) {
-            Icon({ fixed: true, path: ICON_BACK, color: $r('app.color.ink') })
+            Icon({ fixed: true, path: ICON_BACK })
           }
           .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent)
           .accessibilityText('返回')

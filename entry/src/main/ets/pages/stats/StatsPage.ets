@@ -10,15 +10,13 @@ import { StatsPageModel, statsPage } from '../../presentation/StatsSections';
 import { StatsListRow, statsListRows } from '../../presentation/StatsListRows';
 import { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_CHEVRON } from '../Icon';
-import { PressFeedback, pressFeedback } from '../PressFeedback';
+import { pillPressFeedback, pressFeedback } from '../PressFeedback';
 import type { StatsTaskParam } from './StatsTaskPage';
 import type { StatsTableParam } from './StatsTablePage';
 import { FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE,
   FS_VALUE, GUTTER, MIN_TOUCH } from '../Theme';
 import { LotusMark } from '../today/LotusMark';
 
-const INFO: string = 'M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 M12 7 L12 7.5 M12 11 L12 17';
-const circlePressFeedback: PressFeedback = new PressFeedback(MIN_TOUCH / 2);
 
 /** 用响应式行参数接住重读结果；业务 key 保持不变时数值与说明仍更新。 */
 @ComponentV2
@@ -161,10 +159,11 @@ export struct StatsPage {
             }, (part: TextPart, index: number): string => `${index}-${part.text}`)
           }.id('stats-days').accessibilityGroup(true).layoutWeight(1)
         }
-        Button({ type: ButtonType.Circle }) {
-          Icon({ path: INFO, iconSize: 18, color: $r('app.color.muted') })
-        }.width(MIN_TOUCH).height(MIN_TOUCH).flexShrink(0).stateEffect(false).attributeModifier(circlePressFeedback)
-          .accessibilityText('口径说明')
+        // 用文字而不是信息图标：少一个装饰图标，入口含义直接可读。
+        Button('口径说明', { type: ButtonType.Capsule }).fontSize(FS_NOTE).fontColor($r('app.color.ink'))
+          .backgroundColor(Color.Transparent).height(MIN_TOUCH).padding({ left: 8, right: 8 }).flexShrink(0)
+          .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_NOTE })
+          .stateEffect(false).attributeModifier(pillPressFeedback)
           .onClick((): void => { this.showExplanation = !this.showExplanation; })
           .bindPopup(this.showExplanation, { message: this.model.explanation,
             onStateChange: (event: PopupStateChangeParam): void => { this.showExplanation = event.isVisible; } })

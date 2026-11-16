@@ -1,3 +1,4 @@
+import { LengthMetrics } from '@kit.ArkUI';
 import type { ChapterRecord } from '../../application/ScriptureRepository';
 import type { ScriptureView } from '../../application/ScriptureService';
 import type { FreeDayTarget, FreeDayView, FreeItemInput } from '../../application/FreeChapterService';
@@ -11,6 +12,7 @@ import type { ScriptureEditParam } from '../scripture/ScriptureEditPage';
 import { FreeSheet } from '../today/FreeSheet';
 import { RecordSheet } from '../today/RecordSheet';
 import { SequenceSheet } from '../today/SequenceSheet';
+import { RADIUS_SHEET } from '../Theme';
 
 export type { SheetKind, SheetRequest } from '../../presentation/SheetSessions';
 
@@ -196,6 +198,7 @@ export struct DaySheetHost {
       // 面板自行按键盘高度留白，保留今日页原有避让方式。
       keyboardAvoidMode: SheetKeyboardAvoidMode.NONE,
       backgroundColor: $r('app.color.surface'),
+      radius: LengthMetrics.vp(RADIUS_SHEET),
       maskColor: $r('app.color.scrim'),
       onDisappear: (): void => this.disappeared(session),
     };
