@@ -242,7 +242,7 @@ export struct FreeSheet {
           .padding(stackedAt(textScaleSignal.fontScale) ? { left: 16, right: 16, top: 12, bottom: 12 } : undefined)
           .fontSize(FS_VALUE).borderRadius(RADIUS_PILL)
           .fontColor(this.action.danger ? $r('app.color.danger') : $r('app.color.on_ink'))
-          .backgroundColor(this.action.danger ? Color.Transparent : $r('app.color.ink'))
+          .backgroundColor(this.action.danger ? Color.Transparent : $r('app.color.ink_fill'))
           .border({ width: this.action.danger ? 1 : 0, color: $r('app.color.danger'), radius: RADIUS_PILL })
           .enabled(this.action.enabled && this.view === 'EDIT')
           .onClick((): void => { this.flow?.primary(); })

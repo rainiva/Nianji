@@ -55,7 +55,7 @@ struct TodaySwipeActions {
         .width(stackedAt(this.textScale.fontScale) ? 96 : 72).height(this.rowHeight).borderRadius(0).fontSize(FS_BODY)
         .maxFontScale(CHROME_MAX_FONT_SCALE)
         .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
-        .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
+        .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink_fill'))
         .enabled(!this.busy).onClick((): void => this.onArchive())
     // 菜单绘制在内容上方；不加负边距，确保收起后完整退到屏外。
     }.height(this.rowHeight)
@@ -500,7 +500,7 @@ export struct TodayPage {
         .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE })
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.on_ink'))
-        .backgroundColor($r('app.color.ink'))
+        .backgroundColor($r('app.color.ink_fill'))
         .enabled(!this.busy)
         .onClick((): void => this.createTask())
       OutlineWideButton({ label: '从备份恢复', buttonId: 'today-restore', canTap: !this.busy,

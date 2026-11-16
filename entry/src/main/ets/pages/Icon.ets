@@ -60,7 +60,7 @@ export struct Icon {
   @Require @Param path: string;
   @Param fillPath: string = '';
   @Param knockPath: string = '';
-  @Param knockColor: ResourceColor = $r('app.color.on_ink');
+  @Param knockColor: ResourceColor = $r('app.color.paper');
   @Param iconSize: number = 24;
   @Param color: ResourceColor = $r('app.color.ink');
 

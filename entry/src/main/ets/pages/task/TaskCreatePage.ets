@@ -245,7 +245,7 @@ export struct TaskCreatePage {
             .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT }).borderRadius(RADIUS_PILL)
             .fontSize(FS_VALUE)
             .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE }).fontWeight(FontWeight.Medium).fontColor($r('app.color.on_ink'))
-            .backgroundColor($r('app.color.ink')).enabled(!this.busy && this.today !== '')
+            .backgroundColor($r('app.color.ink_fill')).enabled(!this.busy && this.today !== '')
             .onClick((): void => { this.save(); })
         }.width('100%').alignItems(HorizontalAlign.Start)
           .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 28 }).backgroundColor($r('app.color.paper'))

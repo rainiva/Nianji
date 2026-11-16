@@ -270,7 +270,7 @@ export struct SequenceSheet {
       .margin({ top: 16 }).borderRadius(RADIUS_PILL)
       .fontSize(FS_VALUE).fontWeight(FontWeight.Medium)
       .fontColor(this.saveAction().danger ? $r('app.color.danger') : $r('app.color.on_ink'))
-      .backgroundColor(this.saveAction().danger ? Color.Transparent : $r('app.color.ink'))
+      .backgroundColor(this.saveAction().danger ? Color.Transparent : $r('app.color.ink_fill'))
       .border({ width: this.saveAction().danger ? 1.2 : 0, color: $r('app.color.danger'), radius: RADIUS_PILL })
       .enabled(this.saveAction().enabled && !this.busy && this.view === 'EDIT')
       .onClick((): void => { this.save(); })
@@ -322,7 +322,7 @@ export struct SequenceSheet {
           .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
           .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
           .fontSize(FS_BODY)
-          .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink')).borderRadius(RADIUS_PILL)
+          .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink_fill')).borderRadius(RADIUS_PILL)
           .enabled(!this.busy).onClick((): void => this.back())
       }.width('100%').margin({ top: 18 })
       if (this.view === 'IMPACT' && this.impact()?.needsReaffirmation) {

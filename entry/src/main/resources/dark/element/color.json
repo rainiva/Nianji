@@ -3,6 +3,7 @@
     { "name": "paper", "value": "#131716" },
     { "name": "surface", "value": "#1C2220" },
     { "name": "ink", "value": "#7FB39E" },
+    { "name": "ink_fill", "value": "#7FB39E" },
     { "name": "on_ink", "value": "#10221B" },
     { "name": "ink_soft", "value": "#24352E" },
     { "name": "press_wash", "value": "#12E9E4D8" },

@@ -141,7 +141,7 @@ export struct TaskRow {
           .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
           .fontWeight(FontWeight.Medium)
           .fontColor($r('app.color.on_ink'))
-          .backgroundColor($r('app.color.ink'))
+          .backgroundColor($r('app.color.ink_fill'))
           .responseRegion(stackedAt(textScaleSignal.fontScale)
             ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
           .margin({ bottom: 12 })

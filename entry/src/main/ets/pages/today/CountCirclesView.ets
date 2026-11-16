@@ -83,7 +83,7 @@ export struct CountCirclesView {
           Column()
             .width('100%')
             .height(`${Math.round(dot.fill * 100)}%`)
-            .backgroundColor(this.circles.gold ? $r('app.color.gold_fill') : $r('app.color.ink'))
+            .backgroundColor(this.circles.gold ? $r('app.color.gold_fill') : $r('app.color.ink_fill'))
             .animation({
               duration: this.animate ? 90 : 0,
               delay: this.animate ? dot.order * 25 : 0,

@@ -410,7 +410,7 @@ export struct RecordSheet {
         .fontColor(this.saveAction().danger ? $r('app.color.danger')
           : (this.canSave() ? $r('app.color.on_ink') : $r('app.color.muted')))
         .backgroundColor(this.saveAction().danger ? Color.Transparent
-          : (this.canSave() ? $r('app.color.ink') : $r('app.color.rule')))
+          : (this.canSave() ? $r('app.color.ink_fill') : $r('app.color.rule')))
         .border({ width: this.saveAction().danger ? 1.2 : 0, color: $r('app.color.danger'), radius: RADIUS_PILL })
         .enabled(this.canSave())
         .onClick((): void => {

@@ -417,7 +417,7 @@ export struct TaskEditPage {
       .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
       .fontSize(FS_VALUE)
       .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE }).fontWeight(FontWeight.Medium).borderRadius(RADIUS_PILL)
-      .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
+      .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink_fill'))
       .enabled(this.view !== null && !this.busy).onClick((): void => { this.save(); })
   }
 
@@ -446,7 +446,7 @@ export struct TaskEditPage {
                     .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
                 }.id('impact-confirm').constraintSize({ minHeight: WIDE_BUTTON_HEIGHT }).layoutWeight(1)
                   .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-                  .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
+                  .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink_fill'))
                   .onClick((): void => { this.confirmBaseline(); })
                 Button() {
                   Text('返回修改').fontSize(FS_BODY).fontColor($r('app.color.ink')).textAlign(TextAlign.Center)

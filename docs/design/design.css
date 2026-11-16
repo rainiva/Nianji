@@ -6,11 +6,12 @@
 }
 
 :root {
-  /* 颜色：墨绿用于记数圈、主按钮、次要入口描边与选中态；金色只表示已达标与超额 */
+  /* 颜色：主色是同一色相的两层灰绿。深层 ink 给文字、细线、空心圈与选中描边；浅层 ink-fill 给主按钮与实心圈，上面配深色字。金色只表示已达标与超额 */
   --paper: #F3EEE2;        /* 宣纸底 */
   --surface: #FBF8F1;      /* 面板、输入框 */
-  --ink: #3D7563;          /* 墨绿 */
-  --on-ink: #F5F1E8;
+  --ink: #4F7262;          /* 深灰绿：文字、细线，对纸色 4.6 */
+  --ink-fill: #8AAA98;     /* 浅灰绿：主按钮底、实心圈；对纸色只有 2.2，不能单独做线或字 */
+  --on-ink: #1F2B25;       /* ink-fill 上的字，5.8 */
   --ink-soft: #E6EEE8;     /* 墨绿浅底：选中态 */
   --press-wash: rgba(43, 42, 39, .06); /* 淡墨：整行与透明按钮按下 */
   --sage: #8BA597;         /* 灰绿：只作装饰（空状态的莲花） */
@@ -49,6 +50,7 @@
   --paper: #131716;
   --surface: #1C2220;
   --ink: #7FB39E;
+  --ink-fill: #7FB39E;
   --on-ink: #10221B;
   --ink-soft: #24352E;
   --press-wash: rgba(233, 228, 216, .07);
@@ -120,11 +122,11 @@ svg.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-w
 
 /* 记数圈：--p 为填充比例（0%～100%），自下而上；达标时已填的圈转金色 */
 .circles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 9px; }
-.c { --p: 0%; --tone: var(--ink); width: var(--circle); height: var(--circle); border-radius: 50%; border: 1.5px solid var(--tone);
-     background: linear-gradient(to top, var(--tone) var(--p), transparent var(--p)); flex: none; } /* taste-skill-ignore：硬边填充表示不满的一圈，不是渐变 */
+.c { --p: 0%; --tone: var(--ink); --fill: var(--ink-fill); width: var(--circle); height: var(--circle); border-radius: 50%; border: 1.5px solid var(--tone);
+     background: linear-gradient(to top, var(--fill) var(--p), transparent var(--p)); flex: none; } /* taste-skill-ignore：硬边填充表示不满的一圈，不是渐变 */
 .c.f { --p: 100%; }
 .c.sm { width: var(--circle-sm); height: var(--circle-sm); border-width: 1.2px; }
-.circles.reached .c { --tone: var(--gold-fill); }
+.circles.reached .c { --tone: var(--gold-fill); --fill: var(--gold-fill); }
 .circles .seg-gap { width: 6px; }
 .circles .grp-gap { width: 0; }
 .over { color: var(--gold-text); font-size: var(--fs-note); margin-left: 4px; }
@@ -133,7 +135,7 @@ svg.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-w
 .btn { height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--control); color: var(--text); background: transparent;
        display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 500 var(--fs-body) var(--sans); white-space: nowrap; position: relative; }
 .btn::after, .chip::after { content: ""; position: absolute; inset: -6px -2px; }
-.btn.solid { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.btn.solid { background: var(--ink-fill); color: var(--on-ink); border-color: var(--ink-fill); }
 .btn.text { border-color: transparent; padding: 0 8px; color: var(--ink); }
 .btn.line { border-color: var(--ink); color: var(--ink); height: 30px; }
 .btn.line.full { width: 100%; height: 48px; justify-content: center; }

@@ -301,7 +301,7 @@ export struct ScriptureEditPage {
           .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
             .borderRadius(RADIUS_PILL).fontSize(FS_VALUE)
             .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE }).fontWeight(FontWeight.Medium)
-            .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink'))
+            .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink_fill'))
             .enabled(this.ready && !this.busy)
             .onClick((): void => { this.save(); })
         }

@@ -20,7 +20,7 @@ export struct GoalCircles {
       space: { main: LengthMetrics.vp(CIRCLE_SMALL_COLUMN_GAP), cross: LengthMetrics.vp(CIRCLE_SMALL_ROW_GAP) } }) {
       ForEach(this.indices(), (index: number): void => {
         Circle().width(CIRCLE_SMALL).height(CIRCLE_SMALL)
-          .fill(index < this.filled ? (this.reached ? $r('app.color.gold_fill') : $r('app.color.ink')) : Color.Transparent)
+          .fill(index < this.filled ? (this.reached ? $r('app.color.gold_fill') : $r('app.color.ink_fill')) : Color.Transparent)
           .stroke(index < this.filled ? (this.reached ? $r('app.color.gold_fill') : $r('app.color.ink')) : $r('app.color.control'))
           .strokeWidth(1.2).accessibilityLevel('no')
       }, (index: number): string => `${index}-${this.filled}-${this.reached}`)

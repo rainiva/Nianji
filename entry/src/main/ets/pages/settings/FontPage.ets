@@ -130,7 +130,7 @@ export struct FontPage {
                 Text('今日 30,000 / 50,000 声').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                 Text('记 20,000 声').fontSize(FS_BODY).fontColor($r('app.color.on_ink'))
                   .padding({ left: 14, right: 14, top: 8, bottom: 8 })
-                  .backgroundColor($r('app.color.ink')).borderRadius(999)
+                  .backgroundColor($r('app.color.ink_fill')).borderRadius(999)
               }.id('font-preview').width('100%').alignItems(HorizontalAlign.Start)
                 .padding({ top: 16, bottom: 20 })
                 .accessibilityGroup(true).accessibilityText('预览，念佛，今日 30,000 / 50,000 声，记 20,000 声')

@@ -46,7 +46,15 @@ async function selectDayRaw(driver: Driver, date: string, today: string): Promis
   if (cell === null || cell === undefined) {
     await (await byId(driver, date === today ? 'history-next-week' : 'history-prev-week')).click();
   }
-  await (await byId(driver, id)).click();
+  // 换周后日期条整条重建，刚取到的格子句柄可能失效：失效即重找再点。
+  for (let attempt: number = 0; ; attempt++) {
+    try {
+      await (await byId(driver, id)).click();
+      break;
+    } catch (error) {
+      if (attempt >= 4) throw error as Error;
+    }
+  }
   // 日期格的文字只有日数，“已选中”只在读屏文字里；以下方日期标题换成这一天为准。
   const title = await driver.waitForComponent(ON.id('history-day-title').text(monthDay(date), MatchPattern.STARTS_WITH), 5000);
   if (title === null || title === undefined) throw new Error(`The page did not switch to ${date}`);

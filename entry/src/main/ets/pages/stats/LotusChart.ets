@@ -23,7 +23,7 @@ export struct LotusChart {
         .fill(Color.Transparent).stroke($r('app.color.lotus_empty'))
         .strokeWidth(`${0.9 * this.pixelSize() / LOTUS_SPAN}px`).accessibilityLevel('no')
       Path().commands(this.paths.filled).width(`${this.pixelSize()}px`).height(`${this.pixelSize()}px`)
-        .fill(this.reached ? $r('app.color.gold_fill') : $r('app.color.ink'))
+        .fill(this.reached ? $r('app.color.gold_fill') : $r('app.color.ink_fill'))
         .stroke(Color.Transparent).accessibilityLevel('no')
     }
     .viewPort({ x: '0px', y: '0px', width: `${this.pixelSize()}px`, height: `${this.pixelSize()}px` })

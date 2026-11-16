@@ -1,7 +1,8 @@
 // 色值只在 docs/design/design.css 定义；应用资源 color.json 是它的副本，浅色与深色须逐项一致（名称里的 - 换成 _）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const read = path => readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8');
@@ -34,4 +35,36 @@ test('the app colors are the design tokens, in light and in dark', () => {
   assert.equal(arkColor('rgba(43, 42, 39, .38)'), '#612B2A27');
   assert.deepEqual(appColors('entry/src/main/resources/base/element/color.json'), designTokens(':root'));
   assert.deepEqual(appColors('entry/src/main/resources/dark/element/color.json'), designTokens(':root[data-theme="dark"]'));
+});
+
+// 主色分两层：浅灰绿 ink_fill 只做实心填充，对纸色不足 3:1；深灰绿 ink 做文字与细线。实心填充不得用 ink。
+function etsFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const path = join(dir, entry.name);
+    return entry.isDirectory() ? etsFiles(path) : (entry.name.endsWith('.ets') ? [path] : []);
+  });
+}
+
+function callArguments(source, name) {
+  const args = [];
+  for (let at = source.indexOf(`${name}(`); at >= 0; at = source.indexOf(`${name}(`, at + 1)) {
+    let depth = 0;
+    for (let i = at + name.length; i < source.length; i++) {
+      if (source[i] === '(') depth++;
+      else if (source[i] === ')' && --depth === 0) { args.push(source.slice(at + name.length + 1, i)); break; }
+    }
+  }
+  return args;
+}
+
+test('solid fills use ink_fill, and text on a fill appears only beside ink_fill', () => {
+  const pages = fileURLToPath(new URL('../entry/src/main/ets/pages', import.meta.url));
+  assert.equal(callArguments(".backgroundColor(a ? $r('x') : (b ? $r('y') : z))", '.backgroundColor')[0], "a ? $r('x') : (b ? $r('y') : z)");
+  for (const file of etsFiles(pages)) {
+    const source = readFileSync(file, 'utf8');
+    for (const arg of callArguments(source, '.backgroundColor')) {
+      assert.doesNotMatch(arg, /app\.color\.ink'/, `${file}: backgroundColor(${arg})`);
+    }
+    if (source.includes("app.color.on_ink'")) assert.match(source, /app\.color\.ink_fill'/, file);
+  }
 });
