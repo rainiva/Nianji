@@ -5,7 +5,8 @@ import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import {
   duplicateNameHint, FieldError, startDateText, SubtaskRow, subtaskSumHint, targetHint, TaskField, TaskForm, UNIT_CHOICES
 } from '../../presentation/TaskForm';
-import { Icon, ICON_CLOSE, ICON_COLLAPSE, ICON_EXPAND, ICON_PLUS } from '../Icon';
+import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
+import { expandAnimation, expandEffect, ExpandChevron } from '../Motion';
 import { FieldNote, FormField, OutlineWideButton, UnitChip } from '../form/FormParts';
 import {
   FIELD_HEIGHT, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, SPACE_M, SPACE_S, SPACE_XS
@@ -157,18 +158,18 @@ export struct CountTaskFields {
         Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(SPACE_S), cross: LengthMetrics.vp(8) } }) {
           ForEach(UNIT_CHOICES, (choice: string, index: number): void => {
             UnitChip({ label: choice, chipId: `task-unit-${index}`, selected: !this.customUnit && this.form.unit === choice, onSelect: (): void => {
-              this.onUnit(false, choice);
+              this.getUIContext().animateTo(expandAnimation(), (): void => this.onUnit(false, choice));
             } })
           }, (choice: string): string => choice)
           UnitChip({ label: '自填', chipId: 'task-unit-custom', selected: this.customUnit, onSelect: (): void => {
-            this.onUnit(true, '');
+            this.getUIContext().animateTo(expandAnimation(), (): void => this.onUnit(true, ''));
           } })
         }
         .margin({ bottom: SPACE_S })
         if (this.customUnit) {
           FormField({ fieldId: 'task-unit', text: this.form.unit, placeholder: '填写单位', numeric: false, suffix: '', onInput: (value: string): void => {
             this.onInput('unit', value);
-          } })
+          } }).transition(expandEffect())
         }
         FieldNote({ text: this.errorFor('unit'), tone: 'ERROR' })
       }
@@ -192,13 +193,13 @@ export struct CountTaskFields {
           // 只在收起时预告里面有什么；展开后各项就在下面，不再重复
           if (!this.more) {
             Text(this.fixed ? '长期目标、使用前累计、开始日期' : '长期目标、子任务、使用前累计、开始日期')
-              .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+              .fontSize(FS_NOTE).fontColor($r('app.color.muted')).transition(expandEffect())
           }
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
         .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
-        Icon({ path: this.more ? ICON_COLLAPSE : ICON_EXPAND, iconSize: 18, color: $r('app.color.text') })
+        ExpandChevron({ expanded: this.more })
       }
       .id('task-more')
       .width('100%')
@@ -206,10 +207,10 @@ export struct CountTaskFields {
       .padding({ top: 8, bottom: 8 })
       .accessibilityGroup(true)
       .accessibilityText(this.more ? '更多设置，已展开' : '更多设置，已收起')
-      .onClick((): void => this.onMore())
+      .onClick((): void => { this.getUIContext().animateTo(expandAnimation(), (): void => this.onMore()); })
 
       if (this.more) {
-        this.moreSettings()
+        Column() { this.moreSettings() }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
       }
     }
     .width('100%')

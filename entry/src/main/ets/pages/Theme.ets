@@ -53,5 +53,9 @@ export const ROW_PAD_BOTTOM_DONE: number = 8;
 export const ROW_SETTLE_MS: number = 280;
 export const ROW_ENTER_EXIT_MS: number = 250;
 
+// 展开收起（历史页整月、更多设置、品目列表、确认行等）：下方内容让位的时长；收起的内容先快速淡出，避免与上移的内容叠在一起
+export const EXPAND_MS: number = 250;
+export const EXPAND_FADE_OUT_MS: number = 100;
+
 /** 36 高的按钮把可点区域上下各外扩 6，达到 48。 */
 export const TOUCH_REGION: Rectangle = { x: 0, y: -6, width: '100%', height: MIN_TOUCH };

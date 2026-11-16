@@ -19,6 +19,7 @@ import {
   BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_M, SPACE_S,
   SPACE_XS, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
+import { expandAnimation, expandEffect } from '../Motion';
 
 export interface ScriptureEditParam {
   scriptureId: string | null;
@@ -202,23 +203,27 @@ export struct ScriptureEditPage {
                 ForEach(SEGMENT_UNITS, (choice: string, index: number): void => {
                   UnitChip({ label: choice, chipId: `scripture-unit-${index}`, selected: !this.customUnit && this.unit === choice,
                     onSelect: (): void => {
-                      this.customUnit = false;
-                      this.unit = choice;
-                      this.resize();
+                      this.getUIContext().animateTo(expandAnimation(), (): void => {
+                        this.customUnit = false;
+                        this.unit = choice;
+                        this.resize();
+                      });
                     } })
                 }, (choice: string): string => choice)
                 UnitChip({ label: '自填', chipId: 'scripture-unit-choice-custom', selected: this.customUnit,
                   onSelect: (): void => {
-                    this.customUnit = true;
-                    this.unit = '';
-                    this.resize();
+                    this.getUIContext().animateTo(expandAnimation(), (): void => {
+                      this.customUnit = true;
+                      this.unit = '';
+                      this.resize();
+                    });
                   } })
               }.margin({ bottom: SPACE_S })
               if (this.customUnit) {
                 FormField({ fieldId: 'scripture-unit-custom', text: this.unit, placeholder: '填写单位', onInput: (value: string): void => {
                   this.unit = value;
                   this.resize();
-                } })
+                } }).transition(expandEffect())
               }
               FieldNote({ text: this.errorFor('unit'), tone: 'ERROR' })
             }
@@ -244,7 +249,9 @@ export struct ScriptureEditPage {
                 .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
                 .responseRegion(stackedAt(textScaleSignal.fontScale)
                   ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
-                .onClick((): void => { this.pasteShown = !this.pasteShown; })
+                .onClick((): void => {
+                  this.getUIContext().animateTo(expandAnimation(), (): void => { this.pasteShown = !this.pasteShown; });
+                })
             }.width('100%').margin({ top: SPACE_XS, bottom: SPACE_S })
             if (this.pasteShown) {
               Column() {
@@ -264,7 +271,7 @@ export struct ScriptureEditPage {
                 FieldNote({ text: this.pasteError, tone: 'ERROR' })
                 OutlineWideButton({ label: '填入', buttonId: 'scripture-paste-apply',
                   onTap: (): void => this.applyPaste() })
-              }.width('100%').alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_S })
+              }.width('100%').alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_S }).transition(expandEffect())
             }
             FieldNote({ text: this.errorFor('chapters'), tone: 'ERROR' })
             ForEach(this.draft.titles, (title: string, index: number): void => {
@@ -284,11 +291,17 @@ export struct ScriptureEditPage {
               Column() {
                 LinkRow({ rowId: 'scripture-delete', danger: true, title: '删除这部经典',
                   note: '只有没有日课引用的经典可以删除',
-                  onOpen: (): void => { this.deleteShown = true; } })
+                  onOpen: (): void => {
+                    this.getUIContext().animateTo(expandAnimation(), (): void => { this.deleteShown = true; });
+                  } })
                 if (this.deleteShown) {
-                  Text(scriptureDeleteConfirm(this.title)).fontSize(FS_BODY).fontColor($r('app.color.text'))
-                  ConfirmActions({ confirmLabel: '确认', confirmId: 'scripture-delete-confirm', danger: true, canAct: !this.busy,
-                    onCancel: (): void => { this.deleteShown = false; }, onConfirm: (): void => { this.deleteScripture(); } })
+                  Column() {
+                    Text(scriptureDeleteConfirm(this.title)).fontSize(FS_BODY).fontColor($r('app.color.text'))
+                    ConfirmActions({ confirmLabel: '确认', confirmId: 'scripture-delete-confirm', danger: true, canAct: !this.busy,
+                      onCancel: (): void => {
+                        this.getUIContext().animateTo(expandAnimation(), (): void => { this.deleteShown = false; });
+                      }, onConfirm: (): void => { this.deleteScripture(); } })
+                  }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
                 }
               }
               .width('100%').alignItems(HorizontalAlign.Start).margin({ top: SPACE_M })

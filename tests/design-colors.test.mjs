@@ -101,3 +101,28 @@ test('margins and stack spacing use the four spacing steps', () => {
   }
   assert.deepEqual(offenders, []);
 });
+
+// 今日页台账行的主按钮是空心胶囊（ink 细边、ink 字）；全页实心只留给记录面板的通栏保存（2026-11-16 用户选定）。
+test('today row primary button is a hollow capsule', () => {
+  const row = read('entry/src/main/ets/pages/today/TaskRow.ets');
+  const button = row.slice(row.indexOf('Button(this.row.primaryLabel)'), row.indexOf('.onClick((): void => this.onPrimary())'));
+  assert.match(button, /\.fontColor\(\$r\('app\.color\.ink'\)\)/);
+  assert.match(button, /\.border\(\{ width: 1, color: \$r\('app\.color\.ink'\) \}\)/);
+  assert.doesNotMatch(button, /ink_fill|on_ink/);
+});
+
+// 统计页口径入口为灰色 ⓘ 图标按钮，读屏仍读“口径说明”（2026-11-16 用户选定改回）。
+test('stats explanation entry is a muted info icon read as 口径说明', () => {
+  const stats = read('entry/src/main/ets/pages/stats/StatsPage.ets');
+  assert.match(stats, /Icon\(\{ path: ICON_INFO, iconSize: 18, color: \$r\('app\.color\.muted'\) \}\)/);
+  assert.match(stats, /\.accessibilityText\('口径说明'\)/);
+  assert.doesNotMatch(stats, /Button\('口径说明'/);
+});
+
+// 记录面板“原为 N”与“按目标”同行时垂直居中；左手时靠右，与按钮镜像。
+test('record sheet previous amount centres beside the target chip and mirrors for the left hand', () => {
+  const sheet = read('entry/src/main/ets/pages/today/RecordSheet.ets');
+  const line = sheet.slice(sheet.indexOf("this.grip.side === 'RIGHT' ? FlexDirection.RowReverse"), sheet.indexOf('subtaskInputs(): void'));
+  assert.match(line, /alignItems: stackedAt\(textScaleSignal\.fontScale\) \? ItemAlign\.Start : ItemAlign\.Center/);
+  assert.match(line, /\.textAlign\(this\.grip\.side === 'LEFT' && this\.task\.target !== null && !stackedAt\(textScaleSignal\.fontScale\) \? TextAlign\.End : TextAlign\.Start\)/);
+});

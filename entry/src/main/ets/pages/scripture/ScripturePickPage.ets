@@ -12,6 +12,7 @@ import {
   FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
 import type { ScriptureEditParam } from './ScriptureEditPage';
+import { expandAnimation, expandEffect } from '../Motion';
 
 export interface ScripturePickParam {
   mode: 'SCRIPTURE' | 'CHAPTER' | 'MANAGE';
@@ -66,7 +67,9 @@ export struct ScripturePickPage {
       return;
     }
     if (this.mode === 'CHAPTER') {
-      this.expandedId = this.expandedId === scripture.id ? null : scripture.id;
+      this.getUIContext().animateTo(expandAnimation(), (): void => {
+        this.expandedId = this.expandedId === scripture.id ? null : scripture.id;
+      });
       return;
     }
     this.finish(scripture, null);
@@ -137,14 +140,16 @@ export struct ScripturePickPage {
                 .onClick((): void => this.choose(view.scripture))
                 .attributeModifier(pressFeedback)
                 if (this.expandedId === view.scripture.id) {
-                  ForEach(view.scripture.chapters, (chapter: ChapterRecord): void => {
-                    Text(`第${chapter.ordinal}${view.scripture.segmentUnit} ${chapter.title}`)
-                      .id(`chapter-${chapter.ordinal}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
-                      .width('100%').constraintSize({ minHeight: MIN_TOUCH })
-                      .padding({ left: 10, right: 26, top: 12, bottom: 12 })
-                      .onClick((): void => this.finish(view.scripture, chapter))
-                      .attributeModifier(pressFeedback)
-                  }, (chapter: ChapterRecord): string => chapter.id)
+                  Column() {
+                    ForEach(view.scripture.chapters, (chapter: ChapterRecord): void => {
+                      Text(`第${chapter.ordinal}${view.scripture.segmentUnit} ${chapter.title}`)
+                        .id(`chapter-${chapter.ordinal}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
+                        .width('100%').constraintSize({ minHeight: MIN_TOUCH })
+                        .padding({ left: 10, right: 26, top: 12, bottom: 12 })
+                        .onClick((): void => this.finish(view.scripture, chapter))
+                        .attributeModifier(pressFeedback)
+                    }, (chapter: ChapterRecord): string => chapter.id)
+                  }.width('100%').transition(expandEffect())
                 }
                 Divider().color($r('app.color.rule')).strokeWidth(1)
                   .width('calc(100% - 20vp)').margin({ left: SPACE_S, right: SPACE_S })

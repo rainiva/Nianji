@@ -30,6 +30,7 @@ import {
 import { CountFieldsForm, CountFormRow, CountTaskFields } from './CountTaskFields';
 import { FixedTaskFields } from './FixedTaskFields';
 import { SequenceTaskFields } from './SequenceTaskFields';
+import { expandAnimation, expandEffect } from '../Motion';
 
 export interface TaskEditParam {
   taskId: string;
@@ -298,6 +299,10 @@ export struct TaskEditPage {
   }
 
   private prepareAction(action: EditAction): void {
+    this.getUIContext().animateTo(expandAnimation(), (): void => this.showAction(action));
+  }
+
+  private showAction(action: EditAction): void {
     if (this.view === null) return;
     this.action = action;
     this.failure = null;
@@ -393,10 +398,14 @@ export struct TaskEditPage {
           onOpen: (): void => this.prepareAction('DELETE') })
       }
       if (this.confirmLine !== null) {
-        Text(this.confirmLine).fontSize(FS_BODY).fontColor($r('app.color.text')).margin({ top: SPACE_M })
-        ConfirmActions({ confirmLabel: '确认', confirmId: 'task-edit-confirm', danger: this.action === 'DELETE',
-          onCancel: (): void => { this.action = 'NONE'; this.confirmLine = null; },
-          onConfirm: (): void => { this.confirmAction(); } })
+        Column() {
+          Text(this.confirmLine).fontSize(FS_BODY).fontColor($r('app.color.text')).margin({ top: SPACE_M })
+          ConfirmActions({ confirmLabel: '确认', confirmId: 'task-edit-confirm', danger: this.action === 'DELETE',
+            onCancel: (): void => {
+              this.getUIContext().animateTo(expandAnimation(), (): void => { this.action = 'NONE'; this.confirmLine = null; });
+            },
+            onConfirm: (): void => { this.confirmAction(); } })
+        }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
       }
     }
   }

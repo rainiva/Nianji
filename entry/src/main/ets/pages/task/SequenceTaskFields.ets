@@ -6,7 +6,7 @@ import {
   duplicateNameHint, FieldError, SequenceForm, startDateText, targetHint, TaskField
 } from '../../presentation/TaskForm';
 import { FieldNote, FormField, OutlineWideButton } from '../form/FormParts';
-import { Icon, ICON_COLLAPSE, ICON_EXPAND } from '../Icon';
+import { expandAnimation, expandEffect, ExpandChevron } from '../Motion';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
 import {
   FIELD_HEIGHT, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, SPACE_M, SPACE_S, SPACE_XS
@@ -158,13 +158,13 @@ export struct SequenceTaskFields {
           Text('更多设置').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
           // 只在收起时预告里面有什么；展开后各项就在下面，不再重复
           if (!this.more) {
-            Text('长期目标、使用前进度、开始日期').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+            Text('长期目标、使用前进度、开始日期').fontSize(FS_NOTE).fontColor($r('app.color.muted')).transition(expandEffect())
           }
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
         .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
-        Icon({ path: this.more ? ICON_COLLAPSE : ICON_EXPAND, iconSize: 18, color: $r('app.color.text') })
+        ExpandChevron({ expanded: this.more })
       }
       .id('task-more')
       .width('100%')
@@ -172,10 +172,10 @@ export struct SequenceTaskFields {
       .padding({ top: 8, bottom: 8 })
       .accessibilityGroup(true)
       .accessibilityText(this.more ? '更多设置，已展开' : '更多设置，已收起')
-      .onClick((): void => this.onMore())
+      .onClick((): void => { this.getUIContext().animateTo(expandAnimation(), (): void => this.onMore()); })
 
       if (this.more) {
-        this.moreSettings()
+        Column() { this.moreSettings() }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
       }
     }
     .width('100%')

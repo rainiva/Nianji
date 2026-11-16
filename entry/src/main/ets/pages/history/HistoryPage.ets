@@ -12,7 +12,8 @@ import {
 import { daySummary } from '../../presentation/TodayView';
 import { LoadFailure, OutlineWideButton, SegmentLine } from '../form/FormParts';
 import { pillPressFeedback, PressFeedback, pressFeedback } from '../PressFeedback';
-import { Icon, ICON_BACK, ICON_CHEVRON, ICON_COLLAPSE, ICON_EXPAND, ICON_PLUS } from '../Icon';
+import { Icon, ICON_BACK, ICON_CHEVRON, ICON_PLUS } from '../Icon';
+import { expandAnimation, ExpandChevron } from '../Motion';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import {
   FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
@@ -43,6 +44,8 @@ export struct HistoryPage {
   @Local sheetRequest: SheetRequest | null = null;
   private reader: HistoryRead = new HistoryRead();
   private requestId: number = 0;
+  // 要切到的周/月模式；先按它读好数据，再在同一个动画里展开或收起，小绿点与格子一起出现。
+  private targetExpanded: boolean = false;
 
   aboutToAppear(): void {
     this.reload();
@@ -63,7 +66,8 @@ export struct HistoryPage {
     this.loading = true;
     this.loadError = null;
     try {
-      const result = await this.reader.read(selected, this.expanded, async (): Promise<HistoryReadPort> => {
+      const expanded = this.targetExpanded;
+      const result = await this.reader.read(selected, expanded, async (): Promise<HistoryReadPort> => {
         const services = await appServices();
         const port: HistoryReadPort = {
           today: (): Promise<string> => services.settings.today(),
@@ -74,13 +78,18 @@ export struct HistoryPage {
       });
       // 编号挡住同日旧刷新，日期核对挡住选日后仍在队列里的旧结果。
       if (result === null || selected !== this.selected) return;
-      this.selected = result.date;
-      this.today = result.today;
-      this.recordedDates = result.recordedDates;
-      this.view = result.view;
-      this.tasks = historyTasks(result.view, result.today);
-      this.rows = this.tasks.map((task: DayTask): HistoryRowModel => historyRow(task));
-      this.loading = false;
+      const apply = (): void => {
+        this.expanded = expanded;
+        this.selected = result.date;
+        this.today = result.today;
+        this.recordedDates = result.recordedDates;
+        this.view = result.view;
+        this.tasks = historyTasks(result.view, result.today);
+        this.rows = this.tasks.map((task: DayTask): HistoryRowModel => historyRow(task));
+        this.loading = false;
+      };
+      if (expanded !== this.expanded) this.getUIContext().animateTo(expandAnimation(), apply);
+      else apply();
     } catch (error) {
       if (selected !== this.selected) return;
       this.loadError = errorMessage(error as Error, 'LOAD');
@@ -91,7 +100,7 @@ export struct HistoryPage {
   private select(date: string): void {
     if (this.busy) return;
     this.selected = date;
-    this.expanded = false;
+    this.targetExpanded = false;
     this.reload();
   }
 
@@ -157,14 +166,14 @@ export struct HistoryPage {
             .maxFontScale(CHROME_MAX_FONT_SCALE)
             .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
             .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-          Icon({ fixed: true, path: this.expanded ? ICON_COLLAPSE : ICON_EXPAND, iconSize: 18 })
+          ExpandChevron({ fixed: true, expanded: this.expanded })
         }
       }
       .id('history-month').constraintSize({ minHeight: MIN_TOUCH }).flexShrink(1)
       .padding({ left: 12, right: 12 }).stateEffect(false).attributeModifier(pillPressFeedback)
       .accessibilityText(this.expanded ? '收起整月' : '展开整月')
       .enabled(this.selected !== '' && !this.busy)
-      .onClick((): void => { this.expanded = !this.expanded; this.reload(); })
+      .onClick((): void => { this.targetExpanded = !this.expanded; this.reload(); })
       Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_CHEVRON }) }
         .id(this.expanded ? 'history-next-month' : 'history-next-week').width(MIN_TOUCH).height(MIN_TOUCH)
         .flexShrink(0)

@@ -4,6 +4,7 @@ import {
   FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, SPACE_XS
 } from '../Theme';
 import { ChoiceFrame } from '../form/FormParts';
+import { expandEffect } from '../Motion';
 
 /** 独立日期格使 V2 的选中态与记录状态随 @Param 刷新，不把状态传入带参数的构建器。 */
 @ComponentV2
@@ -75,30 +76,34 @@ export struct DateStrip {
             ForEach(weekStrip(this.selected, this.today, this.recordedDates).days, (day: DayCell): void => {
               DateCell({ day: day, onSelect: (date: string): void => this.onSelect(date) }).layoutWeight(1)
             }, (day: DayCell): string => `${day.date}-${day.state}-${day.selected}`)
-          }.width('100%')
+          }.width('100%').transition(expandEffect())
         } else {
-          Row() {
-            ForEach(monthGrid(this.selected, this.today, this.recordedDates).weekdays, (name: string): void => {
-              Text(name).fontSize(FS_NOTE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor($r('app.color.control'))
-                .layoutWeight(1).textAlign(TextAlign.Center)
-                .constraintSize({ minWidth: MIN_TOUCH }).padding({ top: 8, bottom: 8 })
-            }, (name: string): string => name)
-          }.width('100%')
-          ForEach(monthGrid(this.selected, this.today, this.recordedDates).weeks, (week: (DayCell | null)[]): void => {
+          Column() {
             Row() {
-              ForEach(week, (day: DayCell | null): void => {
-                if (day !== null) {
-                  DateCell({ day: day, showWeekday: false, onSelect: (date: string): void => this.onSelect(date) }).layoutWeight(1)
-                } else {
-                  Blank().layoutWeight(1).constraintSize({ minWidth: MIN_TOUCH })
-                }
-              }, (day: DayCell | null, index: number): string => day === null ? `blank-${index}` : `${day.date}-${day.state}-${day.selected}`)
+              ForEach(monthGrid(this.selected, this.today, this.recordedDates).weekdays, (name: string): void => {
+                Text(name).fontSize(FS_NOTE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor($r('app.color.control'))
+                  .layoutWeight(1).textAlign(TextAlign.Center)
+                  .constraintSize({ minWidth: MIN_TOUCH }).padding({ top: 8, bottom: 8 })
+              }, (name: string): string => name)
             }.width('100%')
-          }, (week: (DayCell | null)[], index: number): string => `${index}-${week.map((day: DayCell | null): string => day === null ? '' : `${day.date}-${day.state}-${day.selected}`).join(',')}`)
+            ForEach(monthGrid(this.selected, this.today, this.recordedDates).weeks, (week: (DayCell | null)[]): void => {
+              Row() {
+                ForEach(week, (day: DayCell | null): void => {
+                  if (day !== null) {
+                    DateCell({ day: day, showWeekday: false, onSelect: (date: string): void => this.onSelect(date) }).layoutWeight(1)
+                  } else {
+                    Blank().layoutWeight(1).constraintSize({ minWidth: MIN_TOUCH })
+                  }
+                }, (day: DayCell | null, index: number): string => day === null ? `blank-${index}` : `${day.date}-${day.state}-${day.selected}`)
+              }.width('100%')
+            }, (week: (DayCell | null)[], index: number): string => `${index}-${week.map((day: DayCell | null): string => day === null ? '' : `${day.date}-${day.state}-${day.selected}`).join(',')}`)
+          }.width('100%').transition(expandEffect())
         }
       }
     }
     .width('100%')
+    // 高度在 expandAnimation 里变化；裁掉还没让出位置的整月格子，看起来是向下拉开。
+    .clip(true)
     .gesture(
       PanGesture({ direction: PanDirection.Horizontal, distance: 40 })
         .onActionEnd((event: GestureEvent): void => {

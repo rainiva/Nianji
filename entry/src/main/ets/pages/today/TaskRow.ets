@@ -10,7 +10,7 @@ import {
   ROW_PAD_TOP, ROW_PAD_TOP_DONE, SPACE_M, SPACE_S, SPACE_XS, TOUCH_REGION
 } from '../Theme';
 import { CountCirclesView } from './CountCirclesView';
-import { noPressFeedback, pressFeedback } from '../PressFeedback';
+import { noPressFeedback, pillPressFeedback, pressFeedback } from '../PressFeedback';
 
 /**
  * 记数台账的一行：左名称、右当日数值；中间记数圈；下方小字说明，行尾为主按钮（未记录）或灰色箭头（已记录）。
@@ -140,8 +140,11 @@ export struct TaskRow {
           .fontSize(FS_BODY)
           .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
           .fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.on_ink'))
-          .backgroundColor($r('app.color.ink_fill'))
+          // 空心胶囊：每行都有时不压过记数圈；全页实心只留给记录面板的通栏保存。
+          .fontColor($r('app.color.ink'))
+          .border({ width: 1, color: $r('app.color.ink') })
+          .stateEffect(false)
+          .attributeModifier(pillPressFeedback)
           .responseRegion(stackedAt(textScaleSignal.fontScale)
             ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
           .margin({ bottom: SPACE_M })

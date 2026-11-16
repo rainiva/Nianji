@@ -19,6 +19,7 @@ import {
 import { ScripturePickParam } from '../scripture/ScripturePickPage';
 import { openBackupRestore } from './BackupFlow';
 import { ConfirmActions, LinkRow, LoadFailure } from '../form/FormParts';
+import { expandAnimation, expandEffect } from '../Motion';
 
 @ComponentV2
 struct SettingsGroupTitle {
@@ -267,14 +268,18 @@ export struct SettingsPage {
               }
               SettingsGroupTitle({ title: '数据' })
               LinkRow({ rowId: 'settings-export', title: '导出备份', note: this.exportLine,
-                onOpen: (): void => { this.exportConfirm = true; this.backupNote = ''; } })
+                onOpen: (): void => {
+                  this.getUIContext().animateTo(expandAnimation(), (): void => { this.exportConfirm = true; this.backupNote = ''; });
+                } })
               if (this.exportConfirm) {
                 Column({ space: SPACE_S }) {
                   Text('备份文件含你的修习记录，未加密，请妥善保管')
                     .fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%')
                   ConfirmActions({ confirmLabel: '继续导出', confirmId: 'settings-export-continue',
-                    onConfirm: (): void => { this.exportBackup(); }, onCancel: (): void => { this.exportConfirm = false; } })
-                }.alignItems(HorizontalAlign.Start).width('100%')
+                    onConfirm: (): void => { this.exportBackup(); }, onCancel: (): void => {
+                      this.getUIContext().animateTo(expandAnimation(), (): void => { this.exportConfirm = false; });
+                    } })
+                }.alignItems(HorizontalAlign.Start).width('100%').transition(expandEffect())
               }
               Divider().strokeWidth(1).color($r('app.color.rule'))
               LinkRow({ rowId: 'settings-restore', title: '从备份恢复', note: '恢复前会自动保存当前数据',

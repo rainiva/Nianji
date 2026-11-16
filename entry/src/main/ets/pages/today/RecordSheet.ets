@@ -220,6 +220,7 @@ export struct RecordSheet {
     }
     Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column
       : (this.grip.side === 'RIGHT' ? FlexDirection.RowReverse : FlexDirection.Row),
+      alignItems: stackedAt(textScaleSignal.fontScale) ? ItemAlign.Start : ItemAlign.Center,
       space: { main: LengthMetrics.vp(SPACE_S) } }) {
       if (this.task.target !== null) {
         this.chip(targetShortcut(this.task.target), 'record-target', (): void => {
@@ -227,8 +228,10 @@ export struct RecordSheet {
         })
       }
       if (previousText(this.task) !== null) {
+        // 与“按目标”同行时垂直居中，并靠远离按钮的一侧，与左右手镜像。
         Text(previousText(this.task) ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
           .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
+          .textAlign(this.grip.side === 'LEFT' && this.task.target !== null && !stackedAt(textScaleSignal.fontScale) ? TextAlign.End : TextAlign.Start)
       }
     }
     .width('100%')
