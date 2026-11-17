@@ -1,9 +1,12 @@
 import type { LotusState } from '../../presentation/TodayView';
-import { LOTUS_BOX_HEIGHT, LOTUS_BOX_WIDTH, LOTUS_STROKE, PETALS, scalePathCommands } from '../../presentation/Lotus';
+import { LOTUS_BOX_HEIGHT, LOTUS_BOX_WIDTH, LOTUS_CENTER, LOTUS_SEAM, LOTUS_STROKE, PETALS, scalePathCommands } from '../../presentation/Lotus';
 
 // 设备上 C 命令不随 Shape.viewPort 缩放（2026-11-07 实测），须将零原点路径预缩放为实际 px，视口保持 1:1。
 
-/** 三档莲花：未记录为空心描边；部分记录两侧鼠尾草绿、中央墨绿；全部达标为两侧半透明的金色。 */
+/**
+ * 三档莲花：未记录为空心描边；部分记录两侧灰绿、中瓣墨绿；全部达标为两侧半透明的金色。
+ * 五瓣由后往前叠放，每瓣先画一层纸色衬底（外扩半个缝宽）：遮住后面花瓣的描边与半透明重叠，并在花瓣间切出缝。
+ */
 @ComponentV2
 export struct LotusMark {
   @Param state: LotusState = 'EMPTY';
@@ -25,12 +28,19 @@ export struct LotusMark {
       ForEach(PETALS, (petal: string, index: number): void => {
         Path()
           .commands(scalePathCommands(petal, this.pathScale()))
+          .fill($r('app.color.paper'))
+          .stroke($r('app.color.paper'))
+          .strokeWidth(`${LOTUS_SEAM * this.pathScale()}px`)
+          .strokeLineJoin(LineJoinStyle.Round)
+        Path()
+          .commands(scalePathCommands(petal, this.pathScale()))
           .fill(this.state === 'EMPTY' ? Color.Transparent
             : (this.state === 'FULL' ? $r('app.color.gold_fill')
-              : (index === 2 ? $r('app.color.ink') : $r('app.color.sage'))))
-          .fillOpacity(this.state === 'FULL' && index !== 2 ? 0.5 : 1)
+              : (index === LOTUS_CENTER ? $r('app.color.ink') : $r('app.color.sage'))))
+          .fillOpacity(this.state === 'FULL' && index !== LOTUS_CENTER ? 0.5 : 1)
           .stroke(this.state === 'EMPTY' ? $r('app.color.control') : Color.Transparent)
           .strokeWidth(`${LOTUS_STROKE * this.pathScale()}px`)
+          .strokeLineJoin(LineJoinStyle.Round)
       }, (petal: string, index: number): string => `${index}`)
     }
     .viewPort({ x: '0px', y: '0px', width: `${this.pixelSize()}px`,
