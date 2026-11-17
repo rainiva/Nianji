@@ -39,7 +39,8 @@ struct DateCell {
     }
     .id(`history-day-${this.day.date}`)
     .width('100%')
-    .constraintSize({ minWidth: MIN_TOUCH, minHeight: MIN_TOUCH })
+    // 宽度只随七列平分，不设最小宽：窄屏上 7×48vp 放不下，强设会让格子互相重叠，最右一格被裁掉。
+    .constraintSize({ minHeight: MIN_TOUCH })
     .padding({ top: 8, bottom: 8 })
     .justifyContent(FlexAlign.Center)
     .borderRadius(RADIUS_FIELD)
@@ -52,7 +53,7 @@ struct DateCell {
   }
 }
 
-/** 七列各保留 48vp；箭头由页头承载，日期条只负责选日与周滑动。 */
+/** 七列平分宽度；箭头由页头承载，日期条只负责选日与周滑动。 */
 @ComponentV2
 export struct DateStrip {
   @Param selected: string = '';
@@ -83,7 +84,7 @@ export struct DateStrip {
               ForEach(monthGrid(this.selected, this.today, this.recordedDates).weekdays, (name: string): void => {
                 Text(name).fontSize(FS_NOTE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor($r('app.color.control'))
                   .layoutWeight(1).textAlign(TextAlign.Center)
-                  .constraintSize({ minWidth: MIN_TOUCH }).padding({ top: 8, bottom: 8 })
+                  .padding({ top: 8, bottom: 8 })
               }, (name: string): string => name)
             }.width('100%')
             ForEach(monthGrid(this.selected, this.today, this.recordedDates).weeks, (week: (DayCell | null)[]): void => {
@@ -92,7 +93,7 @@ export struct DateStrip {
                   if (day !== null) {
                     DateCell({ day: day, showWeekday: false, onSelect: (date: string): void => this.onSelect(date) }).layoutWeight(1)
                   } else {
-                    Blank().layoutWeight(1).constraintSize({ minWidth: MIN_TOUCH })
+                    Blank().layoutWeight(1)
                   }
                 }, (day: DayCell | null, index: number): string => day === null ? `blank-${index}` : `${day.date}-${day.state}-${day.selected}`)
               }.width('100%')

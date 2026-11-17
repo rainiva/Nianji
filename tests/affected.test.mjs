@@ -21,7 +21,7 @@ const parsed = Object.entries(sources).filter(([p]) => /\/test\/.*\.test\.ets$/.
 test('map covers tracked paths, exact device cases, screens and existing service/infra paths', () => {
   const tracked = git(['ls-files', '-z']).split('\0').filter(Boolean);
   for (const path of tracked) assert.ok(categoryOf(path), path);
-  assert.equal(parsed.length, 49 + Object.keys(SCREENS).length);
+  assert.equal(parsed.length, 50 + Object.keys(SCREENS).length);
   assert.deepEqual(CASES.map(c => c.id).sort(), parsed.map(c => c.id).sort());
   for (const c of CASES) {
     assert.equal(c.check, c.id.startsWith('ShotsUi#') ? 'shot' : c.id.startsWith('AccessUi#') ? 'layout' : /^(ArkDataVerification|ServicesOnArkData)#/.test(c.id) ? 'storage' : 'functional');
@@ -313,7 +313,7 @@ test('helper references outside bodies select a suite; inside bodies select case
   const r = select(change(path, oldText, oldText.replace("await settled(driver, ON.id('record-close'), 4500);", "await settled(driver, ON.id('record-close'), 4501);")));
   assert.ok(ids(r).includes('TodayUi#quantityTaskIsCreatedRecordedChangedAndCleared'));
   assert.ok(!ids(r).includes('TodayUi#fixedChapterTaskDefaultsToItsChapterAndRecordsTheGoal'));
-  assert.ok(ids(r).filter(id => id.startsWith('HistoryUi#')).length === 4);
+  assert.ok(ids(r).filter(id => id.startsWith('HistoryUi#')).length === 5);
 });
 
 test('device-suite ignores blank/comment-only changes between cases but keeps real suite statements', () => {
@@ -414,7 +414,7 @@ test('layout modules select only referenced layout screens; domain direct refere
   assert.ok(r.deviceCases.length > 0);
   assert.ok(r.deviceCases.every(c => CASES.find(item => item.id === c.id).check === 'layout'));
   const domain = select(change(`${main}domain/LocalDate.ts`, 'export function addDays() { return old; }', 'export function addDays() { return next; }'));
-  assert.deepEqual(ids(domain), ['HistoryUi#recordDotsDistinguishAdjacentDaysInWeekAndMonth']);
+  assert.deepEqual(ids(domain), ['HistoryUi#monthStaysOpenAfterPickingADayAndFoldsOnSwipeUp', 'HistoryUi#recordDotsDistinguishAdjacentDaysInWeekAndMonth']);
   assert.equal(domain.compile.test, true);
 });
 

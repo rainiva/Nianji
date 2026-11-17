@@ -223,6 +223,42 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       }
     });
 
+    it('monthStaysOpenAfterPickingADayAndFoldsOnSwipeUp', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      const day = await dates(driver);
+      // 同月里的另一天：月初选次日，其余选前一天，避免换月。
+      const other = day.today.slice(8) === '01' ? addDays(day.today, 1) : addDays(day.today, -1);
+      let expanded = false;
+      try {
+        await (await byId(driver, 'history-month')).click();
+        expanded = true;
+        await byId(driver, 'history-prev-month');
+        await gone(driver, ON.text('正在读取…'));
+        await (await byId(driver, `history-day-${other}`)).click();
+        const title = await driver.waitForComponent(ON.id('history-day-title').text(monthDay(other), MatchPattern.STARTS_WITH), 5000);
+        if (title === null || title === undefined) throw new Error(`The page did not switch to ${other}`);
+        await gone(driver, ON.text('正在读取…'));
+        // 选了一天整月仍展开，可以接着点别的日子。
+        await byId(driver, 'history-prev-month');
+        expect(await driver.findComponent(ON.id('history-prev-week')) === null).assertTrue();
+        // 在下方内容上往上滑，整月收回成周条。
+        const area = await (await byId(driver, 'history-day-scroll')).getBounds();
+        const x = Math.round((area.left + area.right) / 2);
+        await driver.swipe(x, area.bottom - 40, x, area.top + 40, 2000);
+        await byId(driver, 'history-prev-week');
+        expanded = false;
+        expect(await driver.findComponent(ON.id('history-prev-month')) === null).assertTrue();
+      } finally {
+        if (expanded) {
+          await (await byId(driver, 'history-month')).click();
+          await byId(driver, 'history-prev-week');
+        }
+        await gone(driver, ON.text('正在读取…'));
+        await selectDayRaw(driver, day.today, day.today);
+      }
+    });
+
     it('freeChaptersAreSavedFromTodayAndClearedFromHistory', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();

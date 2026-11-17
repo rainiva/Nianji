@@ -103,6 +103,12 @@ async function history(driver: Driver): Promise<void> {
     ON.id('history-day-title').text(monthDay(today), MatchPattern.STARTS_WITH), 5000);
   if (title === null || title === undefined) throw new Error(`History did not select ${today}`);
   await gone(driver, ON.text('正在读取…'));
+  // 整月里选日不再自动收起；截周条视图前先收回。
+  if (await driver.findComponent(ON.id('history-prev-month')) !== null) {
+    await (await byId(driver, 'history-month')).click();
+    await byId(driver, 'history-prev-week');
+    await gone(driver, ON.text('正在读取…'));
+  }
   const scroll: Component | null = await driver.waitForComponent(ON.type('Scroll'), 5000);
   if (scroll === null || scroll === undefined) throw new Error('No history scroll');
   await scroll.scrollToTop(FAST_SCROLL);

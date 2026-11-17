@@ -104,6 +104,7 @@ export const CASES = [
   { id: 'TodayUi#sequentialTaskIsCreatedFromANewScriptureAndRecorded', screens: ['today', 'task-form', 'scripture', 'sequence-sheet'], check: 'functional' },
   { id: 'TodayUi#fixedChapterTaskDefaultsToItsChapterAndRecordsTheGoal', screens: ['today', 'task-form', 'scripture'], check: 'functional' },
   { id: 'HistoryUi#recordDotsDistinguishAdjacentDaysInWeekAndMonth', screens: ['today', 'history', 'task-form', 'scripture', 'free-sheet', 'tabs'], check: 'functional' },
+  { id: 'HistoryUi#monthStaysOpenAfterPickingADayAndFoldsOnSwipeUp', screens: ['today', 'history', 'tabs'], check: 'functional' },
   { id: 'HistoryUi#freeChaptersAreSavedFromTodayAndClearedFromHistory', screens: ['today', 'history', 'task-form', 'scripture', 'free-sheet', 'tabs'], check: 'functional' },
   { id: 'HistoryUi#editingAnOldSequentialDayAsksToReaffirmAndCanSwitchToFree', screens: ['today', 'history', 'task-form', 'scripture', 'sequence-sheet', 'free-sheet', 'tabs'], check: 'functional' },
   { id: 'HistoryUi#confirmingTheImpactRewritesLaterStarts', screens: ['today', 'history', 'task-form', 'scripture', 'sequence-sheet', 'tabs'], check: 'functional' },

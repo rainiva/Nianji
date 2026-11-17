@@ -101,6 +101,14 @@ export struct HistoryPage {
   private select(date: string): void {
     if (this.busy) return;
     this.selected = date;
+    // 整月里选日只换下方内容，整月留着方便接着翻；收回靠点月份或上滑内容。
+    this.targetExpanded = this.expanded;
+    this.reload();
+  }
+
+  /** 在下方内容上往上滑：整月收回成周条，把空间让给这一天的内容。 */
+  private foldMonth(): void {
+    if (!this.expanded || !this.targetExpanded || this.busy) return;
     this.targetExpanded = false;
     this.reload();
   }
@@ -115,7 +123,7 @@ export struct HistoryPage {
   private shift(steps: number): void {
     if (this.selected === '' || this.today === '' || this.busy) return;
     if (steps > 0 && !this.nextEnabled()) return;
-    // 导航保留当前模式；只有点击具体日期才收起整月。
+    // 导航保留当前模式；整月只在点月份或上滑内容时收起。
     this.selected = this.expanded ? shiftMonth(this.selected, steps, this.today, this.recordedDates)
       : shiftWeek(this.selected, steps, this.today, this.recordedDates);
     this.reload();
@@ -255,6 +263,9 @@ export struct HistoryPage {
           }
         }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, bottom: 24 })
       }.id('history-day-scroll').width('100%').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
+      // 与滚动并行识别：内容不够一屏、滚不动时上滑也能收回整月。
+      .parallelGesture(PanGesture({ direction: PanDirection.Up, distance: 24 })
+        .onActionStart((): void => this.foldMonth()))
     }.width('100%').height('100%').backgroundColor($r('app.color.paper')).expandSafeArea([SafeAreaType.KEYBOARD])
   }
 
