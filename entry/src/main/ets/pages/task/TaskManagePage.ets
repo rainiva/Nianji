@@ -65,6 +65,8 @@ export struct TaskManagePage {
   @Local archivedRows: ManageRow[] = [];
   @Local busy: boolean = false;
   @Local draggingId: string = '';
+  // 长按拿起后原地松手不会触发 onDragStart／onDrop／onMove（2026-11-16 真机实测），由抬手收回拿起状态。
+  private dragStarted: boolean = false;
   @Local failure: string | null = null;
   private tasks: TaskRecord[] = [];
   private today: string = '';
@@ -129,6 +131,7 @@ export struct TaskManagePage {
   }
 
   private async reorder(from: number, to: number): Promise<void> {
+    this.dragStarted = false;
     this.draggingId = '';
     if (this.busy) return;
     const order = moveItem(this.activeRows.map((row: ManageRow): string => row.taskId), from, to);
@@ -147,11 +150,15 @@ export struct TaskManagePage {
     } finally { this.busy = false; }
   }
 
+  private releaseUnmovedLift(event: TouchEvent): void {
+    if ((event.type === TouchType.Up || event.type === TouchType.Cancel) && !this.dragStarted) this.draggingId = '';
+  }
+
   private dragEvents(): ItemDragEventHandler {
     const dragEvents: ItemDragEventHandler = {
       onLongPress: (index: number): void => { this.draggingId = this.activeRows[index].taskId; },
-      onDragStart: (index: number): void => { this.draggingId = this.activeRows[index].taskId; },
-      onDrop: (index: number): void => { this.draggingId = ''; }
+      onDragStart: (index: number): void => { this.dragStarted = true; this.draggingId = this.activeRows[index].taskId; },
+      onDrop: (index: number): void => { this.dragStarted = false; this.draggingId = ''; }
     };
     return dragEvents;
   }
@@ -181,6 +188,7 @@ export struct TaskManagePage {
             }
               .attributeModifier(this.draggingId === row.taskId ? LIFTED_CARD : RESTING_ITEM)
               .transition(rowEnterExitEffect())
+              .onTouch((event: TouchEvent): void => { this.releaseUnmovedLift(event); })
           }, (row: ManageRow): string => row.taskId)
             .onMove(this.busy ? undefined : (from: number, to: number): void => { this.reorder(from, to); }, this.dragEvents())
           if (this.archivedRows.length > 0) {

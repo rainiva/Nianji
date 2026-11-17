@@ -206,6 +206,27 @@ export default function editUiTests(context: common.UIAbilityContext): void {
     beforeAll(async (): Promise<void> => { await initializeUiDatabase(context); });
     afterEach(async (): Promise<void> => { await backToToday(Driver.create()); });
 
+    it('rowPickedUpAndReleasedInPlaceStaysTappable', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      await countTask(driver, `原地放下${Date.now()}`);
+      await (await byId(driver, 'today-list')).scrollToTop(FAST_SCROLL);
+      await settled(driver, ON.id('today-row-0'));
+      const row = await (await byId(driver, 'today-row-0')).getBounds();
+      const x = Math.round((row.left + row.right) / 2), y = Math.round((row.top + row.bottom) / 2);
+      // 长按拿起后原地松手，以及拿起后只挪动几个像素仍落回原位：都不触发排序。
+      await driver.longClick(x, y);
+      await driver.delayMs(300);
+      await openPanel(driver, 'today-row-0');
+      await (await byId(driver, 'record-close')).click();
+      await gone(driver, ON.id('record-close'));
+      await driver.drag(x, y, x, y + 6, 600);
+      await driver.delayMs(300);
+      await openPanel(driver, 'today-row-0');
+      await (await byId(driver, 'record-close')).click();
+      await gone(driver, ON.id('record-close'));
+    });
+
     it('dragTodayPersistsOrderAndKeepsRowIdentity', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();

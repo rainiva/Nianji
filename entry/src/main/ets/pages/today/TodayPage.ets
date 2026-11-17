@@ -88,6 +88,8 @@ export struct TodayPage {
   @Local sheetRequest: SheetRequest | null = null;
   @Local draggingId: string = '';
   @Local rowHeights: RowHeight[] = [];
+  // 长按拿起后原地松手不会触发 onDragStart／onDrop／onMove（2026-11-16 真机实测），由抬手收回拿起状态。
+  private dragStarted: boolean = false;
   private listScroller: ListScroller = new ListScroller();
   private requestId: number = 0;
   private reader: TodayRead = new TodayRead();
@@ -115,6 +117,7 @@ export struct TodayPage {
   }
 
   private async reorder(from: number, to: number): Promise<void> {
+    this.dragStarted = false;
     this.draggingId = '';
     if (this.busy) return;
     const order = moveItem(this.rows.map((row: TaskRowModel): string => row.taskId), from, to);
@@ -133,6 +136,10 @@ export struct TodayPage {
     } finally { this.busy = false; }
   }
 
+  private releaseUnmovedLift(event: TouchEvent): void {
+    if ((event.type === TouchType.Up || event.type === TouchType.Cancel) && !this.dragStarted) this.draggingId = '';
+  }
+
   private dragEvents(): ItemDragEventHandler {
     const events: ItemDragEventHandler = {
       onLongPress: (index: number): void => {
@@ -142,8 +149,8 @@ export struct TodayPage {
         this.draggingId = this.rows[index].taskId;
         saveVibration();
       },
-      onDragStart: (index: number): void => { if (!this.busy) this.draggingId = this.rows[index].taskId; },
-      onDrop: (index: number): void => { this.draggingId = ''; },
+      onDragStart: (index: number): void => { if (!this.busy) { this.dragStarted = true; this.draggingId = this.rows[index].taskId; } },
+      onDrop: (index: number): void => { this.dragStarted = false; this.draggingId = ''; },
     };
     return events;
   }
@@ -610,6 +617,7 @@ export struct TodayPage {
                 }
                 .transition(rowEnterExitEffect())
                 .swipeAction({ end: this.rowActions(row.taskId), edgeEffect: SwipeEdgeEffect.None })
+                .onTouch((event: TouchEvent): void => { this.releaseUnmovedLift(event); })
               }, (row: TaskRowModel): string => row.taskId)
                 .onMove(this.busy ? undefined : (from: number, to: number): void => { this.reorder(from, to); }, this.dragEvents())
           }

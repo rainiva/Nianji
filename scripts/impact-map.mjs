@@ -112,6 +112,7 @@ export const CASES = [
   { id: 'StatsUi#fixedOnlyScriptureOpensItsChapterTableFromTheList', screens: ['today', 'task-form', 'scripture', 'record-sheet', 'stats-list', 'stats-table', 'tabs'], check: 'functional' },
   { id: 'StatsUi#newGoalRefreshesDetailAndListOnReturn', screens: ['today', 'task-form', 'record-sheet', 'stats-list', 'stats-detail', 'tabs'], check: 'functional' },
   // 拖动用例读取共享库第二行：正文明确允许数量或顺序面板，因此两者均登记。
+  { id: 'EditUi#rowPickedUpAndReleasedInPlaceStaysTappable', screens: ['today', 'task-form', 'record-sheet'], check: 'functional' },
   { id: 'EditUi#dragTodayPersistsOrderAndKeepsRowIdentity', screens: ['today', 'task-form', 'record-sheet', 'sequence-sheet', 'settings', 'task-manage'], check: 'functional' },
   { id: 'EditUi#editRenamesAndChangesGoalFromTomorrow', screens: ['today', 'task-form'], check: 'functional' },
   { id: 'EditUi#archiveShowsInStatsAndUnarchiveRestoresToday', screens: ['today', 'task-form', 'history', 'stats-list', 'stats-archived', 'tabs', 'settings', 'task-manage'], check: 'functional' },
