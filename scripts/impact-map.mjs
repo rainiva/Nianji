@@ -148,7 +148,10 @@ export const INFRA = {
 export const LAYOUT_MODULES = ['entry/src/main/ets/presentation/TextScale.ts'];
 export const LAYOUT_PREDICATES = ['stackedAt'];
 export const LAYOUT_ATTRIBUTES = ['maxFontScale', 'minFontScale', 'heightAdaptivePolicy'];
-export const STYLE_ATTRIBUTES = ['fontSize', 'fontColor', 'fontWeight', 'fontFamily', 'lineHeight', 'letterSpacing', 'padding', 'margin', 'width', 'height', 'constraintSize', 'borderRadius', 'border', 'backgroundColor', 'opacity', 'shadow', 'maxLines', 'minFontSize', 'maxFontSize', 'textAlign', 'layoutWeight', 'flexShrink', 'flexGrow', 'alignItems', 'justifyContent', 'labelStyle', 'barHeight', 'textOverflow', 'borderColor', 'borderWidth', 'foregroundColor', 'aspectRatio', 'align', 'alignSelf', 'stateEffect'];
+export const STYLE_ATTRIBUTES = ['fontSize', 'fontColor', 'fontWeight', 'fontFamily', 'lineHeight', 'letterSpacing', 'padding', 'margin', 'width', 'height', 'constraintSize', 'borderRadius', 'border', 'backgroundColor', 'opacity', 'shadow', 'maxLines', 'minFontSize', 'maxFontSize', 'textAlign', 'layoutWeight', 'flexShrink', 'flexGrow', 'alignItems', 'justifyContent', 'labelStyle', 'barHeight', 'textOverflow', 'borderColor', 'borderWidth', 'foregroundColor', 'aspectRatio', 'align', 'alignSelf', 'stateEffect',
+  // 图形绘制与纯视觉属性：测试无法按它们查找或点击
+  'fill', 'fillOpacity', 'stroke', 'strokeWidth', 'strokeOpacity', 'strokeLineJoin', 'strokeLineCap', 'strokeDashArray', 'commands', 'viewPort',
+  'fadingEdge', 'scrollBar', 'barBackgroundColor', 'placeholderFont'];
 export const NEAR_FULL_RATIO = 0.7;
 
 // 有序正则字符串；没有兜底规则，新增种类必须登记。底座列表严格限制全量设备触发范围。

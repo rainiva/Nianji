@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, closeSync, mkdtempSync, openSync, rmSync } from 'node:fs';
+import { readFileSync, existsSync, closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -429,6 +429,144 @@ test('resources select referencing screens only, fonts select all screenshots an
   assert.ok(font.nodeTests.includes('tests/font-coverage.test.mjs'));
 });
 
+test('images and raw files select only screens that reference them; launcher and splash icons select nothing', () => {
+  for (const path of ['AppScope/resources/base/media/app_icon_foreground.png', 'AppScope/resources/base/media/app_layered_icon.json',
+    'entry/src/main/resources/base/media/start_icon.png']) {
+    const r = select(change(path, '', ''));
+    assert.deepEqual([ids(r), r.screenshots], [[], []], path);
+  }
+  const today = page('today/TodayPage');
+  const referenced = selectAffected([change('entry/src/main/resources/base/media/seal.png', '', '')],
+    { ...sources, [today]: `${sources[today]}\nconst seal = $r('app.media.seal');\n` });
+  assert.deepEqual(referenced.screenshots, ['today']);
+  assert.deepEqual(select(change('entry/src/main/resources/rawfile/fonts/OFL.txt', 'a', 'b')).screenshots, ['about']);
+  const profile = select(change('AppScope/resources/base/profile/configuration.json', '{"a":1}', '{"a":2}'));
+  assert.deepEqual(profile.screenshots, Object.keys(SCREENS).sort());
+});
+
+test('drawing attributes and drawing primitives are style; handlers on them stay structural', () => {
+  const path = page('today/LotusMark');
+  const text = [
+    '@ComponentV2', 'export struct LotusMark {', '  build() {', '    Shape() {',
+    '      ForEach(PETALS, (petal: string, index: number): void => {',
+    '        Path()', '          .commands(petal)',
+    "          .fill(index === 2 ? $r('app.color.ink') : $r('app.color.sage'))",
+    '          .fillOpacity(this.full ? 0.5 : 1)', '          .strokeLineJoin(LineJoinStyle.Round)',
+    '      }, (petal: string, index: number): string => `${index}`)', '    }', '  }', '}', ''].join('\n');
+  const kindOf = next => { assert.notEqual(next, text); return select(change(path, text, next)); };
+  for (const next of [
+    text.replace("$r('app.color.sage')", "$r('app.color.gold_fill')"),
+    text.replace('? 0.5 : 1', '? 0.6 : 1'),
+    text.replace('          .strokeLineJoin(LineJoinStyle.Round)\n', ''),
+    text.replace(/(\n\s*)Path\(\)/, "$1Circle()$1  .fill(Color.Transparent)$1Path()"),
+  ]) {
+    const r = kindOf(next);
+    assert.deepEqual([r.files[0].kind, ids(r)], ['style', []]);
+    assert.ok(r.screenshots.includes('today'));
+  }
+  const handler = kindOf(text.replace(/(\n\s*)Path\(\)/, '$1Path()$1  .onClick((): void => {})'));
+  assert.equal(handler.files[0].kind, 'structural');
+});
+
+test('a shared path-data string constant is a style value; a text constant is not', () => {
+  const lines = (before, after) => symbolKinds(before, after);
+  assert.deepEqual(lines("export const ICON_A: string = 'M5 12 L19 12';\n", "export const ICON_A: string = 'M6 12 L19 12';\n"), { ICON_A: 'style' });
+  assert.deepEqual(lines('', "export const ICON_B: string = 'M5 12 A7 7 0 0 1 19 12 Z';\n"), { ICON_B: 'style' });
+  assert.deepEqual(lines("export const LABEL: string = '保存';\n", "export const LABEL: string = '存好';\n"), { LABEL: 'structural' });
+  const icon = page('Icon');
+  const r = select(change(icon, sources[icon], sources[icon].replace("ICON_PLUS: string = 'M12 5", "ICON_PLUS: string = 'M12 4")));
+  assert.deepEqual(ids(r), []);
+  assert.ok(r.screenshots.length > 0);
+});
+
+const todayFunctional = () => CASES.filter(c => c.check !== 'shot' && c.screens.includes('today')).map(c => c.id).sort();
+const rowPage = (...body) => ['@ComponentV2', 'export struct TaskRow {', '  @Param rowId: string = \'\';',
+  '  aboutToAppear(): void {', '    this.ready = true;', '  }', '  build() {', '    Column() {', ...body.map(line => `      ${line}`),
+  '    }', '  }', '}', ''].join('\n');
+
+test('a text-only edit selects only the cases that use the old or new words', () => {
+  const path = page('today/TaskRow');
+  const kindOf = (before, after) => select(change(path, rowPage(before), rowPage(after)));
+  const unused = kindOf("Text('仅截图的说明').fontSize(FS_NOTE)", "Text('仅截图的提示').fontSize(FS_NOTE)");
+  assert.deepEqual([unused.files[0].kind, ids(unused), unused.screenshots], ['text', [], ['today']]);
+  const label = kindOf(".accessibilityText('仅截图的说明')", ".accessibilityText('仅截图的提示')");
+  assert.deepEqual([label.files[0].kind, ids(label)], ['text', []]);
+  // 测试只在注释里提到“收起”，注释不算引用。
+  assert.deepEqual(ids(kindOf("Text('展开说明')", "Text('收起')")), []);
+  const used = kindOf("Text('移出今日')", "Text('归档')");
+  assert.equal(used.files[0].kind, 'text');
+  assert.ok(ids(used).length > 0 && ids(used).length < todayFunctional().length, ids(used).join());
+  assert.ok(ids(used).some(id => id.startsWith('EditUi#')));
+  // 只在辅助函数默认参数里出现的文字，沿调用链选到调用它的用例。
+  const helper = kindOf("Text('别的经')", "Text('界面测试经')");
+  assert.ok(ids(helper).some(id => id.startsWith('TodayUi#')));
+  assert.ok(!ids(helper).includes('SettingsUi#darkModeIsLockedWhileFollowingSystem'));
+  for (const [before, after] of [
+    ["Text(`共 ${n} 声`)", "Text(`合计 ${n} 声`)"],
+    ["Text('甲').id('today-x')", "Text('甲').id('today-y')"],
+  ]) assert.equal(kindOf(before, after).files[0].kind, 'structural', after);
+});
+
+test('an icon swap is a style change', () => {
+  const r = select(change(page('today/TaskRow'), rowPage('Icon({ path: ICON_PLUS })'), rowPage('Icon({ path: ICON_CHECK })')));
+  assert.deepEqual([r.files[0].kind, ids(r), r.screenshots], ['style', [], ['today']]);
+});
+
+test('animation timing stays style while it does not outlast the tests\' fixed waits', () => {
+  const path = page('today/TaskRow');
+  const anim = args => `this.getUIContext().animateTo({ ${args} }, (): void => { this.open = true; })`;
+  const kindOf = after => select(change(path, rowPage(anim('duration: 250, curve: Curve.EaseOut')), rowPage(anim(after)))).files[0].kind;
+  assert.equal(kindOf('duration: 200, curve: Curve.EaseOut'), 'style');
+  assert.equal(kindOf('duration: 300, curve: Curve.EaseOut'), 'style');
+  assert.equal(kindOf('duration: 250, curve: Curve.Linear'), 'style');
+  assert.equal(kindOf('duration: 250, delay: 0, curve: Curve.EaseOut'), 'structural');
+  assert.equal(kindOf('duration: 600, curve: Curve.EaseOut'), 'structural');
+  assert.equal(kindOf('duration: 250, curve: curves.springMotion()'), 'structural');
+  const shared = (before, after) => symbolKinds(`export const EXPAND_MS: number = ${before};\n`, `export const EXPAND_MS: number = ${after};\n`).EXPAND_MS;
+  assert.deepEqual([shared(250, 200), shared(250, 300), shared(250, 600)], ['style', 'style', 'structural']);
+  assert.equal(symbolKinds('export const ROW_GAP: number = 250;\n', 'export const ROW_GAP: number = 600;\n').ROW_GAP, 'style');
+});
+
+test('structural edits narrow to cases that reference the edited builder, or fall back to the whole screen', () => {
+  // TodayPage passes TaskRow a literal-prefixed rowId (`today-row-${…}`), so `${this.rowId}` ids resolve.
+  const path = page('today/TaskRow');
+  const page2 = (a, b, setup = 'this.ready = true;') => ['@ComponentV2', 'export struct TaskRow {',
+    '  aboutToAppear(): void {', `    ${setup}`, '  }',
+    '  @Builder', '  head(): void {', '    Row() {', ...a.map(l => `      ${l}`), '    }', '  }',
+    '  @Builder', '  foot(): void {', '    Row() {', ...b.map(l => `      ${l}`), '    }', '  }',
+    '  build() {', '    Column() {', '      this.head()', '      this.foot()', '    }', '  }', '}', ''].join('\n');
+  const head = ["Button() { Icon({ path: ICON_SETTINGS }) }.id('today-settings')"];
+  const foot = ["Row() {}.id('zz-unseen')"];
+  const run = (next, before = page2(head, foot)) => select(change(path, before, next));
+  // A narrowed structural edit still runs the large-text layout cases through the screen.
+  const layoutCases = CASES.filter(c => c.check === 'layout' && c.screens.includes('today')).map(c => c.id).sort();
+  const quiet = run(page2(head, [...foot, 'Divider()']));
+  assert.deepEqual([quiet.files[0].kind, ids(quiet), quiet.screenshots], ['structural', layoutCases, ['today']]);
+  // Shown data (Text(this.…)) is found by tests through variables, so those cases are kept.
+  const shown = run(page2(head, [...foot, 'Text(this.name)']));
+  assert.ok(ids(shown).includes('EditUi#editRenamesAndChangesGoalFromTomorrow'), ids(shown).join());
+  const touched = run(page2([...head, 'Divider()'], foot));
+  assert.ok(ids(touched).length > 0 && ids(touched).length < todayFunctional().length, ids(touched).join());
+  assert.ok(ids(touched).includes('SettingsUi#settingsIsOnlyReachedFromTodayTab'));
+  assert.deepEqual(ids(run(page2(head, foot, 'this.ready = false;'))), todayFunctional());
+  assert.deepEqual(ids(run(page2(head, [...foot, 'Scroll() {}']))), todayFunctional());
+  const unresolved = page2(head, ['Row() {}.id(this.zzUnknown)']);
+  assert.deepEqual(ids(run(page2(head, ['Row() {}.id(this.zzUnknown)', 'Divider()']), unresolved)), todayFunctional());
+  // Wrapping a child component reaches every id inside it, and template prefixes passed to it count as ids.
+  const host = page2(head, ['TaskRow({ rowId: `today-row-${index}` })']);
+  const wrapped = run(page2(head, ['Column() {', '  TaskRow({ rowId: `today-row-${index}` })', '}']), host);
+  assert.ok(ids(wrapped).includes('EditUi#editRenamesAndChangesGoalFromTomorrow'), ids(wrapped).join());
+  // A param id is resolved against callers of the struct that owns it, not the first struct in the file.
+  const twoStructs = body => ['@ComponentV2', 'export struct TaskRow {', '  build() {', '    Row() {}', '  }', '}',
+    '@ComponentV2', 'struct ZzInner {', '  @Param rowId: string = \'\';', '  build() {', '    Column() {',
+    ...body.map(l => `      ${l}`), '    }', '  }', '}', ''].join('\n');
+  const inner = run(twoStructs(['Row() {}.id(this.rowId)', 'Divider()']), twoStructs(['Row() {}.id(this.rowId)']));
+  assert.deepEqual(ids(inner), todayFunctional());
+  const resolved = page2(head, ['Row() {}.id(`${this.rowId}-name`)']);
+  const viaParam = run(page2(head, ['Row() {}.id(`${this.rowId}-name`)', 'Divider()']), resolved);
+  assert.ok(ids(viaParam).length < todayFunctional().length, ids(viaParam).join());
+});
+
 test('node graph follows dynamic imports, extensionless TS and deleted imports', () => {
   const path = `${main}domain/Stats.ts`;
   const fixtureSources = { ...sources,
@@ -488,6 +626,26 @@ test('JSON crosses PowerShell code pages losslessly and files preserve encoding/
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     assert.ok(text.split('\n').length < 800, path);
     if (path.endsWith('.ps1')) assert.ok(bytes.every(b => b < 128), path);
+  }
+});
+
+test('files outside source classification carry no line ranges even when Git diffs them as text', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nianji-gitchanges-'));
+  try {
+    const run = args => git(['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], dir);
+    run(['init', '-q']);
+    writeFileSync(join(dir, 'gen.py'), 'a = 1\n');
+    writeFileSync(join(dir, 'View.ts'), 'export const a = 1;\n');
+    run(['add', '.']);
+    run(['commit', '-q', '-m', 'base']);
+    writeFileSync(join(dir, 'gen.py'), 'a = 2\nb = 3\n');
+    writeFileSync(join(dir, 'View.ts'), 'export const a = 2;\n');
+    const changes = gitChanges('HEAD', dir);
+    assert.deepEqual(changes.find(c => c.path === 'gen.py'), { path: 'gen.py', oldText: '', newText: '', diff: { removed: [], added: [] } });
+    const view = changes.find(c => c.path === 'View.ts').diff;
+    assert.deepEqual([view.removed, view.added], [[1], [1]]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

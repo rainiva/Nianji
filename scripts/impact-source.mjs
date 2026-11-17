@@ -193,6 +193,9 @@ function lineDescriptions(text, stripped, layoutNames) {
   }
   return linesOf(chars.join('')).map((line, index) => {
     if (/^\s*Blank\(\)\s*;?\s*$/.test(line)) { effects[index].push({ kind: 'style', signature: 'Blank()' }); line = ''; }
+    // A drawing primitive without its own handlers only paints; its attributes are classified on their own lines.
+    const shape = /^\s*(Path|Circle|Rect|Ellipse|Line|Polyline|Polygon)\(\)\s*;?\s*$/.exec(line);
+    if (shape) { effects[index].push({ kind: 'style', signature: `${shape[1]}()` }); line = ''; }
     return { base: compact(line), effects: effects[index] };
   });
 }
@@ -247,13 +250,67 @@ export function lineKinds(oldText, newText, diff = changedLines(oldText, newText
     // A new shared numeric literal has no behavior of its own; classify its users' edits separately.
     if (numericConstants && side === 1 && !counterpart.length &&
       /^export\s+const\s+\w+\s*:\s*number\s*=\s*[-+]?\d+(?:\.\d+)?\s*;\s*$/.test(raw[side][n - 1])) return 'style';
-    if (numericConstants && counterpart.some(k => numeric(raw[1 - side][k - 1].trim()) === numeric(line) && numeric(line) !== line)) return 'style';
+    const sameConstant = counterpart.filter(k => numeric(raw[1 - side][k - 1].trim()) === numeric(line) && numeric(line) !== line);
+    if (numericConstants && sameConstant.length) {
+      // A shared *_MS duration is judged like an inline animation duration.
+      const value = text => Number(/=\s*([-+]?\d+(?:\.\d+)?)\s*;/.exec(text)[1]);
+      if (!/\bconst\s+\w+_MS\s*:/.test(line)) return 'style';
+      const [before, after] = side ? [value(raw[0][sameConstant[0] - 1]), value(line)] : [value(line), value(raw[1][sameConstant[0] - 1])];
+      return withinFixedWaits(before, after) ? 'style' : 'structural';
+    }
+    // Path-data strings (only drawing commands and numbers) cannot be text a test looks up.
+    const pathData = text => /^export\s+const\s+(\w+)\s*:\s*string\s*=\s*'[MLHVCSQTAZmlhvcsqtaz\d\s.,+-]+'\s*;\s*$/.exec(text)?.[1];
+    if (numericConstants && pathData(line) && (!counterpart.length || counterpart.some(k => pathData(raw[1 - side][k - 1].trim()) === pathData(line)))) return 'style';
+    const small = counterpart.map(k => side ? smallEdit(raw[0][k - 1].trim(), line) : smallEdit(line, raw[1][k - 1].trim())).filter(Boolean);
+    if (small.length) return ['style', 'text', 'structural'].find(kind => small.includes(kind));
     return 'structural';
   };
   return { removed: diff.removed.map(n => ({ line: n, kind: classify(n, 0) })), added: diff.added.map(n => ({ line: n, kind: classify(n, 1) })) };
 }
 
-export const maxKind = kinds => ['structural', 'layout', 'style', 'neutral'].find(k => kinds.includes(k)) ?? 'neutral';
+/**
+ * Device tests wait at most FIXED_WAIT_MS after an action without polling (EditUi and UiHelpers use delayMs(300));
+ * polling waits (settled) allow 3000 ms. An animation that ends no later than before, or within that fixed wait, cannot
+ * make a test act on a moving or still-hidden component.
+ */
+export const FIXED_WAIT_MS = 300;
+export const withinFixedWaits = (before, after) => after <= Math.max(before, FIXED_WAIT_MS);
+
+const LITERAL = /'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)"/g;
+/** Literal contents that can be on-screen words (resource names like 'app.color.ink' are not). */
+export const wordsOf = line => [...line.matchAll(LITERAL)].map(m => m[1] ?? m[2]).filter(s => s.length >= 2 && !/^app\./.test(s));
+
+/**
+ * Classify a changed line against one counterpart when they differ only in plain string contents ('text'),
+ * an ICON_ constant, or animation timing (duration/delay numbers, Curve.X); null when the edit is anything else.
+ */
+export function smallEdit(before, after) {
+  if (before === after || /\.id\s*\(/.test(before + after)) return null;
+  const literals = line => [...line.matchAll(LITERAL)].map(m => m[0]);
+  const blank = line => line.replace(LITERAL, "''");
+  const icons = line => line.replace(/\bICON_[A-Z0-9_]+\b/g, 'ICON_');
+  const timings = line => [...line.matchAll(/\b(duration|delay)\s*:\s*(\d+(?:\.\d+)?)/g)].map(m => [m[1], Number(m[2])]);
+  const anim = line => line.replace(/\b(duration|delay)\s*:\s*\d+(?:\.\d+)?/g, '$1:#').replace(/\bcurve\s*:\s*Curve\.\w+/g, 'curve:#');
+  const norm = line => anim(icons(blank(line)));
+  if (norm(before) !== norm(after)) return null;
+  const [a, b] = [timings(before), timings(after)];
+  if (a.length !== b.length || a.some(([name, value], i) => b[i][0] !== name || !withinFixedWaits(value, b[i][1]))) return 'structural';
+  const words = literals(before).join('\0') !== literals(after).join('\0');
+  if (!words) return 'style';
+  // Resource names and templates are not plain words; a changed resource reference stays structural.
+  const changed = [...literals(before), ...literals(after)].filter(l => !literals(before).includes(l) || !literals(after).includes(l));
+  return changed.some(l => /^['"]app\./.test(l)) ? 'structural' : 'text';
+}
+
+export const maxKind = kinds => ['structural', 'layout', 'text', 'style', 'neutral'].find(k => kinds.includes(k)) ?? 'neutral';
+
+/** Words on lines classified 'text', for finding the device cases that look them up. */
+export function textWords(oldText, newText, diff = changedLines(oldText, newText), layoutNames = []) {
+  const kinds = lineKinds(oldText, newText, diff, false, layoutNames), raw = [oldText, newText].map(text => linesOf(mask(text, false)));
+  return [...new Set([kinds.removed, kinds.added].flatMap((items, side) =>
+    items.filter(item => item.kind === 'text').flatMap(item => wordsOf(raw[side][item.line - 1] ?? ''))))];
+}
+
 export function classifyPage(oldText, newText, diff, layoutNames) {
   const kinds = lineKinds(oldText, newText, diff, false, layoutNames);
   return maxKind([...kinds.removed, ...kinds.added].map(c => c.kind));
@@ -268,7 +325,9 @@ export function symbolKinds(oldText, newText, diff = changedLines(oldText, newTe
       const owner = spans[side].find(s => s.start <= item.line && item.line <= s.end);
       return !owner || owner.name === name;
     }));
-    return [name, maxKind(changes.map(c => c.kind))];
+    // Shared files have no word-level case lookup; a changed word there stays structural.
+    const kind = maxKind(changes.map(c => c.kind));
+    return [name, kind === 'text' ? 'structural' : kind];
   }));
 }
 

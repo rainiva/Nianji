@@ -1,6 +1,7 @@
 // Pure selection policy: repository texts are inputs, never read from disk here.
 import { CASES, SCREENS, SHOT_CASES, RULES, INFRA, LAYOUT_MODULES, NODE_TEXT_SCANS, NEAR_FULL_RATIO } from './impact-map.mjs';
-import { changedLines, changedSymbols, classifyPage, importsOf, matchesGlob, parseCases, word, mask, symbolKinds, maxKind } from './impact-source.mjs';
+import { changedLines, changedSymbols, classifyPage, importsOf, matchesGlob, parseCases, word, mask, symbolKinds, maxKind, lineKinds, textWords } from './impact-source.mjs';
+import { casesReferencing, structuralScope } from './impact-scope.mjs';
 
 export function categoryOf(path) {
   return RULES.find(rule => new RegExp(rule.pattern).test(path))?.category;
@@ -211,7 +212,16 @@ export function selectAffected(changes, sourceTexts) {
       result.compile = { main: true, test: true };
       for (const c of CASES) add(c.id, `存储底座: ${path}`);
     }
-    if (category === 'page') screenImpact(screensOf(path), kind, reason);
+    if (category === 'page') {
+      // Words and the edited builder pick the cases that can reach them; otherwise every case through the screen.
+      const screens = screensOf(path), words = textWords(oldText, newText, diff, layoutNames);
+      const scope = kind === 'structural' ? structuralScope(oldText, newText, lineKinds(oldText, newText, diff, false, layoutNames), sources) : { ids: [], words: [], dynamicText: false };
+      // A narrowed structural edit can still move things: keep the large-text layout cases on the screen.
+      screenImpact(screens, scope === null ? 'structural' : kind === 'structural' ? 'layout' : kind === 'text' ? 'style' : kind, reason);
+      // Only cases that pass through the screen can see it; a shared word elsewhere is not a reference.
+      const through = new Set(CASES.filter(c => c.screens.some(s => screens.includes(s))).map(c => c.id));
+      if (scope !== null) for (const id of casesReferencing({ ids: scope.ids, words: [...scope.words, ...words], variableText: scope.dynamicText }, sources)) if (through.has(id)) add(id, `${reason} 改到的文字或控件被测试引用`);
+    }
     if (category === 'infra') {
       if (!INFRA[path]) throw new Error(`请在 scripts/impact-map.mjs 的 INFRA 登记 ${path}`);
       entries(INFRA[path], reason);
@@ -245,13 +255,13 @@ export function selectAffected(changes, sourceTexts) {
     }
     if (category === 'device-helper' || path.startsWith('entry/src/main/ets/')) {
       // Pure style must never turn into a device run because tests import typography constants.
-      if (category !== 'shared-page' && (category !== 'page' || !['style', 'neutral'].includes(kind))) {
+      if (category !== 'shared-page' && (category !== 'page' || !['style', 'text', 'neutral'].includes(kind))) {
         referenceImpact(path, changedSymbols(oldText, newText, diff), `${path} 的符号被设备测试引用`);
       }
       if (path.startsWith('entry/src/main/')) for (const suite of Object.keys(sources).filter(p => p.startsWith('entry/src/ohosTest/'))) {
         if (importsOf(suite, sources[suite], sources).includes(path) || importsOf(suite, oldSources[suite] ?? '', oldSources).includes(path)) {
           // Style-only constants do not require re-signing the device package.
-          if (!['style', 'neutral'].includes(kind)) result.compile.test = true;
+          if (!['style', 'text', 'neutral'].includes(kind)) result.compile.test = true;
         }
       }
     }
@@ -277,7 +287,16 @@ export function selectAffected(changes, sourceTexts) {
             for (const [p, text] of Object.entries(sources)) if (p.startsWith('entry/src/main/ets/pages/') && text.includes(`app.${type}.${name}`)) screenImpact(screensOf(p), 'style', reason);
           }
         }
-      } else for (const screen of Object.keys(SCREENS)) screenshot(screen, reason);
+      } else if (/\/rawfile\/fonts\/[^/]+\.ttf$/.test(path) || !/\/(?:media|rawfile)\//.test(path)) {
+        // The registered app font and app-wide profiles (font scale limits) affect every screen.
+        for (const screen of Object.keys(SCREENS)) screenshot(screen, reason);
+      } else {
+        // Images and raw files show only where a page names them; launcher and splash icons are checked by hand after install.
+        const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const pattern = path.includes('/rawfile/') ? new RegExp(`['"]${escape(path.split('/rawfile/')[1])}['"]`)
+          : new RegExp(`\\bapp\\.media\\.${escape(path.split('/').at(-1).replace(/\.[^.]+$/, ''))}\\b`);
+        for (const [p, text] of Object.entries(sources)) if (p.startsWith('entry/src/main/ets/pages/') && pattern.test(mask(text, false))) screenImpact(screensOf(p), 'style', reason);
+      }
       if (path.includes('/rawfile/fonts/')) nodes.add('tests/font-coverage.test.mjs');
     }
     if (category === 'node-test') {

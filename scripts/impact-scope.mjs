@@ -1,0 +1,205 @@
+// Narrow page edits to the device cases that can reach the edited words, ids or builder. Pure: texts are inputs.
+import { mask, linesOf, parseCases, declarations, importsOf, wordsOf } from './impact-source.mjs';
+
+const TEST_DIR = 'entry/src/ohosTest/ets/test/';
+const testFiles = sources => Object.keys(sources).filter(p => p.startsWith(TEST_DIR) && /\.(?:ets|ts)$/.test(p)).sort();
+const lineAt = (text, offset) => text.slice(0, offset).split('\n').length;
+const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const stripImports = text => text.replace(/^[ \t]*import\b[\s\S]*?;/gm, m => m.replace(/[^\r\n]/g, ' '));
+
+/** Component types a test finds anywhere on screen (ON.type('X') not narrowed by .within). */
+export function globalLookupTypes(sources) {
+  const types = new Set();
+  for (const path of testFiles(sources)) {
+    const clean = mask(sources[path], false);
+    for (const m of clean.matchAll(/ON\.type\(\s*'(\w+)'\s*\)/g)) {
+      const chain = clean.slice(m.index + m[0].length).split(/[;\n]/)[0];
+      if (!chain.includes('.within(')) types.add(m[1]);
+    }
+  }
+  return types;
+}
+
+/**
+ * Device cases whose code (directly or through helper functions, transitively) contains one of the words
+ * or id prefixes. Words match either way round as substrings, so a lookup of part of a sentence still counts.
+ */
+export function casesReferencing({ ids = [], words = [], variableText = false }, sources) {
+  const cjk = text => /[㐀-鿿]/.test(text);
+  const idNeedles = [...new Set(ids.filter(n => n.length >= 2))];
+  // Chinese words match either way round (tests look up part of a sentence); ASCII values only as whole substrings.
+  const wordNeedles = [...new Set(words.filter(w => cjk(w) || w.length >= 3))];
+  if (!idNeedles.length && !wordNeedles.length && !variableText) return [];
+  const matches = piece => idNeedles.some(id => piece.includes(id)) ||
+    wordNeedles.some(word => piece.includes(word) || (cjk(word) && cjk(piece) && word.includes(piece)));
+  const files = testFiles(sources);
+  const cleanOf = Object.fromEntries(files.map(p => [p, stripImports(mask(sources[p], false))]));
+  const selected = new Set(), visited = new Set();
+  const suiteCases = path => parseCases(sources[path]);
+  const owner = (path, line) => {
+    const text = sources[path], cases = suiteCases(path);
+    const c = cases.find(c => c.start <= line && line <= c.end);
+    if (c) return { cases: [c.id] };
+    const describeLine = /\bdescribe\(/.test(text) ? lineAt(text, mask(text).search(/\bdescribe\(/)) : 0;
+    const span = declarations(text).find(s => s.start <= line && line <= s.end && !(s.start <= describeLine && describeLine <= s.end));
+    if (span) return { symbol: span.name };
+    // Suite-level code (hooks, shared setup) affects every case of that suite; other file-level code every importer.
+    return { cases: cases.length ? cases.map(c => c.id) : files.filter(f => importsOf(f, sources[f], sources).includes(path)).flatMap(f => suiteCases(f).map(c => c.id)) };
+  };
+  const hit = (path, line) => {
+    const found = owner(path, line);
+    for (const id of found.cases ?? []) selected.add(id);
+    if (found.symbol) callers(path, found.symbol);
+  };
+  const callers = (path, symbol) => {
+    const key = `${path}#${symbol}`;
+    if (visited.has(key)) return;
+    visited.add(key);
+    const pattern = new RegExp(`\\b${escape(symbol)}\\b`, 'g');
+    for (const file of files) {
+      if (file !== path && !importsOf(file, sources[file], sources).includes(path)) continue;
+      const decl = file === path ? declarations(sources[file]).find(s => s.name === symbol) : undefined;
+      for (const m of cleanOf[file].matchAll(pattern)) {
+        const line = lineAt(cleanOf[file], m.index);
+        if (decl && line === decl.start) continue;
+        hit(file, line);
+      }
+    }
+  };
+  for (const file of files) {
+    const clean = cleanOf[file];
+    const literals = [...clean.matchAll(/'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)"|`((?:\\.|[^`\\])*)`/g)];
+    for (const m of literals) {
+      const pieces = (m[1] ?? m[2] ?? m[3]).split(/\$\{[^}]*\}/).filter(p => p.length >= 2);
+      if (pieces.some(matches)) hit(file, lineAt(clean, m.index));
+    }
+    // Lookups by a variable (task names, dates) can match any shown data.
+    if (variableText) for (const m of clean.matchAll(/\.text\(\s*(?!['"`)])/g)) hit(file, lineAt(clean, m.index));
+  }
+  return [...selected].sort();
+}
+
+/** Struct members with their line ranges and whether they build UI (build() or @Builder). */
+function members(text) {
+  const clean = mask(text), result = [];
+  let depth = 0, structDepth = -1, headerStart = 0, struct;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (ch === '{') {
+      const opened = structDepth < 0 ? /\bstruct\s+(\w+)\s*$/.exec(clean.slice(Math.max(0, i - 80), i)) : null;
+      if (opened) { structDepth = depth; headerStart = i + 1; struct = opened[1]; }
+      else if (structDepth >= 0 && depth === structDepth + 1) {
+        const header = text.slice(headerStart, i);
+        const name = [...header.matchAll(/(\w+)\s*\(/g)].at(-1)?.[1];
+        const ui = /@Builder\b/.test(header) || name === 'build';
+        result.push({ start: lineAt(text, headerStart + header.search(/\S/)), open: i, ui, name, struct });
+      }
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (structDepth >= 0 && depth === structDepth + 1 && result.length && result.at(-1).end === undefined) {
+        result.at(-1).end = lineAt(text, i); headerStart = i + 1;
+      } else if (structDepth >= 0 && depth === structDepth) structDepth = -1;
+    } else if (ch === ';' && structDepth >= 0 && depth === structDepth + 1) headerStart = i + 1;
+  }
+  return result.filter(m => m.end !== undefined);
+}
+
+/** Literal id prefixes passed by callers for a property such as rowId; null when any caller is not a literal prefix. */
+function passedPrefixes(struct, property, sources) {
+  const prefixes = [];
+  for (const [path, text] of Object.entries(sources)) {
+    if (!path.startsWith('entry/src/main/ets/pages/')) continue;
+    const clean = mask(text, false);
+    for (const m of clean.matchAll(new RegExp(`\\b${struct}\\s*\\(\\s*\\{`, 'g'))) {
+      const args = clean.slice(m.index, m.index + 600);
+      const value = new RegExp(`\\b${property}\\s*:\\s*(['"\`])([^'"\`$]*)`).exec(args);
+      if (!value || !value[2]) return null;
+      prefixes.push(value[2]);
+    }
+  }
+  return prefixes.length ? prefixes : null;
+}
+
+/**
+ * { ids, words, dynamicText }: ids, id prefixes and words inside the UI members touched by structural lines; null means the edit can reach
+ * any case on the screen (logic member, unresolvable id, or a component type tests find screen-wide).
+ */
+export function structuralScope(oldText, newText, kinds, sources) {
+  const types = globalLookupTypes(sources);
+  const ids = [], words = [];
+  let dynamicText = false;
+  for (const [text, items] of [[oldText, kinds.removed], [newText, kinds.added]]) {
+    const lines = linesOf(mask(text, false)), scopes = members(text);
+    for (const item of items.filter(i => i.kind === 'structural')) {
+      const scope = scopes.find(s => s.start <= item.line && item.line <= s.end);
+      if (!scope?.ui) return null;
+      const changed = lines[item.line - 1] ?? '';
+      if ([...types].some(type => new RegExp(`\\b${type}\\s*\\(`).test(mask(changed)))) return null;
+      const body = lines.slice(scope.start - 1, scope.end).join('\n');
+      for (const m of body.matchAll(/\.id\(\s*([^)]*)\)/g)) {
+        const arg = m[1].trim();
+        let literal = /^(['"])([^'"]*)\1$/.exec(arg)?.[2] ?? /^`([^`$]+)/.exec(arg)?.[1];
+        const property = /^(?:`\$\{)?this\.(\w+)\}?/.exec(arg)?.[1];
+        if (literal === undefined && property && !/^this\.\w+\(/.test(arg)) {
+          // Resolve against callers of the struct that owns this member.
+          const prefixes = passedPrefixes(scope.struct, property, sources);
+          if (!prefixes) return null;
+          ids.push(...prefixes);
+          continue;
+        }
+        if (literal === undefined) return null;
+        ids.push(literal);
+      }
+      words.push(...wordsOf(body));
+      ids.push(...templatePrefixes(body));
+      dynamicText ||= shownData(body);
+      const children = childIds(body, sources, new Set([scope.struct]));
+      if (children === null) return null;
+      ids.push(...children.ids);
+      words.push(...children.words);
+      dynamicText ||= children.dynamicText;
+    }
+  }
+  return { ids: [...new Set(ids)], words: [...new Set(words)], dynamicText };
+}
+
+/** Text or Span showing data rather than a fixed string. */
+const shownData = text => /\b(?:Text|Span)\(\s*(?!['"`)])/.test(mask(text, false));
+
+/** Fixed leading text of template literals, e.g. 'today-row-' from `today-row-${index}`. */
+const templatePrefixes = text => [...text.matchAll(/`([^`$]{2,})(?:\$\{|`)/g)].map(m => m[1]);
+
+/** Ids and words inside page structs called from the scope (transitively); null when a child id cannot be resolved. */
+function childIds(body, sources, seen) {
+  const ids = [], words = [];
+  let dynamicText = false;
+  for (const m of mask(body, false).matchAll(/\b([A-Z]\w*)\s*\(\s*\{/g)) {
+    const name = m[1];
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const entry = Object.entries(sources).find(([path, text]) => path.startsWith('entry/src/main/ets/pages/') &&
+      new RegExp(`\\bstruct\\s+${name}\\b`).test(mask(text)));
+    if (!entry) continue;
+    const text = entry[1];
+    const start = mask(text).search(new RegExp(`\\bstruct\\s+${name}\\b`));
+    const next = mask(text).slice(start + 1).search(/\bstruct\s+\w+/);
+    const own = next < 0 ? text.slice(start) : text.slice(start, start + 1 + next);
+    for (const id of own.matchAll(/\.id\(\s*([^)]*)\)/g)) {
+      const arg = id[1].trim();
+      const literal = /^(['"])([^'"]*)\1$/.exec(arg)?.[2] ?? /^`([^`$]+)/.exec(arg)?.[1];
+      // Ids built from this.<param> are covered by the caller's literal prefixes, collected above.
+      if (literal === undefined && !/^(?:`\$\{)?this\.\w+\}?/.test(arg)) return null;
+      if (literal !== undefined) ids.push(literal);
+    }
+    words.push(...wordsOf(own));
+    ids.push(...templatePrefixes(own));
+    dynamicText ||= shownData(own);
+    const nested = childIds(own, sources, seen);
+    if (nested === null) return null;
+    ids.push(...nested.ids);
+    words.push(...nested.words);
+    dynamicText ||= nested.dynamicText;
+  }
+  return { ids, words, dynamicText };
+}

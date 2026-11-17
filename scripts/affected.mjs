@@ -38,7 +38,8 @@ export function gitChanges(base = 'HEAD', root = ROOT) {
     const textual = isTextPath(path);
     const oldText = textual && oldPaths.has(path) ? git(['show', `${base}:${path}`], root) : '';
     const newText = textual && existsSync(join(root, path)) ? new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(join(root, path))) : '';
-    const diff = untracked.includes(path) || !existsSync(join(root, path))
+    // Non-source files (e.g. brand .py) have no text here, so line ranges from Git would point past it.
+    const diff = !textual ? { removed: [], added: [] } : untracked.includes(path) || !existsSync(join(root, path))
       ? { removed: oldText ? oldText.split('\n').map((_, i) => i + 1) : [], added: newText ? newText.split('\n').map((_, i) => i + 1) : [] }
       : parseDiff(git(['diff', '-w', '-U0', '--no-color', '--no-renames', base, '--', path], root));
     return { path, oldText, newText, diff };
