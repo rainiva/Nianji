@@ -357,6 +357,30 @@ test('device-suite deleting a helper line selects every current case, never old-
   assert.deepEqual(ids(select(change(path, oldText, newText))), parseCases(newText).map(c => c.id).sort());
 });
 
+test('device-suite import edits select only cases using the changed names', () => {
+  const path = 'entry/src/ohosTest/ets/test/SettingsUi.test.ets';
+  const newText = sources[path];
+  const users = parseCases(newText).filter(c => /\bgoneFromForm\b/.test(newText.split('\n').slice(c.start - 1, c.end).join('\n'))).map(c => c.id);
+  assert.deepEqual(users, ['SettingsUi#scriptureDeleteConfirmFoldsWhenEditingStarts']);
+  const oldText = newText.replace('gone, goneFromForm, initializeUiDatabase,', 'gone, initializeUiDatabase,');
+  assert.notEqual(oldText, newText);
+  assert.deepEqual(ids(select(change(path, oldText, newText))), users);
+  assert.deepEqual(ids(select(change(path, newText, oldText))), users);
+  // Member access such as ON.type('Text') is not a use of an imported `type`.
+  const withoutType = newText.replace('shows, tapText, type\n', 'shows, tapText\n');
+  assert.notEqual(withoutType, newText);
+  assert.deepEqual(ids(select(change(path, withoutType, newText))), users);
+  // Reordering names changes no binding.
+  const reordered = newText.replace('gone, goneFromForm, initializeUiDatabase,', 'goneFromForm, gone, initializeUiDatabase,');
+  assert.deepEqual(ids(select(change(path, newText, reordered))), []);
+  // Moving a name to another module changes its binding; an import form we do not parse keeps the whole suite.
+  const moved = newText.replace('gone, goneFromForm, initializeUiDatabase,', 'gone, initializeUiDatabase,')
+    .replace("} from './UiHelpers';", "} from './UiHelpers';\nimport { goneFromForm } from './FormHelpers';");
+  assert.deepEqual(ids(select(change(path, newText, moved))), users);
+  const all = parseCases(newText).map(c => c.id).sort();
+  assert.deepEqual(ids(select(change(path, newText, `import './SideEffect';\n${newText}`))), all);
+});
+
 test('device-suite deleting the entire file selects no cases', () => {
   const path = 'entry/src/ohosTest/ets/test/TodayUi.test.ets';
   for (const newText of ['', undefined]) {

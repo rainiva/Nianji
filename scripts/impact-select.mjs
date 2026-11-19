@@ -85,7 +85,8 @@ function registrationModules(oldText, newText, diff) {
 function references(text, names) {
   const clean = mask(text, false).replace(/^[ \t]*import\b[\s\S]*?;/gm, m => m.replace(/[^\r\n]/g, ' '));
   const cases = parseCases(text), selected = new Set();
-  for (const name of names) for (const m of clean.matchAll(new RegExp(`\\b${name}\\b`, 'g'))) {
+  // A member access (ON.type) is not a use of an imported `type`.
+  for (const name of names) for (const m of clean.matchAll(new RegExp(`(?<![.\\w$])${name}\\b`, 'g'))) {
     const line = clean.slice(0, m.index).split('\n').length;
     const c = cases.find(c => c.start <= line && line <= c.end);
     if (!c) return cases.map(c => c.id);
@@ -93,6 +94,23 @@ function references(text, names) {
   }
   return [...selected];
 }
+
+/** Import statements with their line spans and local name → module#export bindings; null for a form not parsed here. */
+function importBindings(text) {
+  const clean = mask(text, false), spans = [], bindings = new Map();
+  for (const m of clean.matchAll(/^[ \t]*import\b[\s\S]*?;/gm)) {
+    spans.push([lineOf(clean, m.index), lineOf(clean, m.index + m[0].length - 1)]);
+    const named = /^\s*import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*(['"])([^'"]+)\2\s*;$/.exec(m[0]);
+    const single = /^\s*import\s+([$\w]+)\s+from\s*(['"])([^'"]+)\2\s*;$/.exec(m[0]);
+    if (single) bindings.set(single[1], `${single[3]}#default`);
+    else if (named) for (const part of named[1].split(',').map(s => s.trim().replace(/^type\s+/, '')).filter(Boolean)) {
+      const [name, local = name] = part.split(/\s+as\s+/).map(s => s.trim());
+      bindings.set(local, `${named[3]}#${name}`);
+    } else return null;
+  }
+  return { spans, bindings };
+}
+const lineOf = (text, offset) => text.slice(0, offset).split('\n').length;
 
 /** Keep one reason per file, with sorted inclusive ranges instead of one entry per changed line. */
 export function collapseReasons(reasons) {
@@ -282,9 +300,21 @@ export function selectAffected(changes, sourceTexts) {
     }
     if (category === 'device-suite') {
       const currentIds = new Set(parseCases(newText).map(c => c.id));
-      for (const [text, lines] of [[oldText, diff.removed], [newText, diff.added]]) {
+      // Import edits reach only the cases using a name whose binding changed; unparsed forms fall back to the suite.
+      const imports = [oldText, newText].map(text => importBindings(text ?? ''));
+      const inImport = (version, line) => imports[version]?.spans.some(([a, b]) => a <= line && line <= b);
+      if (imports.every(Boolean)) {
+        const [before, after] = imports.map(i => i.bindings);
+        const changed = [...new Set([...before.keys(), ...after.keys()])].filter(name => before.get(name) !== after.get(name));
+        const lines = [...diff.removed.filter(n => inImport(0, n)), ...diff.added.filter(n => inImport(1, n))];
+        if (lines.length) for (const id of [...references(oldText, changed), ...references(newText, changed)]) {
+          if (currentIds.has(id)) add(id, `${path}:${lines[0]}`, path.endsWith('/ShotsUi.test.ets'));
+        }
+      }
+      for (const [version, text, lines] of [[0, oldText, diff.removed], [1, newText, diff.added]]) {
         const cases = parseCases(text);
         for (const line of lines) {
+          if (imports.every(Boolean) && inImport(version, line)) continue;
           const c = cases.find(c => c.start <= line && line <= c.end);
           // Removed bodies only affect surviving cases; suite-level edits affect the current suite.
           for (const id of c ? (currentIds.has(c.id) ? [c.id] : []) : currentIds) add(id, `${path}:${line}`, path.endsWith('/ShotsUi.test.ets'));
