@@ -1,7 +1,7 @@
 // Pure selection policy: repository texts are inputs, never read from disk here.
 import { CASES, SCREENS, SHOT_CASES, RULES, INFRA, LAYOUT_MODULES, NODE_TEXT_SCANS, NEAR_FULL_RATIO } from './impact-map.mjs';
-import { changedLines, changedSymbols, classifyPage, importsOf, matchesGlob, parseCases, word, mask, symbolKinds, maxKind, lineKinds, textWords, wordsOf, linesOf, declarations } from './impact-source.mjs';
-import { casesReferencing, structuralScope } from './impact-scope.mjs';
+import { changedLines, changedSymbols, classifyPage, importsOf, matchesGlob, parseCases, word, mask, modifierKinds, symbolKinds, maxKind, lineKinds, textWords, wordsOf, linesOf, declarations } from './impact-source.mjs';
+import { casesReferencing, globalLookupTypes, structuralScope } from './impact-scope.mjs';
 
 export function categoryOf(path) {
   return RULES.find(rule => new RegExp(rule.pattern).test(path))?.category;
@@ -143,6 +143,20 @@ export function selectAffected(changes, sourceTexts) {
   for (const c of changes) { sources[c.path] = c.newText; oldSources[c.path] = c.oldText; }
   const layoutNames = [...new Set(LAYOUT_MODULES.flatMap(path => [sources[path], oldSources[path]].flatMap(text =>
     [...(text ?? '').matchAll(/^export\s+(?:const|let|function|class|struct|interface|type|enum)\s+(\w+)/gm)].map(m => m[1]))))];
+  // Line classification context: modifier kinds across all page files (either version; any structural wins) and the
+  // component types tests find screen-wide.
+  const modifiersOf = texts => {
+    const kinds = new Map();
+    // Two passes resolve subclasses whose base modifier lives in another file.
+    for (let pass = 0; pass < 2; pass++) for (const [path, text] of Object.entries(texts)) {
+      if (path.startsWith('entry/src/main/ets/pages/') && text) for (const [name, kind] of modifierKinds(text, kinds).kinds) kinds.set(name, kind);
+    }
+    return kinds;
+  };
+  const [modifiersBefore, modifiersAfter] = [modifiersOf(oldSources), modifiersOf(sources)];
+  const modifiers = new Map([...modifiersBefore, ...modifiersAfter]);
+  for (const [name, kind] of modifiersBefore) if (kind === 'structural') modifiers.set(name, kind);
+  const context = { layout: layoutNames, modifiers, lookupTypes: [...globalLookupTypes(sources)] };
   const nodeTests = Object.keys(sources).filter(p => /^tests\/[^/]+\.test\.mjs$/.test(p)).sort();
   const suites = Object.keys(sources).filter(p => /^entry\/src\/ohosTest\/ets\/test\/[^/]+\.test\.ets$/.test(p));
   const result = { files: [], nodeTests: [], tsc: false, compile: { main: false, test: false }, deviceCases: [], shotCases: [], full: false, screenshots: [], docsOnly: false, nearFull: false };
@@ -195,7 +209,7 @@ export function selectAffected(changes, sourceTexts) {
       diff = { ...diff, removed: diff.removed.filter(n => before[n - 1]?.trim()),
         added: diff.added.filter(n => after[n - 1]?.trim()) };
     }
-    let kind = ['page', 'shared-page'].includes(category) ? classifyPage(oldText, newText, diff, layoutNames) : null;
+    let kind = ['page', 'shared-page'].includes(category) ? classifyPage(oldText, newText, diff, context) : null;
     result.files.push({ path, category, kind });
     if (category === 'ignore') continue;
     const reason = `${path}${kind ? ` (${kind})` : ''}`;
@@ -232,8 +246,8 @@ export function selectAffected(changes, sourceTexts) {
     }
     if (category === 'page') {
       // Words and the edited builder pick the cases that can reach them; otherwise every case through the screen.
-      const screens = screensOf(path), words = textWords(oldText, newText, diff, layoutNames);
-      const scope = kind === 'structural' ? structuralScope(oldText, newText, lineKinds(oldText, newText, diff, false, layoutNames), sources) : { ids: [], words: [], dynamicText: false };
+      const screens = screensOf(path), words = textWords(oldText, newText, diff, context);
+      const scope = kind === 'structural' ? structuralScope(oldText, newText, lineKinds(oldText, newText, diff, false, context), sources) : { ids: [], words: [], dynamicText: false };
       // A narrowed structural edit can still move things: keep the large-text layout cases on the screen.
       screenImpact(screens, scope === null ? 'structural' : kind === 'structural' ? 'layout' : kind === 'text' ? 'style' : kind, reason);
       // Only cases that pass through the screen can see it; a shared word elsewhere is not a reference.
@@ -295,7 +309,7 @@ export function selectAffected(changes, sourceTexts) {
           referenceImpact(file, [symbol], `${file}#${symbol} 被设备测试引用`);
         }
       };
-      for (const [symbol, symbolKind] of Object.entries(symbolKinds(oldText, newText, diff, layoutNames))) propagate(path, symbol, symbolKind);
+      for (const [symbol, symbolKind] of Object.entries(symbolKinds(oldText, newText, diff, context))) propagate(path, symbol, symbolKind);
       if (category === 'shared-page') result.files.at(-1).kind = kind = maxKind(usedKinds);
     }
     if (category === 'device-suite') {

@@ -1,0 +1,84 @@
+// Line classification against real edits: what a device test can observe decides structural vs style.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { git } from '../scripts/impact-git.mjs';
+import { loadSources, selectAffected, classifyPage } from '../scripts/affected.mjs';
+import { CASES } from '../scripts/impact-map.mjs';
+import { symbolKinds, parseDiff } from '../scripts/impact-source.mjs';
+
+const sources = loadSources();
+const page = name => `entry/src/main/ets/pages/${name}.ets`;
+const select = (...changes) => selectAffected(changes, sources);
+const ids = result => result.deviceCases.map(c => c.id);
+
+// interaction attribute) only take screenshots; edits to handlers, state and scrolling must stay structural.
+const fromCommit = (sha, path) => {
+  const read = rev => { try { return git(['show', `${rev}:${path}`]); } catch { return ''; } };
+  return { path, oldText: read(`${sha}^`), newText: read(sha),
+    diff: parseDiff(git(['diff', '-w', '-U0', '--no-color', '--no-renames', `${sha}^`, sha, '--', path])) };
+};
+
+test('visual-only edits from history select no functional device cases', () => {
+  for (const [sha, file, kind] of [
+    ['add3f8d', 'Icon', 'style'], // @Param default color used only in paint attributes
+    ['c0ca967', 'Icon', 'style'],
+    ['52b3f2c', 'settings/SettingsPage', 'style'], // Toggle selectedColor
+    ['52b3f2c', 'Theme', 'style'], // constants derived from other numeric constants
+    ['9cc84fb', 'PressFeedback', 'style'], // a new modifier class that only paints
+    ['9cc84fb', 'today/TaskRow', 'style'], // switching between paint-only modifiers
+    ['c0ca967', 'form/FormParts', 'style'], // SaveBarFrame class and ChoiceFrame arguments
+    ['c86e465', 'history/HistoryPage', 'layout'], // ButtonType swaps and press modifiers; a new heightAdaptivePolicy is layout
+    ['c86e465', 'today/TodayPage', 'layout'], // plain wrapper containers with padding
+  ]) {
+    const r = select(fromCommit(sha, page(file)));
+    assert.equal(r.files[0].kind, kind, `${sha} ${file}`);
+    assert.ok(r.deviceCases.every(c => CASES.find(item => item.id === c.id).check === 'layout'), `${sha} ${file}: ${ids(r)}`);
+  }
+});
+
+test('handler, state and scroll edits from history stay structural and keep their scope', () => {
+  for (const [sha, file, count] of [['ee2b520', 'today/TodayPage', 31], ['c0ca967', 'task/TaskEditPage', 22], ['73cc095', 'task/TaskEditPage', 22]]) {
+    const r = select(fromCommit(sha, page(file)));
+    assert.equal(r.files[0].kind, 'structural', `${sha} ${file}`);
+    assert.ok(ids(r).length >= count, `${sha} ${file}: ${ids(r).length}`);
+  }
+});
+
+test('a field default is visual only when every use paints; enum and modifier swaps need visual targets', () => {
+  const struct = (field, use) => `@ComponentV2\nexport struct Mark {\n  ${field}\n  build() {\n    Path()${use}\n  }\n}\n`;
+  const paint = '.fill(this.color)';
+  assert.equal(classifyPage(struct("@Param color: ResourceColor = $r('app.color.ink');", paint), struct("@Param color: ResourceColor = $r('app.color.text');", paint)), 'style');
+  const handler = '.fill(this.color).onClick((): void => { log(this.color); })';
+  assert.equal(classifyPage(struct("@Param color: ResourceColor = $r('app.color.ink');", handler), struct("@Param color: ResourceColor = $r('app.color.text');", handler)), 'structural');
+  assert.equal(classifyPage(struct('@Param count: number = 1;', '.id(`m-${this.count}`)'), struct('@Param count: number = 2;', '.id(`m-${this.count}`)')), 'structural');
+  // An arrow-function argument is not a field; a new transition stays structural.
+  assert.equal(classifyPage("Button({ buttonId: 'b',\n  onTap: (): void => this.go() })", "Button({ buttonId: 'b',\n  onTap: (): void => this.go() }).transition(appearEffect())"), 'structural');
+  assert.equal(classifyPage('Button({ type: ButtonType.Normal }) { Icon({ path: ICON_BACK }) }', 'Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK }) }'), 'style');
+  assert.equal(classifyPage('TextInput({ text: this.v }).type(InputType.Normal)', 'TextInput({ text: this.v }).type(InputType.Number)'), 'structural');
+  const modifiers = (body, use) => `class Frame implements AttributeModifier<CommonAttribute> {\n  applyNormalAttribute(instance: CommonAttribute): void {\n    instance${body};\n  }\n}\nexport const FRAME: Frame = new Frame();\n${use}`;
+  assert.equal(classifyPage(modifiers('.borderRadius(8)', 'Text(x).attributeModifier(FRAME)'), modifiers('.borderRadius(12)', 'Text(x).attributeModifier(FRAME)')), 'style');
+  assert.equal(classifyPage(modifiers('.borderRadius(8)', 'Text(x)'), modifiers('.borderRadius(8)', 'Text(x).attributeModifier(FRAME)')), 'style');
+  assert.equal(classifyPage(modifiers('.borderRadius(8)', 'Text(x)'), modifiers('.enabled(false)', 'Text(x)')), 'structural');
+  assert.equal(classifyPage(modifiers('.borderRadius(8)', 'Text(x)'), modifiers('.borderRadius(8)', 'Text(x).attributeModifier(this.custom)')), 'structural');
+  assert.equal(classifyPage('Text(x).toggleColor(a)', 'Text(x).toggleColor(b)'), 'structural');
+});
+
+test('a plain wrapper container is layout; wrapping into a condition or a looked-up type is not', () => {
+  const before = 'List() {\n  ListItem() {\n    Item({ a: 1 })\n  }\n}';
+  const wrapped = 'List() {\n  ListItem() {\n    Column() {\n      Item({ a: 1 })\n    }.width(\'100%\').padding({ left: 10 })\n  }\n}';
+  assert.equal(classifyPage(before, wrapped), 'layout');
+  assert.equal(classifyPage('ListItem() { this.empty() }', "ListItem() {\n  Column() { this.empty() }.width('100%').padding({ left: 10 })\n}"), 'layout');
+  assert.equal(classifyPage(before, wrapped.replace('Column() {', 'Scroll() {')), 'structural');
+  assert.equal(classifyPage(before, wrapped.replace('Column() {', 'if (this.ready) {').replace(".width('100%').padding({ left: 10 })", '')), 'structural');
+  assert.equal(classifyPage(before, wrapped.replace(".padding({ left: 10 })", '.onClick((): void => {})')), 'structural');
+  // An unchanged attribute chain after the new closing brace now applies to the wrapper instead of its old owner.
+  const chained = 'ListItem() {\n  Item({ a: 1 })\n}\n.attributeModifier(FRAME)';
+  assert.equal(classifyPage(chained, "ListItem() {\n  Column() {\n    Item({ a: 1 })\n  }.width('100%')\n.attributeModifier(FRAME)\n}"), 'structural');
+});
+
+test('constants derived from numeric constants are style values; derived durations are not', () => {
+  assert.deepEqual(symbolKinds('', 'export const CHIP_PITCH: number = MIN_TOUCH + SPACE_S;\n'), { CHIP_PITCH: 'style' });
+  assert.deepEqual(symbolKinds('export const H: number = 3 * CHIP_PITCH;\n', 'export const H: number = 4 * (CHIP_PITCH - 1);\n'), { H: 'style' });
+  assert.deepEqual(symbolKinds('export const FADE_MS: number = BASE_MS;\n', 'export const FADE_MS: number = 2 * BASE_MS;\n'), { FADE_MS: 'structural' });
+  assert.deepEqual(symbolKinds('', 'export const N: number = count();\n'), { N: 'structural' });
+});

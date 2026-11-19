@@ -2,7 +2,8 @@
 import { mask, linesOf, parseCases, declarations, importsOf, wordsOf } from './impact-source.mjs';
 
 const TEST_DIR = 'entry/src/ohosTest/ets/test/';
-const testFiles = sources => Object.keys(sources).filter(p => p.startsWith(TEST_DIR) && /\.(?:ets|ts)$/.test(p)).sort();
+// A deleted file has no text in the new version.
+const testFiles = sources => Object.keys(sources).filter(p => p.startsWith(TEST_DIR) && /\.(?:ets|ts)$/.test(p) && typeof sources[p] === 'string').sort();
 const lineAt = (text, offset) => text.slice(0, offset).split('\n').length;
 const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const stripImports = text => text.replace(/^[ \t]*import\b[\s\S]*?;/gm, m => m.replace(/[^\r\n]/g, ' '));

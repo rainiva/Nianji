@@ -154,7 +154,7 @@ export const LAYOUT_ATTRIBUTES = ['maxFontScale', 'minFontScale', 'heightAdaptiv
 export const STYLE_ATTRIBUTES = ['fontSize', 'fontColor', 'fontWeight', 'fontFamily', 'lineHeight', 'letterSpacing', 'padding', 'margin', 'width', 'height', 'constraintSize', 'borderRadius', 'border', 'backgroundColor', 'opacity', 'shadow', 'maxLines', 'minFontSize', 'maxFontSize', 'textAlign', 'layoutWeight', 'flexShrink', 'flexGrow', 'alignItems', 'justifyContent', 'labelStyle', 'barHeight', 'textOverflow', 'borderColor', 'borderWidth', 'foregroundColor', 'aspectRatio', 'align', 'alignSelf', 'stateEffect',
   // 图形绘制与纯视觉属性：测试无法按它们查找或点击
   'fill', 'fillOpacity', 'stroke', 'strokeWidth', 'strokeOpacity', 'strokeLineJoin', 'strokeLineCap', 'strokeDashArray', 'commands', 'viewPort',
-  'fadingEdge', 'scrollBar', 'barBackgroundColor', 'placeholderFont'];
+  'fadingEdge', 'scrollBar', 'barBackgroundColor', 'placeholderFont', 'selectedColor'];
 export const NEAR_FULL_RATIO = 0.7;
 
 // 有序正则字符串；没有兜底规则，新增种类必须登记。底座列表严格限制全量设备触发范围。
@@ -185,6 +185,7 @@ export const RULES = [
 export const NODE_TEXT_SCANS = {
   'tests/agent-guard.test.mjs': ['scripts/hooks/agent-guard.mjs'],
   'tests/affected.test.mjs': ['entry/**', 'scripts/**', 'tests/**', 'AppScope/**', 'hvigor/**', '*.json5', 'hvigorfile.ts', '.githooks/**', '.gitattributes', '.gitignore'],
+  'tests/impact-classify.test.mjs': ['entry/**'],
   'tests/layering.test.mjs': ['entry/src/main/ets/**'],
   'tests/font-coverage.test.mjs': ['entry/src/main/ets/pages/**', 'entry/src/main/ets/presentation/**', 'entry/src/main/resources/rawfile/fonts/**', '品牌/字体子集.txt'],
   'tests/feedback-boundary.test.mjs': ['entry/src/main/ets/**', 'entry/src/main/module.json5'],

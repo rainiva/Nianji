@@ -182,10 +182,52 @@ function containerPairs(oldText, newText, diff, layoutNames) {
   return paired.map(items => [...items]);
 }
 
+const paints = name => STYLE_ATTRIBUTES.includes(name) || LAYOUT_ATTRIBUTES.includes(name);
+
+/**
+ * Attribute modifiers (classes implementing AttributeModifier, their subclasses and the constants holding them):
+ * 'style' when every attribute they set only paints, else 'structural'. Known kinds from other files are inputs.
+ */
+export function modifierKinds(text, known = new Map()) {
+  const clean = mask(text), tokens = tokensOf(text), local = new Map(), spans = [];
+  const classes = [...clean.matchAll(/\bclass\s+(\w+)(?:\s+extends\s+(\w+))?(?:\s+implements\s+([^{]+))?\s*\{/g)].map(m => {
+    const open = tokens.findIndex(t => t.offset === m.index + m[0].length - 1);
+    const end = tokens[closing(tokens, open, '{', '}')].offset;
+    const names = [...clean.slice(m.index, end).matchAll(/\.\s*([A-Za-z_$][\w$]*)\s*\(/g)].map(c => c[1]);
+    return { name: m[1], base: m[2], modifier: /\bAttributeModifier\b/.test(m[3] ?? ''), start: lineAt(text, m.index), end: lineAt(text, end),
+      paintOnly: names.every(n => paints(n) || /^apply\w*Attribute$/.test(n)) };
+  });
+  // Classes defined here override inherited knowledge; a base class that is not a known modifier could do anything.
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const c of classes) {
+      const baseKind = c.base ? local.get(c.base) ?? known.get(c.base) : undefined;
+      if (!c.modifier && baseKind === undefined) continue;
+      const kind = c.paintOnly && (!c.base || baseKind === 'style') ? 'style' : 'structural';
+      if (local.get(c.name) !== kind) { local.set(c.name, kind); changed = true; }
+    }
+  }
+  const kinds = new Map([...known, ...local]);
+  for (const c of classes) if (kinds.has(c.name)) spans.push({ start: c.start, end: c.end, kind: kinds.get(c.name) });
+  for (const m of clean.matchAll(/^(?:export\s+)?const\s+(\w+)\s*(?::\s*\w+)?\s*=\s*new\s+(\w+)\s*\(/gm)) {
+    if (!kinds.has(m[2])) continue;
+    kinds.set(m[1], kinds.get(m[2]));
+    spans.push({ start: lineAt(text, m.index), end: lineAt(text, m.index), kind: kinds.get(m[2]) });
+  }
+  return { kinds, spans };
+}
+
+/** An attributeModifier argument paints only when it names at least one modifier and every modifier it names paints. */
+function paintingModifier(args, kinds) {
+  const names = [...args.matchAll(/(?<![.\w$])([A-Za-z_$][\w$]*)/g)].map(m => m[1]).filter(n => kinds.has(n));
+  return names.length > 0 && names.every(n => kinds.get(n) === 'style');
+}
+
 /** Preserve line positions while stripping only whitelisted calls and proven container swaps. */
-function lineDescriptions(text, stripped, layoutNames) {
+function lineDescriptions(text, stripped, layoutNames, modifiers = new Map()) {
   const chars = mask(text, false).split(''), effects = linesOf(text).map(() => []);
-  const attributes = calls(text, /\.([A-Za-z_$][\w$]*)\s*\(/g).filter(c => STYLE_ATTRIBUTES.includes(c.name) || LAYOUT_ATTRIBUTES.includes(c.name));
+  const attributes = calls(text, /\.([A-Za-z_$][\w$]*)\s*\(/g).filter(c => paints(c.name) ||
+    (c.name === 'attributeModifier' && paintingModifier(c.args, modifiers)));
   for (const call of attributes) call.kind = LAYOUT_ATTRIBUTES.includes(call.name) || scaleAware(call.args, layoutNames) ? 'layout' : 'style';
   for (const call of [...attributes, ...stripped]) {
     for (let i = call.start; i < call.end; i++) if (chars[i] !== '\n' && chars[i] !== '\r') chars[i] = ' ';
@@ -209,10 +251,51 @@ function differingEffects(before, after) {
   return [...result, ...remaining];
 }
 
-export function lineKinds(oldText, newText, diff = changedLines(oldText, newText), numericConstants = false, layoutNames = []) {
+/** Where every `this.<name>` sits inside a painting attribute: its kind ('style'/'layout'); null when any use does more. */
+function paintedUses(text, name, layoutNames) {
+  const attributes = calls(text, /\.([A-Za-z_$][\w$]*)\s*\(/g).filter(c => paints(c.name));
+  const kinds = [];
+  for (const m of mask(text, false).matchAll(new RegExp(`\\bthis\\.${name}\\b`, 'g'))) {
+    const call = attributes.find(c => c.start < m.index && m.index < c.end);
+    if (!call) return null;
+    kinds.push(LAYOUT_ATTRIBUTES.includes(call.name) || scaleAware(call.args, layoutNames) ? 'layout' : 'style');
+  }
+  return maxKind([...kinds, 'style']);
+}
+
+/**
+ * New plain containers (no options beyond layout, not a type tests find screen-wide) whose header and closing brace are
+ * both changed lines: strip the header as a layout effect and the brace as nothing, so the wrapped children compare as before.
+ */
+function newWrappers(text, changed, paired, lookupTypes) {
+  const clean = mask(text), tokens = tokensOf(text), result = [];
+  for (const call of calls(text, /\b(Row|Column|Stack|Flex)\s*\(/g)) {
+    const brace = /^\s*\{/.exec(clean.slice(call.end));
+    if (!brace || !layoutOptions(call.args) || lookupTypes.includes(call.name) || paired.some(p => p.start === call.start)) continue;
+    const open = call.end + brace[0].length - 1;
+    let close;
+    try { close = tokens[closing(tokens, tokens.findIndex(t => t.offset === open), '{', '}')].offset; } catch { continue; } // fragment without its brace
+    if (!changed.has(call.startLine) || !changed.has(lineAt(text, close))) continue;
+    // A chain continuing on the next line belonged to whatever that brace closed before; it now styles the wrapper.
+    if (/^\s*\n\s*\./.test(clean.slice(clean.indexOf('\n', close) < 0 ? clean.length : clean.indexOf('\n', close)))) continue;
+    result.push({ start: call.start, end: open + 1, startLine: call.startLine, endLine: lineAt(text, open), kind: 'layout', signature: '@wrapper' },
+      { start: close, end: close + 1, startLine: lineAt(text, close), endLine: lineAt(text, close), signature: '@wrapper-end' });
+  }
+  return result;
+}
+
+/**
+ * names: layout export names, or { layout, modifiers, lookupTypes } where modifiers maps modifier classes and constants
+ * from other files to their kind and lookupTypes are component types tests find screen-wide.
+ */
+export function lineKinds(oldText, newText, diff = changedLines(oldText, newText), numericConstants = false, names = []) {
+  const context = Array.isArray(names) ? { layout: names } : names;
+  const layoutNames = context.layout ?? [], lookupTypes = context.lookupTypes ?? [];
   const texts = [oldText, newText], raw = texts.map(text => linesOf(mask(text, false)));
   const imports = texts.map(importsLines), layouts = texts.map(layoutLines);
+  const modifiers = texts.map(text => modifierKinds(text, context.modifiers ?? new Map()));
   const stripped = containerPairs(oldText, newText, diff, layoutNames);
+  [diff.removed, diff.added].forEach((lines, side) => stripped[side].push(...newWrappers(texts[side], new Set(lines), stripped[side], lookupTypes)));
   // Keep removed/changed identities visible to comparison; mask only additional calls on the new side.
   const oldIds = calls(oldText, /\.(id)\s*\(/g).map(c => c.signature);
   for (const call of calls(newText, /\.(id)\s*\(/g)) {
@@ -227,7 +310,17 @@ export function lineKinds(oldText, newText, diff = changedLines(oldText, newText
     for (let n = effect.startLine; n <= effect.endLine; n++) lookupLines[side].add(n);
   }
   const component = line => /^\s*(Text|Span|Row)\s*\(/.exec(mask(line))?.[1];
-  const descriptions = texts.map((text, side) => lineDescriptions(text, stripped[side], layoutNames));
+  const descriptions = texts.map((text, side) => lineDescriptions(text, stripped[side], layoutNames, modifiers[side].kinds));
+  // A paint-only field default: same declaration head, every use inside a painting attribute on both sides.
+  // A declaration ends with ';' and has a plain type: `onTap: (): void => …` arguments and function-typed fields are not.
+  const field = line => /^((?:@\w+(?:\([^)]*\))?\s+)*(?:(?:private|public|protected|readonly)\s+)*(\w+)\s*:\s*[^=()]+?)=(?!>)\s*(.+?);$/.exec(line);
+  // An exported number built only from literals and other non-duration constants.
+  const derived = line => {
+    const m = /^export\s+const\s+(\w+)\s*:\s*number\s*=\s*([\w\s+\-*/().]+?)\s*;\s*$/.exec(line);
+    if (!m || /_MS$/.test(m[1])) return null;
+    return (m[2].match(/[A-Za-z_$][\w$]*/g) ?? []).every(name => /^[A-Z][A-Z0-9_]*$/.test(name) && !/_MS$/.test(name)) ? m[1] : null;
+  };
+  const groupBase = (group, side) => (side ? group.added : group.removed).map(k => descriptions[side][k - 1]?.base ?? '').join('');
   const numeric = line => line.replace(/(\bconst\s+\w+\s*:\s*number\s*=\s*)[-+]?\d+(?:\.\d+)?(?=\s*;)/, '$1#');
   const classify = (n, side) => {
     const line = raw[side][n - 1]?.trim() ?? '';
@@ -238,6 +331,7 @@ export function lineKinds(oldText, newText, diff = changedLines(oldText, newText
     if (!effects.length && (!base || /^[{};]+$/.test(base))) return 'neutral';
     const group = diff.groups?.find(g => (side ? g.added : g.removed).includes(n)) ?? diff;
     const counterpart = side ? group.removed : group.added;
+    if (modifiers[side].spans.some(s => s.start <= n && n <= s.end && s.kind === 'style')) return 'style';
     if (lookupLines[side].has(n) || counterpart.some(k =>
       ['Text>Span', 'Span>Text', 'Row>Text', 'Text>Row'].includes(`${component(line)}>${component(raw[1 - side][k - 1])}`))) return 'structural';
     if (layouts[side].has(n)) return 'layout';
@@ -247,9 +341,17 @@ export function lineKinds(oldText, newText, diff = changedLines(oldText, newText
       return ['neutral', 'style', 'layout'].find(kind => kinds.includes(kind));
     }
     if (!base || /^[{};]+$/.test(base)) return maxKind(effects.map(e => e.kind));
-    // A new shared numeric literal has no behavior of its own; classify its users' edits separately.
+    // Code moved across lines or into a new plain wrapper: the hunk reads the same once paint and wrappers are stripped.
+    if (group !== diff && groupBase(group, 0) === groupBase(group, 1)) return maxKind(effects.map(e => e.kind));
+    const head = field(line)?.[1].replace(/\s/g, '');
+    if (head && counterpart.some(k => field(raw[1 - side][k - 1]?.trim() ?? '')?.[1].replace(/\s/g, '') === head)) {
+      const uses = texts.map(text => paintedUses(text, field(line)[2], layoutNames));
+      if (uses.every(Boolean)) return maxKind(uses);
+    }
+    // A new or changed shared number has no behavior of its own; classify its users' edits separately.
     if (numericConstants && side === 1 && !counterpart.length &&
       /^export\s+const\s+\w+\s*:\s*number\s*=\s*[-+]?\d+(?:\.\d+)?\s*;\s*$/.test(raw[side][n - 1])) return 'style';
+    if (numericConstants && derived(line) && (!counterpart.length || counterpart.some(k => derived(raw[1 - side][k - 1].trim()) === derived(line)))) return 'style';
     const sameConstant = counterpart.filter(k => numeric(raw[1 - side][k - 1].trim()) === numeric(line) && numeric(line) !== line);
     if (numericConstants && sameConstant.length) {
       // A shared *_MS duration is judged like an inline animation duration.
@@ -291,7 +393,9 @@ export function smallEdit(before, after) {
   const icons = line => line.replace(/\bICON_[A-Z0-9_]+\b/g, 'ICON_');
   const timings = line => [...line.matchAll(/\b(duration|delay)\s*:\s*(\d+(?:\.\d+)?)/g)].map(m => [m[1], Number(m[2])]);
   const anim = line => line.replace(/\b(duration|delay)\s*:\s*\d+(?:\.\d+)?/g, '$1:#').replace(/\bcurve\s*:\s*Curve\.\w+/g, 'curve:#');
-  const norm = line => anim(icons(blank(line)));
+  // Button shape is drawn, not looked up.
+  const shapes = line => line.replace(/\bButtonType\.\w+/g, 'ButtonType.#');
+  const norm = line => shapes(anim(icons(blank(line))));
   if (norm(before) !== norm(after)) return null;
   const [a, b] = [timings(before), timings(after)];
   if (a.length !== b.length || a.some(([name, value], i) => b[i][0] !== name || !withinFixedWaits(value, b[i][1]))) return 'structural';
