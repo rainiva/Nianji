@@ -1,6 +1,6 @@
 // Pure selection policy: repository texts are inputs, never read from disk here.
 import { CASES, SCREENS, SHOT_CASES, RULES, INFRA, LAYOUT_MODULES, NODE_TEXT_SCANS, NEAR_FULL_RATIO } from './impact-map.mjs';
-import { changedLines, changedSymbols, classifyPage, importsOf, matchesGlob, parseCases, word, mask, symbolKinds, maxKind, lineKinds, textWords } from './impact-source.mjs';
+import { changedLines, changedSymbols, classifyPage, importsOf, matchesGlob, parseCases, word, mask, symbolKinds, maxKind, lineKinds, textWords, wordsOf, linesOf, declarations } from './impact-source.mjs';
 import { casesReferencing, structuralScope } from './impact-scope.mjs';
 
 export function categoryOf(path) {
@@ -227,19 +227,57 @@ export function selectAffected(changes, sourceTexts) {
       entries(INFRA[path], reason);
     }
     if (category === 'application') for (const c of CASES) if (c.services?.includes(path)) add(c.id, reason);
-    if (category === 'shared-page' || LAYOUT_MODULES.includes(path)) {
-      const usedKinds = [];
-      for (const [symbol, symbolKind] of Object.entries(symbolKinds(oldText, newText, diff, layoutNames))) {
+    if (category === 'presentation') {
+      // Pages show presentation output: screenshot every screen whose page imports it, also through other modules.
+      const pages = new Set(), seen = new Set([path]), queue = [path];
+      while (queue.length) {
+        const current = queue.shift();
         for (const texts of [oldSources, sources]) for (const [dependent, text] of Object.entries(texts)) {
-          if (!dependent.startsWith('entry/src/main/ets/pages/') || !importsOf(dependent, text, texts).includes(path)) continue;
-          if (!word(symbol).test(mask(text, false).replace(/^[ \t]*import\b[\s\S]*?;/gm, ''))) continue;
+          if (seen.has(dependent) || !/^entry\/src\/main\/ets\/(?:pages|presentation)\//.test(dependent) || !importsOf(dependent, text, texts).includes(current)) continue;
+          seen.add(dependent);
+          queue.push(dependent);
+          if (dependent.startsWith('entry/src/main/ets/pages/')) pages.add(dependent);
+        }
+      }
+      const screens = [...new Set([...pages].flatMap(screensOf))];
+      for (const screen of screens) screenshot(screen, reason);
+      // Changed words (plain and the fixed parts of templates) select the cases that look them up on those screens.
+      const words = [[oldText, diff.removed], [newText, diff.added]].flatMap(([text, lines]) => {
+        const raw = linesOf(mask(text, false));
+        return lines.flatMap(n => {
+          const line = raw[n - 1] ?? '';
+          const pieces = [...line.matchAll(/`((?:\\.|[^`\\])*)`/g)].flatMap(m => m[1].split(/\$\{[^}]*\}/));
+          return [...wordsOf(line), ...pieces].map(w => w.trim()).filter(w => w.length >= 2);
+        });
+      });
+      const through = new Set(CASES.filter(c => c.screens.some(s => screens.includes(s))).map(c => c.id));
+      for (const id of casesReferencing({ words }, sources)) if (through.has(id)) add(id, `${reason} 改到的文字被测试引用`);
+    }
+    if (category === 'shared-page' || LAYOUT_MODULES.includes(path)) {
+      const usedKinds = [], followed = new Set();
+      // A shared file that uses the symbol passes the change on through its own declarations (e.g. Theme → Motion → pages).
+      const propagate = (file, symbol, symbolKind) => {
+        if (followed.has(`${file}#${symbol}`)) return;
+        followed.add(`${file}#${symbol}`);
+        for (const texts of [oldSources, sources]) for (const [dependent, text] of Object.entries(texts)) {
+          if (!dependent.startsWith('entry/src/main/ets/pages/') || !importsOf(dependent, text, texts).includes(file)) continue;
+          const body = mask(text, false).replace(/^[ \t]*import\b[\s\S]*?;/gm, '');
+          if (!word(symbol).test(body)) continue;
+          if (categoryOf(dependent) === 'shared-page') {
+            const lines = linesOf(body);
+            for (const span of declarations(text)) {
+              if (word(symbol).test(lines.slice(span.start - 1, span.end).join('\n'))) propagate(dependent, span.name, symbolKind);
+            }
+            continue;
+          }
           usedKinds.push(symbolKind);
           screenImpact(screensOf(dependent), LAYOUT_MODULES.includes(path) ? 'layout' : symbolKind, `${path}#${symbol} (${symbolKind})`);
         }
         if (category === 'shared-page' && !['style', 'neutral'].includes(symbolKind)) {
-          referenceImpact(path, [symbol], `${path}#${symbol} 被设备测试引用`);
+          referenceImpact(file, [symbol], `${file}#${symbol} 被设备测试引用`);
         }
-      }
+      };
+      for (const [symbol, symbolKind] of Object.entries(symbolKinds(oldText, newText, diff, layoutNames))) propagate(path, symbol, symbolKind);
       if (category === 'shared-page') result.files.at(-1).kind = kind = maxKind(usedKinds);
     }
     if (category === 'device-suite') {

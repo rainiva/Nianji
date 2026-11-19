@@ -567,6 +567,35 @@ test('structural edits narrow to cases that reference the edited builder, or fal
   assert.ok(ids(viaParam).length < todayFunctional().length, ids(viaParam).join());
 });
 
+test('presentation edits screenshot the screens that import them and run cases that use the changed words', () => {
+  const edit = (path, from, to) => {
+    const text = sources[path];
+    assert.ok(text.includes(from), from);
+    return select(change(path, text, text.replace(from, to)));
+  };
+  const lotus = edit(`${main}presentation/Lotus.ts`, 'export const LOTUS_STROKE: number = ', 'export const LOTUS_STROKE: number = 1 + ');
+  assert.ok(lotus.screenshots.includes('today'), lotus.screenshots.join());
+  const label = edit(`${main}presentation/TodayView.ts`, "textPart('已记录 ', false)", "textPart('今日已记 ', false)");
+  assert.ok(label.screenshots.includes('today'));
+  assert.deepEqual(ids(label), []);
+  // A word the device tests look up selects only those cases, and only through screens that show it.
+  const note = edit(`${main}presentation/StatsSections.ts`, "'未设长期目标'", "'未设长期'");
+  // The changed line also shows `长期目标 ${…}`, which StatsUi checks after setting a new goal.
+  assert.ok(ids(note).includes('EditUi#archiveShowsInStatsAndUnarchiveRestoresToday') && ids(note).length <= 3, ids(note).join());
+  assert.ok(!ids(note).some(id => id.startsWith('TodayUi#')), ids(note).join());
+});
+
+test('a shared constant reached through another shared file follows that file to its pages', () => {
+  const theme = page('Theme');
+  const text = sources[theme];
+  const run = value => select(change(theme, text, text.replace('EXPAND_MS: number = 250', `EXPAND_MS: number = ${value}`)));
+  const shorter = run(200);
+  assert.ok(shorter.screenshots.includes('history'), shorter.screenshots.join());
+  assert.deepEqual(ids(shorter), []);
+  const longer = run(600);
+  assert.ok(ids(longer).some(id => id.startsWith('HistoryUi#')), ids(longer).join());
+});
+
 test('node graph follows dynamic imports, extensionless TS and deleted imports', () => {
   const path = `${main}domain/Stats.ts`;
   const fixtureSources = { ...sources,

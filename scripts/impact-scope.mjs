@@ -27,11 +27,13 @@ export function globalLookupTypes(sources) {
 export function casesReferencing({ ids = [], words = [], variableText = false }, sources) {
   const cjk = text => /[㐀-鿿]/.test(text);
   const idNeedles = [...new Set(ids.filter(n => n.length >= 2))];
-  // Chinese words match either way round (tests look up part of a sentence); ASCII values only as whole substrings.
+  // Chinese words also match a test fragment inside them (tests look up part of a sentence), but only fragments of
+  // three or more characters: two-character labels like the 今日 tab are tapped by every case and are not sentence parts.
+  // ASCII values match only as whole substrings.
   const wordNeedles = [...new Set(words.filter(w => cjk(w) || w.length >= 3))];
   if (!idNeedles.length && !wordNeedles.length && !variableText) return [];
   const matches = piece => idNeedles.some(id => piece.includes(id)) ||
-    wordNeedles.some(word => piece.includes(word) || (cjk(word) && cjk(piece) && word.includes(piece)));
+    wordNeedles.some(word => piece.includes(word) || (cjk(word) && cjk(piece) && piece.length >= 3 && word.includes(piece)));
   const files = testFiles(sources);
   const cleanOf = Object.fromEntries(files.map(p => [p, stripImports(mask(sources[p], false))]));
   const selected = new Set(), visited = new Set();
