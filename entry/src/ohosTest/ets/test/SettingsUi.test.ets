@@ -48,6 +48,8 @@ async function openSettings(driver: Driver): Promise<void> {
   await backToToday(driver);
   await (await byId(driver, 'today-settings')).click();
   await byId(driver, 'settings-dark');
+  // 推入转场中今日页仍可查到：此时紧接着“返回今日”会以为已在今日页而不返回，设置页随后盖上留在栈顶。
+  await gone(driver, ON.id('today-add'));
 }
 
 async function appearanceState(driver: Driver, dark: boolean, followSystem: boolean, darkEnabled: boolean): Promise<void> {
