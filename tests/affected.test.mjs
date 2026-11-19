@@ -21,7 +21,7 @@ const parsed = Object.entries(sources).filter(([p]) => /\/test\/.*\.test\.ets$/.
 test('map covers tracked paths, exact device cases, screens and existing service/infra paths', () => {
   const tracked = git(['ls-files', '-z']).split('\0').filter(Boolean);
   for (const path of tracked) assert.ok(categoryOf(path), path);
-  assert.equal(parsed.length, 50 + Object.keys(SCREENS).length);
+  assert.equal(parsed.length, 52 + Object.keys(SCREENS).length);
   assert.deepEqual(CASES.map(c => c.id).sort(), parsed.map(c => c.id).sort());
   for (const c of CASES) {
     assert.equal(c.check, c.id.startsWith('ShotsUi#') ? 'shot' : c.id.startsWith('AccessUi#') ? 'layout' : /^(ArkDataVerification|ServicesOnArkData)#/.test(c.id) ? 'storage' : 'functional');

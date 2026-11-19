@@ -233,6 +233,7 @@ export struct TaskEditPage {
   }
 
   private pickStartDate(): void {
+    this.dismissAction();
     const value = this.initial?.kind === 'SEQUENTIAL' ? this.sequence.activeFrom : this.count.activeFrom;
     const parts = value.split('-').map((part: string): number => Number(part));
     const today = this.today.split('-').map((part: string): number => Number(part));
@@ -249,6 +250,7 @@ export struct TaskEditPage {
 
   private async previewBaseline(): Promise<void> {
     if (this.busy || this.initial?.sequence === null || this.initial === null) return;
+    this.dismissAction();
     // 仅把这块输入交给共用解析器；其他尚未保存的字段不影响基线确认。
     const form = new EditSequence(this.initial.sequence);
     form.baselineBooks = this.sequence.baselineBooks;
@@ -315,6 +317,12 @@ export struct TaskEditPage {
     else this.confirmLine = `取消归档「${this.view.task.definition.name}」？`;
   }
 
+  /** 确认行只对应刚才那一下点击：转去做别的操作就按“取消”的样子收回（滚动不算）。 */
+  private dismissAction(): void {
+    if (this.confirmLine === null) return;
+    this.getUIContext().animateTo(expandAnimation(), (): void => { this.action = 'NONE'; this.confirmLine = null; });
+  }
+
   private async confirmAction(): Promise<void> {
     if (this.busy || this.action === 'NONE') return;
     this.busy = true;
@@ -337,6 +345,7 @@ export struct TaskEditPage {
   }
 
   private countInput(field: TaskField, value: string): void {
+    this.dismissAction();
     this.count.set(field, value);
     if (field === 'unit') { this.unitConfirmed = false; this.unitLine = null; }
   }
@@ -351,26 +360,28 @@ export struct TaskEditPage {
     if (this.initial?.kind === 'SEQUENTIAL') {
       SequenceTaskFields({ form: this.sequence, selection: this.selection, today: this.today, errors: this.errors,
         more: this.more, editMode: true, baselineDirty: baselineChanged(this.draft()), startNote: this.dateNote(),
-        onInput: (field: string, value: string): void => { this.sequence.set(field, value); },
-        onMore: (): void => { this.more = !this.more; }, onStartDate: (): void => this.pickStartDate(),
+        onInput: (field: string, value: string): void => { this.dismissAction(); this.sequence.set(field, value); },
+        onMore: (): void => { this.dismissAction(); this.more = !this.more; }, onStartDate: (): void => this.pickStartDate(),
         onBaselinePreview: (): void => { this.previewBaseline(); } })
     } else if (this.view?.task.definition.fixedChapterId !== null) {
       FixedTaskFields({ form: this.count, selection: this.selection, today: this.today, errors: this.errors,
         customUnit: this.customUnit, more: this.more, editMode: true, startNote: this.dateNote(),
         onInput: (field: TaskField, value: string): void => this.countInput(field, value),
         onUnit: (custom: boolean, value: string): void => this.unit(custom, value),
-        onMore: (): void => { this.more = !this.more; }, onStartDate: (): void => this.pickStartDate() })
+        onMore: (): void => { this.dismissAction(); this.more = !this.more; }, onStartDate: (): void => this.pickStartDate() })
     } else {
       CountTaskFields({ form: this.count, today: this.today, errors: this.errors, customUnit: this.customUnit,
         more: this.more, startNote: this.dateNote(),
         onInput: (field: TaskField, value: string): void => this.countInput(field, value),
         onUnit: (custom: boolean, value: string): void => this.unit(custom, value),
-        onMore: (): void => { this.more = !this.more; }, onStartDate: (): void => this.pickStartDate(),
+        onMore: (): void => { this.dismissAction(); this.more = !this.more; }, onStartDate: (): void => this.pickStartDate(),
         onAddRow: (): void => {
+          this.dismissAction();
           this.count.subtasks = this.count.subtasks.concat([new EditRow(this.nextRow++, { key: null, name: '', target: '' })]);
         },
-        onRemoveRow: (id: number): void => { this.count.subtasks = this.count.subtasks.filter((row: EditRow): boolean => row.id !== id); },
+        onRemoveRow: (id: number): void => { this.dismissAction(); this.count.subtasks = this.count.subtasks.filter((row: EditRow): boolean => row.id !== id); },
         onRowInput: (id: number, field: string, value: string): void => {
+          this.dismissAction();
           const row = this.count.subtasks.find((item: EditRow): boolean => item.id === id);
           if (row !== undefined) {
             if (field === 'name') row.name = value;
@@ -402,9 +413,7 @@ export struct TaskEditPage {
         Column() {
           Text(this.confirmLine).fontSize(FS_BODY).fontColor($r('app.color.text')).margin({ top: SPACE_M })
           ConfirmActions({ confirmLabel: '确认', confirmId: 'task-edit-confirm', danger: this.action === 'DELETE',
-            onCancel: (): void => {
-              this.getUIContext().animateTo(expandAnimation(), (): void => { this.action = 'NONE'; this.confirmLine = null; });
-            },
+            onCancel: (): void => this.dismissAction(),
             onConfirm: (): void => { this.confirmAction(); } })
         }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
       }
@@ -422,7 +431,7 @@ export struct TaskEditPage {
             { label: '从今天起', value: 'TODAY', id: 'task-goal-start-today' },
           ],
           selected: this.goalStart,
-          onSelect: (value: string): void => { this.goalStart = value as GoalStart; },
+          onSelect: (value: string): void => { this.dismissAction(); this.goalStart = value as GoalStart; },
         })
         FieldNote({ text: '以前的日子不变', tone: 'HELP' })
         }.width('100%').alignItems(HorizontalAlign.Start).transition(appearEffect())

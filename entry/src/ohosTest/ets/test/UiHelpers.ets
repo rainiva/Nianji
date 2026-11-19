@@ -112,6 +112,16 @@ export async function formField(driver: Driver, id: string, container: string = 
   return found;
 }
 
+/** 滚遍整张表单都找不到才算消失；只看当前屏幕会把滚出屏幕误当成已收回。重试等收回动画结束。 */
+export async function goneFromForm(driver: Driver, id: string, container: string = 'task-form'): Promise<void> {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const found = await (await byId(driver, container)).scrollSearch(ON.id(id));
+    if (found === null || found === undefined) return;
+    await driver.delayMs(200);
+  }
+  throw new Error(`${id} is still in ${container}`);
+}
+
 export async function tapText(driver: Driver, text: string): Promise<void> {
   const found = await driver.waitForComponent(ON.text(text), WAIT_MS);
   if (found === null || found === undefined) throw new Error(`No component with text ${text}`);

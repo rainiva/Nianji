@@ -6,8 +6,8 @@ import { refresh, seedScripture, seedSequenceTask } from './Seed';
 import { DEFAULT_DAY_START_HOUR } from '../../../main/ets/domain/LocalDate';
 import { dayStartExplanation, dayStartLabel } from '../../../main/ets/presentation/SettingsView';
 import {
-  backToToday, byId, createUiScripture, FAST_SCROLL, formField, gone, initializeUiDatabase,
-  requireTestDatabase, settled, shows, tapText
+  backToToday, byId, createUiScripture, FAST_SCROLL, formField, gone, goneFromForm, initializeUiDatabase,
+  requireTestDatabase, settled, shows, tapText, type
 } from './UiHelpers';
 
 async function bySelector(driver: Driver, selector: On): Promise<Component> {
@@ -293,6 +293,24 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await settled(driver, ON.id('scripture-save'));
       const remove = await driver.findComponent(ON.id('scripture-delete'));
       expect(remove === null || remove === undefined).assertTrue();
+    });
+
+    it('scriptureDeleteConfirmFoldsWhenEditingStarts', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      const name = `设置确认收回经${Date.now() % 100000}`;
+      await openScriptures(driver);
+      await createUiScripture(driver, name);
+      await gone(driver, ON.id('scripture-form'));
+      await byId(driver, 'scripture-list');
+      await scriptureListBottom(driver);
+      await tapText(driver, name);
+      await (await formField(driver, 'scripture-delete', 'scripture-form')).click();
+      await formField(driver, 'scripture-delete-confirm', 'scripture-form');
+      // 删除确认只对应刚才那一下：改名称就收回。
+      await type(await formField(driver, 'scripture-title', 'scripture-form'), `${name}改`);
+      await goneFromForm(driver, 'scripture-delete-confirm', 'scripture-form');
+      await backToToday(driver);
     });
 
     it('feedbackOpensAndReturnsToSettings', 0, async (): Promise<void> => {

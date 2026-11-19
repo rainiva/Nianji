@@ -6,7 +6,7 @@ import { startDateText } from '../../../main/ets/presentation/TaskForm';
 import { historyDates, HistoryDates } from './HistoryDates';
 import { refresh, seedCountTask, seedQuantity, seedToday } from './Seed';
 import {
-  backToToday, byId, closeKeyboard, FAST_SCROLL, formField, gone, initializeUiDatabase, openPanel,
+  backToToday, byId, closeKeyboard, FAST_SCROLL, formField, gone, goneFromForm, initializeUiDatabase, openPanel,
   requireTestDatabase, saveTask, settled, shows, tapText, type
 } from './UiHelpers';
 
@@ -361,6 +361,27 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await gone(driver, ON.id(buttonId));
       await backToToday(driver);
       expect((await (await taskRow(driver, 'today-row-', name)).getText()).includes(name)).assertTrue();
+    });
+
+    it('pendingConfirmFoldsWhenAnotherEditStarts', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      const name = '编辑-确认行收回用例';
+      await countTask(driver, name);
+      await edit(driver, name);
+      // 确认行只对应刚才那一下：展开“更多设置”就收回。
+      await (await formField(driver, 'task-edit-archive')).click();
+      await formField(driver, 'task-edit-confirm');
+      await (await formField(driver, 'task-more')).click();
+      await goneFromForm(driver, 'task-edit-confirm');
+      // 改任何一项也收回。
+      await (await formField(driver, 'task-edit-archive')).click();
+      await formField(driver, 'task-edit-confirm');
+      await type(await formField(driver, 'task-name'), `${name}改`);
+      await goneFromForm(driver, 'task-edit-confirm');
+      // 不保存离开，日课保持原名。
+      await backToToday(driver);
+      await taskRow(driver, 'today-row-', name);
     });
 
     it('deleteOnlyForTasksWithoutRecords', 0, async (): Promise<void> => {

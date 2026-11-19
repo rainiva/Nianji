@@ -113,6 +113,7 @@ export struct ScriptureEditPage {
   }
 
   private applyPaste(): void {
+    this.dismissDelete();
     const titles = pastedTitles(this.pasteText);
     this.pasteError = null;
     if (this.locked && titles.length !== this.draft.titles.length) {
@@ -146,6 +147,12 @@ export struct ScriptureEditPage {
     } finally {
       this.busy = false;
     }
+  }
+
+  /** 删除确认只对应刚才那一下点击：转去改别的就按“取消”的样子收回（滚动不算）。 */
+  private dismissDelete(): void {
+    if (!this.deleteShown) return;
+    this.getUIContext().animateTo(expandAnimation(), (): void => { this.deleteShown = false; });
   }
 
   private async deleteScripture(): Promise<void> {
@@ -191,6 +198,7 @@ export struct ScriptureEditPage {
             Column() {
               Text('名称').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
               FormField({ fieldId: 'scripture-title', text: this.title, placeholder: '如：法华经', onInput: (value: string): void => {
+                this.dismissDelete();
                 this.title = value;
               } })
               FieldNote({ text: this.errorFor('title'), tone: 'ERROR' })
@@ -203,6 +211,7 @@ export struct ScriptureEditPage {
                 ForEach(SEGMENT_UNITS, (choice: string, index: number): void => {
                   UnitChip({ label: choice, chipId: `scripture-unit-${index}`, selected: !this.customUnit && this.unit === choice,
                     onSelect: (): void => {
+                      this.dismissDelete();
                       this.getUIContext().animateTo(expandAnimation(), (): void => {
                         this.customUnit = false;
                         this.unit = choice;
@@ -212,6 +221,7 @@ export struct ScriptureEditPage {
                 }, (choice: string): string => choice)
                 UnitChip({ label: '自填', chipId: 'scripture-unit-choice-custom', selected: this.customUnit,
                   onSelect: (): void => {
+                    this.dismissDelete();
                     this.getUIContext().animateTo(expandAnimation(), (): void => {
                       this.customUnit = true;
                       this.unit = '';
@@ -221,6 +231,7 @@ export struct ScriptureEditPage {
               }.margin({ bottom: SPACE_S })
               if (this.customUnit) {
                 FormField({ fieldId: 'scripture-unit-custom', text: this.unit, placeholder: '填写单位', onInput: (value: string): void => {
+                  this.dismissDelete();
                   this.unit = value;
                   this.resize();
                 } }).transition(expandEffect())
@@ -234,6 +245,7 @@ export struct ScriptureEditPage {
                 .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
               FormField({ fieldId: 'scripture-count', text: this.count, placeholder: '填写段数', numeric: true,
                 onInput: (value: string): void => {
+                  this.dismissDelete();
                   this.count = value;
                   this.resize();
                 } })
@@ -250,6 +262,7 @@ export struct ScriptureEditPage {
                 .responseRegion(stackedAt(textScaleSignal.fontScale)
                   ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
                 .onClick((): void => {
+                  this.dismissDelete();
                   this.getUIContext().animateTo(expandAnimation(), (): void => { this.pasteShown = !this.pasteShown; });
                 })
             }.width('100%').margin({ top: SPACE_XS, bottom: SPACE_S })
@@ -267,7 +280,7 @@ export struct ScriptureEditPage {
                   .onBlur((): void => this.releasePasteGrip())
                   // 粘贴区可在页面仍显示时收起，不能只等页面销毁再释放。
                   .onDisAppear((): void => this.releasePasteGrip())
-                  .onChange((value: string): void => { this.pasteText = value; })
+                  .onChange((value: string): void => { this.dismissDelete(); this.pasteText = value; })
                 FieldNote({ text: this.pasteError, tone: 'ERROR' })
                 OutlineWideButton({ label: '填入', buttonId: 'scripture-paste-apply',
                   onTap: (): void => this.applyPaste() })
@@ -281,6 +294,7 @@ export struct ScriptureEditPage {
                 space: { main: LengthMetrics.vp(SPACE_S) } }) {
                 Text(`第${index + 1}${this.unit}`).width(stackedAt(textScaleSignal.fontScale) ? '100%' : 56).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                 FormField({ fieldId: `chapter-title-${index}`, text: this.draft.titles[index], onInput: (value: string): void => {
+                  this.dismissDelete();
                   this.rename(index, value);
                 } })
                   .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
@@ -298,9 +312,7 @@ export struct ScriptureEditPage {
                   Column() {
                     Text(scriptureDeleteConfirm(this.title)).fontSize(FS_BODY).fontColor($r('app.color.text'))
                     ConfirmActions({ confirmLabel: '确认', confirmId: 'scripture-delete-confirm', danger: true, canAct: !this.busy,
-                      onCancel: (): void => {
-                        this.getUIContext().animateTo(expandAnimation(), (): void => { this.deleteShown = false; });
-                      }, onConfirm: (): void => { this.deleteScripture(); } })
+                      onCancel: (): void => this.dismissDelete(), onConfirm: (): void => { this.deleteScripture(); } })
                   }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
                 }
               }
