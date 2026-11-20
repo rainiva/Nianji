@@ -5,8 +5,10 @@ import { Component, Driver, MatchPattern, ON, On, Rect } from '@kit.TestKit';
 import { refresh, seedScripture, seedSequenceTask } from './Seed';
 import { DEFAULT_DAY_START_HOUR } from '../../../main/ets/domain/LocalDate';
 import { dayStartExplanation, dayStartLabel } from '../../../main/ets/presentation/SettingsView';
+import { BUILTIN_SCRIPTURES } from '../../../main/ets/domain/BuiltinScriptures';
+import { builtinFilledHint, builtinSize } from '../../../main/ets/presentation/ScriptureForm';
 import {
-  backToToday, byId, createUiScripture, FAST_SCROLL, formField, gone, goneFromForm, initializeUiDatabase,
+  backToToday, byId, closeKeyboard, createUiScripture, FAST_SCROLL, formField, gone, goneFromForm, initializeUiDatabase,
   requireTestDatabase, settled, shows, tapText, type
 } from './UiHelpers';
 
@@ -312,6 +314,52 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       // 删除确认只对应刚才那一下：改名称就收回。
       await type(await formField(driver, 'scripture-title', 'scripture-form'), `${name}改`);
       await goneFromForm(driver, 'scripture-delete-confirm', 'scripture-form');
+      await backToToday(driver);
+    });
+
+    it('newScriptureIsFilledFromTheBuiltinList', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      const name = `设置内置填入经${Date.now() % 100000}`;
+      const fahuaJuan = BUILTIN_SCRIPTURES[3];
+      await openScriptures(driver);
+      await (await formField(driver, 'scripture-new', 'scripture-list')).click();
+      // 先填一半、打开粘贴区，再从常用经典填入：原内容全部被替换，粘贴区一并收起。
+      await type(await formField(driver, 'scripture-title', 'scripture-form'), '半填经');
+      await closeKeyboard(driver, 'scripture-save');
+      await type(await formField(driver, 'scripture-count', 'scripture-form'), '3');
+      await closeKeyboard(driver, 'scripture-save');
+      await type(await formField(driver, 'chapter-title-0', 'scripture-form'), '甲品');
+      await closeKeyboard(driver, 'scripture-save');
+      await (await formField(driver, 'scripture-paste', 'scripture-form')).click();
+      await formField(driver, 'scripture-paste-input', 'scripture-form');
+      await (await formField(driver, 'scripture-builtin', 'scripture-form')).click();
+      await (await formField(driver, 'scripture-builtin-3', 'scripture-form')).click();
+      await goneFromForm(driver, 'scripture-builtin-3', 'scripture-form');
+      await goneFromForm(driver, 'scripture-paste-input', 'scripture-form');
+      expect(await (await formField(driver, 'scripture-title', 'scripture-form')).getText()).assertEqual(fahuaJuan.title);
+      expect(await (await formField(driver, 'scripture-builtin-hint', 'scripture-form')).getText())
+        .assertEqual(builtinFilledHint(fahuaJuan));
+      expect(await (await formField(driver, 'scripture-count', 'scripture-form')).getText()).assertEqual('7');
+      expect(await (await formField(driver, 'chapter-title-0', 'scripture-form')).getText())
+        .assertEqual(fahuaJuan.chapterTitles[0]);
+      // 改了名称，提示消失；用独有名称保存，避免与前几次运行留下的同名经典混淆。
+      await type(await formField(driver, 'scripture-title', 'scripture-form'), name);
+      await closeKeyboard(driver, 'scripture-save');
+      await goneFromForm(driver, 'scripture-builtin-hint', 'scripture-form');
+      await (await byId(driver, 'scripture-save')).click();
+      await gone(driver, ON.id('scripture-form'));
+      await byId(driver, 'scripture-list');
+      await scriptureListBottom(driver);
+      expect(await shows(driver, builtinSize(fahuaJuan))).assertTrue();
+      await tapText(driver, name);
+      await bySelector(driver, ON.id('scripture-save').enabled(true));
+      expect(await (await formField(driver, 'scripture-count', 'scripture-form')).getText()).assertEqual('7');
+      expect(await (await formField(driver, 'chapter-title-3', 'scripture-form')).getText())
+        .assertEqual(fahuaJuan.chapterTitles[3]);
+      // 编辑已有经典不显示入口。
+      const entry = await driver.findComponent(ON.id('scripture-builtin'));
+      expect(entry === null || entry === undefined).assertTrue();
       await backToToday(driver);
     });
 

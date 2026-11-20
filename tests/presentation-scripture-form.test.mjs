@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SEGMENT_UNITS, buildScriptureSpec, builtinForm, lockHint, pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteConfirm
+  SEGMENT_UNITS, buildScriptureSpec, builtinFilledHint, builtinForm, builtinRowLabel, builtinSize, lockHint, pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteConfirm
 } from '../entry/src/main/ets/presentation/ScriptureForm.ts';
 import { BUILTIN_SCRIPTURES } from '../entry/src/main/ets/domain/BuiltinScriptures.ts';
 import { openServices } from './support/fixture.mjs';
@@ -22,6 +22,14 @@ test('a built-in scripture fills the whole form, its names counted as typed by t
   assert.deepEqual(grown.titles, [...fahua.chapterTitles, '第8卷']);
   assert.deepEqual(buildScriptureSpec(form.title, form.unit, form.countText, builtinForm(fahua).draft.titles).spec,
     { title: '妙法莲华经', segmentUnit: '卷', chapterTitles: fahua.chapterTitles });
+});
+
+test('built-in rows and the filled hint name the count and unit', () => {
+  const fahua = BUILTIN_SCRIPTURES.find(item => item.id === 'fahua-juan');
+  assert.equal(builtinSize(fahua), '7 卷');
+  assert.equal(builtinRowLabel(fahua), '妙法莲华经，7 卷');
+  assert.equal(builtinFilledHint(fahua), '已填入妙法莲华经 7 卷，可再修改');
+  assert.equal(builtinSize(BUILTIN_SCRIPTURES.find(item => item.id === 'jingang-fen')), '32 分');
 });
 
 test('a built-in unit outside the shortcuts is marked as typed in', () => {

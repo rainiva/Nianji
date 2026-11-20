@@ -11,7 +11,7 @@ import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, OUTLINE_ICON_SIZE, RADIUS_FIELD,
   RADIUS_PILL, SPACE_L, SPACE_S, SPACE_XS, TOUCH_REGION
 } from '../Theme';
-import { appearEffect } from '../Motion';
+import { appearEffect, ExpandChevron } from '../Motion';
 
 type NoteTone = 'HELP' | 'INK' | 'ERROR';
 
@@ -313,6 +313,31 @@ export struct OutlineWideButton {
         .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
         .enabled(this.canTap).onClick((): void => this.onTap())
     }
+  }
+}
+
+/** 管一块展开内容的通栏空心胶囊：外观同 OutlineWideButton，标签后带展开箭头，读屏报展开状态；箭头随调用方的 expandAnimation 转向。 */
+@ComponentV2
+export struct OutlineExpandButton {
+  @Require @Param label: string;
+  @Require @Param buttonId: string;
+  @Param expanded: boolean = false;
+  @Event onTap: () => void = (): void => {};
+
+  build() {
+    Button({ type: ButtonType.Capsule }) {
+      Row({ space: SPACE_XS }) {
+        Text(this.label).fontSize(FS_BODY).fontColor($r('app.color.ink'))
+          .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
+          .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST).flexShrink(1)
+        ExpandChevron({ expanded: this.expanded, color: $r('app.color.ink') })
+      }.width('100%').justifyContent(FlexAlign.Center)
+    }.id(this.buttonId).width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH)
+    .constraintSize({ minHeight: MIN_TOUCH })
+      .backgroundColor(Color.Transparent)
+      .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
+      .accessibilityGroup(true).accessibilityText(`${this.label}，${this.expanded ? '已展开' : '已收起'}`)
+      .onClick((): void => this.onTap())
   }
 }
 

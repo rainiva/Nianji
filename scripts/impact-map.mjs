@@ -130,6 +130,7 @@ export const CASES = [
   { id: 'SettingsUi#fontStyleAndSliderSizeAreSavedFromTheirPage', screens: ['today', 'settings', 'settings-font'], check: 'functional' },
   { id: 'SettingsUi#onlyUnreferencedScripturesCanBeDeleted', screens: ['today', 'settings', 'scripture', 'task-form'], check: 'functional' },
   { id: 'SettingsUi#scriptureDeleteConfirmFoldsWhenEditingStarts', screens: ['today', 'settings', 'scripture'], check: 'functional' },
+  { id: 'SettingsUi#newScriptureIsFilledFromTheBuiltinList', screens: ['today', 'settings', 'scripture'], check: 'functional' },
   { id: 'SettingsUi#feedbackOpensAndReturnsToSettings', screens: ['today', 'settings', 'feedback'], check: 'functional' },
   { id: 'SettingsUi#aboutShowsVersionAndLicense', screens: ['today', 'settings', 'about'], check: 'functional' },
   { id: 'AccessUi#largeTextKeepsActionsReachable', screens: ['today', 'history', 'task-form', 'scripture', 'record-sheet', 'sequence-sheet', 'free-sheet', 'settings', 'tabs'], check: 'layout' },

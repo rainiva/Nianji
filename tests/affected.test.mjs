@@ -21,7 +21,7 @@ const parsed = Object.entries(sources).filter(([p]) => /\/test\/.*\.test\.ets$/.
 test('map covers tracked paths, exact device cases, screens and existing service/infra paths', () => {
   const tracked = git(['ls-files', '-z']).split('\0').filter(Boolean);
   for (const path of tracked) assert.ok(categoryOf(path), path);
-  assert.equal(parsed.length, 53 + Object.keys(SCREENS).length);
+  assert.equal(parsed.length, 54 + Object.keys(SCREENS).length);
   assert.deepEqual(CASES.map(c => c.id).sort(), parsed.map(c => c.id).sort());
   for (const c of CASES) {
     assert.equal(c.check, c.id.startsWith('ShotsUi#') ? 'shot' : c.id.startsWith('AccessUi#') ? 'layout' : /^(ArkDataVerification|ServicesOnArkData)#/.test(c.id) ? 'storage' : 'functional');
@@ -360,8 +360,8 @@ test('device-suite deleting a helper line selects every current case, never old-
 test('device-suite import edits select only cases using the changed names', () => {
   const path = 'entry/src/ohosTest/ets/test/SettingsUi.test.ets';
   const newText = sources[path];
-  const users = parseCases(newText).filter(c => /\bgoneFromForm\b/.test(newText.split('\n').slice(c.start - 1, c.end).join('\n'))).map(c => c.id);
-  assert.deepEqual(users, ['SettingsUi#scriptureDeleteConfirmFoldsWhenEditingStarts']);
+  const users = parseCases(newText).filter(c => /\bgoneFromForm\b/.test(newText.split('\n').slice(c.start - 1, c.end).join('\n'))).map(c => c.id).sort();
+  assert.deepEqual(users, ['SettingsUi#newScriptureIsFilledFromTheBuiltinList', 'SettingsUi#scriptureDeleteConfirmFoldsWhenEditingStarts']);
   const oldText = newText.replace('gone, goneFromForm, initializeUiDatabase,', 'gone, initializeUiDatabase,');
   assert.notEqual(oldText, newText);
   assert.deepEqual(ids(select(change(path, oldText, newText))), users);

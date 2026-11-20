@@ -74,6 +74,20 @@ export function builtinForm(item: BuiltinScripture): ScriptureFormFill {
   return fill;
 }
 
+/** 内置项的段数与单位，如“7 卷”；与经典列表的写法一致。 */
+export function builtinSize(item: BuiltinScripture): string {
+  return `${item.chapterTitles.length} ${item.segmentUnit}`;
+}
+
+/** 读屏把一行读作“妙法莲华经，7 卷”。 */
+export function builtinRowLabel(item: BuiltinScripture): string {
+  return `${item.title}，${builtinSize(item)}`;
+}
+
+export function builtinFilledHint(item: BuiltinScripture): string {
+  return `已填入${item.title} ${builtinSize(item)}，可再修改`;
+}
+
 export function pastedTitles(text: string): string[] {
   return text.split(/\r?\n/).map((line: string): string => line.trim()).filter((line: string): boolean => line !== '');
 }
