@@ -1,9 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SEGMENT_UNITS, buildScriptureSpec, lockHint, pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteConfirm
+  SEGMENT_UNITS, buildScriptureSpec, builtinForm, lockHint, pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteConfirm
 } from '../entry/src/main/ets/presentation/ScriptureForm.ts';
+import { BUILTIN_SCRIPTURES } from '../entry/src/main/ets/domain/BuiltinScriptures.ts';
 import { openServices } from './support/fixture.mjs';
+
+test('a built-in scripture fills the whole form, its names counted as typed by the user', () => {
+  const fahua = BUILTIN_SCRIPTURES.find(item => item.id === 'fahua-juan');
+  const form = builtinForm(fahua);
+  assert.deepEqual(form, {
+    title: '妙法莲华经', unit: '卷', countText: '7', customUnit: false,
+    draft: { titles: fahua.chapterTitles, edited: Array(7).fill(true) }
+  });
+  // 填入替换整张表单：不带上一份草稿暂存的段名，也不与内置名单共用数组。
+  assert.equal('rememberedTitles' in form.draft, false);
+  form.draft.titles[0] = '改过';
+  assert.equal(fahua.chapterTitles[0], '序品、方便品');
+  // 之后改段数，品名不会被冲回“第N卷”。
+  const grown = resizeTitles(builtinForm(fahua).draft, 8, '卷');
+  assert.deepEqual(grown.titles, [...fahua.chapterTitles, '第8卷']);
+  assert.deepEqual(buildScriptureSpec(form.title, form.unit, form.countText, builtinForm(fahua).draft.titles).spec,
+    { title: '妙法莲华经', segmentUnit: '卷', chapterTitles: fahua.chapterTitles });
+});
+
+test('a built-in unit outside the shortcuts is marked as typed in', () => {
+  assert.deepEqual(BUILTIN_SCRIPTURES.map(item => builtinForm(item).customUnit), Array(6).fill(false));
+  const item = { id: 'x', title: '某经', segmentUnit: '会', chapterTitles: ['初会'] };
+  assert.equal(builtinForm(item).customUnit, true);
+});
 
 test('the segment shortcuts are the four common units', () => {
   assert.deepEqual(SEGMENT_UNITS, ['品', '卷', '分', '章']);
