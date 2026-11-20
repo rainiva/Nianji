@@ -61,6 +61,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 被替换掉的旧长期目标 | `task_long_goal_history`（结构版本 2 起） | `TaskService`：改资料时长期目标换掉（改数或清空），同一事务记下旧值与当天修习日；删除日课时一并删除 | 当前目标只在 `task.long_goal`；统计页“圆满过”由它与记录现算（ADR-029）；版本 2 之前改过的目标没有历史 |
 | 顺序历史版本 | `task.record_revision` | `SequenceService` | 预览与确认之间的乐观并发；顺序日记录不再逐行比对版本 |
 | 经典结构与分段单位 | `scripture`、`scripture_chapter` | `ScriptureService` | 顺序任务的单位取自经典，`task.unit` 为空 |
+| 内置常用经典名单 | `domain/BuiltinScriptures.ts`（只读常量；品名每部只写一处，按卷段名由卷的分界从品名现拼） | 无运行时写者；改名单即改代码，`tests/builtin-scriptures.test.mjs` 逐条对照来源繁体原文转写 | 不入库、不进备份；`presentation/ScriptureForm` 的 `builtinForm` 只把它填进新建表单，保存仍走 `createScripture`，存下后是用户自己的普通经典，与名单再无关联；核对依据与三处取舍见[产品规划·经典管理](product.md#经典管理) |
 | 日界时间 | `app_meta.day_start_hour`；缺行取 `DEFAULT_DAY_START_HOUR` | `SettingsService` | 默认值只在代码常量一处 |
 | 外观 | `app_meta.color_mode`（跟随系统／深色／浅色）；缺行为跟随系统 | `SettingsService` | 由 `infrastructure/Appearance` 套用到应用，见 ADR-026 |
 | 字体样式 | `app_meta.font_style`；缺行取标准 | `SettingsService` | `presentation/FontPrefs` 按角色映射，`infrastructure/FontSignal` 为运行时投影；见 ADR-028 |
@@ -236,7 +237,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 - 统计全部由原始记录现算，同步只需传原始记录，不传派生值。
 - 备份经 `BackupStore` 端口读写，以后可以增加云存储实现。
 
-首版**不**建同步冲突表、变更队列、远端 ID、账号模块或空的同步服务。开始做云同步时，先在本文件写明同步范围、冲突合并规则（尤其是同一天同一任务在两台设备上各记了不同数量、顺序历史在两边被分别修改）与账号边界，再实现；整库恢复不能当作同步使用。
+首版**不**建同步冲突表、变更队列、远端 ID、账号模块或空的同步服务。同步范围、冲突合并规则与账号边界已于 2026-11-20 定下（ADR-030，规则见[产品规划·后续版本](product.md#后续版本)）；实现时把模块、事实所有者与不变量补进本文件。整库恢复不能当作同步使用。
 
 ## 平台待核验
 
@@ -268,7 +269,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | ADR-009 | Accepted | 顺序日记录存段数加推定起始段锚点；历史修改走预览、确认、乐观并发提交 |
 | ADR-010 | Accepted | 本地 RDB 是唯一真源，统计全部现算，不持久化缓存 |
 | ADR-011 | Accepted，ADR-016 修订 | 逻辑备份、整库覆盖恢复；云端只预留存储接口 |
-| ADR-012 | Accepted，2026-11-05 修订（用户确认） | 首版离线、无账号。云同步是已确认的后续方向，首版只保留[必要边界](#为云同步保留的边界)，不预建同步或账号模块；范围、服务商与交付期未定 |
+| ADR-012 | Accepted，2026-11-05 修订（用户确认） | 首版离线、无账号。云同步是已确认的后续方向，首版只保留[必要边界](#为云同步保留的边界)，不预建同步或账号模块；做法见 ADR-030，交付期未定 |
 | ADR-013 | Accepted 2026-11-05（用户决定） | 文档按卷舒治理结构重组：产品规划、技术设计、质量与验收、工作清单四份正文，AGENTS 规定归属与写法，Markdown 唯一正文；旧版文档原样归档 |
 | ADR-014 | Accepted 2026-11-05（用户确认默认3点） | 引入日界时间，作为用户设置项保存在 `app_meta.day_start_hour`，未设置时取 `DEFAULT_DAY_START_HOUR`；理由是晚课常过零点，按自然日记录会错记到次日。修改日界不搬动历史，设置随备份恢复 |
 | ADR-015 | Accepted 2026-11-05 | 分段单位归经典（`scripture.segment_unit`），顺序任务不再存单位；《华严经》按卷、《金刚经》按分，单位写死为“品”不符合实际，且两处存单位会成为双真源 |
@@ -282,6 +283,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | ADR-023 | Accepted 2026-11-06（用户确认） | 新增 `presentation/` 层承载显示文案与界面判断，页面只摆放与绑定。理由：页面代码在电脑上跑不了测试，逻辑写进页面只能靠真机界面测试，慢且覆盖弱；放进 `application/` 又会把界面文案混进用例 |
 | ADR-024 | Accepted 2026-11-06（用户确认） | 数据库调用由包在数据库端口外的一层统一排队、依次执行，页面不自行保证先后。理由：数据库同一时刻只允许一个事务（含只读短事务），同时发出时第二个会失败，电脑端已复现；由一处排队比要求每个页面串行可靠。代价：前提是服务不在事务回调里再直接调用数据库，否则互相等待 |
 | ADR-025 | Accepted 2026-11-06（用户选定） | 霞鹜文楷只打包一个字重，并子集化为 GB2312 全部汉字加界面文案用字与常用符号，子集由脚本从字体原件生成并提交进库；字表外的字由系统字体显示。理由：一个字重原件约 26 MB；日课名由用户输入，只收界面用字不够 |
+| ADR-030 | Accepted 2026-11-20（用户选定），未实现 | 云同步用整份快照三方合并：本机留上次同步的基准快照，与云端快照分别比较后由纯函数 `domain/SyncMerge` 按业务单位（以自然键识别，如日课 + 日期）合并，云端只存一份带版本号与代次的快照、仅在版本未变时覆盖。理由：合并规则不依赖云端，将来可换跨平台后端；删除由“基准有、现在无”识别，不需删除标记、不改 ADR-022；复用备份格式、校验与 `DatasetCheck`。不选逐行增量同步（每表加删除标记与修改时间，迁移大、与华为绑得紧），不选系统端云同步（冲突由平台决定，做不到“两值都保留可换回”，仅鸿蒙可用）。后保存按不倒退的保存时刻判断，跨设备时钟偏差由“两值都保留、可换回”兜底。需结构版本 3 与备份格式 3。细节与开工前关卡见[云同步设计](superpowers/specs/2026-11-20-cloud-sync-design.md) |
 | ADR-029 | Accepted 2026-11-20（用户选定），已实现 | 长期目标保留历史：`task.long_goal` 仍是当前目标的唯一所有者；新表只记“被替换掉的旧目标”（目标值与替换日），由 `TaskService` 在改长期目标的同一事务里写入。统计页莲座塔“圆满过”由历史与记录现算：某个旧目标在替换日的累计已达到即为圆满过。迁移只建新表、升结构版本，不改现有行；本版之前改过的目标没有历史，算不到。不在日课上存“曾圆满”标记（派生值，补记、删除后会与记录不一致），也不改成整表版本（与 `task.long_goal` 长期双写，删列又要重建表）。这是第一次结构迁移，需同时让恢复接受结构版本 1 的旧备份。见[实施计划](superpowers/plans/2026-11-20-stats-pagoda.md) Task 1 |
 | ADR-028 | Accepted 2026-11-08（用户选定） | 字体按标题、名称角色取用，三档语义见产品规划“视觉方向”；数字、按钮与说明始终用系统字体，避免文楷单字重与生僻字覆盖影响常读内容。字体名唯一来源在纯层 `FontPrefs`，`Theme` 重导出注册名，避免纯层反向依赖页面。设置由 `SettingsService` 保存，提交成功后通知 `FontSignal`；启动及备份恢复经同一套用函数重建投影。`FontScaleAdapter` 在启动、页面保存与备份恢复后统一调用平台字号接口；启动时在任何应用覆盖之前捕获系统字号，首次跟随系统不调用接口，自选切回时恢复捕获值。固定档位直接替换系统倍数，布局信号以受应用上限约束的生效倍数为准；真机核对（2026-11-08）：本进程调用过设置接口后，平台不再下发系统字号变化，`settings.display.FONT_SCALE` 也读不到实际字号（恒为 1），直到进程重启；平台无“恢复跟随”接口，故切回跟随系统后由字体页提示“重新打开念迹后生效”（用户选定），不自动重启 |
 | ADR-027 | Accepted 2026-11-08（用户决定） | 唯一联网点是设置里的“问题反馈”页：`pages/settings/FeedbackPage.ets` 用系统 `Web` 内嵌飞书表单，地址与预填（`prefill_版本号`）只在 `presentation/Feedback.ts`，顶层导航只放行 https 的 `feishu.cn` 及子域；应用只申请 `ohos.permission.INTERNET`，不建网络模块、不发请求，记录不离开本机。`tests/feedback-boundary.test.mjs` 守护“网络权限只此一项、只有反馈页引用 Web 与网络接口”。理由：用户要求在应用内直接填写反馈；系统浏览器打开虽不需联网权限，但要离开应用。对 ADR-012 的修订：首版仍无账号、无同步，离线范围改为“除问题反馈外” |
@@ -305,7 +307,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 数据库结构 | `domain/Schema.ts` `SCHEMA_STATEMENTS`、`SCHEMA_VERSION` | 已实现（ArkData 已核验） |
 | 握持侧适配 | `presentation/GripSide.ts`（规则）；`infrastructure/GripSideAdapter.ets` `sync`、`hold`/`release`、`probe` | 已实现 |
 | 设置与修习日 | `application/SettingsService.ts` `getSettings`、`setDayStartHour`、`setColorMode`、`setFontStyle`、`setFontScale`、`setOneHandMode`、`today` | 已实现；字号经 `infrastructure/FontScaleAdapter` 套用 |
-| 经典与分段 | `domain/Scripture.ts`；`application/ScriptureService.ts` `createScripture`、`updateScripture`、`deleteScripture`、`getScripture`、`listScriptures`；`deleteScripture` 在一个事务里复查引用（日课含已归档、自由选品），被引用即拒绝，否则先删品目再删经典 | 已实现 |
+| 经典与分段 | `domain/Scripture.ts`；`application/ScriptureService.ts` `createScripture`、`updateScripture`、`deleteScripture`、`getScripture`、`listScriptures`；`deleteScripture` 在一个事务里复查引用（日课含已归档、自由选品），被引用即拒绝，否则先删品目再删经典；内置名单 `domain/BuiltinScriptures.ts` `BUILTIN_SCRIPTURES`，填表 `presentation/ScriptureForm.ts` `builtinForm` | 已实现 |
 | 任务管理 | `domain/TaskRules.ts` `validateTaskDefinition`、`checkStartDate`；`domain/Goals.ts` `goalChangeEffects`、`rebaseGoalVersions`；`application/TaskService.ts` | 已实现 |
 | 数量日记录 | `application/DailyRecordService.ts` `setDailyQuantity`、`replaceDailySubtasks`、`deleteDailyRecord`、`getDailyRecord` | 已实现 |
 | 自由选品 | `application/FreeChapterService.ts` `replaceFreeChapterDay`、`deleteFreeChapterDay`、`getFreeChapterDay` | 已实现 |
