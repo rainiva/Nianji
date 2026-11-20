@@ -4,11 +4,12 @@ import { statsPage } from '../entry/src/main/ets/presentation/StatsSections.ts';
 import { statsListRows } from '../entry/src/main/ets/presentation/StatsListRows.ts';
 
 const task = (changes = {}) => ({ taskId: 't', name: '念佛', kind: 'COUNT', unit: '声', archived: false,
-  archivedFrom: null, scriptureId: null, baseline: 0, total: 0, longGoal: null, sequence: null, ...changes });
-const page = (tasks = [], scriptures = []) => statsPage({ recordedDays: 0, reachedDays: 0, tasks, scriptures });
+  archivedFrom: null, scriptureId: null, baseline: 0, total: 0, longGoal: null, sequence: null,
+  recordedDays: 0, recordedDaysThisYear: 0, startAmount: 0, yearAmounts: [], replacedGoals: [], ...changes });
+const page = (tasks = [], scriptures = []) => statsPage({ year: 2026, recordedDays: 0, reachedDays: 0, tasks, scriptures });
 const sequence = { chapterCount: 28, newBooks: 5, progressChapters: 7, nextChapter: 8, nextChapterTitle: '第8品', completions: [] };
 
-test('quantity rows retain exact progress notes without lotus metadata', () => {
+test('quantity rows say how much of the long goal is done, in words', () => {
   const rows = statsListRows(page([
     task({ taskId: 'lotus', total: 425400, longGoal: 1000000 }),
     task({ taskId: 'row', unit: '遍', total: 18, longGoal: 30 }),
@@ -16,7 +17,7 @@ test('quantity rows retain exact progress notes without lotus metadata', () => {
     task({ taskId: 'done', total: 100, longGoal: 100 }),
   ]));
   assert.deepEqual(rows.map(r => [r.key, r.value, r.note, r.valueGold, r.noteGold]), [
-    ['task:lotus', '425,400 声', '已填 45 / 108 瓣 · 长期目标 1,000,000 声', false, false],
+    ['task:lotus', '425,400 声', '长期目标 1,000,000 声 · 已完成 42%', false, false],
     ['task:row', '18 遍', '已完成 18 / 30 遍', false, false],
     ['task:none', '500 声', '未设长期目标', false, false],
     ['task:done', '100 声', '已达长期目标，继续累计', true, true],
@@ -59,7 +60,7 @@ test('goal boundaries, over-goal totals and custom units retain one source of pr
   ]));
   assert.deepEqual(rows.map(r => [r.value, r.note, r.valueGold, r.noteGold]), [
     ['31 圈', '已达长期目标，继续累计', true, true],
-    ['1 拜', '已填 3 / 108 瓣 · 长期目标 31 拜', false, false],
+    ['1 拜', '长期目标 31 拜 · 已完成 3%', false, false],
     ['12 遍', '华严经 第 4 卷 · 已完成 12 / 30 遍', false, false],
   ]);
 });
@@ -79,4 +80,9 @@ test('multiple task and scripture rows retain model order without repeating an o
   ]);
   assert.equal(rows.at(-1).value, '2 项');
   assert.equal(model.sections[1].chapters.scriptureId, 'owned');
+});
+
+test('a share below one percent says so instead of showing zero', () => {
+  const rows = statsListRows(page([task({ total: 50, longGoal: 100000 }), task({ taskId: 'zero', total: 0, longGoal: 100000 })]));
+  assert.deepEqual(rows.map(r => r.note), ['长期目标 100,000 声 · 已完成不到 1%', '长期目标 100,000 声 · 已完成 0%']);
 });

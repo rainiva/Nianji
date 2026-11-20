@@ -1,6 +1,5 @@
 /** 统计列表的纯显示投影；详情继续使用同一 StatsPageModel，不保存第二份统计状态。 */
 import type { StatsPageModel, TaskSection } from './StatsSections';
-import { LOTUS_CIRCLES } from '../domain/CountCircles';
 import { grouped } from './Format';
 
 export type StatsListRowKind = 'TASK' | 'TABLE' | 'ARCHIVED';
@@ -24,9 +23,9 @@ function taskRow(section: TaskSection): StatsListRow {
   if (sequence !== null) note = sequence.goalText === '' ? sequence.listProgressText : sequence.goalText;
   else if (section.reachedText !== '') note = section.reachedText;
   else if (goal !== null && goal.figure === 'LOTUS') {
-    note = `已填 ${goal.filled} / ${LOTUS_CIRCLES} 瓣 · 长期目标 ${section.longGoalText}`;
+    note = `长期目标 ${section.longGoalText} · ${goal.facts[0]}`;
   } else if (goal !== null && goal.figure === 'ROW') {
-    note = `已完成 ${section.value} / ${section.longGoalText}`;
+    note = goal.facts[0];
   } else note = '未设长期目标';
   if (section.fixedChapter !== null) {
     const chapter = section.fixedChapter;

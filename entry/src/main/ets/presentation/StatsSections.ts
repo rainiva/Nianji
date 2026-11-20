@@ -1,6 +1,7 @@
 /** 统计页的只读显示模型：文字、目标图形与各经次数表的归属；不保存派生值。 */
 import type { ChapterSources, FixedChapterStats, ScriptureStats, SequenceStats, StatsView, TaskStats } from '../application/StatsService';
 import { longGoalCircles, sequentialCircles, ROW_GOAL_LIMIT, type GoalCircles, type SequenceCircles } from '../domain/CountCircles';
+import { everReached, heapSize, pagodaFill, yearLayers, type YearAmount, type YearLayer } from '../domain/Pagoda';
 import { amount, chapterLabel, grouped, monthDay } from './Format';
 import type { TextPart } from './TodayView';
 
@@ -13,6 +14,22 @@ export interface GoalPart {
   reached: boolean;
   facts: string[];
   accessibility: string;
+}
+
+/**
+ * 统计页莲座塔（产品规划“莲座塔”）：设了长期目标的画塔，没设的画沙堆。只表示大概，准确数字另写在文字里。
+ * fill、startFill 为 0 到 1：塔为填沙高度，沙堆为大小；startFill 是年初时的样子，进页动画从它涨到 fill。
+ * gold 为圆满过（定格为金色）；startGold 为年初时已经圆满，动画不再转金。layers 只给塔，自下而上按年。
+ */
+export type PagodaKind = 'PAGODA' | 'HEAP';
+
+export interface PagodaFigure {
+  kind: PagodaKind;
+  fill: number;
+  startFill: number;
+  gold: boolean;
+  startGold: boolean;
+  layers: YearLayer[];
 }
 
 export interface CompletionLine {
@@ -66,6 +83,7 @@ export interface TaskSection {
   goal: GoalPart | null;
   sequence: SequencePart | null;
   chapters: ChapterTable | null;
+  pagoda: PagodaFigure;
 }
 
 export interface ArchivedLine {
@@ -89,6 +107,57 @@ const REACHED_TEXT: string = '已达长期目标，继续累计';
 const DAY_EXPLANATION: string = '记录天：这一天记了任一项日课或自由选品。达标天：这一天设了目标的日课全部达标；没有设目标的日子不计入。不计连续天数。';
 const CHAPTER_NOTE: string = '三种来源分开统计，仅作参考，不能折算成完整部数；不含使用前的部数。';
 
+/** 完成比例的文字：取整到百分之一，往下取；不足 1% 但已有进展的写“已完成不到 1%”。 */
+function doneShareText(total: number, goal: number): string {
+  const percent: number = total * 100 / goal;
+  if (percent > 0 && percent < 1) return '已完成不到 1%';
+  return `已完成 ${Math.floor(Math.min(percent, 100))}%`;
+}
+
+/** 长期目标的进度文字：不超过 30 写“已完成 N / M 单位”，否则写百分比。 */
+function goalProgressText(task: TaskStats, goal: number): string {
+  return goal <= ROW_GOAL_LIMIT
+    ? `已完成 ${grouped(task.total)} / ${amount(goal, task.unit)}`
+    : doneShareText(task.total, goal);
+}
+
+function sumOf(years: YearAmount[]): number {
+  return years.reduce((sum: number, item: YearAmount): number => sum + item.amount, 0);
+}
+
+function amountIn(years: YearAmount[], year: number): number {
+  const found: YearAmount | undefined = years.find((item: YearAmount): boolean => item.year === year);
+  return found === undefined ? 0 : found.amount;
+}
+
+/**
+ * 塔按“量 ÷ 塔满时的量”算：数量日课用累计与长期目标；顺序通读按段数，目标部数 × 每部段数。
+ * 圆满过的塔定格为满，各年层按总量铺满整座塔；年初已圆满（年初累计已达到当前目标，或旧目标早已达到）时动画不再转金。
+ */
+function pagodaFigure(task: TaskStats, year: number): PagodaFigure {
+  const goal: number | null = task.longGoal;
+  if (goal === null) {
+    const heap: PagodaFigure = {
+      kind: 'HEAP', fill: heapSize(task.recordedDays), startFill: heapSize(task.recordedDays - task.recordedDaysThisYear),
+      gold: false, startGold: false, layers: [],
+    };
+    return heap;
+  }
+  const segments: number = task.sequence === null ? 1 : task.sequence.chapterCount;
+  const full: number = goal * segments;
+  const current: number = task.startAmount + sumOf(task.yearAmounts);
+  const atYearStart: number = current - amountIn(task.yearAmounts, year);
+  const replacedReached: boolean = everReached(null, task.total, task.replacedGoals);
+  const gold: boolean = everReached(goal, task.total, task.replacedGoals);
+  const startGold: boolean = gold && (replacedReached || atYearStart >= full);
+  const scale: number = gold ? Math.max(current, 1) : full;
+  const figure: PagodaFigure = {
+    kind: 'PAGODA', fill: gold ? 1 : pagodaFill(current, full), startFill: startGold ? 1 : pagodaFill(atYearStart, full),
+    gold: gold, startGold: startGold, layers: yearLayers(task.startAmount, task.yearAmounts, scale),
+  };
+  return figure;
+}
+
 function goalPart(task: TaskStats): GoalPart {
   const facts: string[] = [];
   let figure: GoalFigure = 'NONE';
@@ -102,14 +171,9 @@ function goalPart(task: TaskStats): GoalPart {
     filled = counts.filled;
     reached = counts.reached;
     figure = task.longGoal <= ROW_GOAL_LIMIT ? 'ROW' : 'LOTUS';
-    const filledText: string = `已填 ${filled} / ${circles} ${figure === 'LOTUS' ? '瓣' : '圈'}`;
-    if (figure === 'LOTUS') {
-      facts.push(filledText);
-      facts.push(`每瓣约 ${amount(Math.round(task.longGoal / circles), task.unit)}`);
-    } else {
-      facts.push(`${filledText} · 累计 ${amount(task.total, task.unit)}`);
-    }
-    accessibility = `${filledText}，累计 ${amount(task.total, task.unit)}，长期目标 ${amount(task.longGoal, task.unit)}`;
+    const progressText: string = goalProgressText(task, task.longGoal);
+    facts.push(progressText);
+    accessibility = `${progressText}，累计 ${amount(task.total, task.unit)}，长期目标 ${amount(task.longGoal, task.unit)}`;
   }
   if (task.baseline > 0) facts.push(`含使用前 ${amount(task.baseline, task.unit)}`);
   const goal: GoalPart = {
@@ -149,7 +213,7 @@ function sequencePart(task: TaskStats, sequence: SequenceStats): SequencePart {
   return part;
 }
 
-function taskSection(task: TaskStats): TaskSection {
+function taskSection(task: TaskStats, year: number): TaskSection {
   let goal: GoalPart | null = null;
   let sequence: SequencePart | null = null;
   let headNote: string = '';
@@ -172,6 +236,7 @@ function taskSection(task: TaskStats): TaskSection {
     longGoalText: task.longGoal === null ? '' : amount(task.longGoal, unit), fixedChapter: task.fixedChapter ?? null,
     taskId: task.taskId, name: task.name, headNote: headNote, value: grouped(task.total), unit: unit,
     reachedText: reached ? REACHED_TEXT : '', newGoalAction: reached, goal: goal, sequence: sequence, chapters: null,
+    pagoda: pagodaFigure(task, year),
   };
   return section;
 }
@@ -212,7 +277,7 @@ export function statsPage(view: StatsView): StatsPageModel {
     if (task.archived) {
       archived.push(archivedLine(task));
     } else {
-      const section: TaskSection = taskSection(task);
+      const section: TaskSection = taskSection(task, view.year);
       sections.push(section);
       if (task.kind === 'SEQUENTIAL' && task.scriptureId !== null && !owners.has(task.scriptureId)) {
         owners.set(task.scriptureId, section);

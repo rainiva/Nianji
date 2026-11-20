@@ -50,6 +50,7 @@ export interface TaskStats {
   fixedChapter?: FixedChapterStats; // 固定品的来源身份；不能从可编辑的日课名称推断。
   // 以下供统计页莲座塔现算（domain/Pagoda）：
   recordedDays: number;           // 这项日课有记录的天数
+  recordedDaysThisYear: number;   // 其中今年（今天所在的修习年）的天数，供进页动画定年初的沙堆
   startAmount: number;            // 使用前的量：数量任务为使用前累计；顺序任务按段数，为使用前部数 × 段数 + 本轮已读段数
   yearAmounts: YearAmount[];      // 本应用记录按修习日所在年份的量，单位同 startAmount，年份升序，只列有记录的年
   replacedGoals: ReplacedGoal[];  // 被替换掉的旧长期目标与替换当天（含）的累计；顺序任务按完整部数
@@ -74,6 +75,7 @@ export interface ScriptureStats {
 }
 
 export interface StatsView {
+  year: number;                 // 今天所在的修习年，“今年”与年初高度以它为准
   recordedDays: number;
   reachedDays: number;
   tasks: TaskStats[];           // 先列今天仍出现的，再列已归档的，各按用户排定的顺序
@@ -137,6 +139,14 @@ function practiceDays(loaded: LoadedTask[], freeByDate: Map<string, number>): Pr
   return days;
 }
 
+function recordedDaysIn(item: LoadedTask, year: number): number {
+  let days = 0;
+  item.actuals.forEach((actual: number, date: string): void => {
+    if (Number(date.slice(0, 4)) === year) days++;
+  });
+  return days;
+}
+
 // 按修习日所在年份合计，年份升序。
 function yearAmountsOf(item: LoadedTask): YearAmount[] {
   const byYear = new Map<number, number>();
@@ -194,7 +204,7 @@ async function taskStats(sql: SqlExecutor, item: LoadedTask, sources: Map<string
       taskId: task.id, name: definition.name, kind: definition.kind, unit: snapshot.scripture.segmentUnit, archived: archived,
       archivedFrom: task.archivedFrom, scriptureId: snapshot.scripture.id,
       baseline: definition.baselineBooks, total: projection.totalBooks, longGoal: definition.longGoal, sequence: sequence,
-      recordedDays: item.actuals.size,
+      recordedDays: item.actuals.size, recordedDaysThisYear: recordedDaysIn(item, Number(today.slice(0, 4))),
       startAmount: definition.baselineBooks * chapters.length + definition.baselineProgress,
       yearAmounts: yearAmountsOf(item), replacedGoals: replacedGoalsOf(history, booksThrough),
     };
@@ -222,7 +232,8 @@ async function taskStats(sql: SqlExecutor, item: LoadedTask, sources: Map<string
     archivedFrom: task.archivedFrom, scriptureId: definition.scriptureId,
     baseline: definition.baselineQuantity, total: countTotal(definition.baselineQuantity, actuals), longGoal: definition.longGoal,
     sequence: null, fixedChapter: fixedChapter,
-    recordedDays: item.actuals.size, startAmount: definition.baselineQuantity,
+    recordedDays: item.actuals.size, recordedDaysThisYear: recordedDaysIn(item, Number(today.slice(0, 4))),
+    startAmount: definition.baselineQuantity,
     yearAmounts: yearAmountsOf(item), replacedGoals: replacedGoalsOf(history, totalThrough),
   };
   return stats;
@@ -282,7 +293,7 @@ async function buildOverview(sql: SqlExecutor, today: LocalDate): Promise<StatsV
     if (stats !== null) scriptures.push(stats);
   }
   const view: StatsView = {
-    recordedDays: days.recordedDays, reachedDays: days.reachedDays, tasks: current.concat(archived), scriptures: scriptures,
+    year: Number(today.slice(0, 4)), recordedDays: days.recordedDays, reachedDays: days.reachedDays, tasks: current.concat(archived), scriptures: scriptures,
   };
   return view;
 }

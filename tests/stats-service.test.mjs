@@ -110,7 +110,7 @@ test('chapter counts keep sequential, fixed and free sources apart and leave out
 
 test('an empty database has no days, tasks or chapter counts', async () => {
   const { stats } = await openServices();
-  assert.deepEqual(await stats.overview(), { recordedDays: 0, reachedDays: 0, tasks: [], scriptures: [] });
+  assert.deepEqual(await stats.overview(), { year: 2026, recordedDays: 0, reachedDays: 0, tasks: [], scriptures: [] });
 });
 
 test('subtask days, a later archive date and a record left on "tomorrow" are all counted', async () => {
@@ -185,6 +185,7 @@ test('a count task carries its recorded days, amounts per year and replaced goal
   await tasks.updateDetails(chant, { name: '念佛', unit: '声', longGoal: 3000, baselineQuantity: 1000 });
   const task = (await stats.overview()).tasks.find(item => item.taskId === chant);
   assert.equal(task.recordedDays, 3);
+  assert.equal(task.recordedDaysThisYear, 1);
   assert.equal(task.startAmount, 1000);
   assert.deepEqual(task.yearAmounts, [{ year: 2025, amount: 800 }, { year: 2026, amount: 700 }]);
   // 2000 在 11 月 1 日换掉时累计 1800，还没达到；5000 在 11 月 5 日换掉时累计 2500。
@@ -211,7 +212,9 @@ test('a sequential task counts its year amounts in chapters and its replaced goa
 test('a task with no records has no recorded days, no year amounts and no replaced goals', async () => {
   const services = await openServices();
   const id = await create(services, countDef());
-  const task = (await services.stats.overview()).tasks[0];
+  const overview = await services.stats.overview();
+  assert.equal(overview.year, 2026);
+  const task = overview.tasks[0];
   assert.equal(task.taskId, id);
   assert.deepEqual([task.recordedDays, task.startAmount, task.yearAmounts, task.replacedGoals], [0, 0, [], []]);
 });

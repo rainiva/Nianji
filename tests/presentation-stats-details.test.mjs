@@ -5,9 +5,10 @@ import { statsTaskDetail, statsTableDetail } from '../entry/src/main/ets/present
 
 const count = (taskId, changes = {}) => ({ taskId, name: taskId, kind: 'COUNT', unit: '声',
   archived: false, archivedFrom: null, scriptureId: null, baseline: 0, total: 0,
-  longGoal: null, sequence: null, ...changes });
+  longGoal: null, sequence: null,
+  recordedDays: 0, recordedDaysThisYear: 0, startAmount: 0, yearAmounts: [], replacedGoals: [], ...changes });
 const scripture = id => ({ scriptureId: id, title: id, segmentUnit: '品', freeInstances: 0, chapters: [] });
-const view = (tasks, scriptures = []) => ({ recordedDays: 0, reachedDays: 0, tasks, scriptures });
+const view = (tasks, scriptures = []) => ({ year: 2026, recordedDays: 0, reachedDays: 0, tasks, scriptures });
 
 test('detail selection uses stable ids and never falls back to another task or table', () => {
   const model = statsPage(view([count('first'), count('second'),

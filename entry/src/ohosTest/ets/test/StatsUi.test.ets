@@ -135,7 +135,7 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       const detailValue = await scrollTo(driver, ON.id(`stats-value-${taskId}`));
       const detailUnit = await byId(driver, `stats-unit-${taskId}`);
       expect(`${await detailValue.getText()} ${await detailUnit.getText()}`).assertEqual(value);
-      await sectionText(driver, id, '已填 54 / 108 瓣');
+      await sectionText(driver, id, '已完成 50%');
       await sectionText(driver, id, '含使用前 100 声');
       await scrollTo(driver, ON.id(`stats-lotus-${id.slice('stats-section-'.length)}`).within(ON.id(id)));
     });
@@ -236,7 +236,7 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
         throw new Error('Statistics detail did not reload the edited long goal');
       }
       await sectionText(driver, id, '长期目标 10 声');
-      await sectionText(driver, id, '已填 6 / 10 圈 · 累计 6 声');
+      await sectionText(driver, id, '已完成 6 / 10 声');
       await sectionText(driver, id, '6');
       await driver.triggerKey(KeyCode.KEYCODE_BACK);
       await byId(driver, 'stats-days');

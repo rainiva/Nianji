@@ -4,12 +4,13 @@ import { statsPage } from '../entry/src/main/ets/presentation/StatsSections.ts';
 
 const taskStats = (changes = {}) => ({
   taskId: 't1', name: '念佛', kind: 'COUNT', unit: '声', archived: false, archivedFrom: null, scriptureId: null,
-  baseline: 0, total: 0, longGoal: null, sequence: null, ...changes,
+  baseline: 0, total: 0, longGoal: null, sequence: null,
+  recordedDays: 0, recordedDaysThisYear: 0, startAmount: 0, yearAmounts: [], replacedGoals: [], ...changes,
 });
 const sequenceStats = (changes = {}) => ({
   chapterCount: 28, newBooks: 2, progressChapters: 7, nextChapter: 8, nextChapterTitle: '五百弟子受记品', completions: [], ...changes,
 });
-const view = (changes = {}) => ({ recordedDays: 0, reachedDays: 0, tasks: [], scriptures: [], ...changes });
+const view = (changes = {}) => ({ year: 2026, recordedDays: 0, reachedDays: 0, tasks: [], scriptures: [], ...changes });
 const chapters = n => Array.from({ length: n }, (_, i) => ({ ordinal: i + 1, title: `第${i + 1}`, sequential: 1, fixed: 0, free: 0, total: 1 }));
 const scripture = (id, title, unit = '品', rows = chapters(28)) => ({
   scriptureId: id, title, segmentUnit: unit, freeInstances: 0, chapters: rows,
@@ -50,16 +51,16 @@ test('a large long goal is a lotus with the exact figures beside it', () => {
   const s = page.sections[0];
   assert.deepEqual([s.taskId, s.name, s.headNote, s.value, s.unit, s.reachedText], ['t1', '念佛', '长期目标 1,000,000 声', '425,400', '声', '']);
   assert.deepEqual([s.goal.figure, s.goal.circles, s.goal.filled, s.goal.reached], ['LOTUS', 108, 45, false]);
-  assert.deepEqual(s.goal.facts, ['已填 45 / 108 瓣', '每瓣约 9,259 声', '含使用前 120,000 声']);
-  assert.equal(s.goal.accessibility, '已填 45 / 108 瓣，累计 425,400 声，长期目标 1,000,000 声');
+  assert.deepEqual(s.goal.facts, ['已完成 42%', '含使用前 120,000 声']);
+  assert.equal(s.goal.accessibility, '已完成 42%，累计 425,400 声，长期目标 1,000,000 声');
   assert.equal(s.sequence, null);
 });
 
 test('a goal of 30 or less is a row of circles, and reaching it turns gold', () => {
   const row = statsPage(view({ tasks: [taskStats({ name: '普门品', unit: '遍', total: 18, longGoal: 30 })] })).sections[0];
   assert.deepEqual([row.goal.figure, row.goal.circles, row.goal.filled], ['ROW', 30, 18]);
-  assert.deepEqual(row.goal.facts, ['已填 18 / 30 圈 · 累计 18 遍']);
-  assert.equal(row.goal.accessibility, '已填 18 / 30 圈，累计 18 遍，长期目标 30 遍');
+  assert.deepEqual(row.goal.facts, ['已完成 18 / 30 遍']);
+  assert.equal(row.goal.accessibility, '已完成 18 / 30 遍，累计 18 遍，长期目标 30 遍');
   const done = statsPage(view({ tasks: [taskStats({ unit: '遍', total: 10368, longGoal: 10000 })] })).sections[0];
   assert.deepEqual([done.goal.filled, done.goal.reached, done.reachedText], [108, true, '已达长期目标，继续累计']);
   const none = statsPage(view({ tasks: [taskStats({ total: 500 })] })).sections[0];
@@ -121,7 +122,7 @@ test('baseline alone can reach both book and quantity long goals', () => {
     assert.equal(s.goal.filled, s.goal.circles);
     assert.equal(s.reachedText, '已达长期目标，继续累计');
   }
-  assert.deepEqual(page.sections[2].goal.facts, ['已填 30 / 30 圈 · 累计 30 遍', '含使用前 30 遍']);
+  assert.deepEqual(page.sections[2].goal.facts, ['已完成 30 / 30 遍', '含使用前 30 遍']);
 });
 
 test('completion history is complete for empty, short and long histories', () => {
@@ -197,4 +198,63 @@ test('a quantity baseline without a long goal remains visible without a figure',
   assert.equal(s.goal.figure, 'NONE');
   assert.deepEqual(s.goal.facts, ['含使用前 120,000 声']);
   assert.equal(s.goal.accessibility, '');
+});
+
+// 莲座塔的图形模型（实施计划第 4 步）：设了长期目标的画塔，没设的画沙堆；只表示大概，文字另写。
+const pagodaOf = (task, year = 2026) => statsPage(view({ year, tasks: [taskStats(task)] })).sections[0].pagoda;
+const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
+
+test('a task with a long goal is a pagoda filled by share, with year layers and the start-of-year height', () => {
+  const p = pagodaOf({ baseline: 2000, total: 38260, longGoal: 100000, startAmount: 2000,
+    yearAmounts: [{ year: 2025, amount: 22000 }, { year: 2026, amount: 14260 }] });
+  assert.equal(p.kind, 'PAGODA');
+  close(p.fill, 0.3826);
+  close(p.startFill, 0.24);
+  assert.deepEqual([p.gold, p.startGold], [false, false]);
+  assert.deepEqual(p.layers.map(layer => layer.year), [null, 2025, 2026]);
+  close(p.layers[2].to, 0.3826);
+});
+
+test('a pagoda that reached its goal is gold; reached this year it starts below full, reached earlier it starts gold', () => {
+  const thisYear = pagodaOf({ total: 10400, longGoal: 10000, yearAmounts: [{ year: 2025, amount: 6000 }, { year: 2026, amount: 4400 }] });
+  assert.deepEqual([thisYear.kind, thisYear.fill, thisYear.gold, thisYear.startGold], ['PAGODA', 1, true, false]);
+  close(thisYear.startFill, 0.6);
+  const earlier = pagodaOf({ total: 12000, longGoal: 10000, yearAmounts: [{ year: 2025, amount: 11000 }, { year: 2026, amount: 1000 }] });
+  assert.deepEqual([earlier.fill, earlier.startFill, earlier.gold, earlier.startGold], [1, 1, true, true]);
+  // 圆满后铺满整座塔：各层按总量分。
+  close(earlier.layers.at(-1).to, 1);
+  close(earlier.layers[0].to, 11000 / 12000);
+});
+
+test('after reaching a goal and setting a bigger one, the pagoda stays gold while the words follow the new goal', () => {
+  const page = statsPage(view({ tasks: [taskStats({ total: 12000, longGoal: 100000,
+    yearAmounts: [{ year: 2026, amount: 12000 }], replacedGoals: [{ goal: 10000, totalOnReplacedDay: 10400 }] })] }));
+  const s = page.sections[0];
+  assert.deepEqual([s.pagoda.kind, s.pagoda.fill, s.pagoda.gold, s.pagoda.startGold], ['PAGODA', 1, true, true]);
+  assert.deepEqual([s.reachedText, s.newGoalAction, s.goal.facts], ['', false, ['已完成 12%']]);
+  // 旧目标没达到就换掉的，不算圆满过。
+  const missed = pagodaOf({ total: 12000, longGoal: 100000, yearAmounts: [{ year: 2026, amount: 12000 }],
+    replacedGoals: [{ goal: 20000, totalOnReplacedDay: 11000 }] });
+  assert.equal(missed.gold, false);
+  close(missed.fill, 0.12);
+});
+
+test('a task without a long goal is a sand heap that grows by recorded days and is never gold', () => {
+  const p = pagodaOf({ total: 6840, recordedDays: 400, recordedDaysThisYear: 35, yearAmounts: [{ year: 2026, amount: 6840 }] });
+  assert.deepEqual([p.kind, p.gold, p.startGold, p.layers], ['HEAP', false, false, []]);
+  assert.ok(p.fill > p.startFill && p.startFill > 0);
+  const none = pagodaOf({ total: 0 });
+  assert.deepEqual([none.kind, none.fill, none.startFill], ['HEAP', 0, 0]);
+});
+
+test('a sequential reading with a part goal is a pagoda counted in chapters; without one it is a sand heap', () => {
+  const s = statsPage(view({ tasks: [reading({ baseline: 1, total: 3, longGoal: 10, startAmount: 11,
+    sequence: sequenceStats({ chapterCount: 8, progressChapters: 2 }),
+    yearAmounts: [{ year: 2025, amount: 5 }, { year: 2026, amount: 10 }] })] })).sections[0].pagoda;
+  assert.equal(s.kind, 'PAGODA');
+  close(s.fill, (3 + 2 / 8) / 10);
+  close(s.startFill, 16 / 80);
+  assert.deepEqual(s.layers.map(layer => layer.year), [null, 2025, 2026]);
+  const heap = statsPage(view({ tasks: [reading({ total: 3, recordedDays: 20, recordedDaysThisYear: 20 })] })).sections[0].pagoda;
+  assert.deepEqual([heap.kind, heap.startFill], ['HEAP', 0]);
 });
