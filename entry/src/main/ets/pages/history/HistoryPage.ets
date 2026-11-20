@@ -13,7 +13,7 @@ import { daySummary } from '../../presentation/TodayView';
 import { LoadFailure, OutlineWideButton, SegmentLine } from '../form/FormParts';
 import { pillPressFeedback, PressFeedback, pressFeedback } from '../PressFeedback';
 import { Icon, ICON_BACK, ICON_CHEVRON, ICON_PLUS } from '../Icon';
-import { expandAnimation, ExpandChevron, expandEffect } from '../Motion';
+import { expandAnimation, ExpandChevron, expandEffect, unfoldAnimation } from '../Motion';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import {
   FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
@@ -44,8 +44,6 @@ export struct HistoryPage {
   @Local sheetRequest: SheetRequest | null = null;
   private reader: HistoryRead = new HistoryRead();
   private requestId: number = 0;
-  // 要切到的周/月模式；先按它读好数据，再在同一个动画里展开或收起，小绿点与格子一起出现。
-  private targetExpanded: boolean = false;
 
   aboutToAppear(): void {
     this.reload();
@@ -66,8 +64,7 @@ export struct HistoryPage {
     this.loading = true;
     this.loadError = null;
     try {
-      const expanded = this.targetExpanded;
-      const result = await this.reader.read(selected, expanded, async (): Promise<HistoryReadPort> => {
+      const result = await this.reader.read(selected, async (): Promise<HistoryReadPort> => {
         const services = await appServices();
         const port: HistoryReadPort = {
           today: (): Promise<string> => services.settings.today(),
@@ -79,7 +76,6 @@ export struct HistoryPage {
       // 编号挡住同日旧刷新，日期核对挡住选日后仍在队列里的旧结果。
       if (result === null || selected !== this.selected) return;
       const apply = (): void => {
-        this.expanded = expanded;
         this.selected = result.date;
         this.today = result.today;
         this.recordedDates = result.recordedDates;
@@ -88,7 +84,7 @@ export struct HistoryPage {
         this.rows = this.tasks.map((task: DayTask): HistoryRowModel => historyRow(task));
         this.loading = false;
       };
-      // 首次读取直接显示；之后换周、换天、展开收起与补记保存都在同一个动画里换，日子内容淡入淡出。
+      // 首次读取直接显示；之后换周、换天与补记保存都在同一个动画里换，日子内容淡入淡出。
       if (this.view !== null) this.getUIContext().animateTo(expandAnimation(), apply);
       else apply();
     } catch (error) {
@@ -102,15 +98,18 @@ export struct HistoryPage {
     if (this.busy) return;
     this.selected = date;
     // 整月里选日只换下方内容，整月留着方便接着翻；收回靠点月份或上滑内容。
-    this.targetExpanded = this.expanded;
     this.reload();
+  }
+
+  /** 整月与周条：读取已覆盖整月与选中周，点下去直接动，不等读取。 */
+  private unfold(open: boolean): void {
+    if (this.expanded === open || this.busy) return;
+    this.getUIContext().animateTo(unfoldAnimation(), (): void => { this.expanded = open; });
   }
 
   /** 在下方内容上往上滑：整月收回成周条，把空间让给这一天的内容。 */
   private foldMonth(): void {
-    if (!this.expanded || !this.targetExpanded || this.busy) return;
-    this.targetExpanded = false;
-    this.reload();
+    this.unfold(false);
   }
 
   private nextEnabled(): boolean {
@@ -182,7 +181,7 @@ export struct HistoryPage {
       .padding({ left: 12, right: 12 }).stateEffect(false).attributeModifier(pillPressFeedback)
       .accessibilityText(this.expanded ? '收起整月' : '展开整月')
       .enabled(this.selected !== '' && !this.busy)
-      .onClick((): void => { this.targetExpanded = !this.expanded; this.reload(); })
+      .onClick((): void => this.unfold(!this.expanded))
       Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_CHEVRON }) }
         .id(this.expanded ? 'history-next-month' : 'history-next-week').width(MIN_TOUCH).height(MIN_TOUCH)
         .flexShrink(0)

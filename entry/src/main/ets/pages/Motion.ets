@@ -1,6 +1,7 @@
+import { curves } from '@kit.ArkUI';
 import { motionReduced } from '../infrastructure/Feedback';
 import { Icon, ICON_EXPAND } from './Icon';
-import { EXPAND_FADE_OUT_MS, EXPAND_MS } from './Theme';
+import { EXPAND_FADE_OUT_MS, EXPAND_MS, UNFOLD_MS } from './Theme';
 
 /** 面板里条件出现的一行共用淡入淡出；减弱动效时直接显示，避免额外等待。 */
 export function appearEffect(): TransitionEffect {
@@ -16,6 +17,11 @@ export function rowEnterExitEffect(): TransitionEffect {
 /** 展开收起的状态改动放进同一个动画，下方内容随之平滑让位；减少动效时直接变。 */
 export function expandAnimation(): AnimateParam {
   return { duration: motionReduced() ? 0 : EXPAND_MS, curve: Curve.FastOutSlowIn };
+}
+
+/** 历史页整月拉开收起：行高、邻月格的淡入淡出与箭头都在这一个动画里变，点下去立刻开始；减少动效时直接变。 */
+export function unfoldAnimation(): AnimateParam {
+  return { duration: motionReduced() ? 0 : UNFOLD_MS, curve: curves.cubicBezierCurve(0.2, 0, 0, 1) };
 }
 
 /** 展开出现的内容随 expandAnimation 淡入；收起时先快速淡出，不与上移的内容叠在一起。 */
