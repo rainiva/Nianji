@@ -82,23 +82,48 @@ test('history header owns mode-specific arrows and month navigation stays expand
   assert.match(strip, /maxNavigableDate\(this.today, this.recordedDates\)/);
 });
 
-test('month cells omit weekdays; recorded days carry an ink dot and past days share the text color', () => {
+test('cells omit weekdays under the one header row; recorded days carry an ink dot and past days share the text color', () => {
   const strip = readFileSync(new URL('../entry/src/main/ets/pages/history/DateStrip.ets', import.meta.url), 'utf8');
-  assert.match(strip, /if \(this\.showWeekday\)\s*\{\s*Text\(this\.day\.weekday\)/);
-  assert.match(strip, /ForEach\(monthGrid\([\s\S]*?\.weekdays,/);
-  assert.match(strip, /DateCell\(\{ day: day, showWeekday: false,/);
+  assert.doesNotMatch(strip, /this\.day\.weekday/, 'the week strip and the month share one weekday header');
+  assert.match(strip, /ForEach\(dateStrip\([\s\S]*?\.weekdays,/);
+  assert.match(strip, /DateCell\(\{ day: cell\.day, hidden: this\.cellHidden\(row, cell\),[^\n]*\n\s*\.layoutWeight\(1\)\n\s*\.opacity\(this\.cellHidden\(row, cell\) \? 0 : 1\)/,
+    'the strip fades cells itself, inside the unfold animation; a child param would change after it');
   assert.match(strip, /return \$r\('app\.color\.control'\)/);
   assert.match(strip, /this\.day\.state === 'FUTURE' \? 0\.4 : 1/);
-  assert.match(strip, /\.enabled\(this\.day\.state !== 'FUTURE'\)/);
-  assert.match(strip, /if \(this\.day\.state !== 'FUTURE'\) this\.onSelect/);
+  assert.match(strip, /\.enabled\(!this\.hidden && this\.day\.state !== 'FUTURE'\)/);
+  assert.match(strip, /if \(!this\.hidden && this\.day\.state !== 'FUTURE'\) this\.onSelect/);
+  // 收起的行与整月时的邻月格换掉查找 ID，测试与读屏不会找到看不见的日期。
+  assert.match(strip, /\.id\(this\.hidden \? `history-hidden-\$\{this\.day\.date\}` : `history-day-\$\{this\.day\.date\}`\)/);
+  assert.match(strip, /\.accessibilityLevel\(this\.hidden \? 'no-hide-descendants' : 'auto'\)/);
   assert.match(strip, /if \(this\.day\.state !== 'FUTURE'\) return \$r\('app\.color\.text'\)/);
   assert.match(strip, /if \(this\.day\.state === 'RECORDED' \|\| this\.day\.state === 'FUTURE_RECORDED'\) \{\s*Circle\(\)/);
   assert.match(strip, /\.fill\(\$r\('app\.color\.ink'\)\)/);
   assert.match(strip, /if \(this\.day\.selected\) return \$r\('app\.color\.ink'\)/);
   assert.match(strip, /new ChoiceFrame\(this.day.selected, RADIUS_FIELD, false, true\)/);
   assert.match(strip, /this.day.selected \? FontWeight.Medium : FontWeight.Normal/);
-  assert.match(strip, /Text\(this.day.weekday\)[^\n]*\n\s*\.fontWeight\(this.day.selected \? FontWeight.Medium : FontWeight.Normal\)/);
+  assert.match(strip, /Text\(this.day.day\)[^\n]*\n\s*\.fontWeight\(this.day.selected \? FontWeight.Medium : FontWeight.Normal\)/);
   assert.doesNotMatch(strip, /app.color.on_ink/);
+});
+
+test('the strip is one month grid whose selected week row fills in the neighbouring months days', () => {
+  const start = history.dateStrip('2026-11-01', T, ['2026-10-27']); // 11月1日是周日
+  assert.deepEqual(start.weekdays, ['一', '二', '三', '四', '五', '六', '日']);
+  assert.equal(start.rows.length, 6);
+  assert.deepEqual(start.rows.map(row => row.selected), [true, false, false, false, false, false]);
+  assert.deepEqual(start.rows[0].cells.map(c => [c.day.date, c.inMonth, c.day.state]), [
+    ['2026-10-26', false, 'EMPTY'], ['2026-10-27', false, 'RECORDED'], ['2026-10-28', false, 'EMPTY'],
+    ['2026-10-29', false, 'EMPTY'], ['2026-10-30', false, 'EMPTY'], ['2026-10-31', false, 'EMPTY'],
+    ['2026-11-01', true, 'EMPTY'],
+  ]);
+  assert.deepEqual(start.rows[5].cells.map(c => c === null ? null : c.day.date), ['2026-11-30', null, null, null, null, null, null]);
+  const end = history.dateStrip('2026-11-30', T, []);
+  assert.deepEqual(end.rows.map(row => row.selected), [false, false, false, false, false, true]);
+  assert.deepEqual(end.rows[5].cells.map(c => [c.day.date, c.inMonth, c.day.state]).slice(0, 2),
+    [['2026-11-30', true, 'FUTURE'], ['2026-12-01', false, 'FUTURE']]);
+  assert.deepEqual(end.rows[0].cells.map(c => c === null ? null : c.day.date).slice(5), [null, '2026-11-01']);
+  // 选中周与周条显示同样七天，整月拉开时这一行不换格子。
+  const week = weekStrip('2026-11-01', T, ['2026-10-27']).days;
+  assert.deepEqual(start.rows[0].cells.map(c => c.day), week);
 });
 
 test('a future day is clickable only when it already holds a record', () => {

@@ -1,16 +1,18 @@
-import { DayCell, dayCellText, maxNavigableDate, monthGrid, weekRange, weekStrip } from '../../presentation/HistoryView';
+import {
+  DayCell, dateStrip, dayCellText, maxNavigableDate, StripCell, StripRow, weekRange
+} from '../../presentation/HistoryView';
 import { CHROME_MAX_FONT_SCALE } from '../../presentation/TextScale';
 import {
   FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, SPACE_XS
 } from '../Theme';
 import { ChoiceFrame } from '../form/FormParts';
-import { expandEffect } from '../Motion';
 
 /** 独立日期格使 V2 的选中态与记录状态随 @Param 刷新，不把状态传入带参数的构建器。 */
 @ComponentV2
 struct DateCell {
   @Require @Param day: DayCell;
-  @Param showWeekday: boolean = true;
+  // 收起的行与整月时的邻月格：换掉查找 ID，读屏与点按都跳过；淡出由日期条在拉开收起的同一动画里做。
+  @Param hidden: boolean = false;
   @Event onSelect: (date: string) => void = (date: string): void => {};
 
   private color(): ResourceColor {
@@ -21,10 +23,6 @@ struct DateCell {
 
   build() {
     Column({ space: SPACE_XS }) {
-      if (this.showWeekday) {
-        Text(this.day.weekday).fontSize(FS_NOTE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor(this.color())
-          .fontWeight(this.day.selected ? FontWeight.Medium : FontWeight.Normal)
-      }
       Text(this.day.day).fontSize(FS_VALUE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor(this.color())
         .fontWeight(this.day.selected ? FontWeight.Medium : FontWeight.Normal)
       // 空日保留同样的点位高度，记录状态变化时日期数字不会上下跳动。
@@ -32,12 +30,12 @@ struct DateCell {
         if (this.day.state === 'RECORDED' || this.day.state === 'FUTURE_RECORDED') {
           Circle().width(5).height(5)
             .fill($r('app.color.ink'))
-            .id(`history-dot-${this.day.date}`)
+            .id(this.hidden ? `history-hidden-dot-${this.day.date}` : `history-dot-${this.day.date}`)
             .accessibilityLevel('no')
         }
       }.width(5).height(5).accessibilityLevel('no')
     }
-    .id(`history-day-${this.day.date}`)
+    .id(this.hidden ? `history-hidden-${this.day.date}` : `history-day-${this.day.date}`)
     .width('100%')
     // 宽度只随七列平分，不设最小宽：窄屏上 7×48vp 放不下，强设会让格子互相重叠，最右一格被裁掉。
     .constraintSize({ minHeight: MIN_TOUCH })
@@ -46,14 +44,16 @@ struct DateCell {
     .borderRadius(RADIUS_FIELD)
     .attributeModifier(new ChoiceFrame(this.day.selected, RADIUS_FIELD, false, true))
     .opacity(this.day.state === 'FUTURE' ? 0.4 : 1)
-    .enabled(this.day.state !== 'FUTURE')
+    .enabled(!this.hidden && this.day.state !== 'FUTURE')
+    .accessibilityLevel(this.hidden ? 'no-hide-descendants' : 'auto')
     .accessibilityGroup(true)
     .accessibilityText(dayCellText(this.day))
-    .onClick((): void => { if (this.day.state !== 'FUTURE') this.onSelect(this.day.date); })
+    .onClick((): void => { if (!this.hidden && this.day.state !== 'FUTURE') this.onSelect(this.day.date); })
   }
 }
 
-/** 七列平分宽度；箭头由页头承载，日期条只负责选日与周滑动。 */
+
+/** 七列平分宽度；箭头由页头承载，日期条只负责选日与周滑动。周条与整月是同一组格子，只差露出几行。 */
 @ComponentV2
 export struct DateStrip {
   @Param selected: string = '';
@@ -62,48 +62,107 @@ export struct DateStrip {
   @Param expanded: boolean = false;
   @Event onSelect: (date: string) => void = (date: string): void => {};
   @Event onShift: (weeks: number) => void = (weeks: number): void => {};
+  @Local rowHeight: number = 0;
 
   private nextEnabled(): boolean {
     return this.selected !== '' && this.today !== ''
       && weekRange(this.selected).from < weekRange(maxNavigableDate(this.today, this.recordedDates)).from;
   }
 
+  private rows(): StripRow[] {
+    return dateStrip(this.selected, this.today, this.recordedDates).rows;
+  }
+
+  private selectedIndex(): number {
+    return this.rows().findIndex((row: StripRow): boolean => row.selected);
+  }
+
+  private rowsAbove(): StripRow[] {
+    return this.rows().slice(0, this.selectedIndex());
+  }
+
+  private selectedRows(): StripRow[] {
+    return this.rows().slice(this.selectedIndex(), this.selectedIndex() + 1);
+  }
+
+  private rowsBelow(): StripRow[] {
+    return this.rows().slice(this.selectedIndex() + 1);
+  }
+
+  private cellHidden(row: StripRow, cell: StripCell): boolean {
+    return row.selected ? this.expanded && !cell.inMonth : !this.expanded;
+  }
+
+  /** 整月里的一周。透明度写在日期条这一层，与行块高度在同一个动画里变；写进子组件参数会在动画外才生效。 */
+  @Builder
+  weekRow(row: StripRow): void {
+    Row() {
+      ForEach(row.cells, (cell: StripCell | null): void => {
+        if (cell !== null) {
+          DateCell({ day: cell.day, hidden: this.cellHidden(row, cell), onSelect: (date: string): void => this.onSelect(date) })
+            .layoutWeight(1)
+            .opacity(this.cellHidden(row, cell) ? 0 : 1)
+        } else {
+          Blank().layoutWeight(1)
+        }
+      }, (cell: StripCell | null, index: number): string => cell === null ? `blank-${index}`
+        : `${cell.day.date}-${cell.day.state}-${cell.day.selected}`)
+    }.width('100%')
+  }
+
+  /** 键只含格子内容，不含展开状态：拉开收起时各行原地不动；换周、选日、记录变化时整行重建，不会上下滑。 */
+  private rowKey(row: StripRow): string {
+    return row.cells.map((cell: StripCell | null): string =>
+      cell === null ? '' : `${cell.day.date}-${cell.day.state}-${cell.day.selected}`).join(',');
+  }
+
   build() {
     Column() {
       if (this.selected !== '' && this.today !== '') {
-        if (!this.expanded) {
-          Row() {
-            // 保存后记录状态、选日后选中态都会变；键包含两者，避免复用旧格子的闭包数据。
-            ForEach(weekStrip(this.selected, this.today, this.recordedDates).days, (day: DayCell): void => {
-              DateCell({ day: day, onSelect: (date: string): void => this.onSelect(date) }).layoutWeight(1)
-            }, (day: DayCell): string => `${day.date}-${day.state}-${day.selected}`)
-          }.width('100%').transition(expandEffect())
-        } else {
+        Row() {
+          ForEach(dateStrip(this.selected, this.today, this.recordedDates).weekdays, (name: string): void => {
+            Text(name).fontSize(FS_NOTE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor($r('app.color.control'))
+              .layoutWeight(1).textAlign(TextAlign.Center)
+              .padding({ top: 8, bottom: 8 })
+          }, (name: string): string => name)
+        }.width('100%')
+        // 选中周上方的几周是一整块：收起时高度为零，拉开时贴着底边从星期行下面整块滑出。
+        Stack({ alignContent: Alignment.Bottom }) {
           Column() {
-            Row() {
-              ForEach(monthGrid(this.selected, this.today, this.recordedDates).weekdays, (name: string): void => {
-                Text(name).fontSize(FS_NOTE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor($r('app.color.control'))
-                  .layoutWeight(1).textAlign(TextAlign.Center)
-                  .padding({ top: 8, bottom: 8 })
-              }, (name: string): string => name)
-            }.width('100%')
-            ForEach(monthGrid(this.selected, this.today, this.recordedDates).weeks, (week: (DayCell | null)[]): void => {
-              Row() {
-                ForEach(week, (day: DayCell | null): void => {
-                  if (day !== null) {
-                    DateCell({ day: day, showWeekday: false, onSelect: (date: string): void => this.onSelect(date) }).layoutWeight(1)
-                  } else {
-                    Blank().layoutWeight(1)
-                  }
-                }, (day: DayCell | null, index: number): string => day === null ? `blank-${index}` : `${day.date}-${day.state}-${day.selected}`)
-              }.width('100%')
-            }, (week: (DayCell | null)[], index: number): string => `${index}-${week.map((day: DayCell | null): string => day === null ? '' : `${day.date}-${day.state}-${day.selected}`).join(',')}`)
-          }.width('100%').transition(expandEffect())
+            ForEach(this.rowsAbove(), (row: StripRow): void => {
+              this.weekRow(row)
+            }, (row: StripRow): string => this.rowKey(row))
+          }.width('100%').height(this.rowsAbove().length * this.rowHeight)
         }
+        .width('100%')
+        .height(this.expanded ? this.rowsAbove().length * this.rowHeight : 0)
+        .clip(true)
+        .hitTestBehavior(this.expanded ? HitTestMode.Default : HitTestMode.None)
+        .accessibilityLevel(this.expanded ? 'auto' : 'no-hide-descendants')
+        // 选中周始终露出，它的自然高度就是每一周的行高。
+        ForEach(this.selectedRows(), (row: StripRow): void => {
+          Column() {
+            this.weekRow(row)
+          }
+          .width('100%')
+          .onSizeChange((oldValue: SizeOptions, newValue: SizeOptions): void => { this.rowHeight = newValue.height as number; })
+        }, (row: StripRow): string => this.rowKey(row))
+        // 下方的几周也是一整块，随窗口变高从上往下露出。
+        Stack({ alignContent: Alignment.Top }) {
+          Column() {
+            ForEach(this.rowsBelow(), (row: StripRow): void => {
+              this.weekRow(row)
+            }, (row: StripRow): string => this.rowKey(row))
+          }.width('100%').height(this.rowsBelow().length * this.rowHeight)
+        }
+        .width('100%')
+        .height(this.expanded ? this.rowsBelow().length * this.rowHeight : 0)
+        .clip(true)
+        .hitTestBehavior(this.expanded ? HitTestMode.Default : HitTestMode.None)
+        .accessibilityLevel(this.expanded ? 'auto' : 'no-hide-descendants')
       }
     }
     .width('100%')
-    // 高度在 expandAnimation 里变化；裁掉还没让出位置的整月格子，看起来是向下拉开。
     .clip(true)
     .gesture(
       PanGesture({ direction: PanDirection.Horizontal, distance: 40 })

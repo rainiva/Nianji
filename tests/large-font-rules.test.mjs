@@ -167,7 +167,7 @@ test('today overview uses styled wrapping segments beside the lotus only at larg
 
 test('fixed history date chrome caps weekday and day labels', () => {
   const source = read('history/DateStrip');
-  for (const text of ['this.day.weekday', 'this.day.day', 'name']) {
+  for (const text of ['this.day.day', 'name']) {
     const block = source.slice(source.indexOf(`Text(${text})`)).split(/\n\s*(?:Text\(|\/\/|\},)/)[0];
     assert.match(block, /\.maxFontScale\(CHROME_MAX_FONT_SCALE\)/);
   }

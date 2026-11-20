@@ -31,6 +31,22 @@ export interface MonthGrid {
   weeks: (DayCell | null)[][];
 }
 
+/** 日期条只有一套格子：周条是整月里选中周这一行，拉开收起只改露出多少行，不换格子。 */
+export interface StripCell {
+  day: DayCell;
+  inMonth: boolean; // 选中周补上的邻月日期只在周条里显示，整月时淡成空位
+}
+
+export interface StripRow {
+  cells: (StripCell | null)[];
+  selected: boolean;
+}
+
+export interface DateStripModel {
+  weekdays: string[];
+  rows: StripRow[];
+}
+
 export interface HistoryRowModel {
   taskId: string;
   name: string;
@@ -171,6 +187,29 @@ export function dayCellText(day: DayCell): string {
   return `${monthDay(day.date)} 周${day.weekday}，${state}${day.selected ? '，已选中' : ''}`;
 }
 
+export function dateStrip(selected: LocalDate, today: LocalDate, recordedDates: LocalDate[]): DateStripModel {
+  const grid = monthGrid(selected, today, recordedDates);
+  const week = weekStrip(selected, today, recordedDates).days;
+  const rows = grid.weeks.map((cells: (DayCell | null)[]): StripRow => {
+    const isSelected = cells.some((day: DayCell | null): boolean => day !== null && day.selected);
+    const row: StripRow = {
+      selected: isSelected,
+      cells: cells.map((day: DayCell | null, index: number): StripCell | null => {
+        if (day !== null) {
+          const inside: StripCell = { day: day, inMonth: true };
+          return inside;
+        }
+        if (!isSelected) return null;
+        const outside: StripCell = { day: week[index], inMonth: false };
+        return outside;
+      }),
+    };
+    return row;
+  });
+  const model: DateStripModel = { weekdays: grid.weekdays, rows: rows };
+  return model;
+}
+
 export interface HistoryReadPort {
   today(): Promise<LocalDate>;
   recordedDates(from: LocalDate, to: LocalDate): Promise<LocalDate[]>;
@@ -188,22 +227,17 @@ export interface HistoryReadResult {
 export class HistoryRead {
   private latest: LatestRead<HistoryReadResult> = new LatestRead<HistoryReadResult>();
 
-  async read(selected: LocalDate, expanded: boolean, connect: () => Promise<HistoryReadPort>): Promise<HistoryReadResult | null> {
+  async read(selected: LocalDate, connect: () => Promise<HistoryReadPort>): Promise<HistoryReadResult | null> {
     return this.latest.read(async (current: () => boolean): Promise<HistoryReadResult | null> => {
       const port = await connect();
       const today = await port.today();
       const date = selected === '' ? today : selected;
-      let range = weekRange(date);
-      if (expanded) {
-        const weeks = monthGrid(date, today, []).weeks;
-        const days: DayCell[] = [];
-        weeks.forEach((week: (DayCell | null)[]): void => {
-          week.forEach((day: DayCell | null): void => { if (day !== null) days.push(day); });
-        });
-        range = { from: days[0].date, to: days[days.length - 1].date };
-      }
+      // 周与整月都从这里取：拉开收起不用等读取，点下去就能动。
+      const week = weekRange(date).from;
+      const month = `${date.slice(0, 7)}-01`;
+      const from = week < month ? week : month;
       // 同时发现可见范围之外的未来旧记录，才有依据允许跨周/月前进。
-      const recordedDates = await port.recordedDates(range.from < today ? range.from : today, '9999-12-31');
+      const recordedDates = await port.recordedDates(from < today ? from : today, '9999-12-31');
       if (!current()) return null;
       const view = await port.dayView(date);
       const result: HistoryReadResult = { date: date, today: today, recordedDates: recordedDates, view: view };

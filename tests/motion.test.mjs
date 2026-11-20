@@ -13,18 +13,26 @@ test('expand motion honours reduced motion and fades collapsed content out quick
   assert.doesNotMatch(read('Icon.ets'), /ICON_COLLAPSE/, 'collapse is the expand chevron turned, not a second icon');
 });
 
-test('history reads the month first, then expands or collapses inside one animation', () => {
+test('history unfolds the month from the selected week at once, the same rows growing in one animation', () => {
   const page = read('history/HistoryPage.ets');
-  assert.match(page, /const expanded = this\.targetExpanded;\s*const result = await this\.reader\.read\(selected, expanded,/);
+  assert.match(page, /const result = await this\.reader\.read\(selected, async/, 'the read no longer depends on the mode');
   assert.match(page, /if \(this\.view !== null\) this\.getUIContext\(\)\.animateTo\(expandAnimation\(\), apply\);\s*else apply\(\);/);
   assert.match(page, /ForEach\(\[this\.view\?\.date \?\? ''\], \(date: string\): void => \{\s*Column\(\) \{ this\.dayContent\(\) \}[^\n]*\.transition\(expandEffect\(\)\)/,
     'another day cross-fades; the same day only settles');
-  assert.match(page, /\.onClick\(\(\): void => \{ this\.targetExpanded = !this\.expanded; this\.reload\(\); \}\)/);
-  assert.doesNotMatch(page, /this\.expanded = (?!expanded;)/, 'only the loaded result switches the mode');
+  assert.match(page, /\.onClick\(\(\): void => this\.unfold\(!this\.expanded\)\)/);
+  assert.match(page, /animateTo\(unfoldAnimation\(\), \(\): void => \{ this\.expanded = open; \}\)/);
+  assert.equal((page.match(/this\.expanded = /g) ?? []).length, 1, 'only unfold switches the mode, without waiting for a read');
+  assert.match(read('Motion.ets'), /duration: motionReduced\(\) \? 0 : UNFOLD_MS/);
   assert.match(page, /ExpandChevron\(\{ fixed: true, expanded: this\.expanded \}\)/);
   const strip = read('history/DateStrip.ets');
-  assert.equal((strip.match(/\.transition\(expandEffect\(\)\)/g) ?? []).length, 2, 'week row and month grid');
-  assert.match(strip, /\.clip\(true\)/);
+  assert.doesNotMatch(strip, /\.transition\(/, 'the week is a row of the month, not a second strip that cross-fades');
+  // 上方几周整块贴底边从星期行下滑出，下方几周整块随窗口露出；选中周不在任何一块里，始终露出。
+  assert.match(strip, /Stack\(\{ alignContent: Alignment\.Bottom \}\)[\s\S]*?this\.rowsAbove\(\)[\s\S]*?\.height\(this\.expanded \? this\.rowsAbove\(\)\.length \* this\.rowHeight : 0\)\s*\.clip\(true\)/);
+  assert.match(strip, /Stack\(\{ alignContent: Alignment\.Top \}\)[\s\S]*?this\.rowsBelow\(\)[\s\S]*?\.height\(this\.expanded \? this\.rowsBelow\(\)\.length \* this\.rowHeight : 0\)\s*\.clip\(true\)/);
+  const keyAt = strip.indexOf('  private rowKey(');
+  const rowKey = strip.slice(keyAt, strip.indexOf('  build()', keyAt));
+  assert.ok(rowKey.length > 0);
+  assert.doesNotMatch(rowKey, /expanded/, 'folding keeps the row nodes so their height and opacity can animate');
 });
 
 const toggles = [
