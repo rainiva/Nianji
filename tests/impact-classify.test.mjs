@@ -51,8 +51,8 @@ test('a field default is visual only when every use paints; enum and modifier sw
   const handler = '.fill(this.color).onClick((): void => { log(this.color); })';
   assert.equal(classifyPage(struct("@Param color: ResourceColor = $r('app.color.ink');", handler), struct("@Param color: ResourceColor = $r('app.color.text');", handler)), 'structural');
   assert.equal(classifyPage(struct('@Param count: number = 1;', '.id(`m-${this.count}`)'), struct('@Param count: number = 2;', '.id(`m-${this.count}`)')), 'structural');
-  // An arrow-function argument is not a field; a new transition stays structural.
-  assert.equal(classifyPage("Button({ buttonId: 'b',\n  onTap: (): void => this.go() })", "Button({ buttonId: 'b',\n  onTap: (): void => this.go() }).transition(appearEffect())"), 'structural');
+  // An arrow-function argument is not a paint-only field: a new transition is motion, never style.
+  assert.equal(classifyPage("Button({ buttonId: 'b',\n  onTap: (): void => this.go() })", "Button({ buttonId: 'b',\n  onTap: (): void => this.go() }).transition(appearEffect())"), 'motion');
   assert.equal(classifyPage('Button({ type: ButtonType.Normal }) { Icon({ path: ICON_BACK }) }', 'Button({ type: ButtonType.Circle }) { Icon({ path: ICON_BACK }) }'), 'style');
   assert.equal(classifyPage('TextInput({ text: this.v }).type(InputType.Normal)', 'TextInput({ text: this.v }).type(InputType.Number)'), 'structural');
   const modifiers = (body, use) => `class Frame implements AttributeModifier<CommonAttribute> {\n  applyNormalAttribute(instance: CommonAttribute): void {\n    instance${body};\n  }\n}\nexport const FRAME: Frame = new Frame();\n${use}`;
@@ -81,4 +81,40 @@ test('constants derived from numeric constants are style values; derived duratio
   assert.deepEqual(symbolKinds('export const H: number = 3 * CHIP_PITCH;\n', 'export const H: number = 4 * (CHIP_PITCH - 1);\n'), { H: 'style' });
   assert.deepEqual(symbolKinds('export const FADE_MS: number = BASE_MS;\n', 'export const FADE_MS: number = 2 * BASE_MS;\n'), { FADE_MS: 'structural' });
   assert.deepEqual(symbolKinds('', 'export const N: number = count();\n'), { N: 'structural' });
+});
+
+// Motion: a new or changed transition, or an animateTo wrapped around unchanged statements, reaches only the cases
+// that use the animated element (plus screenshots and the large-text layout cases); new logic stays structural.
+test('transitions and animateTo wrappers from history are motion; new animation logic stays structural', () => {
+  for (const [sha, file] of [
+    ['1eee89a', 'settings/SettingsPage'], ['1eee89a', 'settings/DayStartPage'], ['1eee89a', 'task/SequenceTaskFields'],
+    ['1eee89a', 'task/TaskCreatePage'], ['4e986db', 'settings/SettingsPage'], ['4e986db', 'scripture/ScripturePickPage'],
+  ]) assert.equal(select(fromCommit(sha, page(file))).files[0].kind, 'motion', `${sha} ${file}`);
+  for (const [sha, file] of [['1eee89a', 'history/HistoryPage'], ['1eee89a', 'task/TaskManagePage'], ['1eee89a', 'task/TaskEditPage'], ['4e986db', 'task/CountTaskFields']]) {
+    assert.equal(select(fromCommit(sha, page(file))).files[0].kind, 'structural', `${sha} ${file}`);
+  }
+});
+
+test('motion selects the cases that use the animated element, not every case through the screen', () => {
+  // Through-screen counts: record sheet 11, settings 12 (structural selected all of them before).
+  for (const [sha, file, most] of [['1eee89a', 'today/RecordSheet', 2], ['4e986db', 'settings/SettingsPage', 3]]) {
+    const r = select(fromCommit(sha, page(file)));
+    assert.equal(r.files[0].kind, 'motion', `${sha} ${file}`);
+    assert.ok(ids(r).length <= most, `${sha} ${file}: ${ids(r)}`);
+    assert.ok(r.screenshots.length > 0);
+  }
+});
+
+test('animateTo wrappers compare by their statements; timing of an existing animation keeps its rule', () => {
+  const wrap = body => `this.getUIContext().animateTo(expandAnimation(), (): void => { ${body} });`;
+  assert.equal(classifyPage('this.shown = false;', wrap('this.shown = false;')), 'motion');
+  assert.equal(classifyPage('this.shown = false;', wrap('this.shown = true;')), 'structural');
+  assert.equal(classifyPage(".onClick((): void => this.go(row.id))", ".onClick((): void => { this.getUIContext().animateTo(expandAnimation(), (): void => this.go(row.id)); })"), 'motion');
+  assert.equal(classifyPage('onSelect: (v: string): void => { this.kind = v; this.errors = []; }',
+    'onSelect: (v: string): void => {\n  this.getUIContext().animateTo(expandAnimation(), (): void => {\n    this.kind = v; this.errors = [];\n  });\n}'), 'motion');
+  assert.equal(classifyPage('this.update();', 'this.getUIContext().animateTo(expandAnimation(), apply);'), 'structural');
+  const timed = ms => `this.getUIContext().animateTo({ duration: ${ms}, curve: Curve.EaseOut }, (): void => { this.shown = false; });`;
+  assert.equal(classifyPage(timed(250), timed(200)), 'style');
+  assert.equal(classifyPage(timed(250), timed(600)), 'structural');
+  assert.equal(classifyPage('Text(x).id(\'a\')', 'Text(x).id(\'a\').transition(appearEffect())'), 'motion');
 });

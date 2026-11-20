@@ -226,9 +226,10 @@ function paintingModifier(args, kinds) {
 /** Preserve line positions while stripping only whitelisted calls and proven container swaps. */
 function lineDescriptions(text, stripped, layoutNames, modifiers = new Map()) {
   const chars = mask(text, false).split(''), effects = linesOf(text).map(() => []);
-  const attributes = calls(text, /\.([A-Za-z_$][\w$]*)\s*\(/g).filter(c => paints(c.name) ||
+  const attributes = calls(text, /\.([A-Za-z_$][\w$]*)\s*\(/g).filter(c => paints(c.name) || MOTION_ATTRIBUTES.includes(c.name) ||
     (c.name === 'attributeModifier' && paintingModifier(c.args, modifiers)));
-  for (const call of attributes) call.kind = LAYOUT_ATTRIBUTES.includes(call.name) || scaleAware(call.args, layoutNames) ? 'layout' : 'style';
+  for (const call of attributes) call.kind = MOTION_ATTRIBUTES.includes(call.name) ? 'motion'
+    : LAYOUT_ATTRIBUTES.includes(call.name) || scaleAware(call.args, layoutNames) ? 'layout' : 'style';
   for (const call of [...attributes, ...stripped]) {
     for (let i = call.start; i < call.end; i++) if (chars[i] !== '\n' && chars[i] !== '\r') chars[i] = ' ';
     if (call.kind) for (let line = call.startLine; line <= call.endLine; line++) effects[line - 1].push(call);
@@ -238,7 +239,7 @@ function lineDescriptions(text, stripped, layoutNames, modifiers = new Map()) {
     // A drawing primitive without its own handlers only paints; its attributes are classified on their own lines.
     const shape = /^\s*(Path|Circle|Rect|Ellipse|Line|Polyline|Polygon)\(\)\s*;?\s*$/.exec(line);
     if (shape) { effects[index].push({ kind: 'style', signature: `${shape[1]}()` }); line = ''; }
-    return { base: compact(line), effects: effects[index] };
+    return { base: arrows(compact(line)), raw: compact(line), effects: effects[index] };
   });
 }
 
@@ -261,6 +262,38 @@ function paintedUses(text, name, layoutNames) {
     kinds.push(LAYOUT_ATTRIBUTES.includes(call.name) || scaleAware(call.args, layoutNames) ? 'layout' : 'style');
   }
   return maxKind([...kinds, 'style']);
+}
+
+const MOTION_ATTRIBUTES = ['transition', 'animation'];
+/** A void arrow with one statement reads the same as its expression form (left behind by a stripped animateTo). */
+const arrows = code => code.replace(/(:void=>)\{([^{};]*);\}/g, '$1$2');
+
+/**
+ * animateTo calls new on this side (header on a changed line, no animateTo on the other side of its hunk) whose callback
+ * is an arrow: strip all but the callback's statements, so the hunk compares with the statements it now wraps.
+ */
+function newAnimateTo(texts, diff, side) {
+  const text = texts[side], clean = mask(text), tokens = tokensOf(text), result = [];
+  const other = linesOf(mask(texts[1 - side]));
+  for (const call of calls(text, /(?:\bthis\s*\.\s*getUIContext\s*\(\s*\)\s*\.\s*)?\banimateTo\s*\(/g)) {
+    const group = (diff.groups ?? [diff]).find(g => (side ? g.added : g.removed).includes(call.startLine));
+    if (!group || (side ? group.removed : group.added).some(n => /\banimateTo\b/.test(other[n - 1] ?? ''))) continue;
+    // The callback must be a void arrow; a function reference (`apply`) hides what it changes.
+    const arrow = /,\s*\(\s*\)\s*:\s*void\s*=>\s*(\{)?/.exec(call.args);
+    if (!arrow) continue;
+    const argsStart = call.end - 1 - call.args.length, bodyStart = argsStart + arrow.index + arrow[0].length;
+    let tail = call.end - 1; // animateTo's closing parenthesis
+    if (arrow[1]) {
+      const open = tokens.findIndex(t => t.offset === bodyStart - 1);
+      if (open < 0) continue;
+      tail = tokens[closing(tokens, open, '{', '}')].offset;
+    }
+    const semicolon = arrow[1] && clean[call.end] === ';' ? 1 : 0;
+    result.push({ start: call.start, end: bodyStart, startLine: call.startLine, endLine: lineAt(text, bodyStart), kind: 'motion',
+      signature: `@animateTo${compact(call.args.slice(0, arrow.index))}` },
+    { start: tail, end: call.end + semicolon, startLine: lineAt(text, tail), endLine: lineAt(text, call.end), signature: '@animateTo-end' });
+  }
+  return result;
 }
 
 /**
@@ -295,7 +328,8 @@ export function lineKinds(oldText, newText, diff = changedLines(oldText, newText
   const imports = texts.map(importsLines), layouts = texts.map(layoutLines);
   const modifiers = texts.map(text => modifierKinds(text, context.modifiers ?? new Map()));
   const stripped = containerPairs(oldText, newText, diff, layoutNames);
-  [diff.removed, diff.added].forEach((lines, side) => stripped[side].push(...newWrappers(texts[side], new Set(lines), stripped[side], lookupTypes)));
+  [diff.removed, diff.added].forEach((lines, side) => stripped[side].push(...newWrappers(texts[side], new Set(lines), stripped[side], lookupTypes),
+    ...newAnimateTo(texts, diff, side)));
   // Keep removed/changed identities visible to comparison; mask only additional calls on the new side.
   const oldIds = calls(oldText, /\.(id)\s*\(/g).map(c => c.signature);
   for (const call of calls(newText, /\.(id)\s*\(/g)) {
@@ -320,7 +354,7 @@ export function lineKinds(oldText, newText, diff = changedLines(oldText, newText
     if (!m || /_MS$/.test(m[1])) return null;
     return (m[2].match(/[A-Za-z_$][\w$]*/g) ?? []).every(name => /^[A-Z][A-Z0-9_]*$/.test(name) && !/_MS$/.test(name)) ? m[1] : null;
   };
-  const groupBase = (group, side) => (side ? group.added : group.removed).map(k => descriptions[side][k - 1]?.base ?? '').join('');
+  const groupBase = (group, side) => arrows((side ? group.added : group.removed).map(k => descriptions[side][k - 1]?.raw ?? '').join(''));
   const numeric = line => line.replace(/(\bconst\s+\w+\s*:\s*number\s*=\s*)[-+]?\d+(?:\.\d+)?(?=\s*;)/, '$1#');
   const classify = (n, side) => {
     const line = raw[side][n - 1]?.trim() ?? '';
@@ -338,7 +372,7 @@ export function lineKinds(oldText, newText, diff = changedLines(oldText, newText
     const candidates = counterpart.filter(k => descriptions[1 - side][k - 1]?.base === base);
     if (candidates.length) {
       const kinds = candidates.map(k => maxKind(differingEffects(effects, descriptions[1 - side][k - 1].effects).map(e => e.kind)));
-      return ['neutral', 'style', 'layout'].find(kind => kinds.includes(kind));
+      return ['neutral', 'style', 'layout', 'motion'].find(kind => kinds.includes(kind));
     }
     if (!base || /^[{};]+$/.test(base)) return maxKind(effects.map(e => e.kind));
     // Code moved across lines or into a new plain wrapper: the hunk reads the same once paint and wrappers are stripped.
@@ -406,7 +440,7 @@ export function smallEdit(before, after) {
   return changed.some(l => /^['"]app\./.test(l)) ? 'structural' : 'text';
 }
 
-export const maxKind = kinds => ['structural', 'layout', 'text', 'style', 'neutral'].find(k => kinds.includes(k)) ?? 'neutral';
+export const maxKind = kinds => ['structural', 'motion', 'layout', 'text', 'style', 'neutral'].find(k => kinds.includes(k)) ?? 'neutral';
 
 /** Words on lines classified 'text', for finding the device cases that look them up. */
 export function textWords(oldText, newText, diff = changedLines(oldText, newText), layoutNames = []) {
@@ -431,7 +465,8 @@ export function symbolKinds(oldText, newText, diff = changedLines(oldText, newTe
     }));
     // Shared files have no word-level case lookup; a changed word there stays structural.
     const kind = maxKind(changes.map(c => c.kind));
-    return [name, kind === 'text' ? 'structural' : kind];
+    // Shared files have no element-level scope either: motion there reaches every user.
+    return [name, kind === 'text' || kind === 'motion' ? 'structural' : kind];
   }));
 }
 

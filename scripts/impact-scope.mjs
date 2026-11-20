@@ -134,12 +134,21 @@ export function structuralScope(oldText, newText, kinds, sources) {
   let dynamicText = false;
   for (const [text, items] of [[oldText, kinds.removed], [newText, kinds.added]]) {
     const lines = linesOf(mask(text, false)), scopes = members(text);
-    for (const item of items.filter(i => i.kind === 'structural')) {
+    for (const item of items.filter(i => i.kind === 'structural' || i.kind === 'motion')) {
       const scope = scopes.find(s => s.start <= item.line && item.line <= s.end);
-      if (!scope?.ui) return null;
-      const changed = lines[item.line - 1] ?? '';
-      if ([...types].some(type => new RegExp(`\\b${type}\\s*\\(`).test(mask(changed)))) return null;
-      const body = lines.slice(scope.start - 1, scope.end).join('\n');
+      let body;
+      if (item.kind === 'motion') {
+        // Motion reaches only the element it animates; an animateTo around unchanged statements names no element.
+        const owners = animatedElements(text, item.line);
+        if (owners === null || owners.length && !scope) return null;
+        if (!owners.length) continue;
+        body = owners.join('\n');
+      } else {
+        if (!scope?.ui) return null;
+        const changed = lines[item.line - 1] ?? '';
+        if ([...types].some(type => new RegExp(`\\b${type}\\s*\\(`).test(mask(changed)))) return null;
+        body = lines.slice(scope.start - 1, scope.end).join('\n');
+      }
       for (const m of body.matchAll(/\.id\(\s*([^)]*)\)/g)) {
         const arg = m[1].trim();
         let literal = /^(['"])([^'"]*)\1$/.exec(arg)?.[2] ?? /^`([^`$]+)/.exec(arg)?.[1];
@@ -165,6 +174,44 @@ export function structuralScope(oldText, newText, kinds, sources) {
     }
   }
   return { ids: [...new Set(ids)], words: [...new Set(words)], dynamicText };
+}
+
+/**
+ * Source of each element whose chain carries a transition/animation call on this line: from the component name through
+ * the call. [] when the line has none (an animateTo wrapper); null when the owner cannot be found.
+ */
+function animatedElements(text, line) {
+  const clean = mask(text), result = [];
+  const back = (i, close, open) => {
+    for (let depth = 0; i >= 0; i--) {
+      if (clean[i] === close) depth++;
+      else if (clean[i] === open && --depth === 0) return i - 1;
+    }
+    return -1;
+  };
+  const skip = i => { while (i >= 0 && /\s/.test(clean[i])) i--; return i; };
+  for (const m of clean.matchAll(/\.\s*(?:transition|animation)\s*\(/g)) {
+    if (lineAt(text, m.index) !== line) continue;
+    let end = m.index + m[0].length;
+    for (let depth = 1; depth && end < clean.length; end++) depth += clean[end] === '(' ? 1 : clean[end] === ')' ? -1 : 0;
+    // Walk back over chained calls and a trailing child block to the component call that starts the chain.
+    let i = skip(m.index - 1), start = -1;
+    while (i >= 0) {
+      if (clean[i] === '}') i = skip(back(i, '}', '{'));
+      if (clean[i] !== ')') break;
+      i = skip(back(i, ')', '('));
+      let nameEnd = i;
+      while (i >= 0 && /[\w$]/.test(clean[i])) i--;
+      if (i === nameEnd) break;
+      const before = skip(i);
+      if (clean[before] === '.') { i = skip(before - 1); continue; }
+      start = i + 1;
+      break;
+    }
+    if (start < 0) return null;
+    result.push(text.slice(start, end));
+  }
+  return result;
 }
 
 /** Text or Span showing data rather than a fixed string. */

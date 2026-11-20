@@ -256,9 +256,9 @@ export function selectAffected(changes, sourceTexts) {
     if (category === 'page') {
       // Words and the edited builder pick the cases that can reach them; otherwise every case through the screen.
       const screens = screensOf(path), words = textWords(oldText, newText, diff, context);
-      const scope = kind === 'structural' ? structuralScope(oldText, newText, lineKinds(oldText, newText, diff, false, context), sources) : { ids: [], words: [], dynamicText: false };
+      const scope = ['structural', 'motion'].includes(kind) ? structuralScope(oldText, newText, lineKinds(oldText, newText, diff, false, context), sources) : { ids: [], words: [], dynamicText: false };
       // A narrowed structural edit can still move things: keep the large-text layout cases on the screen.
-      screenImpact(screens, scope === null ? 'structural' : kind === 'structural' ? 'layout' : kind === 'text' ? 'style' : kind, reason);
+      screenImpact(screens, scope === null ? 'structural' : ['structural', 'motion'].includes(kind) ? 'layout' : kind === 'text' ? 'style' : kind, reason);
       // Only cases that pass through the screen can see it; a shared word elsewhere is not a reference.
       const through = new Set(CASES.filter(c => c.screens.some(s => screens.includes(s))).map(c => c.id));
       if (scope !== null) for (const id of casesReferencing({ ids: scope.ids, words: [...scope.words, ...words], variableText: scope.dynamicText }, sources)) if (through.has(id)) add(id, `${reason} 改到的文字或控件被测试引用`);
