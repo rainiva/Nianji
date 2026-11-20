@@ -170,3 +170,48 @@ test('task stats carry the archive day and the scripture of sequential and fixed
   assert.deepEqual([byId.get(reading).archivedFrom, byId.get(reading).scriptureId], [null, lotus.id]);
   assert.equal(byId.get(pumen).scriptureId, lotus.id);
 });
+
+// 莲座塔要的原始数（实施计划第 3 步）：记录天数、各年攒的量、使用前的量、被替换的旧长期目标与替换当天的累计。
+test('a count task carries its recorded days, amounts per year and replaced goals with the total on the day they were replaced', async () => {
+  const services = await openServices();
+  const { clock, records, stats, tasks } = services;
+  const chant = await create(services, countDef({ baselineQuantity: 1000, longGoal: 2000 }), '2025-12-30');
+  await records.setDailyQuantity(at(chant, '2025-12-30'), 500);
+  await records.setDailyQuantity(at(chant, '2025-12-31'), 300);
+  clock.local = { year: 2026, month: 11, day: 1, hour: 10 };
+  await tasks.updateDetails(chant, { name: '念佛', unit: '声', longGoal: 5000, baselineQuantity: 1000 });
+  clock.local = { year: 2026, month: 11, day: 5, hour: 10 };
+  await records.setDailyQuantity(at(chant, '2026-11-02'), 700);
+  await tasks.updateDetails(chant, { name: '念佛', unit: '声', longGoal: 3000, baselineQuantity: 1000 });
+  const task = (await stats.overview()).tasks.find(item => item.taskId === chant);
+  assert.equal(task.recordedDays, 3);
+  assert.equal(task.startAmount, 1000);
+  assert.deepEqual(task.yearAmounts, [{ year: 2025, amount: 800 }, { year: 2026, amount: 700 }]);
+  // 2000 在 11 月 1 日换掉时累计 1800，还没达到；5000 在 11 月 5 日换掉时累计 2500。
+  assert.deepEqual(task.replacedGoals, [{ goal: 2000, totalOnReplacedDay: 1800 }, { goal: 5000, totalOnReplacedDay: 2500 }]);
+});
+
+test('a sequential task counts its year amounts in chapters and its replaced goals in finished parts', async () => {
+  const services = await openServices();
+  const { clock, stats, tasks } = services;
+  const lotus = await scripture(services, '法华经', '品', lotusTitles);
+  const reading = await create(services, sequentialDef({ scriptureId: lotus.id, baselineBooks: 1, baselineProgress: 3, longGoal: 3 }), '2025-12-30');
+  await read(services, reading, '2025-12-31', 5);
+  await read(services, reading, '2026-11-02', 10);
+  clock.local = { year: 2026, month: 11, day: 3, hour: 10 };
+  await tasks.updateDetails(reading, { name: '法华经', unit: null, longGoal: 5, baselineQuantity: 0 });
+  const task = (await stats.overview()).tasks.find(item => item.taskId === reading);
+  assert.equal(task.recordedDays, 2);
+  assert.equal(task.startAmount, 1 * 8 + 3);
+  assert.deepEqual(task.yearAmounts, [{ year: 2025, amount: 5 }, { year: 2026, amount: 10 }]);
+  assert.deepEqual([task.total, task.sequence.progressChapters], [3, 2]);
+  assert.deepEqual(task.replacedGoals, [{ goal: 3, totalOnReplacedDay: 3 }]);
+});
+
+test('a task with no records has no recorded days, no year amounts and no replaced goals', async () => {
+  const services = await openServices();
+  const id = await create(services, countDef());
+  const task = (await services.stats.overview()).tasks[0];
+  assert.equal(task.taskId, id);
+  assert.deepEqual([task.recordedDays, task.startAmount, task.yearAmounts, task.replacedGoals], [0, 0, [], []]);
+});

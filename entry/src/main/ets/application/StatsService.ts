@@ -7,6 +7,7 @@ import { dayActual, isArchivedBy, isEffectiveOn, type TaskKind } from '../domain
 import { goalOn, type GoalVersion } from '../domain/Goals';
 import type { LocalDate } from '../domain/LocalDate';
 import { bookCompletions, chapterVisitCounts, type BookCompletion } from '../domain/Sequential';
+import type { ReplacedGoal, YearAmount } from '../domain/Pagoda';
 import { countTotal, practiceDayStats, type PracticeDay, type TaskDay } from '../domain/Stats';
 import { entriesFrom } from './DailyRecordRepository';
 import { freeChapterCounts, freeInstancesByDate } from './FreeChapterRepository';
@@ -15,7 +16,7 @@ import { requireScripture } from './ScriptureService';
 import { readSequence } from './SequenceService';
 import type { SettingsService } from './SettingsService';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
-import { allTasks, goalVersions, type TaskRecord } from './TaskRepository';
+import { allTasks, goalVersions, longGoalHistory, type ReplacedLongGoal, type TaskRecord } from './TaskRepository';
 import { requireTask, windowOf } from './TaskService';
 
 /** 顺序通读的部数与进度。 */
@@ -47,6 +48,11 @@ export interface TaskStats {
   longGoal: number | null;        // 与 total 比较
   sequence: SequenceStats | null; // 仅顺序任务
   fixedChapter?: FixedChapterStats; // 固定品的来源身份；不能从可编辑的日课名称推断。
+  // 以下供统计页莲座塔现算（domain/Pagoda）：
+  recordedDays: number;           // 这项日课有记录的天数
+  startAmount: number;            // 使用前的量：数量任务为使用前累计；顺序任务按段数，为使用前部数 × 段数 + 本轮已读段数
+  yearAmounts: YearAmount[];      // 本应用记录按修习日所在年份的量，单位同 startAmount，年份升序，只列有记录的年
+  replacedGoals: ReplacedGoal[];  // 被替换掉的旧长期目标与替换当天（含）的累计；顺序任务按完整部数
 }
 
 /** 某段三种来源的次数。 */
@@ -131,6 +137,29 @@ function practiceDays(loaded: LoadedTask[], freeByDate: Map<string, number>): Pr
   return days;
 }
 
+// 按修习日所在年份合计，年份升序。
+function yearAmountsOf(item: LoadedTask): YearAmount[] {
+  const byYear = new Map<number, number>();
+  item.actuals.forEach((actual: number, date: string): void => {
+    const year = Number(date.slice(0, 4));
+    byYear.set(year, (byYear.get(year) ?? 0) + actual);
+  });
+  const years: YearAmount[] = [];
+  byYear.forEach((amount: number, year: number): void => {
+    const entry: YearAmount = { year: year, amount: amount };
+    years.push(entry);
+  });
+  return years.sort((a: YearAmount, b: YearAmount): number => a.year - b.year);
+}
+
+// 替换当天的累计由 totalThrough 按当前记录现算；补记、删除后结果随之变化。
+function replacedGoalsOf(history: ReplacedLongGoal[], totalThrough: (date: LocalDate) => number): ReplacedGoal[] {
+  return history.map((old: ReplacedLongGoal): ReplacedGoal => {
+    const item: ReplacedGoal = { goal: old.goal, totalOnReplacedDay: totalThrough(old.replacedOn) };
+    return item;
+  });
+}
+
 function actualsOf(item: LoadedTask): number[] {
   const values: number[] = [];
   item.actuals.forEach((actual: number): void => {
@@ -158,10 +187,16 @@ async function taskStats(sql: SqlExecutor, item: LoadedTask, sources: Map<string
       nextChapterTitle: chapters[projection.nextChapter - 1].title,
       completions: bookCompletions(projection),
     };
+    const history = await longGoalHistory(sql, task.id);
+    const booksThrough = (date: LocalDate): number => definition.baselineBooks +
+      sequence.completions.filter((done: BookCompletion): boolean => done.date <= date).length;
     const stats: TaskStats = {
       taskId: task.id, name: definition.name, kind: definition.kind, unit: snapshot.scripture.segmentUnit, archived: archived,
       archivedFrom: task.archivedFrom, scriptureId: snapshot.scripture.id,
       baseline: definition.baselineBooks, total: projection.totalBooks, longGoal: definition.longGoal, sequence: sequence,
+      recordedDays: item.actuals.size,
+      startAmount: definition.baselineBooks * chapters.length + definition.baselineProgress,
+      yearAmounts: yearAmountsOf(item), replacedGoals: replacedGoalsOf(history, booksThrough),
     };
     return stats;
   }
@@ -174,11 +209,21 @@ async function taskStats(sql: SqlExecutor, item: LoadedTask, sources: Map<string
     fixedChapter = { scriptureTitle: counts.scripture.title, ordinal: chapter.ordinal, unit: counts.scripture.segmentUnit };
     counts.fixed[chapter.ordinal - 1] += countTotal(0, actuals); // 不含使用前累计
   }
+  const history = await longGoalHistory(sql, task.id);
+  const totalThrough = (date: LocalDate): number => {
+    let sum = definition.baselineQuantity;
+    item.actuals.forEach((actual: number, day: string): void => {
+      if (day <= date) sum += actual;
+    });
+    return sum;
+  };
   const stats: TaskStats = {
     taskId: task.id, name: definition.name, kind: definition.kind, unit: definition.unit as string, archived: archived,
     archivedFrom: task.archivedFrom, scriptureId: definition.scriptureId,
     baseline: definition.baselineQuantity, total: countTotal(definition.baselineQuantity, actuals), longGoal: definition.longGoal,
     sequence: null, fixedChapter: fixedChapter,
+    recordedDays: item.actuals.size, startAmount: definition.baselineQuantity,
+    yearAmounts: yearAmountsOf(item), replacedGoals: replacedGoalsOf(history, totalThrough),
   };
   return stats;
 }

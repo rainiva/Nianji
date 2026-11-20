@@ -169,6 +169,21 @@ export async function insertLongGoalHistory(
     [id, taskId, longGoal, replacedOn, nowMs]);
 }
 
+/** 被替换掉的旧长期目标，按替换先后。 */
+export interface ReplacedLongGoal {
+  goal: number;
+  replacedOn: LocalDate;
+}
+
+export async function longGoalHistory(sql: SqlExecutor, taskId: string): Promise<ReplacedLongGoal[]> {
+  const rows = await sql.query(
+    'SELECT long_goal, replaced_on FROM task_long_goal_history WHERE task_id = ? ORDER BY replaced_on, rowid', [taskId]);
+  return rows.map((row: SqlRow): ReplacedLongGoal => {
+    const item: ReplacedLongGoal = { goal: Number(row['long_goal']), replacedOn: String(row['replaced_on']) };
+    return item;
+  });
+}
+
 export async function deleteLongGoalHistory(sql: SqlExecutor, taskId: string): Promise<void> {
   await sql.run('DELETE FROM task_long_goal_history WHERE task_id = ?', [taskId]);
 }
