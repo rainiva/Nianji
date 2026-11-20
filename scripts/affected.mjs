@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // CLI and filesystem boundary. Analysis/selection live in pure, separately testable modules.
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { resolve, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDiff, parseCases } from './impact-source.mjs';
@@ -13,17 +13,17 @@ export { selectAffected, categoryOf, deviceEntries, countCases, runGroups, colla
 export const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const isTextPath = path => /\.(?:mjs|ts|ets|json|json5|md|ps1|txt|css|html)$/.test(path) || path.startsWith('.githooks/') || /^\.git(?:attributes|ignore)$/.test(path);
 
+const SKIPPED_DIRS = ['.git', 'node_modules', 'oh_modules', 'build', '.hvigor', '_archive', '.idea'];
+
 export function loadSources(root = ROOT) {
+  // The file list comes from Git so ignored folders (such as a worktree under local/) are never read.
   const sources = {};
-  const walk = dir => {
-    for (const item of readdirSync(join(root, dir), { withFileTypes: true })) {
-      if (['.git', 'node_modules', 'oh_modules', 'build', '.hvigor', '_archive', '.idea'].includes(item.name)) continue;
-      const path = dir ? `${dir}/${item.name}` : item.name;
-      if (item.isDirectory()) walk(path);
-      else if (isTextPath(path)) sources[path] = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(join(root, path)));
-    }
-  };
-  walk('');
+  const paths = git(['ls-files', '--cached', '--others', '--exclude-standard', '-z'], root).split('\0').filter(Boolean);
+  for (const path of paths) {
+    if (path.split('/').some(segment => SKIPPED_DIRS.includes(segment))) continue;
+    if (!isTextPath(path) || !existsSync(join(root, path))) continue;
+    sources[path] = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(join(root, path)));
+  }
   return sources;
 }
 
