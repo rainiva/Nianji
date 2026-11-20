@@ -4,6 +4,7 @@
  * 几何按标志的 1024 坐标给出，视口取 x 170..854、y 66..846。沙只给出沙面高度，由页面把塔身各片再画一遍沙色并裁到沙面以下。
  */
 import { LOTUS_CENTER, PETALS } from './Lotus';
+import type { YearLayer } from '../domain/Pagoda';
 
 export type PagodaInk = 'SAGE' | 'GLOW' | 'EMPTY' | 'SAND' | 'GOLD' | 'PAPER';
 export type PagodaPart = 'PETAL' | 'GLOW' | 'BOWL' | 'HEAP' | 'BASE' | 'BODY' | 'EAVE' | 'SPIRE' | 'RING' | 'PEARL' | 'DOOR';
@@ -197,8 +198,7 @@ function heapPath(pen: Pen, halfBase: number): string {
 }
 
 export function pagodaDrawing(input: PagodaInput, heightPx: number, detail: boolean): PagodaDrawing {
-  if (!Number.isFinite(input.fill) || input.fill < 0 || input.fill > 1) throw new Error('fill must be between 0 and 1');
-  if (!Number.isFinite(heightPx) || heightPx <= 0) throw new Error('heightPx must be positive');
+  checkInput(input, heightPx);
   const scale: number = heightPx / PAGODA_VIEW_HEIGHT;
   const pen: Pen = new Pen(scale);
   const pieces: PagodaPiece[] = [];
@@ -220,4 +220,219 @@ export function pagodaDrawing(input: PagodaInput, heightPx: number, detail: bool
   }
   const drawing: PagodaDrawing = { width: PAGODA_VIEW_WIDTH * scale, height: heightPx, pieces: pieces, sandTop: sandTop };
   return drawing;
+}
+
+// ---- 沙：列表按沙面截下塔身各片；详情的沙面、年层与沙粒由 Canvas 按这里给的范围裁剪绘制。 ----
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+interface Outline {
+  part: PagodaPart;
+  points: Point[];
+}
+
+const EAVE_CURVE_STEPS: number = 6;
+const BUMP_HEIGHT: number = 12;
+const BUMP_HALF_WIDTH: number = 70;
+const GRAIN_COUNT: number = 900;
+const GRAIN_MIN_RADIUS: number = 1.3;
+const GRAIN_MAX_RADIUS: number = 3.6;
+const GRAIN_MIN_ALPHA: number = 0.07;
+const GRAIN_MAX_ALPHA: number = 0.24;
+
+function at(x: number, y: number): Point {
+  const point: Point = { x: x, y: y };
+  return point;
+}
+
+/** 二次曲线折成短直线，不含起点。 */
+function quadPoints(from: Point, control: Point, to: Point): Point[] {
+  const result: Point[] = [];
+  for (let step = 1; step <= EAVE_CURVE_STEPS; step++) {
+    const t: number = step / EAVE_CURVE_STEPS;
+    const u: number = 1 - t;
+    result.push(at(u * u * from.x + 2 * u * t * control.x + t * t * to.x, u * u * from.y + 2 * u * t * control.y + t * t * to.y));
+  }
+  return result;
+}
+
+function rectOutline(part: PagodaPart, left: number, top: number, width: number, height: number): Outline {
+  const outline: Outline = { part: part, points: [at(left, top), at(left + width, top), at(left + width, top + height), at(left, top + height)] };
+  return outline;
+}
+
+function eaveOutline(item: Storey, bottom: number): Outline {
+  const left: number = CENTER_X - item.eave / 2;
+  const right: number = CENTER_X + item.eave / 2;
+  const points: Point[] = [at(left - 8, bottom - EAVE_LIFT)];
+  for (const point of quadPoints(points[0], at(left + 8, bottom), at(left + 34, bottom))) points.push(point);
+  const rightStart: Point = at(right - 34, bottom);
+  points.push(rightStart);
+  for (const point of quadPoints(rightStart, at(right - 8, bottom), at(right + 8, bottom - EAVE_LIFT))) points.push(point);
+  points.push(at(CENTER_X + item.body / 2 + 10, bottom - EAVE_HEIGHT));
+  points.push(at(CENTER_X - item.body / 2 - 10, bottom - EAVE_HEIGHT));
+  const outline: Outline = { part: 'EAVE', points: points };
+  return outline;
+}
+
+/** 塔基、屋身与檐的轮廓（标志坐标），与 pagodaDrawing 画出的同一组形状。 */
+function towerOutlines(): Outline[] {
+  const outlines: Outline[] = [];
+  let floor: number = GROUND;
+  for (const base of BASES) {
+    outlines.push(rectOutline('BASE', CENTER_X - base.body / 2, floor - base.height, base.body, base.height));
+    floor -= base.height;
+  }
+  for (const storey of STOREYS) {
+    const top: number = floor - storey.height;
+    outlines.push(rectOutline('BODY', CENTER_X - storey.body / 2, top, storey.body, storey.height));
+    outlines.push(eaveOutline(storey, top));
+    floor = top - EAVE_HEIGHT;
+  }
+  return outlines;
+}
+
+/** 只留下沙面以下（y ≥ level）的部分。 */
+function clipBelow(points: Point[], level: number): Point[] {
+  const result: Point[] = [];
+  for (let index = 0; index < points.length; index++) {
+    const current: Point = points[index];
+    const next: Point = points[(index + 1) % points.length];
+    const inside: boolean = current.y >= level;
+    if (inside) result.push(current);
+    if (inside !== (next.y >= level)) {
+      const t: number = (level - current.y) / (next.y - current.y);
+      result.push(at(current.x + (next.x - current.x) * t, level));
+    }
+  }
+  return result;
+}
+
+function sandLevel(fill: number): number {
+  return GROUND - (GROUND - TOWER_TOP) * fill;
+}
+
+function checkInput(input: PagodaInput, heightPx: number): void {
+  if (!Number.isFinite(input.fill) || input.fill < 0 || input.fill > 1) throw new Error('fill must be between 0 and 1');
+  if (!Number.isFinite(heightPx) || heightPx <= 0) throw new Error('heightPx must be positive');
+}
+
+/** 列表小图的沙：塔身各片截到沙面以下，沙色，只用直线。圆满（整座金色）、沙堆与空塔没有。 */
+export function sandPieces(input: PagodaInput, heightPx: number): PagodaPiece[] {
+  checkInput(input, heightPx);
+  if (input.kind !== 'PAGODA' || input.gold || input.fill === 0) return [];
+  const pen: Pen = new Pen(heightPx / PAGODA_VIEW_HEIGHT);
+  const level: number = sandLevel(input.fill);
+  const pieces: PagodaPiece[] = [];
+  for (const outline of towerOutlines()) {
+    const kept: Point[] = clipBelow(outline.points, level);
+    if (kept.length < 3) continue;
+    const commands: string = kept.map((point: Point, index: number): string => `${index === 0 ? 'M' : 'L'}${pen.point(point.x, point.y)}`)
+      .join(' ') + ' Z';
+    pieces.push(piece(outline.part, commands, 'SAND', 0));
+  }
+  return pieces;
+}
+
+/** 详情页的沙面以下区域（px 路径，供 Canvas 裁剪）：塔在当前那层中间微微隆起；空塔与满塔为平面。沙堆为整幅。 */
+export function sandSurface(input: PagodaInput, heightPx: number): string {
+  checkInput(input, heightPx);
+  const pen: Pen = new Pen(heightPx / PAGODA_VIEW_HEIGHT);
+  const right: number = VIEW_X + PAGODA_VIEW_WIDTH;
+  const bottom: number = VIEW_Y + PAGODA_VIEW_HEIGHT;
+  const level: number = input.kind === 'PAGODA' ? sandLevel(input.fill) : VIEW_Y;
+  let surface: string = `M${pen.point(VIEW_X, level)} `;
+  if (input.kind === 'PAGODA' && input.fill > 0 && input.fill < 1) {
+    surface += `L${pen.point(CENTER_X - BUMP_HALF_WIDTH, level)} `
+      + `Q${pen.point(CENTER_X, level - 2 * BUMP_HEIGHT)} ${pen.point(CENTER_X + BUMP_HALF_WIDTH, level)} `;
+  }
+  return `${surface}L${pen.point(right, level)} L${pen.point(right, bottom)} L${pen.point(VIEW_X, bottom)} Z`;
+}
+
+/** 一段年层的上下边（px）。 */
+export interface SandBand {
+  top: number;
+  bottom: number;
+}
+
+/** 详情页的塔里隔年叠一层半透明纸色：自下而上第二、四……层。 */
+export function layerBands(layers: YearLayer[], heightPx: number): SandBand[] {
+  const scale: number = heightPx / PAGODA_VIEW_HEIGHT;
+  const bands: SandBand[] = [];
+  for (let index = 1; index < layers.length; index += 2) {
+    const band: SandBand = {
+      top: (sandLevel(layers[index].to) - VIEW_Y) * scale, bottom: (sandLevel(layers[index].from) - VIEW_Y) * scale,
+    };
+    bands.push(band);
+  }
+  return bands;
+}
+
+/** 一粒沙：多边形顶点（px，x、y 交替），亮粒为纸色、暗粒为墨色上的浅色，透明度很低。 */
+export interface SandGrain {
+  points: number[];
+  light: boolean;
+  alpha: number;
+}
+
+/** 由 taskId 得到固定的随机序列，同一项日课每次的颗粒位置都一样。 */
+function seededRandom(seed: string): () => number {
+  let state: number = 2166136261;
+  for (let index = 0; index < seed.length; index++) {
+    state ^= seed.charCodeAt(index);
+    state = Math.imul(state, 16777619) >>> 0;
+  }
+  return (): number => {
+    state = (state + 0x6D2B79F5) >>> 0;
+    let value: number = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * 详情页的沙粒：撒在塔身（或沙堆）所在的范围里，越往下越密；位置与填多少无关，填多少只露出多少（由 Canvas 裁到沙面以下）。
+ */
+export function sandGrains(seed: string, input: PagodaInput, heightPx: number): SandGrain[] {
+  checkInput(input, heightPx);
+  const scale: number = heightPx / PAGODA_VIEW_HEIGHT;
+  let left: number = CENTER_X - BASES[0].body / 2;
+  let width: number = BASES[0].body;
+  let top: number = TOWER_TOP;
+  let count: number = GRAIN_COUNT;
+  if (input.kind === 'HEAP') {
+    if (input.fill === 0) return [];
+    const halfBase: number = (HEAP_MIN_BASE + HEAP_GROWTH * input.fill) / 2;
+    const height: number = halfBase * Math.tan(HEAP_SLOPE_DEGREES * Math.PI / 180);
+    left = CENTER_X - halfBase;
+    width = 2 * halfBase;
+    top = GROUND - height;
+    count = Math.max(60, Math.round(GRAIN_COUNT * (width * height / 2) / (BASES[0].body * (GROUND - TOWER_TOP))));
+  }
+  const random: () => number = seededRandom(seed);
+  const grains: SandGrain[] = [];
+  for (let index = 0; index < count; index++) {
+    const cx: number = left + width * random();
+    // 取平方根让颗粒偏向底部：越往下越密。
+    const cy: number = top + (GROUND - top) * Math.sqrt(random());
+    const radius: number = GRAIN_MIN_RADIUS + (GRAIN_MAX_RADIUS - GRAIN_MIN_RADIUS) * random();
+    const sides: number = 3 + Math.floor(random() * 3);
+    const turn: number = random() * Math.PI * 2;
+    const points: number[] = [];
+    for (let side = 0; side < sides; side++) {
+      const angle: number = turn + side * Math.PI * 2 / sides + (random() - 0.5) * 0.6;
+      const reach: number = radius * (0.75 + 0.4 * random());
+      points.push((cx + Math.cos(angle) * reach - VIEW_X) * scale);
+      points.push((Math.min(GROUND, cy + Math.sin(angle) * reach) - VIEW_Y) * scale);
+    }
+    const grain: SandGrain = {
+      points: points, light: random() < 0.5, alpha: GRAIN_MIN_ALPHA + (GRAIN_MAX_ALPHA - GRAIN_MIN_ALPHA) * random(),
+    };
+    grains.push(grain);
+  }
+  return grains;
 }

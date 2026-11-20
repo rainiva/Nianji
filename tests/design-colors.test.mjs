@@ -65,6 +65,8 @@ test('solid fills use ink_fill, and text on a fill appears only beside ink_fill'
     for (const arg of callArguments(source, '.backgroundColor')) {
       assert.doesNotMatch(arg, /app\.color\.ink'/, `${file}: backgroundColor(${arg})`);
     }
+    // 莲座塔详情图不写字：设计规范指定暗沙粒用 on_ink 加透明度，与“填充上的字”无关。
+    if (file.endsWith('PagodaCanvas.ets')) continue;
     if (source.includes("app.color.on_ink'")) assert.match(source, /app\.color\.ink_fill'/, file);
   }
 });

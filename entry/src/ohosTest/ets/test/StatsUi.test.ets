@@ -137,7 +137,7 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       expect(`${await detailValue.getText()} ${await detailUnit.getText()}`).assertEqual(value);
       await sectionText(driver, id, '已完成 50%');
       await sectionText(driver, id, '含使用前 100 声');
-      await scrollTo(driver, ON.id(`stats-lotus-${id.slice('stats-section-'.length)}`).within(ON.id(id)));
+      await scrollTo(driver, ON.id(`stats-pagoda-${id.slice('stats-section-'.length)}`).within(ON.id(id)));
     });
 
     it('statsShowsSequentialRoundAndChapterTable', 0, async (): Promise<void> => {
@@ -213,8 +213,8 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       const id = await sectionId(driver, name);
       const taskId = id.slice('stats-section-'.length);
       await sectionText(driver, id, '已达长期目标，继续累计');
-      await scrollTo(driver, ON.id(`stats-round-${taskId}`).within(ON.id(id)));
-      // 金色像素由真机截图核对；这里验证达到目标的文案和一排目标圈入口。
+      await scrollTo(driver, ON.id(`stats-pagoda-${taskId}`).within(ON.id(id)));
+      // 金色像素由真机截图核对；这里验证达到目标的文案和莲座塔都在。
       const button = await scrollTo(driver, ON.id(`stats-new-goal-${taskId}`));
       expect(await button.getText()).assertEqual('设定新目标');
       await button.click();

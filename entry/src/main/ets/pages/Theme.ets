@@ -59,5 +59,12 @@ export const EXPAND_FADE_OUT_MS: number = 100;
 // 历史页整月从选中这一周上下拉开、再合回这一行：行多，比一般展开稍长，先快后慢停稳
 export const UNFOLD_MS: number = 300;
 
+// 统计页莲座塔：进页时沙涨到现在的时长、今年圆满的转金时长、列表各行错开的间隔；列表小图与详情大图的高度
+export const PAGODA_FILL_MS: number = 800;
+export const PAGODA_GOLD_MS: number = 300;
+export const PAGODA_STAGGER_MS: number = 60;
+export const PAGODA_MARK_HEIGHT: number = 56;
+export const PAGODA_CHART_HEIGHT: number = 220;
+
 /** 36 高的按钮把可点区域上下各外扩 6，达到 48。 */
 export const TOUCH_REGION: Rectangle = { x: 0, y: -6, width: '100%', height: MIN_TOUCH };

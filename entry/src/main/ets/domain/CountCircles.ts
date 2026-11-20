@@ -4,7 +4,7 @@
  * 不能时每圈取 1、2、3、5 乘以 10 的整数次方，每段最后一圈只代表余数。
  */
 export const MAX_DAILY_CIRCLES: number = 10;
-export const LOTUS_CIRCLES: number = 108;
+/** 长期目标不超过这个数时，进度写“已完成 N / M 单位”，否则写百分比。 */
 export const ROW_GOAL_LIMIT: number = 30;
 export const FULL_SEQUENCE_LIMIT: number = 30;
 export const SEQUENCE_WINDOW: number = 10;
@@ -28,12 +28,6 @@ export interface SequenceCircles {
   firstOrdinal: number; // 第一个圈对应的段号
   circles: number;
   filled: number;
-}
-
-export interface GoalCircles {
-  circles: number;
-  filled: number;   // 整数
-  reached: boolean;
 }
 
 function assertPositiveInteger(value: number, name: string): void {
@@ -123,13 +117,4 @@ export function sequentialCircles(chapterCount: number, progressChapters: number
   if (chapterCount <= FULL_SEQUENCE_LIMIT) return { firstOrdinal: 1, circles: chapterCount, filled: progressChapters };
   const start = Math.floor(progressChapters / SEQUENCE_WINDOW) * SEQUENCE_WINDOW;
   return { firstOrdinal: start + 1, circles: Math.min(SEQUENCE_WINDOW, chapterCount - start), filled: progressChapters - start };
-}
-
-/** 长期目标不超过 30 时一单位一圈；否则为 108 圈莲花，每圈为目标的 1/108。 */
-export function longGoalCircles(total: number, goal: number): GoalCircles {
-  assertPositiveInteger(goal, 'goal');
-  if (!Number.isSafeInteger(total) || total < 0) throw new Error('total must be a nonnegative integer');
-  const reached = total >= goal;
-  if (goal <= ROW_GOAL_LIMIT) return { circles: goal, filled: Math.min(total, goal), reached };
-  return { circles: LOTUS_CIRCLES, filled: reached ? LOTUS_CIRCLES : Math.floor((total / goal) * LOTUS_CIRCLES), reached };
 }

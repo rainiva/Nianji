@@ -86,3 +86,15 @@ test('a share below one percent says so instead of showing zero', () => {
   const rows = statsListRows(page([task({ total: 50, longGoal: 100000 }), task({ taskId: 'zero', total: 0, longGoal: 100000 })]));
   assert.deepEqual(rows.map(r => r.note), ['长期目标 100,000 声 · 已完成不到 1%', '长期目标 100,000 声 · 已完成 0%']);
 });
+
+test('task rows carry their pagoda or sand heap; table and archive rows carry none', () => {
+  const rows = statsListRows(page([
+    task({ taskId: 'goal', total: 500, longGoal: 1000, yearAmounts: [{ year: 2026, amount: 500 }] }),
+    task({ taskId: 'heap', total: 30, recordedDays: 3, recordedDaysThisYear: 3 }),
+    task({ taskId: 'old', archived: true, archivedFrom: '2026-01-01' }),
+  ], [{ scriptureId: 's', title: '金刚经', segmentUnit: '分', freeInstances: 1, chapters: [] }]));
+  assert.deepEqual(rows.map(r => [r.key, r.pagoda === null ? null : r.pagoda.kind]), [
+    ['task:goal', 'PAGODA'], ['task:heap', 'HEAP'], ['table:s', null], ['archived', null],
+  ]);
+  assert.equal(rows[0].pagoda.fill, 0.5);
+});

@@ -1,16 +1,15 @@
 /** 统计页的只读显示模型：文字、目标图形与各经次数表的归属；不保存派生值。 */
 import type { ChapterSources, FixedChapterStats, ScriptureStats, SequenceStats, StatsView, TaskStats } from '../application/StatsService';
-import { longGoalCircles, sequentialCircles, ROW_GOAL_LIMIT, type GoalCircles, type SequenceCircles } from '../domain/CountCircles';
+import { sequentialCircles, ROW_GOAL_LIMIT, type SequenceCircles } from '../domain/CountCircles';
 import { everReached, heapSize, pagodaFill, yearLayers, type YearAmount, type YearLayer } from '../domain/Pagoda';
 import { amount, chapterLabel, grouped, monthDay } from './Format';
 import type { TextPart } from './TodayView';
 
-export type GoalFigure = 'LOTUS' | 'ROW' | 'NONE';
+/** 长期目标的进度写法：SHARE 为“已完成 x%”，COUNT（目标不超过 30）为“已完成 N / M 单位”，NONE 为没设目标。 */
+export type GoalProgress = 'SHARE' | 'COUNT' | 'NONE';
 
 export interface GoalPart {
-  figure: GoalFigure;
-  circles: number;
-  filled: number;
+  progress: GoalProgress;
   reached: boolean;
   facts: string[];
   accessibility: string;
@@ -160,24 +159,19 @@ function pagodaFigure(task: TaskStats, year: number): PagodaFigure {
 
 function goalPart(task: TaskStats): GoalPart {
   const facts: string[] = [];
-  let figure: GoalFigure = 'NONE';
-  let circles: number = 0;
-  let filled: number = 0;
+  let progress: GoalProgress = 'NONE';
   let reached: boolean = false;
   let accessibility: string = '';
   if (task.longGoal !== null) {
-    const counts: GoalCircles = longGoalCircles(task.total, task.longGoal);
-    circles = counts.circles;
-    filled = counts.filled;
-    reached = counts.reached;
-    figure = task.longGoal <= ROW_GOAL_LIMIT ? 'ROW' : 'LOTUS';
+    reached = task.total >= task.longGoal;
+    progress = task.longGoal <= ROW_GOAL_LIMIT ? 'COUNT' : 'SHARE';
     const progressText: string = goalProgressText(task, task.longGoal);
     facts.push(progressText);
     accessibility = `${progressText}，累计 ${amount(task.total, task.unit)}，长期目标 ${amount(task.longGoal, task.unit)}`;
   }
   if (task.baseline > 0) facts.push(`含使用前 ${amount(task.baseline, task.unit)}`);
   const goal: GoalPart = {
-    figure: figure, circles: circles, filled: filled, reached: reached, facts: facts, accessibility: accessibility,
+    progress: progress, reached: reached, facts: facts, accessibility: accessibility,
   };
   return goal;
 }

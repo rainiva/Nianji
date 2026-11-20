@@ -17,6 +17,8 @@ import {
   FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, SPACE_L, SPACE_S, SPACE_XS
 } from '../Theme';
 import { LotusMark } from '../today/LotusMark';
+import { PagodaMark } from './PagodaMark';
+import { PAGODA_STAGGER_MS } from '../Theme';
 
 const circlePressFeedback: PressFeedback = new PressFeedback(MIN_TOUCH / 2);
 /** 用响应式行参数接住重读结果；业务 key 保持不变时数值与说明仍更新。 */
@@ -25,6 +27,8 @@ struct StatsListItem {
   @Local fonts: FontSignal = fontSignal;
   @Local textScale: TextScaleSignal = textScaleSignal;
   @Require @Param row: StatsListRow;
+  @Param play: number = 0;
+  @Param delay: number = 0;
   @Event onOpen: () => void = (): void => {};
 
   private rowId(): string {
@@ -65,6 +69,11 @@ struct StatsListItem {
           .fontColor(this.row.valueGold ? $r('app.color.gold_text') : $r('app.color.text'))
       }
       }
+      // 行尾的小莲座塔或沙堆：不算前置图案栏，字号放大时留在行尾。
+      if (this.row.pagoda !== null) {
+        PagodaMark({ figure: this.row.pagoda, play: this.play, delay: this.delay })
+          .id(`stats-row-pagoda-${this.row.taskId}`).flexShrink(0)
+      }
       Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') })
         .accessibilityLevel('no').flexShrink(0)
     }.id(this.rowId()).width('calc(100% + 20vp)').margin({ left: -10, right: -10 })
@@ -88,6 +97,8 @@ export struct StatsPage {
   @Local model: StatsPageModel | null = null;
   @Local loadError: string | null = null;
   @Local showExplanation: boolean = false;
+  // 每次切到统计页加一，列表的莲座塔重播进页动画；从详情页返回只重读，不重播。
+  @Local pagodaPlay: number = 0;
   private reader: LatestRead<StatsView> = new LatestRead<StatsView>();
 
   @Computed
@@ -101,7 +112,10 @@ export struct StatsPage {
 
   @Monitor('active')
   onActive(): void {
-    if (this.active) this.reload();
+    if (this.active) {
+      this.pagodaPlay++;
+      this.reload();
+    }
   }
 
   @Monitor('signals.foregrounds', 'signals.dataVersion')
@@ -183,7 +197,8 @@ export struct StatsPage {
         }.id('stats-empty').width('100%').padding({ top: 80, bottom: 80, left: 24, right: 24 })
       } else {
         ForEach(this.rows, (row: StatsListRow, index: number): void => {
-          StatsListItem({ row: this.rows[index], onOpen: (): void => this.openRow(row) })
+          StatsListItem({ row: this.rows[index], play: this.pagodaPlay, delay: index * PAGODA_STAGGER_MS,
+            onOpen: (): void => this.openRow(row) })
         }, (row: StatsListRow): string => row.key)
       }
     }

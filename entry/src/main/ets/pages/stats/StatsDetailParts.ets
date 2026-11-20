@@ -1,5 +1,4 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
-import { LengthMetrics } from '@kit.ArkUI';
 import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { grouped } from '../../presentation/Format';
@@ -10,7 +9,7 @@ import {
   FS_BODY, FS_INPUT, FS_META, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
 import { GoalCircles } from './GoalCircles';
-import { LotusChart } from './LotusChart';
+import { PagodaCanvas } from './PagodaCanvas';
 
 /** 四列数字固定同宽，长品名换行，避免挤压三种来源与合计。 */
 @ComponentV2
@@ -117,30 +116,10 @@ export struct StatsTaskSection {
   @Builder
   quantity(): void {
     if (this.section.goal !== null) {
-      if (this.section.goal.figure === 'LOTUS') {
-        // 莲花在大字号时让出整行，数字自适应只占扣除单位后的剩余宽度。
-        Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
-          alignItems: stackedAt(this.textScale.fontScale) ? ItemAlign.Start : ItemAlign.Center,
-          space: { main: LengthMetrics.vp(SPACE_M) } }) {
-          LotusChart({ filled: this.section.goal.filled, reached: this.section.goal.reached,
-            label: this.section.goal.accessibility }).id(`stats-lotus-${this.section.taskId}`)
-          Column() {
-            this.value()
-            this.facts()
-          }.alignItems(HorizontalAlign.Start).layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
-            .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
-        }.width('100%').margin({ top: SPACE_S })
-      } else {
-        Column() {
-          this.value()
-          if (this.section.goal.figure === 'ROW') {
-            GoalCircles({ circles: this.section.goal.circles, filled: this.section.goal.filled,
-              reached: this.section.goal.reached, label: this.section.goal.accessibility })
-              .id(`stats-round-${this.section.taskId}`).margin({ top: SPACE_S })
-          }
-          this.facts()
-        }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: SPACE_S })
-      }
+      Column() {
+        this.value()
+        this.facts()
+      }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: SPACE_S })
     }
   }
 
@@ -191,6 +170,11 @@ export struct StatsTaskSection {
             .constraintSize({ maxWidth: '100%' }).flexShrink(1)
         }
       }.width('100%').alignItems(VerticalAlign.Bottom)
+      // 大号莲座塔或沙堆在最上面，准确数字写在下面；读屏只读文字。
+      Row() {
+        PagodaCanvas({ figure: this.section.pagoda, seed: this.section.taskId })
+      }.id(`stats-pagoda-${this.section.taskId}`).width('100%').justifyContent(FlexAlign.Center)
+        .margin({ top: SPACE_S })
       this.quantity()
       this.sequence()
       if (this.section.chapters !== null) {

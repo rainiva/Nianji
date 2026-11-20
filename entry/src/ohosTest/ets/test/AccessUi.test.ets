@@ -385,9 +385,9 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         // 单位是一行正文；按源码字号比估计数字行高，两行未缩小的数字必须失败。
         expect(detailValue.bottom - detailValue.top <
           2 * FS_INPUT / FS_BODY * (detailUnit.bottom - detailUnit.top)).assertTrue();
-        const lotus = await (await byId(driver, `stats-lotus-${taskId}`)).getBounds();
+        const pagoda = await (await byId(driver, `stats-pagoda-${taskId}`)).getBounds();
         const number = await (await byId(driver, `stats-detail-number-${taskId}`)).getBounds();
-        expect(lotus.bottom <= number.top).assertTrue();
+        expect(pagoda.bottom <= number.top).assertTrue();
 
         await newTask(driver);
         for (const kind of ['count', 'sequence', 'fixed']) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  circleUnit, dailyCircles, subtaskCircles, sequentialCircles, longGoalCircles
+  circleUnit, dailyCircles, subtaskCircles, sequentialCircles
 } from '../entry/src/main/ets/domain/CountCircles.ts';
 
 const seg = (circles, filled, lastCircle = null) => ({ circles, filled, lastCircle });
@@ -71,12 +71,4 @@ test('sequential circles show every chapter up to thirty, otherwise the current 
   assert.deepEqual(sequentialCircles(80, 37), { firstOrdinal: 31, circles: 10, filled: 7 });
   assert.deepEqual(sequentialCircles(85, 84), { firstOrdinal: 81, circles: 5, filled: 4 });
   assert.throws(() => sequentialCircles(8, 8));
-});
-
-test('long goals use a row up to thirty units, otherwise the 108-circle lotus', () => {
-  assert.deepEqual(longGoalCircles(186400, 1000000), { circles: 108, filled: 20, reached: false });
-  assert.deepEqual(longGoalCircles(1000000, 1000000), { circles: 108, filled: 108, reached: true });
-  assert.deepEqual(longGoalCircles(0, 31), { circles: 108, filled: 0, reached: false });
-  assert.deepEqual(longGoalCircles(3, 10), { circles: 10, filled: 3, reached: false });
-  assert.deepEqual(longGoalCircles(12, 10), { circles: 10, filled: 10, reached: true });
 });

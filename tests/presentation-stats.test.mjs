@@ -39,7 +39,7 @@ test('only active tasks that reached their long goal offer a new goal', () => {
   assert.deepEqual(page.archived.map(line => line.taskId), ['archived']);
 });
 
-test('a large long goal is a lotus with the exact figures beside it', () => {
+test('a large long goal is shown as a share, with the exact figures in words', () => {
   const page = statsPage(view({ recordedDays: 126, reachedDays: 98,
     tasks: [taskStats({ baseline: 120000, total: 425400, longGoal: 1000000 })] }));
   assert.equal(page.empty, false);
@@ -50,22 +50,22 @@ test('a large long goal is a lotus with the exact figures beside it', () => {
   ]);
   const s = page.sections[0];
   assert.deepEqual([s.taskId, s.name, s.headNote, s.value, s.unit, s.reachedText], ['t1', '念佛', '长期目标 1,000,000 声', '425,400', '声', '']);
-  assert.deepEqual([s.goal.figure, s.goal.circles, s.goal.filled, s.goal.reached], ['LOTUS', 108, 45, false]);
+  assert.deepEqual([s.goal.progress, s.goal.reached], ['SHARE', false]);
   assert.deepEqual(s.goal.facts, ['已完成 42%', '含使用前 120,000 声']);
   assert.equal(s.goal.accessibility, '已完成 42%，累计 425,400 声，长期目标 1,000,000 声');
   assert.equal(s.sequence, null);
 });
 
-test('a goal of 30 or less is a row of circles, and reaching it turns gold', () => {
+test('a goal of 30 or less is counted in units, and reaching it turns gold', () => {
   const row = statsPage(view({ tasks: [taskStats({ name: '普门品', unit: '遍', total: 18, longGoal: 30 })] })).sections[0];
-  assert.deepEqual([row.goal.figure, row.goal.circles, row.goal.filled], ['ROW', 30, 18]);
+  assert.deepEqual([row.goal.progress, row.goal.reached], ['COUNT', false]);
   assert.deepEqual(row.goal.facts, ['已完成 18 / 30 遍']);
   assert.equal(row.goal.accessibility, '已完成 18 / 30 遍，累计 18 遍，长期目标 30 遍');
   const done = statsPage(view({ tasks: [taskStats({ unit: '遍', total: 10368, longGoal: 10000 })] })).sections[0];
-  assert.deepEqual([done.goal.filled, done.goal.reached, done.reachedText], [108, true, '已达长期目标，继续累计']);
+  assert.deepEqual([done.goal.reached, done.reachedText], [true, '已达长期目标，继续累计']);
   const none = statsPage(view({ tasks: [taskStats({ total: 500 })] })).sections[0];
-  assert.deepEqual([none.goal.figure, none.goal.facts, none.headNote], ['NONE', [], '']);
-  assert.deepEqual([none.goal.circles, none.goal.filled, none.goal.reached, none.goal.accessibility], [0, 0, false, '']);
+  assert.deepEqual([none.goal.progress, none.goal.facts, none.headNote], ['NONE', [], '']);
+  assert.deepEqual([none.goal.reached, none.goal.accessibility], [false, '']);
 });
 
 test('a sequential detail shows books, current progress and every completion newest first', () => {
@@ -119,7 +119,6 @@ test('baseline alone can reach both book and quantity long goals', () => {
   assert.equal(page.sections[0].sequence.detailProgressText, '0 / 28 品 · 下次第1品');
   for (const s of page.sections.slice(1)) {
     assert.equal(s.goal.reached, true);
-    assert.equal(s.goal.filled, s.goal.circles);
     assert.equal(s.reachedText, '已达长期目标，继续累计');
   }
   assert.deepEqual(page.sections[2].goal.facts, ['已完成 30 / 30 遍', '含使用前 30 遍']);
@@ -195,7 +194,7 @@ test('the day explanation uses the agreed wording exactly', () => {
 test('a quantity baseline without a long goal remains visible without a figure', () => {
   const s = statsPage(view({ tasks: [taskStats({ baseline: 120000, total: 120000 })] })).sections[0];
   assert.equal(s.value, '120,000');
-  assert.equal(s.goal.figure, 'NONE');
+  assert.equal(s.goal.progress, 'NONE');
   assert.deepEqual(s.goal.facts, ['含使用前 120,000 声']);
   assert.equal(s.goal.accessibility, '');
 });

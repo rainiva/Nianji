@@ -199,7 +199,16 @@ export function selectAffected(changes, sourceTexts) {
     const { path, oldText, newText = '' } = change;
     let category = categoryOf(path);
     if (!category) throw new Error(`未登记路径 ${path}；请在 scripts/impact-map.mjs 登记规则。`);
-    if (category === 'page' && !screensOf(path).length) throw new Error(`请在 scripts/impact-map.mjs 的 SCREENS 登记 ${path}`);
+    if (category === 'page' && !screensOf(path).length) {
+      // A deleted page cannot stay listed (listed paths must exist): it reaches the screens of the pages that imported it.
+      const importers = newText === '' && oldText !== ''
+        ? Object.keys(oldSources).filter(p => p !== path && importsOf(p, oldSources[p] ?? '', oldSources).includes(path)) : [];
+      const screens = [...new Set(importers.flatMap(screensOf))];
+      if (!screens.length) throw new Error(`请在 scripts/impact-map.mjs 的 SCREENS 登记 ${path}`);
+      result.files.push({ path, category, kind: 'structural' });
+      screenImpact(screens, 'structural', `${path} (deleted)`);
+      continue;
+    }
     let diff = change.diff ?? changedLines(oldText, newText);
     const registrations = category === 'device-registration' ? registrationModules(oldText, newText, diff) : null;
     if (category === 'device-registration' && registrations === null) category = 'full';

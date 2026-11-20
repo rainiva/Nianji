@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pagodaDrawing, isTowerPart, PAGODA_VIEW_WIDTH, PAGODA_VIEW_HEIGHT } from '../entry/src/main/ets/presentation/PagodaShape.ts';
+import {
+  pagodaDrawing, isTowerPart, sandPieces, sandSurface, layerBands, sandGrains, PAGODA_VIEW_WIDTH, PAGODA_VIEW_HEIGHT
+} from '../entry/src/main/ets/presentation/PagodaShape.ts';
 
 const tower = (fill, gold = false) => ({ kind: 'PAGODA', fill, gold });
 const heap = fill => ({ kind: 'HEAP', fill, gold: false });
@@ -114,6 +116,74 @@ test('pieces are drawn back to front: petals, glow, tower, spire', () => {
   assert.deepEqual(['BASE', 'BODY', 'EAVE', 'SPIRE', 'GLOW', 'HEAP'].map(isTowerPart), [true, true, true, false, false, false]);
   const heapOrder = parts(pagodaDrawing(heap(0.5), 300, true));
   assert.deepEqual(heapOrder, ['PETAL', 'PETAL', 'PETAL', 'PETAL', 'BOWL', 'GLOW', 'HEAP']);
+});
+
+test('list sand is the tower body cut off at the sand surface, in straight lines only', () => {
+  assert.deepEqual(sandPieces(tower(0), 300), []);
+  assert.deepEqual(sandPieces(tower(1, true), 300), []);
+  assert.deepEqual(sandPieces(heap(0.5), 300), []);
+  const full = sandPieces(tower(1), 300);
+  assert.equal(full.length, 12);
+  assert.ok(full.every(p => isTowerPart(p.part) && p.ink === 'SAND' && p.seam === 0 && !/[QCA]/.test(p.commands)));
+  for (const fill of [0.05, 0.37, 0.5, 0.93]) {
+    const top = pagodaDrawing(tower(fill), 300, false).sandTop;
+    const pieces = sandPieces(tower(fill), 300);
+    assert.ok(pieces.length > 0 && pieces.length <= 12);
+    for (const piece of pieces) {
+      for (const [, y] of points(piece.commands)) assert.ok(y >= top - 0.01 && y <= px(772, 300) + 0.01, `${fill} ${piece.part} ${y}`);
+    }
+  }
+  // 沙越高，盖到的塔身片越多。
+  assert.ok(sandPieces(tower(0.2), 300).length < sandPieces(tower(0.8), 300).length);
+});
+
+test('the detail sand surface bulges up in the middle, except when empty or full', () => {
+  const half = sandSurface(tower(0.5), 300);
+  const ys = points(half).map(point => point[1]);
+  assert.ok(Math.min(...ys) < pagodaDrawing(tower(0.5), 300, true).sandTop - 1);
+  assert.ok(Math.max(...ys) <= 300.01);
+  // 路径数值取两位小数。
+  const full = points(sandSurface(tower(1), 300)).map(point => point[1]);
+  assert.ok(Math.abs(Math.min(...full) - px(346, 300)) < 0.01);
+  const none = points(sandSurface(tower(0), 300)).map(point => point[1]);
+  assert.ok(Math.abs(Math.min(...none) - px(772, 300)) < 0.01);
+});
+
+test('year bands mark every other year from the bottom of the tower', () => {
+  const layers = [{ year: null, from: 0, to: 0.1 }, { year: 2024, from: 0.1, to: 0.3 }, { year: 2025, from: 0.3, to: 0.35 },
+    { year: 2026, from: 0.35, to: 0.5 }];
+  const bands = layerBands(layers, 300);
+  assert.equal(bands.length, 2);
+  close(bands[0].bottom, px(772 - 426 * 0.1, 300));
+  close(bands[0].top, px(772 - 426 * 0.3, 300));
+  close(bands[1].bottom, px(772 - 426 * 0.35, 300));
+  close(bands[1].top, px(772 - 426 * 0.5, 300));
+  assert.deepEqual(layerBands([], 300), []);
+});
+
+test('sand grains are fixed per task, small, faint and denser towards the bottom', () => {
+  const a = sandGrains('task-a', tower(1), 300), b = sandGrains('task-b', tower(1), 300);
+  assert.deepEqual(a, sandGrains('task-a', tower(1), 300));
+  assert.notDeepEqual(a, b);
+  // 填多少只露出多少：颗粒位置与填充比例无关。
+  assert.deepEqual(sandGrains('task-a', tower(0.3), 300), a);
+  const scale = 300 / PAGODA_VIEW_HEIGHT;
+  let lower = 0, upper = 0;
+  const middle = px((772 + 346) / 2, 300);
+  for (const grain of a) {
+    assert.ok(grain.points.length >= 6 && grain.points.length <= 10 && grain.points.length % 2 === 0);
+    assert.ok(grain.alpha >= 0.07 && grain.alpha <= 0.24);
+    const xs = grain.points.filter((_, i) => i % 2 === 0), ys = grain.points.filter((_, i) => i % 2 === 1);
+    const cx = xs.reduce((s, v) => s + v, 0) / xs.length, cy = ys.reduce((s, v) => s + v, 0) / ys.length;
+    for (let i = 0; i < xs.length; i++) assert.ok(Math.hypot(xs[i] - cx, ys[i] - cy) <= 3.6 * scale * 1.5 + 0.01);
+    assert.ok(cx >= px(0, 300) && cx <= 684 * scale && cy >= px(346, 300) - 4 && cy <= px(772, 300) + 0.01);
+    if (cy > middle) lower++; else upper++;
+  }
+  assert.ok(lower > upper * 1.3, `${lower} vs ${upper}`);
+  assert.ok(a.some(g => g.light) && a.some(g => !g.light));
+  const heapGrains = sandGrains('task-a', heap(0.5), 300);
+  assert.ok(heapGrains.length > 0);
+  assert.deepEqual(sandGrains('task-a', heap(0), 300), []);
 });
 
 test('a fill outside 0..1 or an empty size is refused', () => {
