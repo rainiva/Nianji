@@ -6,6 +6,9 @@ export async function populateBackup(s) {
   const definition = { kind: 'COUNT', name: '念佛', unit: '声', scriptureId: null, fixedChapterId: null, baselineQuantity: 0, baselineBooks: 0, baselineProgress: 0, longGoal: null };
   const countId = await s.tasks.createTask({ definition, activeFrom: '2026-11-01', goal: { dailyTarget: 5, subtasks: [{ key: null, name: '早课', target: 5 }] }, newScripture: null });
   await s.tasks.changeGoal(countId, { dailyTarget: 8, subtasks: [{ key: null, name: '晚课', target: 8 }] }, 'TODAY');
+  // 改过一次长期目标，备份里才有一行被替换的旧目标。
+  await s.tasks.updateDetails(countId, { name: '念佛', unit: '声', longGoal: 1000, baselineQuantity: 0 });
+  await s.tasks.updateDetails(countId, { name: '念佛', unit: '声', longGoal: 5000, baselineQuantity: 0 });
   const goal = (await s.tasks.getTask(countId)).goals.at(-1);
   await s.records.replaceDailySubtasks({ taskId: countId, date, expected: null }, [{ key: goal.subtasks[0].key, quantity: 3 }]);
   const sequenceId = await s.tasks.createTask({ definition: { ...definition, kind: 'SEQUENTIAL', name: '通读', unit: null, scriptureId }, activeFrom: '2026-11-01', goal: { dailyTarget: null, subtasks: [] }, newScripture: null });

@@ -55,11 +55,46 @@ test('an export includes all business tables, configured settings and matching p
   assert.equal(JSON.parse(await s.backups.exportBackup(at)).payload.settings.last_export_at, undefined);
 });
 
+// 版本 1 的备份（本次结构迁移之前导出）：没有长期目标历史这一项。
+function versionOne(text) {
+  return altered(text, b => { b.schemaVersion = 1; b.backupFormatVersion = 1; delete b.payload.longGoalHistory; });
+}
+
+test('a version 1 backup still restores, with an empty long-term goal history', async () => {
+  const source = await openServices(); await populateBackup(source);
+  const text = await source.backups.exportBackup(at);
+  const exported = JSON.parse(text);
+  assert.equal(exported.schemaVersion, 2);
+  assert.equal(exported.backupFormatVersion, 2);
+  assert.deepEqual(exported.payload.longGoalHistory.map(row => [row.long_goal, row.replaced_on]), [[1000, '2026-11-05']]);
+  const old = versionOne(text);
+  const target = await openServices();
+  assert.deepEqual(await target.backups.inspect(old), await source.backups.inspect(text));
+  await target.backups.restore(old);
+  const restored = await snapshot(target);
+  assert.deepEqual(restored.longGoalHistory, []);
+  const expected = JSON.parse(text).payload; expected.longGoalHistory = [];
+  assert.deepEqual(restored, expected);
+  // 版本 2 的备份缺了这一项仍是坏文件；版本 1 带了这一项也不认。
+  await assert.rejects(target.backups.inspect(altered(text, b => { delete b.payload.longGoalHistory; })), code('BACKUP_INVALID'));
+  await assert.rejects(target.backups.inspect(altered(old, b => { b.payload.longGoalHistory = []; })), code('BACKUP_INVALID'));
+});
+
+test('long-term goal history round-trips and must point at a task in the backup', async () => {
+  const source = await openServices(); await populateBackup(source);
+  const text = await source.backups.exportBackup(at);
+  const target = await openServices();
+  await target.backups.restore(text);
+  assert.deepEqual((await snapshot(target)).longGoalHistory, JSON.parse(text).payload.longGoalHistory);
+  const orphan = altered(text, b => { b.payload.longGoalHistory[0].task_id = 'missing-task'; });
+  await assert.rejects(target.backups.restore(orphan), code('BACKUP_INCONSISTENT'));
+});
+
 test('inspect validates headers, payload shape, field types, identities and settings without touching the database', async () => {
   const s = await openServices(); await populateBackup(s); const text = await s.backups.exportBackup(at);
   assert.deepEqual(await s.backups.inspect(text), { exportedAt: at, taskCount: 2, recordCount: 3, scriptureCount: 1 });
   await assert.rejects(s.backups.inspect('{'), code('BACKUP_NOT_JSON'));
-  for (const [field, value, expected] of [['format','other','BACKUP_NOT_NIANJI'], ['schemaVersion',2,'BACKUP_TOO_NEW'], ['backupFormatVersion',2,'BACKUP_TOO_NEW'], ['schemaVersion',0,'BACKUP_INVALID'], ['backupFormatVersion',0,'BACKUP_INVALID'], ['datasetId','','BACKUP_INVALID'], ['exportedAt','yesterday','BACKUP_INVALID'], ['payloadHashSha256','0'.repeat(64),'BACKUP_DAMAGED']]) {
+  for (const [field, value, expected] of [['format','other','BACKUP_NOT_NIANJI'], ['schemaVersion',3,'BACKUP_TOO_NEW'], ['backupFormatVersion',3,'BACKUP_TOO_NEW'], ['schemaVersion',0,'BACKUP_INVALID'], ['backupFormatVersion',0,'BACKUP_INVALID'], ['datasetId','','BACKUP_INVALID'], ['exportedAt','yesterday','BACKUP_INVALID'], ['payloadHashSha256','0'.repeat(64),'BACKUP_DAMAGED']]) {
     const b = JSON.parse(text); b[field] = value; await assert.rejects(s.backups.inspect(JSON.stringify(b)), code(expected));
   }
   const cases = [b => { delete b.payload.tasks; }, b => { delete b.payload.tasks[0].name; }, b => { b.payload.tasks[0].sort_order = 1.5; }, b => { b.payload.tasks.push(b.payload.tasks[0]); }, b => { b.payload.subtaskDetails.push(b.payload.subtaskDetails[0]); }, b => { b.payload.scriptures[0].list_position = null; }, b => { b.payload.settings.day_start_hour = '99'; }, b => { b.payload.settings.color_mode = 'UNKNOWN'; }, b => { b.payload.settings.one_hand_mode = 'FIXED_LEFT'; }, b => { b.payload.settings.unknown = 'x'; }];

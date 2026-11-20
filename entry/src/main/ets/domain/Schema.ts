@@ -4,7 +4,32 @@
  * 跨表规则（记录模式与任务类型、日期区间、子任务键等）由业务服务按 domain 规则函数校验。
  * 不使用 ON DELETE CASCADE：设备上事务连接不执行外键，级联不会触发；子记录由服务显式删除（ADR-022）。
  */
-export const SCHEMA_VERSION: number = 1;
+export const SCHEMA_VERSION: number = 2;
+
+/**
+ * 被替换掉的长期目标（版本 2 新增，ADR-029）。当前目标只存在 task.long_goal；改长期目标时把旧值记到这里，
+ * 统计页据此与记录现算“圆满过”。replaced_on 是改动当天的修习日。
+ */
+const LONG_GOAL_HISTORY_STATEMENTS: string[] = [
+  `CREATE TABLE IF NOT EXISTS task_long_goal_history (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    long_goal INTEGER NOT NULL CHECK (long_goal > 0),
+    replaced_on TEXT NOT NULL CHECK (date(replaced_on, '+0 days') IS replaced_on),
+    created_at_ms INTEGER NOT NULL,
+    FOREIGN KEY (task_id) REFERENCES task(id) ON DELETE RESTRICT
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_long_goal_history_task ON task_long_goal_history(task_id, replaced_on)',
+];
+
+/**
+ * 旧结构升级的步骤，键为起始版本：键 1 的语句把版本 1 升到 2。
+ * 每一步与更新 schema_version 在同一事务里执行；新装直接执行 SCHEMA_STATEMENTS，不走这里。
+ * 每步的语句须与 SCHEMA_STATEMENTS 里对应的语句相同，迁移后的结构才与新装一致（由迁移测试比对）。
+ */
+export const SCHEMA_MIGRATIONS: Map<number, string[]> = new Map<number, string[]>([
+  [1, LONG_GOAL_HISTORY_STATEMENTS],
+]);
 
 export const SCHEMA_STATEMENTS: string[] = [
   // key/value 设置与元数据：schema_version、dataset_id、day_start_hour、one_hand_mode。
@@ -129,5 +154,6 @@ export const SCHEMA_STATEMENTS: string[] = [
   'CREATE INDEX IF NOT EXISTS idx_free_local_date ON free_chapter_day(local_date)',
   'CREATE INDEX IF NOT EXISTS idx_goal_effective ON task_goal_version(task_id, effective_from DESC)',
   'CREATE INDEX IF NOT EXISTS idx_task_active_sort ON task(active_from, archived_from, sort_order)',
+  ...LONG_GOAL_HISTORY_STATEMENTS,
   `INSERT OR IGNORE INTO app_meta(key, value) VALUES('schema_version', '${SCHEMA_VERSION}')`
 ];

@@ -6,7 +6,8 @@ import { openPreparedDatabase } from './support/fixture.mjs';
 test('canonical JSON sorts keys recursively and preserves array order', () => {
   assert.equal(canonicalJson({ b: 1, a: [2, { d: null, c: 'x' }] }), '{"a":[2,{"c":"x","d":null}],"b":1}');
   assert.equal(BACKUP_FORMAT, 'nianji-backup');
-  assert.equal(BACKUP_FORMAT_VERSION, 1);
+  // 版本 2 起备份带长期目标历史；版本 1 的旧备份仍可读入（见 backup-service 测试）。
+  assert.equal(BACKUP_FORMAT_VERSION, 2);
 });
 
 test('the same JSON data always serializes identically, with Unicode code point key order', () => {

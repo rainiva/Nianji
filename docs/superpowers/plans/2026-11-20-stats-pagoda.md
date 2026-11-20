@@ -5,7 +5,7 @@
 **Goal:** 统计页的 108 瓣莲花与目标圈换成“莲座塔”：设了长期目标的日课画楼阁式塔、沙按比例往上填、圆满转金后定格；没设的画沙堆、按记录天数长；详情页的塔按年分层、带沙粒；进页时沙从年初高度涨到现在。
 
 **Architecture:**
-- **事实不变，图形现算**：塔的填充比例、是否圆满过、沙堆大小、各年层与年初高度，全部由 `domain/` 纯函数从记录和日课设置现算，不存储、不反写。唯一新增的事实是“长期目标的历史”（Task 1），因为现在只存当前长期目标，换成更大目标后算不出以前圆满过。
+- **事实不变，图形现算**：塔的填充比例、是否圆满过、沙堆大小、各年层与年初高度，全部由 `domain/` 纯函数从记录和日课设置现算，不存储、不反写。唯一新增的事实是“被替换掉的旧长期目标”（Task 1），因为现在只存当前长期目标，换成更大目标后算不出以前圆满过。
 - **分层**：`domain/Pagoda.ts`（比例、圆满、沙堆曲线、年层，纯函数）→ `StatsService` 在现有 `TaskStats` 上补出所需的原始数（记录天数、各年累计、长期目标历史）→ `presentation/StatsSections.ts` 生成图形模型与文字 → `presentation/PagodaShape.ts` 预先算好 px 路径 → 页面组件只画。
 - **两种详细程度**：列表用 `Shape` 画纯色简化版（与今日页 `LotusMark` 同法：由后往前叠、每片先垫纸色描边切缝；路径预缩放为 px，见技术设计“矢量图形”）；详情页用 `Canvas` 画完整版（沙粒、年层、门、相轮）。
 - **规则与外观的依据**：[产品规划·莲座塔](../../product.md#莲座塔)、[设计规范·莲座塔](../../design/README.md#莲座塔)、取舍见[设计说明](../../design/stats-pagoda.md)。
@@ -16,7 +16,7 @@
 
 **用户已确认（2026-11-20）：** 方向、构图、楼阁式塔、塔同高同层、沙堆长法与样子、浅碗切口、圆满后定格、年层、进页动画、归档定格、列表简化版与详情完整版、颜色只用现有色值。逐条见设计说明第一至三节。
 
-**长期目标的历史**：2026-11-20 用户选定新建版本表（ADR-029）。**未定：** 页顶“记录 N 天 · 达标 M 天”去留，列表做出来后再定，本计划不动。
+**长期目标的历史**：2026-11-20 用户选定新建表记录（ADR-029；只记被替换掉的旧目标，当前目标仍在 `task.long_goal`）。**未定：** 页顶“记录 N 天 · 达标 M 天”去留，列表做出来后再定，本计划不动。
 
 **执行约定：** 代码交给 Codex 写，Claude 审查、跑测试、改文档。测试范围按 `node scripts/affected.mjs` 选；Task 1 动存储结构，属存储底座，全量设备测试须先经用户审批。每个 Task 测试通过后提交。
 
@@ -34,22 +34,28 @@
 
 ---
 
-### Task 1: 长期目标的历史（存储）
+### Task 1: 长期目标的历史（存储，第一次结构迁移）
 
-**方案（用户已选）：** 新表 `task_long_goal`（`task_id`、`effective_from`、`long_goal` 可空、`created_at_ms`），每次设定或修改长期目标都追加一版，生效日为当天；`task.long_goal` 保留为“当前目标”的读取便利或改为由最新版本现算（二选一，开工时按“单一真源”定，倾向删掉 `task.long_goal` 列、只留版本表）。“圆满过”= 任一旧版本在被下一版本替换前，截至替换前一天的累计已达到该版本的目标。
+**方案（用户已选，ADR-029）：** `task.long_goal` 仍是当前目标的唯一所有者；新表 `task_long_goal_history` 只记被替换掉的旧目标（`id`、`task_id`、`long_goal`、`replaced_on` 修习日、`created_at_ms`）。改长期目标（含改成别的数、清空）时，`TaskService` 在同一事务里写一行旧值；保存被拒时不写。迁移只建表、把结构版本升到 2，不改任何现有行；本版之前改过的目标没有历史。
 
-**比较过（不采用）：** 只在 `task` 上加“曾圆满”的标记。它是派生值，补记、删除记录后会和记录不一致，违反“现算不存储”。
+**比较过（不采用）：** 在日课上存“曾圆满”标记（派生值，补记、删除后与记录不一致）；整表版本加保留 `task.long_goal`（长期双写）或删掉该列（SQLite 删列要在外键下重建表，ArkData 的 SQLite 版本未核实）。
 
 **Files:**
-- Modify: `entry/src/main/ets/infrastructure/` 下的建表与迁移（新表、旧库迁移：每项日课按现有 `long_goal` 生成一版，生效日取 `active_from`）
-- Modify: `entry/src/main/ets/application/TaskRepository.ts`、`TaskService.ts`（编辑长期目标时追加版本）
-- Modify: `entry/src/main/ets/application/BackupFormat.ts`（新表；读旧备份时按 `tasks.long_goal` 补一版）
-- Test: `tests/schema.test.mjs`、`tests/backup-format.test.mjs`、`tests/backup-service.test.mjs`、`tests/backup-dataset.test.mjs`，设备 `Services.test.ets`
+- Modify: `entry/src/main/ets/domain/Schema.ts`（新表；`SCHEMA_VERSION` 改为 2；不用级联删除，见 ADR-022）
+- Modify: `entry/src/main/ets/application/DatabaseSetup.ts`（把 `NO_MIGRATION` 改为按起始版本排好的迁移步骤，每步与 `schema_version` 更新在同一事务；新装仍直接执行 `SCHEMA_STATEMENTS`）
+- Modify: `entry/src/main/ets/application/TaskRepository.ts`、`TaskService.ts`（写历史；删除日课时一并删除它的历史，与 `task_goal_version` 的做法一致）
+- Modify: `entry/src/main/ets/application/BackupFormat.ts`、`BackupInspect.ts`、`BackupService.ts`、`BackupDataset.ts`、`SystemBackup.ts`（导出含新表；导入同时接受结构版本 1 与 2、格式版本 1 与 2，版本 1 的备份历史为空；恢复时历史在日课之后写入）
+- Create: `entry/src/ohosTest/ets/test/SchemaV1.ts`（冻结的版本 1 建表语句，电脑端与设备的迁移测试共用；改 `SCHEMA_STATEMENTS` 之前先抄出来）
+- Test: `tests/schema.test.mjs`、`tests/task-service.test.mjs`、`tests/backup-format.test.mjs`、`tests/backup-service.test.mjs`、`tests/backup-dataset.test.mjs`、`tests/system-backup.test.mjs`；设备 `Services.test.ets`
 
-- [ ] **先失败**：迁移后每项日课恰有一版，目标与原值相同；改长期目标后多一版、旧版保留；同一天改两次只留最后一版；整库备份后恢复，版本一致；读不含新表的旧备份，补出一版且统计结果与导入前一致。
-- [ ] 实现迁移、仓储、服务与备份格式 → 电脑端测试通过。
-- [ ] 存储底座改动：经用户审批后跑全量设备测试，提交。
-- [ ] 技术设计“事实目录与所有者”加长期目标版本，`docs/quality.md` 补对应用例。
+- [ ] **先失败**：
+  - 迁移：按版本 1 建好并写入数据的库，经 `prepareDatabase` 后结构与新装的版本 2 完全相同（比较 `sqlite_master`），原有每一行不变，`schema_version` 为 2；迁移中途出错时整体回滚，仍是版本 1。
+  - 写历史：把长期目标从 1 万改成 10 万，多一行旧值 1 万、替换日为当天；清空目标也记一行；只改名称等其他字段不记；保存被拒时不记；删除日课后历史一并删除。
+  - 备份：导出含历史；恢复后历史一致；读结构版本 1 的旧备份可以恢复，历史为空，其余数据与导入前一致；系统备份恢复同样接受版本 1。比版本 2 更新的备份仍拒绝。
+- [ ] 实现 → 电脑端测试通过。
+- [ ] 这是存储底座改动：经用户审批后跑全量设备测试。
+- [ ] 技术设计“事实目录与所有者”加长期目标历史，备份一节写明接受版本 1 与 2；`docs/quality.md` 补迁移与旧备份恢复的用例；提交。
+- [ ] 装到用户手机前：请用户先用当前版本导出一份备份；安装须用户授权。
 
 ### Task 2: 图形规则纯函数
 
@@ -59,7 +65,7 @@
 
 - [ ] **先失败**，逐条覆盖：
   - `pagodaFill(total, goal)`：0 到 1，`total ≥ goal` 为 1；目标不超过 30 也按比例。
-  - `everReached(versions, cumulativeAt)`：当前版本已达到为真；旧版本在被替换前已达到为真；换成更大目标后仍为真；补记后变为达到、删记录后不再达到，都按当前记录重算。
+  - `everReached(currentGoal, history, cumulativeThrough)`：当前目标已达到为真；某个旧目标在它的替换日（含当天）累计已达到为真；换成更大目标后仍为真；补记后变为达到、删记录后不再达到，都按当前记录重算。
   - `heapSize(recordedDays)`：`d ≤ 365` 时 `0.62 × ln(1+d) / ln(366)`；之后 `t = min(1, (d/365 − 1)/9)`，`0.62 + 0.38 × (1 − (1−t)^1.5)`；十年为 1，之后不变；单调不减。
   - `yearLayers(baseline, perYear, goal)`：各年在塔里所占的上下边（比例），使用前的累计算最底一层；总和等于当前比例；圆满后封顶为 1。
   - `startOfYearFill`：年初的比例，今年没记过时等于当前比例（不动）。
@@ -69,7 +75,7 @@
 ### Task 3: 统计服务补原始数
 
 **Files:**
-- Modify: `entry/src/main/ets/application/StatsService.ts`（`TaskStats` 加 `recordedDays`、`yearTotals`（各年累计，顺序通读按完成部数与品）、`longGoalVersions`）
+- Modify: `entry/src/main/ets/application/StatsService.ts`（`TaskStats` 加 `recordedDays`、`yearTotals`（各年累计，顺序通读按完成部数与品）、`longGoalHistory`）
 - Test: `tests/stats-service.test.mjs`
 
 - [ ] **先失败**：记录天数只数有记录的日子；跨年记录分到各年；使用前累计单列；归档日之后的记录不计（与现有口径一致）；顺序通读的各年按完成日期分。

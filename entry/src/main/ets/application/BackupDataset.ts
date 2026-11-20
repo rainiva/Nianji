@@ -52,6 +52,10 @@ export async function checkBackupDataset(tx: SqlExecutor): Promise<void> {
     const day: DatasetFreeDay = { id: String(row['id']), scriptureId: String(row['scripture_id']), date: String(row['local_date']), items: items };
     freeDays.push(day);
   }
+  // 设备上事务连接不执行外键（ADR-022），历史指向不存在的日课须在这里拒绝。
+  const orphans = await tx.query(
+    'SELECT COUNT(*) AS n FROM task_long_goal_history h LEFT JOIN task t ON t.id = h.task_id WHERE t.id IS NULL');
+  if (Number(orphans[0]['n']) > 0) throw new RuleViolation('BACKUP_INCONSISTENT', '长期目标历史指向不存在的日课');
   const dataset: Dataset = { scriptures: scriptures, tasks: tasks, detailParents: parents, freeDays: freeDays };
   checkDataset(dataset);
 }

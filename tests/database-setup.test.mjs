@@ -4,6 +4,7 @@ import { prepareDatabase, DatabaseSetupError, databaseNameFor, DATABASE_NAME, UI
 import { SqlConstraintError } from '../entry/src/main/ets/application/SqlPort.ts';
 import { SCHEMA_VERSION } from '../entry/src/main/ets/domain/Schema.ts';
 import { openNodeDatabase } from './support/node-sql.mjs';
+import { SCHEMA_V1_STATEMENTS } from '../entry/src/ohosTest/ets/test/SchemaV1.ts';
 
 function sequenceIds() {
   let count = 0;
@@ -69,8 +70,69 @@ test('a newer stored schema is refused', async () => {
 test('an older stored schema without a migration is refused', async () => {
   const db = openNodeDatabase();
   await prepareDatabase(db, sequenceIds());
-  await db.run("UPDATE app_meta SET value = ? WHERE key = 'schema_version'", [String(SCHEMA_VERSION - 1)]);
+  await db.run("UPDATE app_meta SET value = ? WHERE key = 'schema_version'", ['0']);
   await assert.rejects(prepareDatabase(db, sequenceIds()), rejectsWith('NO_MIGRATION'));
+});
+
+// 按冻结的版本 1 语句建库并写入一套数据，模拟手机上已有记录的旧库。
+async function versionOneDatabase() {
+  const db = openNodeDatabase();
+  await db.run('PRAGMA foreign_keys = ON');
+  for (const statement of SCHEMA_V1_STATEMENTS) await db.run(statement);
+  const rows = [
+    "INSERT INTO app_meta(key, value) VALUES ('dataset_id', 'old-dataset')",
+    "INSERT INTO app_meta(key, value) VALUES ('day_start_hour', '4')",
+    "INSERT INTO scripture(id, title, chapter_count, created_at_ms) VALUES ('S1', '法华经', 2, 1)",
+    "INSERT INTO scripture_chapter VALUES ('C1', 'S1', 1, '序品')",
+    "INSERT INTO scripture_chapter VALUES ('C2', 'S1', 2, '方便品')",
+    "INSERT INTO task(id, kind, name, unit, active_from, long_goal, created_at_ms, updated_at_ms) VALUES ('T1', 'COUNT', '念佛', '声', '2026-01-01', 100000, 1, 2)",
+    "INSERT INTO task(id, kind, name, scripture_id, active_from, long_goal, created_at_ms, updated_at_ms) VALUES ('T2', 'SEQUENTIAL', '法华经', 'S1', '2026-02-01', 10, 1, 2)",
+    "INSERT INTO task_goal_version VALUES ('G1', 'T1', '2026-01-01', 1000, '[]', 1)",
+    "INSERT INTO daily_record(id, task_id, local_date, mode, actual_quantity, created_at_ms, updated_at_ms) VALUES ('R1', 'T1', '2026-03-01', 'DIRECT', 1200, 1, 1)",
+    "INSERT INTO free_chapter_day(id, scripture_id, local_date, created_at_ms, updated_at_ms) VALUES ('F1', 'S1', '2026-03-02', 1, 1)",
+    "INSERT INTO free_chapter_item VALUES ('F1', 'S1', 'C2', 3)",
+  ];
+  for (const sql of rows) await db.run(sql);
+  return db;
+}
+
+const structure = async db => db.query("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name");
+async function contents(db, tables) {
+  const all = {};
+  for (const table of tables) all[table] = await db.query(`SELECT * FROM ${table} ORDER BY rowid`);
+  return all;
+}
+const V1_TABLES = ['app_meta', 'scripture', 'scripture_chapter', 'task', 'task_goal_version', 'daily_record',
+  'daily_subtask_detail', 'free_chapter_day', 'free_chapter_item'];
+
+test('a version 1 database migrates to the current structure and keeps every row', async () => {
+  const db = await versionOneDatabase();
+  const before = await contents(db, V1_TABLES);
+  await prepareDatabase(db, sequenceIds());
+  const fresh = openNodeDatabase();
+  await prepareDatabase(fresh, sequenceIds());
+  assert.deepEqual(await structure(db), await structure(fresh));
+  assert.equal(await meta(db, 'schema_version'), String(SCHEMA_VERSION));
+  const after = await contents(db, V1_TABLES);
+  before.app_meta = before.app_meta.filter(row => row.key !== 'schema_version');
+  after.app_meta = after.app_meta.filter(row => row.key !== 'schema_version');
+  assert.deepEqual(after, before);
+  assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM task_long_goal_history'), [{ n: 0 }]);
+  // 迁移后再次启动不重复迁移。
+  await prepareDatabase(db, sequenceIds());
+  assert.deepEqual(await structure(db), await structure(fresh));
+});
+
+test('a migration that fails midway leaves the version 1 database untouched', async () => {
+  const db = await versionOneDatabase();
+  const before = await contents(db, V1_TABLES);
+  const shape = await structure(db);
+  await assert.rejects(prepareDatabase(failingDuring(db, "SET value"), sequenceIds()), /INJECTED/);
+  assert.equal(await meta(db, 'schema_version'), '1');
+  assert.deepEqual(await structure(db), shape);
+  assert.deepEqual(await contents(db, V1_TABLES), before);
+  await prepareDatabase(db, sequenceIds());
+  assert.equal(await meta(db, 'schema_version'), String(SCHEMA_VERSION));
 });
 
 test('a stored version that is not a non-negative integer is refused', async () => {

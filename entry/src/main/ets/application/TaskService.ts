@@ -17,8 +17,8 @@ import { createScriptureIn, requireScripture } from './ScriptureService';
 import type { SettingsService } from './SettingsService';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
 import {
-  allTasks, deleteGoalVersion, deleteGoalVersions, deleteTaskRow, findTask, goalVersions, insertGoalVersion, insertTask,
-  moveGoalVersion, nextSortOrder, replaceGoalVersion, setActiveFrom, setArchivedFrom, setSortOrder, updateTaskDetails,
+  allTasks, deleteGoalVersion, deleteGoalVersions, deleteLongGoalHistory, deleteTaskRow, findTask, goalVersions, insertGoalVersion,
+  insertLongGoalHistory, insertTask, moveGoalVersion, nextSortOrder, replaceGoalVersion, setActiveFrom, setArchivedFrom, setSortOrder, updateTaskDetails,
   type TaskRecord
 } from './TaskRepository';
 
@@ -193,9 +193,10 @@ export class TaskService {
 
   /** 改名称、单位、长期目标与数量任务的基线；已有记录时改单位由界面先提示。 */
   async updateDetails(id: string, details: TaskDetails): Promise<void> {
+    const today = await this.settings.today();
     const nowMs = this.clock.epochMs();
     await this.db.transaction(async (tx): Promise<void> => {
-      await this.applyDetails(tx, await requireTask(tx, id), details, nowMs);
+      await this.applyDetails(tx, await requireTask(tx, id), details, today, nowMs);
     });
   }
 
@@ -207,7 +208,7 @@ export class TaskService {
     const today = await this.settings.today();
     const nowMs = this.clock.epochMs();
     await this.db.transaction(async (tx): Promise<void> => {
-      await this.applyDetails(tx, await requireTask(tx, id), edit.details, nowMs);
+      await this.applyDetails(tx, await requireTask(tx, id), edit.details, today, nowMs);
       if (edit.activeFrom !== null) {
         await this.applyActiveFrom(tx, await requireTask(tx, id), edit.activeFrom, today, nowMs);
       }
@@ -269,19 +270,27 @@ export class TaskService {
     });
   }
 
-  /** 只有没有日记录的任务可以删除；先删目标版本再删任务（结构不用级联，ADR-022）。 */
+  /** 只有没有日记录的任务可以删除；先删目标版本与长期目标历史再删任务（结构不用级联，ADR-022）。 */
   async deleteTask(id: string): Promise<void> {
     await this.db.transaction(async (tx): Promise<void> => {
       await requireTask(tx, id);
       checkTaskDeletable((await recordSpan(tx, id)).count);
       await deleteGoalVersions(tx, id);
+      await deleteLongGoalHistory(tx, id);
       await deleteTaskRow(tx, id);
     });
   }
 
-  private async applyDetails(tx: SqlExecutor, task: TaskRecord, details: TaskDetails, nowMs: number): Promise<void> {
+  /** 长期目标换掉（改成别的数或清空）时，同一事务里记下旧目标，供统计页现算“圆满过”（ADR-029）。 */
+  private async applyDetails(
+    tx: SqlExecutor, task: TaskRecord, details: TaskDetails, today: LocalDate, nowMs: number
+  ): Promise<void> {
     const definition = withDetails(task.definition, details);
     const valid = validateTaskDefinition(definition, await chapterCountFor(tx, definition));
+    const previous = task.definition.longGoal;
+    if (previous !== null && previous !== valid.longGoal) {
+      await insertLongGoalHistory(tx, this.ids.next(), task.id, previous, today, nowMs);
+    }
     await updateTaskDetails(tx, task.id, valid, nowMs);
   }
 

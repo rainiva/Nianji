@@ -1,7 +1,7 @@
 /**
- * 打开数据库后调用一次：开启外键、按需建表、确认结构版本、确认外键生效、确保数据集身份。可重复调用。
+ * 打开数据库后调用一次：开启外键、按需建表或把旧结构逐步迁移到当前版本、确认外键生效、确保数据集身份。可重复调用。
  */
-import { SCHEMA_STATEMENTS, SCHEMA_VERSION } from '../domain/Schema';
+import { SCHEMA_MIGRATIONS, SCHEMA_STATEMENTS, SCHEMA_VERSION } from '../domain/Schema';
 import type { IdGenerator } from './Ids';
 import { SqlConstraintError } from './SqlPort';
 import type { SqlDatabase } from './SqlPort';
@@ -55,6 +55,23 @@ async function assertForeignKeysEnforced(db: SqlDatabase): Promise<void> {
   throw new DatabaseSetupError('FOREIGN_KEYS_OFF', 'Foreign keys are not enforced');
 }
 
+/**
+ * 从 from 版本逐步升到当前版本。每一步的语句与 schema_version 的更新在同一事务里：
+ * 中途失败整步回滚，库仍停在上一版本，下次启动重试；不改动已有的行。缺哪一步就拒绝，不猜测。
+ */
+async function migrate(db: SqlDatabase, from: number): Promise<void> {
+  for (let version = from; version < SCHEMA_VERSION; version++) {
+    const statements: string[] | undefined = SCHEMA_MIGRATIONS.get(version);
+    if (statements === undefined) {
+      throw new DatabaseSetupError('NO_MIGRATION', `No migration from schema ${version} to ${SCHEMA_VERSION}`);
+    }
+    await db.transaction(async (tx): Promise<void> => {
+      for (const statement of statements) await tx.run(statement);
+      await tx.run("UPDATE app_meta SET value = ? WHERE key = 'schema_version'", [String(version + 1)]);
+    });
+  }
+}
+
 export async function prepareDatabase(db: SqlDatabase, ids: IdGenerator): Promise<void> {
   await db.run('PRAGMA foreign_keys = ON');
 
@@ -66,7 +83,7 @@ export async function prepareDatabase(db: SqlDatabase, ids: IdGenerator): Promis
   } else if (version > SCHEMA_VERSION) {
     throw new DatabaseSetupError('SCHEMA_TOO_NEW', `Stored schema ${version} is newer than ${SCHEMA_VERSION}`);
   } else if (version < SCHEMA_VERSION) {
-    throw new DatabaseSetupError('NO_MIGRATION', `No migration from schema ${version} to ${SCHEMA_VERSION}`);
+    await migrate(db, version);
   }
 
   await assertForeignKeysEnforced(db);

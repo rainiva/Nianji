@@ -28,6 +28,7 @@ import { DayQueryService } from '../../../main/ets/application/DayQueryService';
 import { StatsService } from '../../../main/ets/application/StatsService';
 import { RuleViolation } from '../../../main/ets/domain/DailyRecord';
 import type { TaskKind } from '../../../main/ets/domain/DailyRecord';
+import { SCHEMA_V1_STATEMENTS } from './SchemaV1';
 import type { LocalClock } from '../../../main/ets/domain/LocalDate';
 import { defaultChapterTitles } from '../../../main/ets/domain/Scripture';
 import type { ScriptureSpec } from '../../../main/ets/domain/Scripture';
@@ -156,6 +157,34 @@ export default function servicesTests(context: common.UIAbilityContext): void {
       const stored = await new SettingsService(reopened, clock).getSettings();
       expect(stored.dayStartHour).assertEqual(5);
       expect(stored.oneHandMode).assertEqual('FOLLOW_GRIP');
+    });
+
+    // 第一次结构迁移（版本 1 → 2）在 ArkData 上执行：手机上已有记录的旧库升级后原有的行不变，新表可写。
+    it('versionOneDatabaseMigratesOnArkData', 0, async (): Promise<void> => {
+      const opened = await RdbDatabase.open(context, TEST_DB);
+      db = opened;
+      await opened.run('PRAGMA foreign_keys = ON');
+      for (const statement of SCHEMA_V1_STATEMENTS) await opened.run(statement);
+      await opened.run("INSERT INTO app_meta(key, value) VALUES ('dataset_id', 'old-dataset')");
+      await opened.run("INSERT INTO task(id, kind, name, unit, active_from, long_goal, created_at_ms, updated_at_ms) " +
+        "VALUES ('T1', 'COUNT', '念佛', '声', '2026-01-01', 10000, 1, 2)");
+      await opened.run("INSERT INTO task_goal_version VALUES ('G1', 'T1', '2026-01-01', 1000, '[]', 1)");
+      await opened.run("INSERT INTO daily_record(id, task_id, local_date, mode, actual_quantity, created_at_ms, updated_at_ms) " +
+        "VALUES ('R1', 'T1', '2026-03-01', 'DIRECT', 1200, 1, 1)");
+      const taskSql: string = 'SELECT id, name, long_goal, active_from FROM task ORDER BY id';
+      const taskColumns: string[] = ['id', 'name', 'long_goal', 'active_from'];
+      const recordSql: string = 'SELECT id, task_id, local_date, actual_quantity FROM daily_record ORDER BY id';
+      const recordColumns: string[] = ['id', 'task_id', 'local_date', 'actual_quantity'];
+      const tasksBefore: string = await rowsText(opened, taskSql, taskColumns);
+      const recordsBefore: string = await rowsText(opened, recordSql, recordColumns);
+      await prepareDatabase(opened, new UuidGenerator());
+      expect(await rowsText(opened, "SELECT value FROM app_meta WHERE key = 'schema_version'", ['value'])).assertEqual('2');
+      expect(await rowsText(opened, "SELECT value FROM app_meta WHERE key = 'dataset_id'", ['value'])).assertEqual('old-dataset');
+      expect(await rowsText(opened, taskSql, taskColumns)).assertEqual(tasksBefore);
+      expect(await rowsText(opened, recordSql, recordColumns)).assertEqual(recordsBefore);
+      const services = new AppServices(new SerialDatabase(opened), backupFilesDir);
+      await services.tasks.updateDetails('T1', { name: '念佛', unit: '声', longGoal: 20000, baselineQuantity: 0 });
+      expect(await rowsText(opened, 'SELECT long_goal FROM task_long_goal_history', ['long_goal'])).assertEqual('10000');
     });
 
     it('taskWithNewScriptureIsAtomicAndLocksTheScripture', 0, async (): Promise<void> => {

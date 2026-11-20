@@ -109,6 +109,42 @@ test('task details are edited under the same rules as creation', async () => {
   assert.equal((await tasks.getTask(reading)).task.definition.longGoal, 3);
 });
 
+const history = async (db, taskId) => db.query(
+  'SELECT long_goal, replaced_on FROM task_long_goal_history WHERE task_id = ? ORDER BY rowid', [taskId]);
+
+test('a replaced long-term goal is kept in its history with the day it was replaced', async () => {
+  const { db, tasks } = await openServices();
+  const id = await tasks.createTask(newTask(countDef({ longGoal: 10000 })));
+  await tasks.updateDetails(id, { name: '念佛', unit: '声', longGoal: 100000, baselineQuantity: 0 });
+  await tasks.editTask(id, { details: { name: '念佛', unit: '声', longGoal: null, baselineQuantity: 0 }, activeFrom: null, goal: null });
+  assert.deepEqual(await history(db, id), [{ long_goal: 10000, replaced_on: '2026-11-05' }, { long_goal: 100000, replaced_on: '2026-11-05' }]);
+  assert.equal((await tasks.getTask(id)).task.definition.longGoal, null);
+});
+
+test('edits that keep the long-term goal, set a first goal or are refused write no history', async () => {
+  const { db, tasks } = await openServices();
+  const id = await tasks.createTask(newTask(countDef()));
+  await tasks.updateDetails(id, { name: '念佛', unit: '声', longGoal: 50000, baselineQuantity: 0 });
+  await tasks.updateDetails(id, { name: '阿弥陀佛', unit: '遍', longGoal: 50000, baselineQuantity: 10 });
+  await assert.rejects(
+    tasks.updateDetails(id, { name: ' ', unit: '遍', longGoal: 80000, baselineQuantity: 0 }), violation('EMPTY_NAME'));
+  assert.deepEqual(await history(db, id), []);
+  assert.equal((await tasks.getTask(id)).task.definition.longGoal, 50000);
+});
+
+test('a long-term goal replaced inside a refused edit leaves no history', async () => {
+  const { db, tasks, records } = await openServices();
+  const id = await tasks.createTask(newTask(countDef({ longGoal: 10000 }), { activeFrom: '2026-11-01', goal: morningEvening }));
+  const [morning, evening] = (await tasks.getTask(id)).goals[0].subtasks;
+  await records.replaceDailySubtasks({ taskId: id, date: '2026-11-05', expected: null },
+    [{ key: morning.key, quantity: 200 }, { key: evening.key, quantity: 300 }]);
+  await assert.rejects(tasks.editTask(id, {
+    details: { name: '念佛', unit: '声', longGoal: 20000, baselineQuantity: 0 }, activeFrom: null,
+    goal: { goal: goal(300), start: 'TODAY' },
+  }), violation('RECORDS_INCOMPATIBLE'));
+  assert.deepEqual(await history(db, id), []);
+});
+
 test('tasks are listed in the order the user arranged', async () => {
   const { tasks } = await openServices();
   const a = await tasks.createTask(newTask(countDef({ name: '甲' })));
@@ -247,13 +283,15 @@ test('archiving needs a date after the last record and can be undone', async () 
 
 test('only tasks without records can be deleted, together with their goal versions', async () => {
   const { db, records, tasks } = await openServices();
-  const unused = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-01', goal: goal(500) }));
+  const unused = await tasks.createTask(newTask(countDef({ longGoal: 1000 }), { activeFrom: '2026-11-01', goal: goal(500) }));
   await tasks.changeGoal(unused, goal(800), 'TOMORROW');
+  await tasks.updateDetails(unused, { name: '念佛', unit: '声', longGoal: 2000, baselineQuantity: 0 });
   const used = await tasks.createTask(newTask(countDef({ name: '大悲咒' })));
   await records.setDailyQuantity({ taskId: used, date: '2026-11-05', expected: null }, 1);
   await tasks.deleteTask(unused);
   await assert.rejects(tasks.getTask(unused), violation('TASK_NOT_FOUND'));
   assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM task_goal_version WHERE task_id = ?', [unused]), [{ n: 0 }]);
+  assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM task_long_goal_history WHERE task_id = ?', [unused]), [{ n: 0 }]);
   await assert.rejects(tasks.deleteTask(used), violation('HAS_RECORDS'));
   assert.equal((await tasks.getTask(used)).recordCount, 1);
 });

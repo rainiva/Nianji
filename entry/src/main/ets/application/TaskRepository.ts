@@ -1,5 +1,5 @@
 /**
- * task 与 task_goal_version 的读写。写函数只由 TaskService 调用；
+ * task、task_goal_version 与 task_long_goal_history 的读写。写函数只由 TaskService 调用；
  * 例外是顺序历史版本 record_revision 与创建后的顺序基线，只由 SequenceService 写。
  */
 import type { TaskKind } from '../domain/DailyRecord';
@@ -158,6 +158,19 @@ export async function deleteGoalVersion(sql: SqlExecutor, taskId: string, effect
 
 export async function deleteGoalVersions(sql: SqlExecutor, taskId: string): Promise<void> {
   await sql.run('DELETE FROM task_goal_version WHERE task_id = ?', [taskId]);
+}
+
+/** 改长期目标时记下被替换的旧目标；同一天改几次就记几行，各自是当时被换掉的值。 */
+export async function insertLongGoalHistory(
+  sql: SqlExecutor, id: string, taskId: string, longGoal: number, replacedOn: LocalDate, nowMs: number
+): Promise<void> {
+  await sql.run(
+    'INSERT INTO task_long_goal_history(id, task_id, long_goal, replaced_on, created_at_ms) VALUES (?, ?, ?, ?, ?)',
+    [id, taskId, longGoal, replacedOn, nowMs]);
+}
+
+export async function deleteLongGoalHistory(sql: SqlExecutor, taskId: string): Promise<void> {
+  await sql.run('DELETE FROM task_long_goal_history WHERE task_id = ?', [taskId]);
 }
 
 /** 顺序历史版本：预览时读取，确认时比对。 */
