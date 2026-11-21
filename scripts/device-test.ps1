@@ -55,6 +55,14 @@ if (-not $PSBoundParameters.ContainsKey('Expected')) { $Expected = [int]($count 
 $main = Join-Path $root 'entry\build\default\outputs\default\entry-default-signed.hap'
 $test = Join-Path $root 'entry\build\default\outputs\ohosTest\entry-ohosTest-signed.hap'
 $log = Join-Path $root 'entry\build\device-test-output.txt'
+# Checks compile without signing, so a signed HAP can lag behind the sources; re-sign before installing a stale one.
+$stale = & $node (Join-Path $PSScriptRoot 'stale-haps.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'Checking signed HAPs failed' }
+foreach ($hapTarget in @($stale | Where-Object { $_ })) {
+  Write-Host "==> Signing $hapTarget (signed HAP is older than its sources)"
+  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'hvigor.ps1') -Task "$hapTarget@SignHap" -Target $hapTarget -NoIncremental
+  if ($LASTEXITCODE -ne 0) { throw "Signing $hapTarget failed" }
+}
 foreach ($hap in @($main, $test)) {
   if (-not (Test-Path -LiteralPath $hap)) { throw "Missing $hap; build and sign both targets first" }
 }

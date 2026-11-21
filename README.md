@@ -45,7 +45,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1 -Task 'default@SignHap' -NoIncremental
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1 -Task 'ohosTest@SignHap' -Target ohosTest -NoIncremental
 
-# 设备测试（需已签名两个目标，并获授权安装到指定设备；设备标识见 hdc list targets）
+# 设备测试（需获授权安装到指定设备；设备标识见 hdc list targets）
+# 安装前由 scripts/stale-haps.mjs 核对：签名包比源码旧或不存在时先自动签名该目标，不必手动跑上面两条
 # -Cases 取判定脚本给出的列表（套件名或 套件#用例，逗号分隔）；不带 -Cases 为全量，须经审批
 # 含 ShotsUi 截图用例时，截图拉回 entry/build/shots/（失败也拉回）；手机须亮屏解锁
 # 每个套件以独立进程和新测试库单独运行（分组见 node scripts/affected.mjs --runs <用例列表|all>），ShotsUi 最后，合并判定结果

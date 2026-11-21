@@ -198,6 +198,7 @@ export const NODE_TEXT_SCANS = {
   'tests/layering.test.mjs': ['entry/src/main/ets/**'],
   'tests/font-coverage.test.mjs': ['entry/src/main/ets/pages/**', 'entry/src/main/ets/presentation/**', 'entry/src/main/resources/rawfile/fonts/**', '品牌/字体子集.txt'],
   'tests/feedback-boundary.test.mjs': ['entry/src/main/ets/**', 'entry/src/main/module.json5'],
+  'tests/stale-haps.test.mjs': ['scripts/device-test.ps1'],
   'tests/device-test-guards.test.mjs': ['entry/src/ohosTest/ets/**', 'scripts/device-test.ps1', 'entry/src/main/ets/pages/history/HistoryPage.ets'],
   'tests/docs-maintenance.test.mjs': ['*.md', 'docs/**'],
   'tests/scrollbars.test.mjs': ['entry/src/main/ets/pages/**'],
