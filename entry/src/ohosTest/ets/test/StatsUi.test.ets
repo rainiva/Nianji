@@ -137,6 +137,8 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       expect(`${await detailValue.getText()} ${await detailUnit.getText()}`).assertEqual(value);
       await sectionText(driver, id, '已完成 50%');
       await sectionText(driver, id, '含使用前 100 声');
+      // 新建的日课只有今天这一条记录：本年与本月都等于它，不含使用前累计。
+      await sectionText(driver, id, '本年 400 声 · 本月 400 声');
       await scrollTo(driver, ON.id(`stats-pagoda-${id.slice('stats-section-'.length)}`).within(ON.id(id)));
     });
 

@@ -12,6 +12,7 @@ export interface GoalPart {
   progress: GoalProgress;
   reached: boolean;
   facts: string[];
+  periodText: string; // 详情页“本年 … · 本月 …”；列表不显示
   accessibility: string;
 }
 
@@ -157,7 +158,7 @@ function pagodaFigure(task: TaskStats, year: number): PagodaFigure {
   return figure;
 }
 
-function goalPart(task: TaskStats): GoalPart {
+function goalPart(task: TaskStats, year: number): GoalPart {
   const facts: string[] = [];
   let progress: GoalProgress = 'NONE';
   let reached: boolean = false;
@@ -171,7 +172,9 @@ function goalPart(task: TaskStats): GoalPart {
   }
   if (task.baseline > 0) facts.push(`含使用前 ${amount(task.baseline, task.unit)}`);
   const goal: GoalPart = {
-    progress: progress, reached: reached, facts: facts, accessibility: accessibility,
+    progress: progress, reached: reached, facts: facts,
+    periodText: `本年 ${amount(amountIn(task.yearAmounts, year), task.unit)} · 本月 ${amount(task.monthAmount, task.unit)}`,
+    accessibility: accessibility,
   };
   return goal;
 }
@@ -221,7 +224,7 @@ function taskSection(task: TaskStats, year: number): TaskSection {
     headNote = `顺序通读 · ${stats.chapterCount} ${task.unit}`;
     if (task.longGoal !== null) headNote += ` · 长期目标 ${amount(task.longGoal, unit)}`;
   } else {
-    goal = goalPart(task);
+    goal = goalPart(task, year);
     reached = goal.reached;
     if (task.longGoal !== null) headNote = `长期目标 ${amount(task.longGoal, unit)}`;
   }

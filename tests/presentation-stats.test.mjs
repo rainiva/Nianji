@@ -5,7 +5,7 @@ import { statsPage } from '../entry/src/main/ets/presentation/StatsSections.ts';
 const taskStats = (changes = {}) => ({
   taskId: 't1', name: '念佛', kind: 'COUNT', unit: '声', archived: false, archivedFrom: null, scriptureId: null,
   baseline: 0, total: 0, longGoal: null, sequence: null,
-  recordedDays: 0, recordedDaysThisYear: 0, startAmount: 0, yearAmounts: [], replacedGoals: [], ...changes,
+  recordedDays: 0, recordedDaysThisYear: 0, startAmount: 0, yearAmounts: [], monthAmount: 0, replacedGoals: [], ...changes,
 });
 const sequenceStats = (changes = {}) => ({
   chapterCount: 28, newBooks: 2, progressChapters: 7, nextChapter: 8, nextChapterTitle: '五百弟子受记品', completions: [], ...changes,
@@ -256,4 +256,17 @@ test('a sequential reading with a part goal is a pagoda counted in chapters; wit
   assert.deepEqual(s.layers.map(layer => layer.year), [null, 2025, 2026]);
   const heap = statsPage(view({ tasks: [reading({ total: 3, recordedDays: 20, recordedDaysThisYear: 20 })] })).sections[0].pagoda;
   assert.deepEqual([heap.kind, heap.startFill], ['HEAP', 0]);
+});
+
+test('quantity details show this year and this month; sequential details and list rows do not', () => {
+  const page = statsPage(view({ tasks: [
+    taskStats({ taskId: 'goal', total: 13260, longGoal: 100000,
+      yearAmounts: [{ year: 2025, amount: 1000 }, { year: 2026, amount: 12260 }], monthAmount: 1500 }),
+    taskStats({ taskId: 'none', total: 30, yearAmounts: [{ year: 2025, amount: 30 }] }),
+    reading({ taskId: 'read', yearAmounts: [{ year: 2026, amount: 40 }], monthAmount: 8 }),
+  ] }));
+  assert.equal(page.sections[0].goal.periodText, '本年 12,260 声 · 本月 1,500 声');
+  assert.equal(page.sections[1].goal.periodText, '本年 0 声 · 本月 0 声');
+  assert.equal(page.sections[2].goal, null);
+  assert.ok(!page.sections[0].goal.facts.some(fact => fact.includes('本年')));
 });

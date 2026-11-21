@@ -53,6 +53,7 @@ export interface TaskStats {
   recordedDaysThisYear: number;   // 其中今年（今天所在的修习年）的天数，供进页动画定年初的沙堆
   startAmount: number;            // 使用前的量：数量任务为使用前累计；顺序任务按段数，为使用前部数 × 段数 + 本轮已读段数
   yearAmounts: YearAmount[];      // 本应用记录按修习日所在年份的量，单位同 startAmount，年份升序，只列有记录的年
+  monthAmount: number;            // 本应用记录在今天所在修习月的量，单位同 yearAmounts
   replacedGoals: ReplacedGoal[];  // 被替换掉的旧长期目标与替换当天（含）的累计；顺序任务按完整部数
 }
 
@@ -147,6 +148,15 @@ function recordedDaysIn(item: LoadedTask, year: number): number {
   return days;
 }
 
+// 修习日落在 month（YYYY-MM）里的量。
+function amountInMonth(item: LoadedTask, month: string): number {
+  let sum = 0;
+  item.actuals.forEach((actual: number, date: string): void => {
+    if (date.slice(0, 7) === month) sum += actual;
+  });
+  return sum;
+}
+
 // 按修习日所在年份合计，年份升序。
 function yearAmountsOf(item: LoadedTask): YearAmount[] {
   const byYear = new Map<number, number>();
@@ -206,7 +216,7 @@ async function taskStats(sql: SqlExecutor, item: LoadedTask, sources: Map<string
       baseline: definition.baselineBooks, total: projection.totalBooks, longGoal: definition.longGoal, sequence: sequence,
       recordedDays: item.actuals.size, recordedDaysThisYear: recordedDaysIn(item, Number(today.slice(0, 4))),
       startAmount: definition.baselineBooks * chapters.length + definition.baselineProgress,
-      yearAmounts: yearAmountsOf(item), replacedGoals: replacedGoalsOf(history, booksThrough),
+      yearAmounts: yearAmountsOf(item), monthAmount: amountInMonth(item, today.slice(0, 7)), replacedGoals: replacedGoalsOf(history, booksThrough),
     };
     return stats;
   }
@@ -234,7 +244,7 @@ async function taskStats(sql: SqlExecutor, item: LoadedTask, sources: Map<string
     sequence: null, fixedChapter: fixedChapter,
     recordedDays: item.actuals.size, recordedDaysThisYear: recordedDaysIn(item, Number(today.slice(0, 4))),
     startAmount: definition.baselineQuantity,
-    yearAmounts: yearAmountsOf(item), replacedGoals: replacedGoalsOf(history, totalThrough),
+    yearAmounts: yearAmountsOf(item), monthAmount: amountInMonth(item, today.slice(0, 7)), replacedGoals: replacedGoalsOf(history, totalThrough),
   };
   return stats;
 }

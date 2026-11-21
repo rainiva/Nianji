@@ -106,6 +106,8 @@ export struct StatsTaskSection {
       ForEach(this.section.goal.facts, (fact: string): void => {
         Text(fact).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ top: SPACE_XS })
       }, (fact: string): string => fact)
+      Text(this.section.goal.periodText).id(`stats-period-${this.section.taskId}`)
+        .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ top: SPACE_XS })
     }
     if (this.section.reachedText !== '') {
       Text(this.section.reachedText).fontSize(FS_NOTE).fontColor($r('app.color.gold_text')).margin({ top: SPACE_XS })

@@ -3,6 +3,9 @@ import { common } from '@kit.AbilityKit';
 import { fileIo } from '@kit.CoreFileKit';
 import { Component, Driver, MatchPattern, ON, On, Point, Rect } from '@kit.TestKit';
 import { appServices } from '../../../main/ets/infrastructure/AppServices';
+import type { ColorMode } from '../../../main/ets/application/SettingsService';
+import { applyColorMode } from '../../../main/ets/infrastructure/Appearance';
+import { PAGODA_FILL_MS, PAGODA_GOLD_MS } from '../../../main/ets/pages/Theme';
 import { monthDay } from '../../../main/ets/presentation/Format';
 import { refresh, seedArchivedTask, seedCountTask, seedFixedTask, seedFreeDay, seedQuantity, seedScripture, seedSequenceDay, seedSequenceTask, seedToday } from './Seed';
 import {
@@ -163,20 +166,30 @@ async function seed(driver: Driver): Promise<void> {
   await refresh(driver, ON.id('today-row-', MatchPattern.STARTS_WITH).text(COUNT, MatchPattern.CONTAINS));
 }
 
+// 详情页的塔在画布就绪时播进页动画（涨沙后可能再转金），画布里的进度没有控件可等；多留 200 ms 给最后一帧。
+const PAGODA_MOTION_MS: number = PAGODA_FILL_MS + PAGODA_GOLD_MS + 200;
+
+/** 等详情页塔的进页动画播完：动画只画在 Canvas 上，测试框架读不到进度，只能按动画时长固定等待。 */
+async function pagodaSettled(driver: Driver): Promise<void> {
+  await driver.delayMs(PAGODA_MOTION_MS);
+}
+
 /** 沿用 AccessUi 的动态字号切换：页面先出现，切换后等目标重排稳定再截图。 */
 async function capturePair(context: common.UIAbilityContext, driver: Driver, screen: string,
-  marker: string, anchorContainer: string = ''): Promise<void> {
+  marker: string, anchorContainer: string = '', pagoda: boolean = false): Promise<void> {
   requireTestDatabase();
   context.getApplicationContext().setFontSizeScale(1);
   // 放大后标记可能尚未滚入视口，不能先用 byId 等它；有容器时直接有界滚动查找。
   if (anchorContainer !== '') await reachable(driver, ON.id(marker), anchorContainer);
   else await byId(driver, marker);
   await settled(driver, ON.id(marker));
+  if (pagoda) await pagodaSettled(driver);
   expect(await driver.screenCap(`${SHOTS_DIR}/${screen}-default.png`)).assertTrue();
   context.getApplicationContext().setFontSizeScale(2);
   if (anchorContainer !== '') await reachable(driver, ON.id(marker), anchorContainer);
   else await byId(driver, marker);
   await settled(driver, ON.id(marker));
+  if (pagoda) await pagodaSettled(driver);
   expect(await driver.screenCap(`${SHOTS_DIR}/${screen}-max.png`)).assertTrue();
 }
 
@@ -241,6 +254,26 @@ export default function shotsUiTests(context: common.UIAbilityContext): void {
       const driver: Driver = Driver.create();
       await statsDetail(driver, SEQUENCE);
       await capturePair(context, driver, 'stats-detail', 'stats-detail-scroll', 'stats-detail-scroll');
+      // 设了长期目标的数量日课画塔；顺序通读没设部数目标，上面只截到沙堆。
+      await statsDetail(driver, COUNT);
+      await capturePair(context, driver, 'stats-detail-pagoda', 'stats-detail-scroll', 'stats-detail-scroll', true);
+      // 深色只截默认字号。画布每次绘制时取色，先切深色再进详情页；外观写在测试库里，结束后改回原值。
+      requireTestDatabase();
+      const settings = (await appServices()).settings;
+      const previous: ColorMode = (await settings.getSettings()).colorMode;
+      try {
+        // capturePair 停在最大字号；深色这张要默认字号。
+        context.getApplicationContext().setFontSizeScale(1);
+        await settings.setColorMode('DARK');
+        applyColorMode(context, 'DARK');
+        await statsDetail(driver, COUNT);
+        await settled(driver, ON.id('stats-detail-scroll'));
+        await pagodaSettled(driver);
+        expect(await driver.screenCap(`${SHOTS_DIR}/stats-detail-pagoda-dark-default.png`)).assertTrue();
+      } finally {
+        await settings.setColorMode(previous);
+        applyColorMode(context, previous);
+      }
     });
     it('statsTable', 0, async (): Promise<void> => {
       const driver: Driver = Driver.create();

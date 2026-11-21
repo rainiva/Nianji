@@ -192,6 +192,21 @@ test('a count task carries its recorded days, amounts per year and replaced goal
   assert.deepEqual(task.replacedGoals, [{ goal: 2000, totalOnReplacedDay: 1800 }, { goal: 5000, totalOnReplacedDay: 2500 }]);
 });
 
+// 详情页“本年 … · 本月 …”的本月：只算今天所在修习月，上个月与去年同月都不算。
+test('a count task carries the amount recorded in the current practice month only', async () => {
+  const services = await openServices();
+  const { clock, records, stats } = services;
+  clock.local = { year: 2026, month: 11, day: 5, hour: 10 };
+  const chant = await create(services, countDef({ baselineQuantity: 1000 }), '2025-11-01');
+  await records.setDailyQuantity(at(chant, '2025-11-03'), 900);
+  await records.setDailyQuantity(at(chant, '2026-10-31'), 300);
+  await records.setDailyQuantity(at(chant, '2026-11-01'), 200);
+  await records.setDailyQuantity(at(chant, '2026-11-04'), 50);
+  const task = (await stats.overview()).tasks.find(item => item.taskId === chant);
+  assert.equal(task.monthAmount, 250);
+  assert.deepEqual(task.yearAmounts, [{ year: 2025, amount: 900 }, { year: 2026, amount: 550 }]);
+});
+
 test('a sequential task counts its year amounts in chapters and its replaced goals in finished parts', async () => {
   const services = await openServices();
   const { clock, stats, tasks } = services;

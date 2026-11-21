@@ -5,7 +5,7 @@ import { statsListRows } from '../entry/src/main/ets/presentation/StatsListRows.
 
 const task = (changes = {}) => ({ taskId: 't', name: '念佛', kind: 'COUNT', unit: '声', archived: false,
   archivedFrom: null, scriptureId: null, baseline: 0, total: 0, longGoal: null, sequence: null,
-  recordedDays: 0, recordedDaysThisYear: 0, startAmount: 0, yearAmounts: [], replacedGoals: [], ...changes });
+  recordedDays: 0, recordedDaysThisYear: 0, startAmount: 0, yearAmounts: [], monthAmount: 0, replacedGoals: [], ...changes });
 const page = (tasks = [], scriptures = []) => statsPage({ year: 2026, recordedDays: 0, reachedDays: 0, tasks, scriptures });
 const sequence = { chapterCount: 28, newBooks: 5, progressChapters: 7, nextChapter: 8, nextChapterTitle: '第8品', completions: [] };
 
