@@ -45,6 +45,16 @@ const LOGO_BASE_Y: number = 746.1547;
 const LOTUS_TO_LOGO: number = 1.4823754;
 const LOTUS_CENTER_TOP: number = 11.0;
 
+// 详情页沙堆没有塔刹，上方只剩空白：画面从背光顶上方这一点起（2026-11-21 用户选定）。
+const HEAP_TOP_MARGIN: number = 8;
+
+/** 详情图从顶上裁掉的比例（占整个视口高度）：塔不裁；沙堆裁到背光顶上方一点。图形坐标不变，由画布上移。 */
+export function detailCrop(kind: 'PAGODA' | 'HEAP'): number {
+  if (kind === 'PAGODA') return 0;
+  const glowTop: number = LOGO_BASE_Y - (LOTUS_BASE_Y - LOTUS_CENTER_TOP) * LOTUS_TO_LOGO;
+  return (glowTop - HEAP_TOP_MARGIN - VIEW_Y) / PAGODA_VIEW_HEIGHT;
+}
+
 const CENTER_X: number = 512;
 const GROUND: number = 772;
 const PETAL_SEAM: number = 30;

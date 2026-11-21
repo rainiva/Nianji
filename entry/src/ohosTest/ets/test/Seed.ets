@@ -33,7 +33,7 @@ export async function seedScripture(title: string = '界面测试经', chapterPr
 }
 
 export async function seedCountTask(name: string, target: number = 500, longGoal: number | null = null,
-  baseline: number = 0, subtasks: SeedSubtask[] = []): Promise<string> {
+  baseline: number = 0, subtasks: SeedSubtask[] = [], activeFrom: string = ''): Promise<string> {
   requireTestDatabase();
   const services = await appServices();
   return services.tasks.createTask({
@@ -41,7 +41,8 @@ export async function seedCountTask(name: string, target: number = 500, longGoal
       kind: 'COUNT', name: name, unit: '声', scriptureId: null, fixedChapterId: null,
       baselineQuantity: baseline, baselineBooks: 0, baselineProgress: 0, longGoal: longGoal
     },
-    activeFrom: await services.settings.today(), goal: { dailyTarget: target, subtasks: subtasks }, newScripture: null
+    activeFrom: activeFrom === '' ? await services.settings.today() : activeFrom,
+    goal: { dailyTarget: target, subtasks: subtasks }, newScripture: null
   });
 }
 

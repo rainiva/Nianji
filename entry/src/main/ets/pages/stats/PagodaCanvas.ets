@@ -1,7 +1,9 @@
+import { Configuration } from '@kit.AbilityKit';
 import { LengthMetricsUnit } from '@kit.ArkUI';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import type { PagodaFigure } from '../../presentation/StatsSections';
 import {
-  isTowerPart, layerBands, pagodaDrawing, PagodaDrawing, PagodaInk, PagodaInput, PagodaPiece, PAGODA_VIEW_HEIGHT,
+  detailCrop, isTowerPart, layerBands, pagodaDrawing, PagodaDrawing, PagodaInk, PagodaInput, PagodaPiece, PAGODA_VIEW_HEIGHT,
   PAGODA_VIEW_WIDTH, SandBand, SandGrain, sandGrains, sandSurface
 } from '../../presentation/PagodaShape';
 import { goldOpacity, goldTowerPieces, PagodaMotion, pagodaInk, shownFill } from './PagodaMark';
@@ -30,9 +32,33 @@ export struct PagodaCanvas {
   private ready: boolean = false;
   private grains: SandGrain[] = [];
   private grainKey: string = '';
+  private environmentId: number | null = null;
+  private colorMode: number | null = null;
+
+  /** 开着详情页时切换深浅色：颜色每次绘制时取，深浅色一变就重画一次。只在页面开着时订阅。 */
+  aboutToAppear(): void {
+    const context = this.getUIContext().getHostContext();
+    if (context === undefined) throw new Error('No host context for pagoda colours');
+    this.environmentId = context.getApplicationContext().on('environment', {
+      onConfigurationUpdated: (config: Configuration): void => {
+        if (config.colorMode === undefined || config.colorMode === this.colorMode) return;
+        this.colorMode = config.colorMode;
+        this.draw();
+      },
+      onMemoryLevel: (): void => {}
+    });
+  }
 
   aboutToDisappear(): void {
     this.motion.stop();
+    const context = this.getUIContext().getHostContext();
+    if (this.environmentId !== null && context !== undefined) {
+      context.getApplicationContext().off('environment', this.environmentId)
+        .catch((error: Error): void => {
+          hilog.error(0x0000, 'Nianji', 'pagoda colour listener cleanup failed: %{public}s', error.message);
+        });
+    }
+    this.environmentId = null;
   }
 
   /** 统计重读后图形数据变了：正在播的动画照常播完，否则直接重画。 */
@@ -41,6 +67,7 @@ export struct PagodaCanvas {
     this.draw();
   }
 
+  /** 整个视口的 px 高；沙堆画面从顶上裁掉一段，画布矮一截、图形上移。 */
   private pixelHeight(): number {
     return this.getUIContext().vp2px(this.chartHeight);
   }
@@ -113,6 +140,7 @@ export struct PagodaCanvas {
     const height: number = this.pixelHeight();
     const input: PagodaInput = { kind: this.figure.kind, fill: shownFill(this.figure, this.motion.progress), gold: false };
     const drawing: PagodaDrawing = pagodaDrawing(input, height, true);
+    this.context.setTransform(1, 0, 0, 1, 0, -detailCrop(this.figure.kind) * height);
     this.context.clearRect(0, 0, drawing.width, drawing.height);
     const door: PagodaPiece[] = [];
     const towerCommands: string[] = [];
@@ -148,7 +176,8 @@ export struct PagodaCanvas {
 
   build() {
     Canvas(this.context)
-      .width(this.chartHeight * PAGODA_VIEW_WIDTH / PAGODA_VIEW_HEIGHT).height(this.chartHeight)
+      .width(this.chartHeight * PAGODA_VIEW_WIDTH / PAGODA_VIEW_HEIGHT)
+      .height(this.chartHeight * (1 - detailCrop(this.figure.kind)))
       .accessibilityLevel('no')
       .onReady((): void => {
         this.ready = true;

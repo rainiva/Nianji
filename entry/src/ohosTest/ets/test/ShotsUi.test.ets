@@ -15,6 +15,7 @@ import {
 
 const SHOTS_DIR: string = '/data/storage/el2/base/cache/shots';
 const COUNT: string = '截图·每日念佛';
+const GOLD: string = '截图·圆满念佛';
 const SEQUENCE: string = '截图·顺序读经';
 const FIXED: string = '截图·固定乙品';
 const ARCHIVED: string = '截图·已归档日课';
@@ -148,8 +149,16 @@ async function seed(driver: Driver): Promise<void> {
   requireTestDatabase();
   await backToToday(driver);
   const today: string = await seedToday();
-  const count: string = await seedCountTask(COUNT, 500, 10000);
+  // 塔要看得出年层与沙粒：前年、去年与今天各有记录，累计 5,820 / 10,000（过半）。
+  const year: number = Number(today.slice(0, 4));
+  const count: string = await seedCountTask(COUNT, 500, 10000, 0, [], `${year - 2}-06-01`);
+  await seedQuantity(count, `${year - 2}-06-15`, 3000);
+  await seedQuantity(count, `${year - 1}-03-10`, 2500);
   await seedQuantity(count, today, 320);
+  // 今天才达到长期目标的一项：进页先涨沙再转金，截图停在金塔。
+  const gold: string = await seedCountTask(GOLD, 500, 1000, 0, [], `${year - 1}-01-01`);
+  await seedQuantity(gold, `${year - 1}-09-01`, 600);
+  await seedQuantity(gold, today, 500);
   const scripture: string = await seedScripture(SCRIPTURE);
   const sequence: string = await seedSequenceTask(SEQUENCE, scripture);
   await seedSequenceDay(sequence, today, 2);
@@ -257,19 +266,31 @@ export default function shotsUiTests(context: common.UIAbilityContext): void {
       // 设了长期目标的数量日课画塔；顺序通读没设部数目标，上面只截到沙堆。
       await statsDetail(driver, COUNT);
       await capturePair(context, driver, 'stats-detail-pagoda', 'stats-detail-scroll', 'stats-detail-scroll', true);
-      // 深色只截默认字号。画布每次绘制时取色，先切深色再进详情页；外观写在测试库里，结束后改回原值。
+      // capturePair 停在最大字号；后面几张都截默认字号。
+      context.getApplicationContext().setFontSizeScale(1);
+      await statsDetail(driver, GOLD);
+      await settled(driver, ON.id('stats-detail-scroll'));
+      await pagodaSettled(driver);
+      expect(await driver.screenCap(`${SHOTS_DIR}/stats-detail-gold-default.png`)).assertTrue();
+      // 深色只截默认字号。外观写在测试库里，结束后改回原值。
       requireTestDatabase();
       const settings = (await appServices()).settings;
       const previous: ColorMode = (await settings.getSettings()).colorMode;
       try {
-        // capturePair 停在最大字号；深色这张要默认字号。
-        context.getApplicationContext().setFontSizeScale(1);
-        await settings.setColorMode('DARK');
-        applyColorMode(context, 'DARK');
+        // 先在浅色下打开详情页、等塔画完，再切深色：截到深色的塔才说明开着页面切换也会重画。
         await statsDetail(driver, COUNT);
         await settled(driver, ON.id('stats-detail-scroll'));
         await pagodaSettled(driver);
+        await settings.setColorMode('DARK');
+        applyColorMode(context, 'DARK');
+        await settled(driver, ON.id('stats-detail-scroll'));
+        // 换色不移动任何控件，settled 等不到它；留一点时间给配置事件和画布重画。
+        await driver.delayMs(300);
         expect(await driver.screenCap(`${SHOTS_DIR}/stats-detail-pagoda-dark-default.png`)).assertTrue();
+        await statsDetail(driver, GOLD);
+        await settled(driver, ON.id('stats-detail-scroll'));
+        await pagodaSettled(driver);
+        expect(await driver.screenCap(`${SHOTS_DIR}/stats-detail-gold-dark-default.png`)).assertTrue();
       } finally {
         await settings.setColorMode(previous);
         applyColorMode(context, previous);

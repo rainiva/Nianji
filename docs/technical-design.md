@@ -63,7 +63,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 经典结构与分段单位 | `scripture`、`scripture_chapter` | `ScriptureService` | 顺序任务的单位取自经典，`task.unit` 为空 |
 | 内置常用经典名单 | `domain/BuiltinScriptures.ts`（只读常量；品名每部只写一处，按卷段名由卷的分界从品名现拼） | 无运行时写者；改名单即改代码，`tests/builtin-scriptures.test.mjs` 逐条对照来源繁体原文转写 | 不入库、不进备份；`presentation/ScriptureForm` 的 `builtinForm` 只把它填进新建表单，保存仍走 `createScripture`，存下后是用户自己的普通经典，与名单再无关联；核对依据与三处取舍见[产品规划·经典管理](product.md#经典管理) |
 | 日界时间 | `app_meta.day_start_hour`；缺行取 `DEFAULT_DAY_START_HOUR` | `SettingsService` | 默认值只在代码常量一处 |
-| 外观 | `app_meta.color_mode`（跟随系统／深色／浅色）；缺行为跟随系统 | `SettingsService` | 由 `infrastructure/Appearance` 套用到应用，见 ADR-026 |
+| 外观 | `app_meta.color_mode`（跟随系统／深色／浅色）；缺行为跟随系统 | `SettingsService` | 由 `infrastructure/Appearance` 套用到应用，见 ADR-026；统计详情的塔（`Canvas`，自己取色）在页面开着时订阅应用环境，深浅色一变就重画 |
 | 字体样式 | `app_meta.font_style`；缺行取标准 | `SettingsService` | `presentation/FontPrefs` 按角色映射，`infrastructure/FontSignal` 为运行时投影；见 ADR-028 |
 | 字号偏好 | `app_meta.font_scale`；缺行取跟随系统 | `SettingsService` | 档位与倍率由 `domain/FontPreferences` 定义；`infrastructure/FontScaleAdapter` 统一套用平台字号并更新 `TextScaleSignal`，供大字号布局判断 |
 | 上次导出时间 | `app_meta.last_export_at`（本机元数据） | `BackupService.markExported` | 不进备份，恢复后保留本机原值 |

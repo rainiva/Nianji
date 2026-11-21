@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  pagodaDrawing, isTowerPart, sandPieces, sandSurface, layerBands, sandGrains, PAGODA_VIEW_WIDTH, PAGODA_VIEW_HEIGHT
+  pagodaDrawing, detailCrop, isTowerPart, sandPieces, sandSurface, layerBands, sandGrains, PAGODA_VIEW_WIDTH, PAGODA_VIEW_HEIGHT
 } from '../entry/src/main/ets/presentation/PagodaShape.ts';
 
 const tower = (fill, gold = false) => ({ kind: 'PAGODA', fill, gold });
@@ -189,4 +189,15 @@ test('sand grains are fixed per task, small, faint and denser towards the bottom
 test('a fill outside 0..1 or an empty size is refused', () => {
   for (const fill of [-0.1, NaN, 1.2]) assert.throws(() => pagodaDrawing(tower(fill), 300, true));
   assert.throws(() => pagodaDrawing(tower(0.5), 0, true));
+});
+
+// 详情页沙堆裁掉塔刹那段空白：裁掉的只有背光顶以上的空白，塔不裁。
+test('the detail heap crops the empty top down to just above the glow; the tower is not cropped', () => {
+  assert.equal(detailCrop('PAGODA'), 0);
+  const crop = detailCrop('HEAP');
+  assert.ok(crop > 0.15 && crop < 0.3, `crop ${crop}`);
+  const height = 600;
+  const top = Math.min(...pagodaDrawing(heap(1), height, true).pieces.flatMap(piece => points(piece.commands).map(([, y]) => y)));
+  assert.ok(top >= crop * height, `heap drawing starts at ${top}, crop at ${crop * height}`);
+  assert.ok(top - crop * height < 0.02 * height, 'only empty space is cropped');
 });
