@@ -75,7 +75,11 @@ npm ci --omit=dev
 tar -a -c -f ..\feedback.zip aliyun.mjs handler.mjs limits.mjs package.json node_modules
 ```
 
+电脑端测试 `tests/feedback-server.test.mjs` 会加载 `aliyun.mjs` 及其依赖，新克隆的仓库要先在 `server/feedback` 运行一次 `npm ci`，否则报 `Cannot find package`。
+
 不要用 `Compress-Archive` 打包：它写出的条目路径带反斜杠，函数计算解压后 `node_modules` 目录名连成一串，运行时报 `Cannot find package`。
+
+电脑上冒烟时，正文含中文要放进 UTF-8 文件：`curl --data-binary "@body.json"`。Windows 下把中文直接写在命令行里，curl 收到的是控制台代码页（GBK）字节，OSS 与邮件里都是乱码，容易被误判成服务端编码问题。
 
 在函数计算控制台建函数：运行环境 Node.js 20，请求处理程序 `aliyun.handler`，上传 `feedback.zip`，超时 60 秒；HTTP 触发器只允许 POST、认证方式“无需认证”；在“配置 → 高级配置 → 权限 → 函数角色”绑定带 OSS 权限的服务角色（不绑则运行时拿不到临时凭证，所有请求 502）；再绑定自定义域名并开启 HTTPS。
 

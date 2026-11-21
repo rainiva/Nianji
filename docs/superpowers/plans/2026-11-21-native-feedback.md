@@ -948,6 +948,8 @@ Expected: `400`，OSS 里没有新对象。再用一条标明“测试”、带�
 
 用户当天回复两封邮件都已收到（微信提醒未单独报告）；确认后已把 `feedback/2026-11-21/` 下两个测试编号永久删除。
 
+2026-11-21 重新部署（凭证轮换修复）：`aliyun.mjs` 的 `realDeps` 改为按 `context.credentials.securityToken` 缓存，凭证轮换后重建 OSS 客户端（原实现实例内永久复用首个客户端，实例活得比凭证久时全部失败）。补测试 `feedback-server.test.mjs`“rotated function credentials rebuild the OSS client”，先失败（`realDeps` 未导出），实现后通过；把缓存条件临时改回 `if (deps)` 能复现失败，恢复后通过。执行挑选脚本选出的 `tests/affected.test.mjs`、`tests/feedback-server.test.mjs`，61 项全过。用 `tar -a -c -f` 重新打包，20:19:46 部署；冒烟 `400`、GET `405`、有效请求 `201`。乱码插曲：用 curl 在 Windows 命令行直接带中文，发出去的是 GBK 字节（本机抓包复现，非 UTF-8），OSS 与邮件均显示乱码；服务端自拼的中文正常，改用 UTF-8 文件 `--data-binary` 后 `201`。App 端真机发送的记录正常保留，说明 App 的 UTF-8 请求不受影响。自己发起的测试对象已删除，README 补了这条冒烟写法。
+
 - [x] **Step 4：提交**
 
 ```bash

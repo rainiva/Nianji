@@ -13,15 +13,15 @@ const env = (name) => {
 // 函数角色的临时凭证会过期轮换，实例可能活得更久：凭证变了就重建客户端，不沿用旧的。
 let deps = null;
 let depsToken = null;
-function realDeps(context) {
+export function realDeps(context, makeOss = (config) => new OSS(config), makeSmtp = (config) => nodemailer.createTransport(config)) {
   const credentials = context.credentials;
   if (deps && depsToken === credentials.securityToken) return deps;
-  const oss = new OSS({
+  const oss = makeOss({
     region: env('OSS_REGION'), bucket: env('OSS_BUCKET'), secure: true,
     accessKeyId: credentials.accessKeyId, accessKeySecret: credentials.accessKeySecret,
     stsToken: credentials.securityToken,
   });
-  const smtp = nodemailer.createTransport({
+  const smtp = makeSmtp({
     host: env('SMTP_HOST'), port: 465, secure: true,
     auth: { user: env('SMTP_USER'), pass: env('SMTP_PASS') },
   });

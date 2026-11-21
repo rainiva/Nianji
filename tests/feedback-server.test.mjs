@@ -78,6 +78,35 @@ test('bad requests are rejected without storing or counting', async () => {
   }
 });
 
+test('rotated function credentials rebuild the OSS client instead of reusing the old one', async () => {
+  const env = {
+    OSS_REGION: 'oss-cn-hangzhou', OSS_BUCKET: 'b', SMTP_HOST: 'h', SMTP_USER: 'u',
+    SMTP_PASS: 'p', MAIL_FROM: 'f', MAIL_TO: 't', IP_SALT: 's',
+  };
+  const saved = Object.fromEntries(Object.keys(env).map(k => [k, process.env[k]]));
+  Object.assign(process.env, env);
+  try {
+    const { realDeps } = await import('../server/feedback/aliyun.mjs?rotation');
+    const made = [];
+    const makeOss = (config) => { made.push(config); return {}; };
+    const makeSmtp = () => ({});
+    const context = (securityToken, accessKeyId) => ({ credentials: { accessKeyId, accessKeySecret: 'secret', securityToken } });
+
+    const first = realDeps(context('tok-1', 'key-1'), makeOss, makeSmtp);
+    assert.equal(realDeps(context('tok-1', 'key-1'), makeOss, makeSmtp), first);
+    assert.equal(made.length, 1);
+
+    realDeps(context('tok-2', 'key-2'), makeOss, makeSmtp);
+    assert.equal(made.length, 2, 'expired token must not reuse the old client');
+    assert.equal(made[1].stsToken, 'tok-2');
+    assert.equal(made[1].accessKeyId, 'key-2');
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  }
+});
+
 test('parseEvent reads method, source IP and a base64 or plain body', () => {
   const event = Buffer.from(JSON.stringify({
     body: Buffer.from('{"a":1}').toString('base64'), isBase64Encoded: true,
