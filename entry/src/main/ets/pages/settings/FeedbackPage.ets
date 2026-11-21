@@ -239,8 +239,10 @@ export struct FeedbackPage {
                   .border({ width: 0.5, color: $r('app.color.control'), radius: RADIUS_FIELD })
                 }, (item: ShownShot): string => item.uri)
                 if (this.shots.length < FEEDBACK_LIMITS.maxShots) {
-                  Column() {
-                    Text('＋ 添加').fontSize(FS_NOTE).fontColor($r('app.color.ink'))
+                  // 加号与“添加”分两行：格子固定 74 宽，最大字号下一行放不下。
+                  Column({ space: SPACE_XS }) {
+                    Text('＋').fontSize(FS_NOTE).fontColor($r('app.color.ink'))
+                    Text('添加').fontSize(FS_NOTE).fontColor($r('app.color.ink'))
                   }
                   .id('feedback-add-shot').width(SHOT_WIDTH).height(SHOT_HEIGHT).justifyContent(FlexAlign.Center)
                   .border({ width: 1, style: BorderStyle.Dashed, color: $r('app.color.ink'), radius: RADIUS_FIELD })

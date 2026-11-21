@@ -26,7 +26,7 @@ body { position: relative; min-height: 844px; }
   color: #fff; display: grid; place-items: center; }
 .shot .x svg { width: 14px; height: 14px; stroke-width: 2.2; }
 .add { width: 74px; height: 154px; border-radius: var(--r-field); border: 1px dashed var(--ink); color: var(--ink); display: flex;
-  flex-direction: column; align-items: center; justify-content: center; font-size: var(--fs-note); }
+  flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: var(--fs-note); }
 .warn { margin-top: 10px; padding-left: 10px; border-left: 2px solid var(--control); font-size: var(--fs-note); color: var(--muted); line-height: 1.5; }
 .foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px var(--gutter) 28px; background: var(--paper); box-shadow: var(--float); }
 .ver { text-align: center; color: var(--muted); font-size: var(--fs-note); margin-bottom: 10px; }
@@ -72,7 +72,7 @@ function shot(n) {
     '<div class="bar"></div><div class="ring">' + rings.replace(/class="f"/g, '') + '</div><div class="bar s"></div>' +
     '<span class="x" aria-label="移除截图">' + x + '</span></div>';
 }
-var add = '<div class="add">＋ 添加</div>';
+var add = '<div class="add"><span>＋</span>添加</div>';
 document.getElementById('text').className = 'box area' + (state === 'empty' ? ' focus' : '');
 document.getElementById('text').innerHTML = filled
   ? '今日页保存大悲咒之后，记数圈没有依次填满，而是一下子全亮了，也没有震动。<br>手机开着省电模式。'

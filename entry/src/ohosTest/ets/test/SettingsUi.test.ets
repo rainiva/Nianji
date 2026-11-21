@@ -46,6 +46,13 @@ async function settingsField(driver: Driver, id: string): Promise<Component> {
   return found;
 }
 
+// 输入框聚焦时，第一下返回键只收起键盘；等不到目标再按一次，仍走页面的系统返回处理。
+async function backUntilShown(driver: Driver, id: string): Promise<void> {
+  await driver.triggerKey(KeyCode.KEYCODE_BACK);
+  const shown = await driver.waitForComponent(ON.id(id), 1500);
+  if (shown === null || shown === undefined) await driver.triggerKey(KeyCode.KEYCODE_BACK);
+}
+
 async function openSettings(driver: Driver): Promise<void> {
   await backToToday(driver);
   await (await byId(driver, 'today-settings')).click();
@@ -395,11 +402,11 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await bySelector(driver, ON.text('先写下反馈内容'));
       // 填了内容再返回：先确认；取消后内容仍在。
       await (await byId(driver, 'feedback-text')).inputText('测试');
-      await driver.triggerKey(KeyCode.KEYCODE_BACK);
+      await backUntilShown(driver, 'feedback-leave-cancel');
       await (await byId(driver, 'feedback-leave-cancel')).click();
       expect(await (await byId(driver, 'feedback-text')).getText()).assertEqual('测试');
       // 确认放弃后回到设置。
-      await driver.triggerKey(KeyCode.KEYCODE_BACK);
+      await backUntilShown(driver, 'feedback-leave-confirm');
       await (await byId(driver, 'feedback-leave-confirm')).click();
       await gone(driver, ON.id('feedback-title'));
       await settingsField(driver, 'settings-feedback');

@@ -960,17 +960,17 @@ git commit -m "反馈服务接 OSS 与邮件推送 SMTP，补部署说明"
 **Files:**
 - Modify: `docs/technical-design.md`、`docs/work.md`、`docs/design/README.md`（若 Task 2 还没写）
 
-- [ ] **Step 1：设备用例与截图（须用户授权安装）**：只跑判定脚本选出的用例，即 `SettingsUi#feedbackFormChecksTextAndAsksBeforeLeaving` 与 `ShotsUi` 的 `feedback`、`settings`、`about`，默认与最大字号各一张，人工核对。失败只重跑失败的用例。命令见 README“常用命令”。
+- [x] **Step 1：设备用例与截图（须用户授权安装）**：只跑判定脚本选出的用例，即 `SettingsUi#feedbackFormChecksTextAndAsksBeforeLeaving` 与 `ShotsUi` 的 `feedback`、`settings`、`about`，默认与最大字号各一张，人工核对。失败只重跑失败的用例。命令见 README“常用命令”。
 - [x] **Step 2：真机核对（须用户授权）**，用测试库 `nianji-uitest-manual.db`（2026-11-21 用户在真机上核对完毕）：
   1. 断网点发送，提示“没有发出去，请检查网络后再试，已填的内容还在”，文字和截图都在。
   2. 联网后带 2 张截图发送，显示“已收到，谢谢”，表单清空。
   3. 微信收到 QQ 邮箱提醒，邮件里正文、联系方式、版本号与两张截图齐全，截图上的小字看得清。
   4. 最大字号下各元素可点、不被截断。
-- [ ] **Step 3：更新技术设计**：
+- [x] **Step 3：更新技术设计**：
   - ADR-031 状态改为“已实现”；ADR-027 状态改为“已被 ADR-031 替代”，去掉“实现前仍生效”。
   - 模块地图加一行：`问题反馈 | presentation/Feedback.ts（限制、校验、文案）；infrastructure/ShotCompressor.ets、FeedbackSender.ets；服务端 server/feedback/ | 已实现`。
-- [ ] **Step 4：更新 AGENTS.md 与工作清单**：AGENTS.md 硬约束里删去括号中的“原生表单上线前仍是 ADR-027……”；`docs/work.md` 删除第 14 项，没核对完的真机项写到“未验证的界面路径”。
-- [ ] **Step 5：提交**
+- [x] **Step 4：更新 AGENTS.md 与工作清单**：AGENTS.md 硬约束里删去括号中的“原生表单上线前仍是 ADR-027……”；`docs/work.md` 删除第 14 项，没核对完的真机项写到“未验证的界面路径”。
+- [x] **Step 5：提交**
 
 ```bash
 git add AGENTS.md docs/technical-design.md docs/work.md docs/design/README.md
