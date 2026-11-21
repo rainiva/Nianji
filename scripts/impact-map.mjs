@@ -184,6 +184,8 @@ export const RULES = [
   { pattern: '^scripts/(?:hooks/)?[^/]+\\.(?:mjs|ps1)$|^\\.githooks/', category: 'script' },
   // 品牌源稿无自动检查；Lotus.ts 输出走 presentation-lotus 导入图，字库清单走 font-coverage。
   { pattern: '^品牌/', category: 'brand' },
+  // 反馈服务端（ADR-031）：按导入图挑选电脑端测试；package.json 只在部署时用。
+  { pattern: '^server/feedback/[^/]+\\.(?:mjs|json)$', category: 'server' },
   { pattern: '^\\.(?:gitattributes|gitignore)$', category: 'config' },
 ];
 

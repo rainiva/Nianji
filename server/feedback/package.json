@@ -1,0 +1,11 @@
+{
+  "name": "nianji-feedback",
+  "private": true,
+  "type": "module",
+  "main": "aliyun.mjs",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "ali-oss": "6.23.0",
+    "nodemailer": "6.9.16"
+  }
+}
