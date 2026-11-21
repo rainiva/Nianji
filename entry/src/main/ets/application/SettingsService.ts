@@ -3,7 +3,7 @@
  * 设置存于 app_meta；缺行取默认值，存了非法值视为数据损坏而报错，不静默回落。
  */
 import { RuleViolation } from '../domain/DailyRecord';
-import { DEFAULT_FONT_STYLE, DEFAULT_FONT_SCALE, isFontStyle, isFontScale, type FontStyle, type FontScale } from '../domain/FontPreferences';
+import { DEFAULT_FONT_STYLE, DEFAULT_FONT_SCALE, isFontStyle, isFontScale, readFontScale, type FontStyle, type FontScale } from '../domain/FontPreferences';
 export { DEFAULT_FONT_STYLE, DEFAULT_FONT_SCALE, type FontStyle, type FontScale } from '../domain/FontPreferences';
 import {
   DAY_START_HOUR_MAX, DEFAULT_DAY_START_HOUR, isValidDayStartHour, practiceDate, type LocalDate
@@ -48,12 +48,13 @@ export function parseSettings(entries: Record<string, string>): Settings {
   if (mode !== undefined && !isOneHandMode(mode)) throw new Error(`Stored one_hand_mode is invalid: ${mode}`);
   if (color !== undefined && !isColorMode(color)) throw new Error(`Stored color_mode is invalid: ${color}`);
   if (fontStyle !== undefined && !isFontStyle(fontStyle)) throw new Error(`Stored font_style is invalid: ${fontStyle}`);
-  if (fontScale !== undefined && !isFontScale(fontScale)) throw new Error(`Stored font_scale is invalid: ${fontScale}`);
+  const scale: FontScale | null = fontScale === undefined ? DEFAULT_FONT_SCALE : readFontScale(fontScale);
+  if (scale === null) throw new Error(`Stored font_scale is invalid: ${fontScale}`);
   return { dayStartHour: hour === undefined ? DEFAULT_DAY_START_HOUR : Number(hour),
     oneHandMode: mode === undefined ? DEFAULT_ONE_HAND_MODE : mode as OneHandMode,
     colorMode: color === undefined ? DEFAULT_COLOR_MODE : color as ColorMode,
     fontStyle: fontStyle === undefined ? DEFAULT_FONT_STYLE : fontStyle as FontStyle,
-    fontScale: fontScale === undefined ? DEFAULT_FONT_SCALE : fontScale as FontScale };
+    fontScale: scale };
 }
 
 function isColorMode(value: string): boolean {

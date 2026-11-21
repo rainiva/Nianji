@@ -28,8 +28,6 @@ export function fontScaleLevels(): FontScaleLevel[] {
   return [
     { value: 'STANDARD', multiplier: FONT_SCALE_MULTIPLIERS['STANDARD'], label: '标准' },
     { value: 'LARGE', multiplier: FONT_SCALE_MULTIPLIERS['LARGE'], label: '大' },
-    { value: 'EXTRA_LARGE', multiplier: FONT_SCALE_MULTIPLIERS['EXTRA_LARGE'], label: '较大' },
-    { value: 'HUGE', multiplier: FONT_SCALE_MULTIPLIERS['HUGE'], label: '特大' },
     { value: 'MAXIMUM', multiplier: FONT_SCALE_MULTIPLIERS['MAXIMUM'], label: '最大' }
   ];
 }

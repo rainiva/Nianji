@@ -3,9 +3,12 @@ import { bundleManager } from '@kit.AbilityKit';
 import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK, ICON_CHEVRON } from '../Icon';
+import { LotusMark } from '../today/LotusMark';
 import {
   FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
+
+const ABOUT_LOTUS_SIZE: number = 88;
 
 @ComponentV2
 export struct AboutPage {
@@ -32,13 +35,27 @@ export struct AboutPage {
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
         Scroll() {
           Column({ space: SPACE_M }) {
-            Text('念迹').fontFamily(this.fonts.title).fontSize(FS_TITLE).fontColor($r('app.color.text')).width('100%')
-            Text(this.version).fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%')
+            // 扉页：竖版组合（莲花、名称、口号）居中，下面是版本号。莲花用应用内同一组花瓣与主色。
+            Column({ space: SPACE_XS }) {
+              LotusMark({ state: 'PARTIAL', markSize: ABOUT_LOTUS_SIZE, label: '' }).accessibilityLevel('no')
+              Text('念迹').fontFamily(this.fonts.title).fontSize(FS_TITLE).fontColor($r('app.color.ink'))
+                .margin({ top: SPACE_S })
+              Text('念念有迹，久久成章').fontFamily(this.fonts.title).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                .letterSpacing(2)
+              Text(this.version === '' ? '' : `版本 ${this.version}`).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                .margin({ top: SPACE_M })
+            }
+            .id('about-brand').width('100%').alignItems(HorizontalAlign.Center).padding({ top: SPACE_M, bottom: SPACE_M })
+            .accessibilityGroup(true).accessibilityText(`念迹，念念有迹，久久成章，版本 ${this.version}`)
+            Divider().strokeWidth(1).color($r('app.color.rule'))
             if (this.failure !== null) {
               LoadFailure({ message: this.failure, onRetry: (): void => this.load() })
             }
-            Text('记录只保存在本机，不需要账号，念迹不收集数据。“问题反馈”会联网打开飞书表单，表单页面由飞书提供，提交的只有你填写的内容和版本号。')
-              .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%').padding({ top: 12, bottom: 24 })
+            Text('记录只保存在本机，不需要账号，念迹不收集数据。')
+              .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
+            Text('“问题反馈”会联网打开飞书表单，表单页面由飞书提供，提交的只有你填写的内容和版本号。')
+              .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%').padding({ bottom: 12 })
+            Divider().strokeWidth(1).color($r('app.color.rule'))
             Row({ space: SPACE_S }) {
               Column({ space: SPACE_XS }) {
                 Text('字体许可').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))

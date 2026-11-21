@@ -125,7 +125,8 @@ export struct PagodaCanvas {
       });
     }
     this.grainsFor(input, drawing.height).forEach((grain: SandGrain): void => {
-      const shape: Path2D = new Path2D();
+      // 沙粒坐标是 px；不写单位时 Path2D 按 vp，沙粒会被放大落到画布外。
+      const shape: Path2D = new Path2D(LengthMetricsUnit.PX);
       shape.moveTo(grain.points[0], grain.points[1]);
       for (let index = 2; index < grain.points.length; index += 2) shape.lineTo(grain.points[index], grain.points[index + 1]);
       shape.closePath();

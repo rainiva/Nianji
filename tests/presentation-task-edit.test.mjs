@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  editInitial, buildTaskEdit, startDateNote, baselineChanged, archiveConfirm, deleteConfirm, deleteNote, editActions, afterBaselineSaved,
+  editInitial, buildTaskEdit, startDateNote, baselineChanged, archiveConfirm, archivedSummary, deleteConfirm, deleteNote, editActions, isArchivedEdit, afterBaselineSaved,
 } from '../entry/src/main/ets/presentation/TaskEditForm.ts';
 
 const view = (changes = {}) => ({
@@ -143,6 +143,20 @@ test('deletion is offered without records, or once the archive has taken effect'
   v.task.archivedFrom = '2026-11-05';
   assert.deepEqual(editActions(v, today), { archive: false, unarchive: true, delete: true });
   v.task.archivedFrom = null; v.recordCount = 0; assert.equal(editActions(v, today).delete, true);
+});
+
+test('only an archive that has taken effect turns the page into the archived view', () => {
+  const today = '2026-11-05';
+  const v = view(); assert.equal(isArchivedEdit(v, today), false);
+  v.task.archivedFrom = '2026-11-06'; assert.equal(isArchivedEdit(v, today), false);
+  v.task.archivedFrom = '2026-11-05'; assert.equal(isArchivedEdit(v, today), true);
+});
+
+test('the archived view sums up the dates and record days', () => {
+  const v = view(); v.task.archivedFrom = '2026-11-21'; v.recordCount = 1826;
+  assert.equal(archivedSummary(v), '11月3日开始 · 11月21日起归档 · 记录 1,826 天');
+  v.recordCount = 0;
+  assert.equal(archivedSummary(v), '11月3日开始 · 11月21日起归档 · 没有记录');
 });
 
 test('the delete row says what goes with the task', () => {

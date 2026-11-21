@@ -241,21 +241,21 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await bySelector(driver, ON.id('font-scale-current').text('标准'));
       const slider = await (await fontField(driver, 'font-scale-slider')).getBounds();
       const y = Math.round((slider.top + slider.bottom) / 2);
-      // 先把真实滑块放到最左档，再拖到五档的中点；不以点击档名代替滑块交互。
+      // 先把真实滑块放到最左档，再拖到三档的中点；不以点击档名代替滑块交互。
       await driver.click(Math.round(slider.left + 8), y);
       await bySelector(driver, ON.id('font-scale-current').text('标准'));
       const current = await (await fontField(driver, 'font-scale-slider')).getBounds();
       await driver.drag(Math.round(current.left + 8), Math.round((current.top + current.bottom) / 2),
         Math.round((current.left + current.right) / 2), Math.round((current.top + current.bottom) / 2), 600);
       await fontField(driver, 'font-scale-current');
-      await bySelector(driver, ON.id('font-scale-current').text('较大'));
+      await bySelector(driver, ON.id('font-scale-current').text('大'));
       await (await bySelector(driver, ON.id('font-back').enabled(true))).click();
       await gone(driver, ON.id('font-list'));
-      await fontSummaryIs(driver, '黑体 · 较大');
+      await fontSummaryIs(driver, '黑体 · 大');
       await openSettings(driver);
-      await fontSummaryIs(driver, '黑体 · 较大');
+      await fontSummaryIs(driver, '黑体 · 大');
       await restoreFontDefaults(driver);
-      // 切回自选会重置为标准；先核对较大的持久化，再在恢复跟随系统后检查提示。
+      // 切回自选会重置为标准；先核对“大”的持久化，再在恢复跟随系统后检查提示。
       await (await fontField(driver, 'settings-font', 'settings-list')).click();
       await fontField(driver, 'font-follow-restart-note');
       await (await bySelector(driver, ON.id('font-back').enabled(true))).click();

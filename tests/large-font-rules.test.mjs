@@ -201,12 +201,26 @@ test('chapter chip grids show exactly whole rows', () => {
 
 // “更多设置”的副标题只在收起时预告内容；展开后不重复。子任务标签不挂规则，合计规则由实时核对给出。
 test('more-settings summary shows only while collapsed and the subtask label stays short', () => {
+  assert.match(read('form/FormParts'), /if \(!this\.expanded\) \{\s*Text\(this\.note\)/);
   for (const name of ['task/CountTaskFields', 'task/SequenceTaskFields']) {
-    const source = read(name);
-    assert.match(source, /if \(!this\.more\) \{\s*Text\([^)]*'长期目标/, name);
+    assert.match(read(name), /MoreSettingsRow\(\{ expanded: this\.more, note: [^}]*'长期目标/, name);
   }
   const count = read('task/CountTaskFields');
   assert.match(count, /this\.label\('子任务（选填）'\)/);
   assert.doesNotMatch(count, /各子项目标之和/);
   assert.match(count, /subtaskSumHint\(this\.form\.dailyTarget, this\.form\.subtasks\)/);
+});
+
+// 行尾箭头的行始终左右排列：文字列只占箭头以外的宽度，大字号下不能被设成整行宽，否则箭头被挤出页边距。
+test('the more-settings row keeps its chevron inside the gutter at every scale', () => {
+  const parts = read('form/FormParts');
+  const row = parts.slice(parts.indexOf('export struct MoreSettingsRow'), parts.indexOf('export struct LoadFailure'));
+  assert.match(row, /\.layoutWeight\(1\)/);
+  assert.doesNotMatch(row, /stackedAt|'100%'\s*:\s*undefined/);
+  assert.match(row, /ExpandChevron\(\{ expanded: this\.expanded \}\)\.flexShrink\(0\)/);
+  for (const name of ['task/CountTaskFields', 'task/SequenceTaskFields']) {
+    const source = read(name);
+    assert.match(source, /MoreSettingsRow\(/, name);
+    assert.doesNotMatch(source, /ExpandChevron/, name);
+  }
 });

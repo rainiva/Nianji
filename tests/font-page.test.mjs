@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 
 const pagePath = 'entry/src/main/ets/pages/settings/FontPage.ets';
-test('font page provides settings-only preview, accessible choices and five-step scale', () => {
+test('font page provides settings-only preview, accessible choices and one slider step per level', () => {
   assert.ok(existsSync(pagePath), 'font settings page must exist');
   const page = readFileSync(pagePath, 'utf8');
   for (const copy of ['念佛', '今日 30,000 / 50,000 声', '记 20,000 声', '字体样式', '字体大小']) assert.ok(page.includes(copy));
   assert.match(page, /accessibilityGroup\(true\)\.accessibilityText\('预览/);
-  assert.match(page, /min: 0, max: 4, step: 1/);
+  // 滑块格数跟着档位数走，不写死（档位由 FontPrefs 定义，现为三档）。
+  assert.match(page, /Slider\(\{ value: this\.scaleIndex\(\), min: 0, max: this\.levels\.length - 1, step: 1 \}\)/);
   assert.match(page, /await services\.settings\.setFontStyle\(style\)/);
   assert.match(page, /await services\.settings\.setFontScale\(scale\)/);
   assert.doesNotMatch(page, /services\.(records|tasks)\./);

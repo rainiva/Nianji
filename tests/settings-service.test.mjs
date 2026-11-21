@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SettingsService, DEFAULT_ONE_HAND_MODE, DEFAULT_COLOR_MODE } from '../entry/src/main/ets/application/SettingsService.ts';
+import { SettingsService, DEFAULT_ONE_HAND_MODE, DEFAULT_COLOR_MODE, parseSettings } from '../entry/src/main/ets/application/SettingsService.ts';
 import { DEFAULT_DAY_START_HOUR, DAY_START_HOUR_MAX } from '../entry/src/main/ets/domain/LocalDate.ts';
 import { FONT_SCALE_MULTIPLIERS } from '../entry/src/main/ets/domain/FontPreferences.ts';
 import { fixedClock, openPreparedDatabase } from './support/fixture.mjs';
@@ -101,7 +101,7 @@ test('an unknown appearance is refused and a corrupt stored one is reported', as
 });
 
 test('font preferences persist every supported choice and notify only after a successful style write', async () => {
-  assert.deepEqual(FONT_SCALE_MULTIPLIERS, { STANDARD: 1, LARGE: 1.25, EXTRA_LARGE: 1.5, HUGE: 1.75, MAXIMUM: 2 });
+  assert.deepEqual(FONT_SCALE_MULTIPLIERS, { STANDARD: 1, LARGE: 1.5, MAXIMUM: 2 });
   const { db } = await open();
   const changes = [];
   const settings = new SettingsService(db, fixedClock(), style => changes.push(style));
@@ -110,11 +110,11 @@ test('font preferences persist every supported choice and notify only after a su
     assert.equal((await new SettingsService(db, fixedClock()).getSettings()).fontStyle, style);
   }
   assert.deepEqual(changes, ['KAI', 'SANS', 'STANDARD']);
-  for (const scale of ['STANDARD', 'LARGE', 'EXTRA_LARGE', 'HUGE', 'MAXIMUM', 'SYSTEM']) {
+  for (const scale of ['STANDARD', 'LARGE', 'MAXIMUM', 'SYSTEM']) {
     await settings.setFontScale(scale);
     assert.equal((await new SettingsService(db, fixedClock()).getSettings()).fontScale, scale);
   }
-  for (const [method, bad, code] of [['setFontStyle', 'SERIF', 'INVALID_FONT_STYLE'], ['setFontScale', '2', 'INVALID_FONT_SCALE']]) {
+  for (const [method, bad, code] of [['setFontStyle', 'SERIF', 'INVALID_FONT_STYLE'], ['setFontScale', '2', 'INVALID_FONT_SCALE'], ['setFontScale', 'HUGE', 'INVALID_FONT_SCALE']]) {
     await assert.rejects(settings[method](bad), violation(code));
   }
   assert.deepEqual(changes, ['KAI', 'SANS', 'STANDARD']);
@@ -129,4 +129,15 @@ test('corrupt stored font choices are reported without silently substituting def
     await db.run('INSERT INTO app_meta(key, value) VALUES (?, ?)', [key, 'UNKNOWN']);
     await assert.rejects(settings.getSettings(), new RegExp(`${key} is invalid`));
   }
+});
+
+// 旧版五档里去掉的档位：本机存着的与旧备份里的都就近往大读，不报错、不让字变小。
+test('retired font scales from older versions and backups read as the nearest larger level', async () => {
+  for (const [stored, expected] of [['EXTRA_LARGE', 'LARGE'], ['HUGE', 'MAXIMUM'], ['LARGE', 'LARGE'], ['MAXIMUM', 'MAXIMUM']]) {
+    const { db, settings } = await open();
+    await db.run("INSERT INTO app_meta(key, value) VALUES ('font_scale', ?)", [stored]);
+    assert.equal((await settings.getSettings()).fontScale, expected, stored);
+    assert.equal(parseSettings({ font_scale: stored }).fontScale, expected, stored);
+  }
+  assert.throws(() => parseSettings({ font_scale: 'GIANT' }), /font_scale is invalid/);
 });

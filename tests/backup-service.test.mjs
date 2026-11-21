@@ -13,13 +13,13 @@ const hash = text => createHash('sha256').update(text).digest('hex');
 test('font preferences roundtrip through backup and older backups restore font defaults', async () => {
   const source = await openServices();
   await source.settings.setFontStyle('KAI');
-  await source.settings.setFontScale('HUGE');
+  await source.settings.setFontScale('MAXIMUM');
   const text = await source.backups.exportBackup(at);
-  assert.deepEqual(JSON.parse(text).payload.settings, { font_style: 'KAI', font_scale: 'HUGE' });
+  assert.deepEqual(JSON.parse(text).payload.settings, { font_style: 'KAI', font_scale: 'MAXIMUM' });
   const target = await openServices();
   await target.backups.restore(text);
   assert.equal((await target.settings.getSettings()).fontStyle, 'KAI');
-  assert.equal((await target.settings.getSettings()).fontScale, 'HUGE');
+  assert.equal((await target.settings.getSettings()).fontScale, 'MAXIMUM');
   for (const key of ['font_style', 'font_scale']) {
     for (const invalid of ['UNKNOWN', null, 2]) {
       const bad = altered(text, b => { b.payload.settings[key] = invalid; });

@@ -207,6 +207,7 @@ export const NODE_TEXT_SCANS = {
     'entry/src/main/ets/pages/task/TaskCreatePage.ets', 'entry/src/main/ets/pages/task/TaskManagePage.ets', 'entry/src/main/ets/pages/today/RecordSheet.ets',
     'entry/src/main/ets/pages/today/FreeSheet.ets', 'entry/src/main/ets/pages/today/TodayPage.ets', 'entry/src/main/ets/pages/settings/FontPage.ets',
     'entry/src/main/ets/pages/settings/DayStartPage.ets', 'entry/src/main/ets/pages/form/FormParts.ets'],
+  'tests/pagoda-shape.test.mjs': ['entry/src/main/ets/pages/stats/PagodaMark.ets', 'entry/src/main/ets/pages/stats/PagodaCanvas.ets'],
   'tests/icon-commands.test.mjs': ['entry/src/main/ets/pages/Icon.ets', 'entry/src/main/ets/pages/today/LotusMark.ets'],
   'tests/font-scale-adapter.test.mjs': ['entry/src/main/ets/infrastructure/FontScaleAdapter.ets'],
   'tests/font-page.test.mjs': ['entry/src/main/ets/pages/settings/FontPage.ets', 'entry/src/main/ets/pages/settings/SettingsPage.ets', 'entry/src/main/ets/pages/Index.ets'],

@@ -36,8 +36,10 @@ test('history unfolds the month from the selected week at once, the same rows gr
 });
 
 const toggles = [
-  ['task/CountTaskFields.ets', /animateTo\(expandAnimation\(\), \(\): void => this\.onMore\(\)\)/, /\{ this\.moreSettings\(\) \}[^\n]*\.transition\(expandEffect\(\)\)/],
-  ['task/SequenceTaskFields.ets', /animateTo\(expandAnimation\(\), \(\): void => this\.onMore\(\)\)/, /\{ this\.moreSettings\(\) \}[^\n]*\.transition\(expandEffect\(\)\)/],
+  // “更多设置”行在共用组件里：点按时在 expandAnimation 里切换，收起时预告文字淡出；两个表单的展开内容同样过渡。
+  ['form/FormParts.ets', /animateTo\(expandAnimation\(\), \(\): void => this\.onToggle\(\)\)/, /Text\(this\.note\)[^\n]*\.transition\(expandEffect\(\)\)/],
+  ['task/CountTaskFields.ets', /MoreSettingsRow\(\{ expanded: this\.more,[^\n]*onToggle: \(\): void => this\.onMore\(\) \}\)/, /\{ this\.moreSettings\(\) \}[^\n]*\.transition\(expandEffect\(\)\)/],
+  ['task/SequenceTaskFields.ets', /MoreSettingsRow\(\{ expanded: this\.more,[^\n]*onToggle: \(\): void => this\.onMore\(\) \}\)/, /\{ this\.moreSettings\(\) \}[^\n]*\.transition\(expandEffect\(\)\)/],
   ['task/CountTaskFields.ets', /animateTo\(expandAnimation\(\), \(\): void => this\.onUnit\(true, ''\)\)/, /this\.onInput\('unit', value\);\s*\} \}\)\.transition\(expandEffect\(\)\)/],
   ['scripture/ScripturePickPage.ets', /animateTo\(expandAnimation\(\), \(\): void => \{\s*this\.expandedId =/, /chapter\.id\)\s*\}\.width\('100%'\)\.transition\(expandEffect\(\)\)/],
   ['scripture/ScriptureEditPage.ets', /animateTo\(expandAnimation\(\), \(\): void => \{ this\.pasteShown = !this\.pasteShown; \}\)/, /this\.applyPaste\(\) \}\)\s*\}[^\n]*\.transition\(expandEffect\(\)\)/],

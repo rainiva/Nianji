@@ -161,7 +161,7 @@ export struct FontPage {
                 Text(this.levels[this.scaleIndex()].label).id('font-scale-current')
                   .fontSize(FS_BODY).fontColor($r('app.color.text'))
                 ForEach([this.revision], (revision: number): void => {
-                  Slider({ value: this.scaleIndex(), min: 0, max: 4, step: 1 })
+                  Slider({ value: this.scaleIndex(), min: 0, max: this.levels.length - 1, step: 1 })
                     .id('font-scale-slider').width('100%').showSteps(true).enabled(!this.busy)
                     .accessibilityText('字体大小，' + this.levels[this.scaleIndex()].label)
                     .onChange((value: number, mode: SliderChangeMode): void => {
@@ -170,12 +170,12 @@ export struct FontPage {
                       }
                     })
                 }, (revision: number): string => String(revision))
+                // 档名两端对齐，对准滑块两头与中间的刻度。
                 Row() {
                   ForEach(this.levels, (level: FontScaleLevel): void => {
                     Text(level.label).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-                      .layoutWeight(1).textAlign(TextAlign.Center)
                   }, (level: FontScaleLevel): string => level.value)
-                }.width('100%')
+                }.width('100%').justifyContent(FlexAlign.SpaceBetween)
                 Text('只改变念迹里的字，不影响其他应用。').fontSize(FS_NOTE)
                   .fontColor($r('app.color.muted')).margin({ top: SPACE_S })
                 }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())

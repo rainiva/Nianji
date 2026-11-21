@@ -41,17 +41,18 @@ test('a goal counts as reached if the current one is met or any replaced one was
   assert.equal(everReached(100000, 9000, [{ goal: 10000, totalOnReplacedDay: 9000 }]), false);
 });
 
-test('the sand heap grows fast in the first year, then a little each year, and is full at ten years', () => {
+test('the sand heap grows fast in the first year, then a little each year, and is full at three years', () => {
   assert.equal(heapSize(0), 0);
   close(heapSize(365), 0.62);
   assert.equal(heapSize(HEAP_FULL_DAYS), 1);
-  assert.equal(HEAP_FULL_DAYS, 3650);
-  assert.equal(heapSize(7300), 1);
+  assert.equal(HEAP_FULL_DAYS, 1095);
+  assert.equal(heapSize(2190), 1);
   close(heapSize(30), 0.62 * Math.log(31) / Math.log(366));
-  // 第二年添的比第十年多，但每年都在长。
+  // 第二年添的比第三年多，但这三年每年都在长。
   const year = d => heapSize(d * 365);
-  assert.ok(year(2) - year(1) > year(10) - year(9));
-  for (let y = 1; y < 10; y++) assert.ok(year(y + 1) > year(y), `year ${y}`);
+  assert.ok(year(2) - year(1) > year(3) - year(2));
+  for (let y = 1; y < 3; y++) assert.ok(year(y + 1) > year(y), `year ${y}`);
+  assert.equal(year(4), 1);
   let previous = 0;
   for (let d = 0; d <= 4000; d += 7) { const size = heapSize(d); assert.ok(size >= previous, `day ${d}`); previous = size; }
   assert.throws(() => heapSize(-1));

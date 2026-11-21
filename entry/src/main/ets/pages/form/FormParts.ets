@@ -11,7 +11,7 @@ import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, OUTLINE_ICON_SIZE, RADIUS_FIELD,
   RADIUS_PILL, SPACE_L, SPACE_S, SPACE_XS, TOUCH_REGION
 } from '../Theme';
-import { appearEffect, ExpandChevron } from '../Motion';
+import { appearEffect, expandAnimation, ExpandChevron, expandEffect } from '../Motion';
 
 type NoteTone = 'HELP' | 'INK' | 'ERROR';
 
@@ -195,6 +195,40 @@ export struct LinkRow {
       // 显式加宽后补回内边距，文字位置不变；仅负外边距不会扩大按下底色。
       .padding({ left: 10, right: 10, top: 8, bottom: 8 }).onClick((): void => this.onOpen())
       .attributeModifier(pressFeedback)
+  }
+}
+
+/**
+ * 新建与编辑日课表单的“更多设置”展开行。始终左右排列：文字只占箭头以外的宽度，
+ * 大字号下也不能占满整行，否则箭头被挤出页边距贴到屏幕边上（2026-11-21 真机发现）。
+ */
+@ComponentV2
+export struct MoreSettingsRow {
+  @Local fonts: FontSignal = fontSignal;
+  @Require @Param expanded: boolean;
+  @Require @Param note: string;
+  @Event onToggle: () => void = (): void => {};
+
+  build() {
+    Row({ space: SPACE_S }) {
+      Column({ space: SPACE_XS }) {
+        Text('更多设置').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
+        // 只在收起时预告里面有什么；展开后各项就在下面，不再重复
+        if (!this.expanded) {
+          Text(this.note).fontSize(FS_NOTE).fontColor($r('app.color.muted')).transition(expandEffect())
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      ExpandChevron({ expanded: this.expanded }).flexShrink(0)
+    }
+    .id('task-more')
+    .width('100%')
+    .constraintSize({ minHeight: MIN_TOUCH })
+    .padding({ top: 8, bottom: 8 })
+    .accessibilityGroup(true)
+    .accessibilityText(this.expanded ? '更多设置，已展开' : '更多设置，已收起')
+    .onClick((): void => { this.getUIContext().animateTo(expandAnimation(), (): void => this.onToggle()); })
   }
 }
 

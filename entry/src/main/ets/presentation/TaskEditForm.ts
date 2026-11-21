@@ -1,7 +1,7 @@
 /** 编辑页的输入与确认文字；详情保存和顺序基线确认各自持有独立的已保存值。 */
 import type { ScriptureView } from '../application/ScriptureService';
 import { windowOf, type GoalInput, type GoalStart, type TaskEdit, type TaskView } from '../application/TaskService';
-import type { TaskKind } from '../domain/DailyRecord';
+import { isArchivedBy, type TaskKind } from '../domain/DailyRecord';
 import { addDays, type LocalDate } from '../domain/LocalDate';
 import type { Baseline } from '../domain/Sequential';
 import { canDeleteTask } from '../domain/TaskRules';
@@ -129,6 +129,16 @@ export function deleteConfirm(name: string, recordCount: number): string {
 
 export function deleteNote(recordCount: number): string {
   return recordCount === 0 ? '这项日课没有记录' : `连同 ${grouped(recordCount)} 天的记录一起删除`;
+}
+
+/** 归档已生效的日课只能改名称，编辑页换成只读概要；只安排了以后归档的仍是完整表单。 */
+export function isArchivedEdit(view: TaskView, today: LocalDate): boolean {
+  return isArchivedBy(windowOf(view.task), today);
+}
+
+export function archivedSummary(view: TaskView): string {
+  const records = view.recordCount === 0 ? '没有记录' : `记录 ${grouped(view.recordCount)} 天`;
+  return `${monthDay(view.task.activeFrom)}开始 · ${monthDay(view.task.archivedFrom as LocalDate)}起归档 · ${records}`;
 }
 
 export function editActions(view: TaskView, today: LocalDate): EditActions {

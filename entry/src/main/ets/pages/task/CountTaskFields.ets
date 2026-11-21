@@ -6,8 +6,8 @@ import {
   duplicateNameHint, FieldError, startDateText, SubtaskRow, subtaskSumHint, targetHint, TaskField, TaskForm, UNIT_CHOICES
 } from '../../presentation/TaskForm';
 import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
-import { expandAnimation, expandEffect, ExpandChevron } from '../Motion';
-import { FieldNote, FormField, OutlineWideButton, UnitChip } from '../form/FormParts';
+import { expandAnimation, expandEffect } from '../Motion';
+import { FieldNote, FormField, MoreSettingsRow, OutlineWideButton, UnitChip } from '../form/FormParts';
 import {
   FIELD_HEIGHT, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
@@ -188,27 +188,7 @@ export struct CountTaskFields {
       .alignItems(HorizontalAlign.Start)
       .margin({ bottom: SPACE_M })
 
-      Row() {
-        Column({ space: SPACE_XS }) {
-          Text('更多设置').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
-          // 只在收起时预告里面有什么；展开后各项就在下面，不再重复
-          if (!this.more) {
-            Text(this.fixed ? '长期目标、使用前累计、开始日期' : '长期目标、子任务、使用前累计、开始日期')
-              .fontSize(FS_NOTE).fontColor($r('app.color.muted')).transition(expandEffect())
-          }
-        }
-        .alignItems(HorizontalAlign.Start)
-        .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
-        .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
-        ExpandChevron({ expanded: this.more })
-      }
-      .id('task-more')
-      .width('100%')
-      .constraintSize({ minHeight: MIN_TOUCH })
-      .padding({ top: 8, bottom: 8 })
-      .accessibilityGroup(true)
-      .accessibilityText(this.more ? '更多设置，已展开' : '更多设置，已收起')
-      .onClick((): void => { this.getUIContext().animateTo(expandAnimation(), (): void => this.onMore()); })
+      MoreSettingsRow({ expanded: this.more, note: this.fixed ? '长期目标、使用前累计、开始日期' : '长期目标、子任务、使用前累计、开始日期', onToggle: (): void => this.onMore() })
 
       if (this.more) {
         Column() { this.moreSettings() }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())

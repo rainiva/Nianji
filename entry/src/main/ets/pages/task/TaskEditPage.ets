@@ -14,13 +14,13 @@ import { errorMessage, retryable } from '../../presentation/Errors';
 import { localDate, monthDay } from '../../presentation/Format';
 import { baselineImpactView, ImpactView } from '../../presentation/SequencePanel';
 import {
-  afterBaselineSaved, archiveConfirm, baselineChanged, buildTaskEdit, deleteConfirm, deleteNote, EditDraft, EditInitial,
-  EditResult, editActions, editInitial, startDateNote
+  afterBaselineSaved, archiveConfirm, archivedSummary, baselineChanged, buildTaskEdit, deleteConfirm, deleteNote, EditDraft, EditInitial,
+  EditResult, editActions, editInitial, isArchivedEdit, startDateNote
 } from '../../presentation/TaskEditForm';
 import {
   FieldError, parseSequenceForm, SequenceForm, SubtaskRow, TaskField, TaskForm, taskErrorField, UNIT_CHOICES
 } from '../../presentation/TaskForm';
-import { ConfirmActions, FieldNote, LinkRow, LoadFailure, SAVE_BAR_FLAT, SAVE_BAR_RAISED, SegmentSwitch } from '../form/FormParts';
+import { ConfirmActions, FieldNote, FormField, LinkRow, LoadFailure, SAVE_BAR_FLAT, SAVE_BAR_RAISED, SegmentSwitch } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
@@ -355,9 +355,33 @@ export struct TaskEditPage {
     this.countInput('unit', value);
   }
 
+  private archived(): boolean {
+    return this.view !== null && isArchivedEdit(this.view as TaskView, this.today);
+  }
+
+  /** 归档已生效：只能改名称，其余只读概要（产品规划·新建与编辑）。 */
+  @Builder
+  archivedFields(): void {
+    Column() {
+      Text('名称').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
+      FormField({ fieldId: 'task-name',
+        text: this.initial?.kind === 'SEQUENTIAL' ? this.sequence.name : this.count.name,
+        placeholder: '日课名称', numeric: false, suffix: '', onInput: (value: string): void => {
+          this.dismissAction();
+          if (this.initial?.kind === 'SEQUENTIAL') this.sequence.set('name', value);
+          else this.count.set('name', value);
+        } })
+      FieldNote({ text: this.errors.find((error: FieldError): boolean => error.field === 'name')?.message ?? null, tone: 'ERROR' })
+      Text(archivedSummary(this.view as TaskView)).id('task-archived-summary')
+        .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ top: SPACE_XS, bottom: SPACE_M })
+    }.width('100%').alignItems(HorizontalAlign.Start)
+  }
+
   @Builder
   fields(): void {
-    if (this.initial?.kind === 'SEQUENTIAL') {
+    if (this.archived()) {
+      this.archivedFields()
+    } else if (this.initial?.kind === 'SEQUENTIAL') {
       SequenceTaskFields({ form: this.sequence, selection: this.selection, today: this.today, errors: this.errors,
         more: this.more, editMode: true, baselineDirty: baselineChanged(this.draft()), startNote: this.dateNote(),
         onInput: (field: string, value: string): void => { this.dismissAction(); this.sequence.set(field, value); },
@@ -401,7 +425,7 @@ export struct TaskEditPage {
           onOpen: (): void => this.prepareAction('ARCHIVE') })
       } else {
         LinkRow({ rowId: 'task-edit-unarchive', title: '取消归档',
-          note: `${monthDay((this.view as TaskView).task.archivedFrom as string)}起归档`,
+          note: this.archived() ? '恢复后可改目标等设置' : `${monthDay((this.view as TaskView).task.archivedFrom as string)}起归档`,
           onOpen: (): void => this.prepareAction('UNARCHIVE') })
       }
       if (editActions(this.view as TaskView, this.today).delete) {
@@ -458,7 +482,7 @@ export struct TaskEditPage {
           Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })
-          Text('编辑日课').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
+          Text(this.archived() ? '已归档的日课' : '编辑日课').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
         Scroll(this.formScroller) {
           Column() {

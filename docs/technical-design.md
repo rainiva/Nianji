@@ -65,7 +65,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 日界时间 | `app_meta.day_start_hour`；缺行取 `DEFAULT_DAY_START_HOUR` | `SettingsService` | 默认值只在代码常量一处 |
 | 外观 | `app_meta.color_mode`（跟随系统／深色／浅色）；缺行为跟随系统 | `SettingsService` | 由 `infrastructure/Appearance` 套用到应用，见 ADR-026；统计详情的塔（`Canvas`，自己取色）在页面开着时订阅应用环境，深浅色一变就重画 |
 | 字体样式 | `app_meta.font_style`；缺行取标准 | `SettingsService` | `presentation/FontPrefs` 按角色映射，`infrastructure/FontSignal` 为运行时投影；见 ADR-028 |
-| 字号偏好 | `app_meta.font_scale`；缺行取跟随系统 | `SettingsService` | 档位与倍率由 `domain/FontPreferences` 定义；`infrastructure/FontScaleAdapter` 统一套用平台字号并更新 `TextScaleSignal`，供大字号布局判断 |
+| 字号偏好 | `app_meta.font_scale`；缺行取跟随系统 | `SettingsService` | 档位与倍率由 `domain/FontPreferences` 定义，旧版五档里去掉的值（本机与旧备份）读取时由 `readFontScale` 就近往大映射，不改存储；`infrastructure/FontScaleAdapter` 统一套用平台字号并更新 `TextScaleSignal`，供大字号布局判断 |
 | 上次导出时间 | `app_meta.last_export_at`（本机元数据） | `BackupService.markExported` | 不进备份，恢复后保留本机原值 |
 | 系统恢复后的待显示提示 | `app_meta.system_restore_notice`（本机元数据） | `SystemBackup`（经 `BackupService`） | 不进备份；用户关闭时删除 |
 | 单手操作方式 | `app_meta.one_hand_mode`（跟随握姿／固定右手）；缺行为固定右手 | `SettingsService` | 当前握持侧是运行时状态，不持久化 |
@@ -208,7 +208,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 
 - **记数圈换算**（每圈代表多少、画几个圈、超额与子任务分段、长经只显示当前十段）是确定性规则，归 `domain/` 纯函数，页面只按结果绘制；规则含义见[产品记数圈](product.md#视觉方向念佛记数图)。统计页莲座塔的填充比例、是否圆满过、沙堆大小与年层同理，归 `domain/Pagoda`。
 - **影响预览**的内容全部来自 `compareHistory` 的结果，页面不自行计算品目或部数。
-- **矢量图形**：设备上 `Path` 的三次曲线命令（C）不随 `Shape.viewPort` 缩放，按原始像素绘制（2026-11-07 在 MIA-AL00 实测；直线与圆弧正常缩放）。含曲线的图形（莲花、莲座塔）按实际像素预缩放路径（`scalePathCommands`），视口与像素一比一；线条图标只用 M、L、A、Z。同一设备上还发现：`Shape` 内出现 `if` 分支时整个图形失去视口缩放；起初为空、之后才填入命令的 `Path` 不会重新测量，须写明尺寸。所以分层图标始终绘制全部图层，每层写明 24px。守护：`tests/icon-commands.test.mjs`。
+- **矢量图形**：设备上 `Path` 的三次曲线命令（C）不随 `Shape.viewPort` 缩放，按原始像素绘制（2026-11-07 在 MIA-AL00 实测；直线与圆弧正常缩放）。含曲线的图形（莲花、莲座塔）按实际像素预缩放路径（`scalePathCommands`），视口与像素一比一；线条图标只用 M、L、A、Z。同一设备上还发现：`Shape` 内出现 `if` 分支时整个图形失去视口缩放；起初为空、之后才填入命令的 `Path` 不会重新测量，须写明尺寸。所以分层图标始终绘制全部图层，每层写明 24px。守护：`tests/icon-commands.test.mjs`。`ForEach` 在键不变时沿用原来的项、不再重画，所以逐片画路径时键须含这片的形状、颜色与缝宽：列表小莲座塔曾只用序号与部位作键，进页动画后停在第一帧（今年才开始记的塔是空的，沙堆停在刚冒头的大小）。`Canvas` 按 px 绘制时，`Path2D` 也须构造为 px（`new Path2D(LengthMetricsUnit.PX)` 或带单位的命令串）：不写单位默认按 vp，详情页沙粒曾因此被放大落到画布外、一粒都看不见。守护：`tests/pagoda-shape.test.mjs`。
 - **键盘避让**：整个应用设为压缩页面（`KeyboardAvoidMode.RESIZE`），页面不被整体上推到状态栏下；今日页只被记录面板盖住，不需要让位，设 `expandSafeArea([SafeAreaType.KEYBOARD])` 不参与压缩（否则列表会滚走一截、关面板后不复位）。记录面板关闭自带避让，按键盘高度在底部留白，整块面板露在键盘上方。
 - **面板宿主**：数量、顺序、自由选品三种面板只经 `pages/record/DaySheetHost` 打开（今日页与历史页共用）；页面发打开请求（`SheetRequest`，带打开那一刻的日期），宿主负责绑定与导航，关闭后打开、新建与返回重开的决策由 `presentation/SheetSessions` 持有，旧面板关闭的回调不会关掉新面板。自由选品面板的流程在 `FreeSheetFlow`；经典快捷项按 `FreeChapterService.scripturesByRecentUse` 排序，未来已有记录日只提供当天已有自由记录的经典，补读发现记录消失后禁存并说明原因。今日页与历史页从其他标签切回时重读，共用 `presentation/LatestRead` 的请求编号守卫，只接受最新一次结果与错误；连接服务和读取修习日也计入本次请求。
 - **历史导航**：日期查询同时包含可见周/月与今天以后的已有记录，以今天和最晚记录日中较晚者为前进上限。未来空格仍禁用；换周/月保留星期或日数意图后落到最近的可选日，未来已有记录日只更正已有记录。

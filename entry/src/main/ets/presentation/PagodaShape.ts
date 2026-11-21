@@ -6,7 +6,7 @@
 import { LOTUS_CENTER, PETALS } from './Lotus';
 import type { YearLayer } from '../domain/Pagoda';
 
-export type PagodaInk = 'SAGE' | 'GLOW' | 'EMPTY' | 'SAND' | 'GOLD' | 'PAPER';
+export type PagodaInk = 'SAGE' | 'EMPTY' | 'SAND' | 'GOLD' | 'PAPER';
 export type PagodaPart = 'PETAL' | 'GLOW' | 'BOWL' | 'HEAP' | 'BASE' | 'BODY' | 'EAVE' | 'SPIRE' | 'RING' | 'PEARL' | 'DOOR';
 
 /** seam：在这片下面先垫的纸色描边宽度（px），用来切缝；0 为不垫。 */
@@ -83,8 +83,11 @@ const RING_RY: number[] = [6, 5];
 const DOOR_WIDTH: number = 22;
 const DOOR_HEIGHT: number = 34;
 
+// 花瓣末端那道浅弧（碗）按这组底宽切；沙堆本身再放大 HEAP_SCALE 倍，填满花心下半部，
+// 两侧花瓣不再显得过高，碗口不随之放大，免得把低瓣切掉（2026-11-21 用户选定）。
 const HEAP_MIN_BASE: number = 120;
 const HEAP_GROWTH: number = 360;
+const HEAP_SCALE: number = 1.3;
 const HEAP_SLOPE_DEGREES: number = 42;
 const HEAP_ROUNDING: number = 0.16;
 const BOWL_MARGIN: number = 30;
@@ -216,13 +219,14 @@ export function pagodaDrawing(input: PagodaInput, heightPx: number, detail: bool
     if (index !== LOTUS_CENTER) pieces.push(piece('PETAL', petal(pen, index), 'SAGE', PETAL_SEAM * scale));
   }
   const heap: boolean = input.kind === 'HEAP' && input.fill > 0;
-  const halfBase: number = (HEAP_MIN_BASE + HEAP_GROWTH * input.fill) / 2;
+  const bowlHalf: number = (HEAP_MIN_BASE + HEAP_GROWTH * input.fill) / 2;
   if (heap) {
-    const depth: number = BOWL_DEPTH * halfBase * Math.tan(HEAP_SLOPE_DEGREES * Math.PI / 180);
-    pieces.push(piece('BOWL', pen.ellipse(CENTER_X, GROUND, halfBase + BOWL_MARGIN, depth), 'PAPER', 0));
+    const depth: number = BOWL_DEPTH * bowlHalf * Math.tan(HEAP_SLOPE_DEGREES * Math.PI / 180);
+    pieces.push(piece('BOWL', pen.ellipse(CENTER_X, GROUND, bowlHalf + BOWL_MARGIN, depth), 'PAPER', 0));
   }
-  pieces.push(piece('GLOW', petal(pen, LOTUS_CENTER), 'GLOW', GLOW_SEAM * scale));
-  if (heap) pieces.push(piece('HEAP', heapPath(pen, halfBase), 'SAND', BASE_SEAM * scale));
+  // 中瓣位置不填色，只靠它四周的缝把两侧高瓣切成月牙（2026-11-21 用户选定：淡绿背光显脏，也压低塔身对比）。
+  pieces.push(piece('GLOW', petal(pen, LOTUS_CENTER), 'PAPER', GLOW_SEAM * scale));
+  if (heap) pieces.push(piece('HEAP', heapPath(pen, bowlHalf * HEAP_SCALE), 'SAND', BASE_SEAM * scale));
   let sandTop: number = heightPx;
   if (input.kind === 'PAGODA') {
     for (const item of towerPieces(pen, input.gold, detail, scale)) pieces.push(item);
@@ -416,7 +420,7 @@ export function sandGrains(seed: string, input: PagodaInput, heightPx: number): 
   let count: number = GRAIN_COUNT;
   if (input.kind === 'HEAP') {
     if (input.fill === 0) return [];
-    const halfBase: number = (HEAP_MIN_BASE + HEAP_GROWTH * input.fill) / 2;
+    const halfBase: number = (HEAP_MIN_BASE + HEAP_GROWTH * input.fill) / 2 * HEAP_SCALE;
     const height: number = halfBase * Math.tan(HEAP_SLOPE_DEGREES * Math.PI / 180);
     left = CENTER_X - halfBase;
     width = 2 * halfBase;

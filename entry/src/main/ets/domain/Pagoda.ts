@@ -22,8 +22,8 @@ export interface YearLayer {
   to: number;
 }
 
-/** 沙堆记满这么多天长到最高，之后不再变。 */
-export const HEAP_FULL_DAYS: number = 3650;
+/** 沙堆记满这么多天（三年）长到最高，之后不再变（2026-11-21 用户选定）。 */
+export const HEAP_FULL_DAYS: number = 1095;
 const DAYS_PER_YEAR: number = 365;
 /** 第一年长到最高的这一成数；之后每年添一点，前几年添得多些。 */
 const FIRST_YEAR_SHARE: number = 0.62;

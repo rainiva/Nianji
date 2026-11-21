@@ -59,7 +59,10 @@ test('a gold tower differs from an unfinished one only in colour', () => {
     assert.ok(inkOf(gold, part).every(ink => ink === 'GOLD'), part);
   }
   assert.deepEqual(inkOf(gold, 'PETAL'), ['SAGE', 'SAGE', 'SAGE', 'SAGE']);
-  assert.deepEqual(inkOf(gold, 'GLOW'), ['GLOW']);
+  // 中瓣位置只留一圈缝切出两侧的月牙，本身填纸色，不再是淡绿背光。
+  assert.deepEqual(inkOf(gold, 'GLOW'), ['PAPER']);
+  assert.deepEqual(inkOf(plain, 'GLOW'), ['PAPER']);
+  assert.ok(plain.pieces.find(p => p.part === 'GLOW').seam > 0);
 });
 
 test('a sand heap grows with its size, has no tower and is never gold', () => {
@@ -70,6 +73,11 @@ test('a sand heap grows with its size, has no tower and is never gold', () => {
     return Math.max(...xs) - Math.min(...xs);
   });
   for (let i = 1; i < widths.length; i++) assert.ok(widths[i] > widths[i - 1], `${widths}`);
+  // 视口高 780px 时一单位即一像素：满堆底宽为碗口底宽（480）的 1.3 倍；碗口不随沙堆放大，不切掉低瓣。
+  const fullPieces = pagodaDrawing(heap(1), 780, true).pieces;
+  const span = part => { const xs = points(fullPieces.find(p => p.part === part).commands).map(point => point[0]); return Math.max(...xs) - Math.min(...xs); };
+  assert.ok(Math.abs(span('HEAP') - 624) < 0.5, `heap ${span('HEAP')}`);
+  assert.ok(Math.abs(span('BOWL') - 540) < 0.5, `bowl ${span('BOWL')}`);
   const empty = parts(pagodaDrawing(heap(0), 300, true));
   assert.ok(!empty.includes('HEAP') && !empty.includes('BOWL'));
   const full = pagodaDrawing(heap(1), 300, true);
@@ -200,4 +208,26 @@ test('the detail heap crops the empty top down to just above the glow; the tower
   const top = Math.min(...pagodaDrawing(heap(1), height, true).pieces.flatMap(piece => points(piece.commands).map(([, y]) => y)));
   assert.ok(top >= crop * height, `heap drawing starts at ${top}, crop at ${crop * height}`);
   assert.ok(top - crop * height < 0.02 * height, 'only empty space is cropped');
+});
+
+// ForEach 只在键变化时重画：键里没有形状，进页动画与重读后的新沙面不会画出来（列表停在动画第一帧）。
+test('the list mark redraws a piece whenever its shape, color or seam changes', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../entry/src/main/ets/pages/stats/PagodaMark.ets', import.meta.url), 'utf8');
+  const keys = [...source.matchAll(/ForEach\(this\.pieces,[\s\S]*?\},\s*\(piece: PagodaPiece, index: number\): string => (`[^`]*`)\)/g)]
+    .map(match => match[1]);
+  assert.equal(keys.length, 1);
+  for (const field of ['piece.commands', 'piece.ink', 'piece.seam']) assert.ok(keys[0].includes(field), `key lacks ${field}`);
+  const piecesOnly = (sandOne, sandTwo) => sandPieces(tower(sandOne), 196).map(p => p.commands).join() !== sandPieces(tower(sandTwo), 196).map(p => p.commands).join();
+  // 同一组部位在不同沙面下形状不同，所以键必须随形状变。
+  assert.ok(piecesOnly(0.05, 0.13));
+});
+
+// 详情画布按 px 绘制；Path2D 不写单位时默认按 vp，沙粒会被放大约三倍落到画布外、全被裁掉。
+test('every Path2D on the detail canvas is built in px', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../entry/src/main/ets/pages/stats/PagodaCanvas.ets', import.meta.url), 'utf8');
+  const made = [...source.matchAll(/new Path2D\(([^)]*)\)/g)].map(match => match[1]);
+  assert.ok(made.length >= 2);
+  for (const args of made) assert.match(args, /LengthMetricsUnit\.PX/, `new Path2D(${args})`);
 });

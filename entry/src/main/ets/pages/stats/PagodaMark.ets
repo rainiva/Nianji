@@ -9,7 +9,6 @@ import { PAGODA_FILL_MS, PAGODA_GOLD_MS, PAGODA_MARK_HEIGHT } from '../Theme';
 /** 莲座塔各片的颜色，只用现有色值（设计规范“莲座塔”）。 */
 export function pagodaInk(ink: PagodaInk): Resource {
   if (ink === 'SAGE') return $r('app.color.sage');
-  if (ink === 'GLOW') return $r('app.color.ink_soft');
   if (ink === 'EMPTY') return $r('app.color.lotus_empty');
   if (ink === 'SAND') return $r('app.color.ink');
   if (ink === 'GOLD') return $r('app.color.gold_fill');
@@ -98,7 +97,10 @@ export function goldOpacity(figure: PagodaFigure, gold: number): number {
   return figure.startGold ? 1 : gold;
 }
 
-/** 一层纯色的片：每片先垫纸色描边切缝，再填本色；视口与像素一比一。 */
+/**
+ * 一层纯色的片：每片先垫纸色描边切缝，再填本色；视口与像素一比一。
+ * ForEach 只在键变化时重画，所以键含形状、颜色与缝宽：否则进页动画只画出第一帧，沙停在年初的样子。
+ */
 @ComponentV2
 struct PagodaLayer {
   @Require @Param pieces: PagodaPiece[];
@@ -117,7 +119,7 @@ struct PagodaLayer {
           .strokeLineJoin(LineJoinStyle.Round)
         Path().commands(piece.commands).width(`${this.pixelWidth()}px`).height(`${this.pixelHeight}px`)
           .fill(pagodaInk(piece.ink)).stroke(Color.Transparent)
-      }, (piece: PagodaPiece, index: number): string => `${index}-${piece.part}`)
+      }, (piece: PagodaPiece, index: number): string => `${index}-${piece.part}-${piece.ink}-${piece.seam}-${piece.commands}`)
     }
     .viewPort({ x: '0px', y: '0px', width: `${this.pixelWidth()}px`, height: `${this.pixelHeight}px` })
     .width(this.markHeight * PAGODA_VIEW_WIDTH / PAGODA_VIEW_HEIGHT).height(this.markHeight)

@@ -426,6 +426,11 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       expect(found === null || found === undefined).assertFalse();
       await (found as Component).click();
       await byId(driver, 'task-form');
+      // 归档已生效：只能改名称，其余为只读概要。
+      expect(await shows(driver, '已归档的日课')).assertTrue();
+      expect(await (await byId(driver, 'task-archived-summary')).getText())
+        .assertEqual(`${monthDay(addDays(today, -1))}开始 · ${monthDay(today)}起归档 · 记录 1 天`);
+      expect(await driver.findComponent(ON.id('task-more')) === null).assertTrue();
       await (await formField(driver, 'task-edit-delete')).click();
       expect(await shows(driver, `删除「${archivedName}」和它 1 天的记录？删除后不能恢复。`)).assertTrue();
       await (await formField(driver, 'task-edit-confirm')).click();
