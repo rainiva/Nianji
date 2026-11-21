@@ -53,7 +53,7 @@ export struct AboutPage {
             }
             Text('记录只保存在本机，不需要账号，念迹不收集数据。')
               .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
-            Text('“问题反馈”会联网打开飞书表单，表单页面由飞书提供，提交的只有你填写的内容和版本号。')
+            Text('“问题反馈”会联网，把你填写的内容、所选截图和版本号发到念迹的服务器，再以邮件转给开发者，不附带任何设备标识。')
               .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%').padding({ bottom: 12 })
             Divider().strokeWidth(1).color($r('app.color.rule'))
             Row({ space: SPACE_S }) {

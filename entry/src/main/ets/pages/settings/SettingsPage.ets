@@ -300,7 +300,7 @@ export struct SettingsPage {
                   .transition(appearEffect())
               }
               SettingsGroupTitle({ title: '关于' })
-              LinkRow({ rowId: 'settings-feedback', title: '问题反馈', note: '联网打开飞书表单',
+              LinkRow({ rowId: 'settings-feedback', title: '问题反馈', note: '联网发送给开发者',
                 onOpen: (): void => this.open('feedback') })
               Divider().strokeWidth(1).color($r('app.color.rule'))
               LinkRow({ rowId: 'settings-about', title: '关于与隐私', detail: this.version,

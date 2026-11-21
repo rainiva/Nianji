@@ -383,14 +383,24 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await backToToday(driver);
     });
 
-    it('feedbackOpensAndReturnsToSettings', 0, async (): Promise<void> => {
+    it('feedbackFormChecksTextAndAsksBeforeLeaving', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
       await openSettings(driver);
       await (await settingsField(driver, 'settings-feedback')).click();
       expect(await (await byId(driver, 'feedback-title')).getText()).assertEqual('问题反馈');
-      // Assert only native navigation: form content and loading depend on the network.
+      expect((await (await byId(driver, 'feedback-version')).getText()).startsWith('发送时仅附上版本号 ')).assertTrue();
+      // 不联网、不发送：空文字点发送只提示。
+      await (await byId(driver, 'feedback-send')).click();
+      await bySelector(driver, ON.text('先写下反馈内容'));
+      // 填了内容再返回：先确认；取消后内容仍在。
+      await (await byId(driver, 'feedback-text')).inputText('测试');
       await driver.triggerKey(KeyCode.KEYCODE_BACK);
+      await (await byId(driver, 'feedback-leave-cancel')).click();
+      expect(await (await byId(driver, 'feedback-text')).getText()).assertEqual('测试');
+      // 确认放弃后回到设置。
+      await driver.triggerKey(KeyCode.KEYCODE_BACK);
+      await (await byId(driver, 'feedback-leave-confirm')).click();
       await gone(driver, ON.id('feedback-title'));
       await settingsField(driver, 'settings-feedback');
     });

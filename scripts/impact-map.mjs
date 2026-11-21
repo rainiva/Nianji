@@ -131,7 +131,7 @@ export const CASES = [
   { id: 'SettingsUi#scripturesWithoutTaskUseCanBeDeleted', screens: ['today', 'settings', 'scripture', 'task-form'], check: 'functional' },
   { id: 'SettingsUi#scriptureDeleteConfirmFoldsWhenEditingStarts', screens: ['today', 'settings', 'scripture'], check: 'functional' },
   { id: 'SettingsUi#newScriptureIsFilledFromTheBuiltinList', screens: ['today', 'settings', 'scripture'], check: 'functional' },
-  { id: 'SettingsUi#feedbackOpensAndReturnsToSettings', screens: ['today', 'settings', 'feedback'], check: 'functional' },
+  { id: 'SettingsUi#feedbackFormChecksTextAndAsksBeforeLeaving', screens: ['today', 'settings', 'feedback'], check: 'functional' },
   { id: 'SettingsUi#aboutShowsVersionAndLicense', screens: ['today', 'settings', 'about'], check: 'functional' },
   { id: 'AccessUi#largeTextKeepsActionsReachable', screens: ['today', 'history', 'task-form', 'scripture', 'record-sheet', 'sequence-sheet', 'free-sheet', 'settings', 'tabs'], check: 'layout' },
   { id: 'AccessUi#largeTextKeepsListAndChromeBounds', screens: ['today', 'history', 'task-form', 'record-sheet', 'stats-list', 'stats-detail', 'tabs'], check: 'layout' },
@@ -146,6 +146,8 @@ export const INFRA = {
   'entry/src/main/ets/infrastructure/Appearance.ets': ['SettingsUi#darkModeIsLockedWhileFollowingSystem'],
   // Feedback.ets 实为振动与减少动效适配，并非联网反馈表单；选择实际保存路径。
   'entry/src/main/ets/infrastructure/Feedback.ets': ['TodayUi#quantityTaskIsCreatedRecordedChangedAndCleared', 'TodayUi#subtaskTaskRecordsOnePartThenEveryPartByItsGoal', 'TodayUi#sequentialTaskIsCreatedFromANewScriptureAndRecorded', 'HistoryUi#freeChaptersAreSavedFromTodayAndClearedFromHistory'],
+  'entry/src/main/ets/infrastructure/ShotCompressor.ets': ['SettingsUi#feedbackFormChecksTextAndAsksBeforeLeaving'],
+  'entry/src/main/ets/infrastructure/FeedbackSender.ets': ['SettingsUi#feedbackFormChecksTextAndAsksBeforeLeaving'],
   'entry/src/main/ets/infrastructure/FileBackupStore.ets': ['ServicesOnArkData#backupFileRoundTripRestoresOverviewIntoFreshDatabase', 'ServicesOnArkData#systemBackupPublishesAndRestoresIntoFreshDatabase', 'ServicesOnArkData#backupInspectRejectsOneChangedByteWithoutChangingAnyDatabaseRow'],
   'entry/src/main/ets/infrastructure/DeviceDigest.ets': ['ServicesOnArkData#backupFileRoundTripRestoresOverviewIntoFreshDatabase', 'ServicesOnArkData#systemBackupPublishesAndRestoresIntoFreshDatabase', 'ServicesOnArkData#backupInspectRejectsOneChangedByteWithoutChangingAnyDatabaseRow'],
   'entry/src/main/ets/infrastructure/SystemBackupDir.ets': ['ServicesOnArkData#systemBackupPublishesAndRestoresIntoFreshDatabase'],

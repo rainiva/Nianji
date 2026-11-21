@@ -5,7 +5,9 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = new URL('../entry/src/main/', import.meta.url);
-const feedbackPage = 'pages/settings/FeedbackPage.ets';
+const sender = 'infrastructure/FeedbackSender.ets';
+const NETWORK = /@kit\.NetworkKit|@ohos\.net\.|@kit\.RemoteCommunicationKit|@hms\.collaboration\.rcp|@kit\.ArkWeb|@ohos\.web\.webview|\bWeb\s*\(/;
+const WEB_VIEW = /@kit\.ArkWeb|@ohos\.web\.webview|\bWeb\s*\(/;
 
 function permissionViolations(names) {
   // Fail closed: any new permission needs review, including new network permission names.
@@ -13,9 +15,15 @@ function permissionViolations(names) {
   return names.filter(name => !allowed.has(name));
 }
 
+/** 只有发送器能碰网络接口；任何文件都不能内嵌网页；网址字面量只出现在发送器里。 */
 function networkViolations(files) {
-  return files.filter(([name, source]) => name !== feedbackPage &&
-    /@ohos\.web\.webview|@ohos\.net\.|\bWeb\s*\(/.test(source)).map(([name]) => name);
+  return files.flatMap(([name, source]) => {
+    const problems = [];
+    if (name !== sender && NETWORK.test(source)) problems.push(`${name}: network API`);
+    if (WEB_VIEW.test(source)) problems.push(`${name}: Web component`);
+    if (name !== sender && /\bhttps?:\/\//i.test(source)) problems.push(`${name}: URL literal`);
+    return problems;
+  });
 }
 
 function sources(dir, base = dir) {
@@ -34,17 +42,24 @@ test('INTERNET is present and no other network permission is allowed', () => {
   assert.deepEqual(permissionViolations(names), []);
 });
 
-test('only FeedbackPage can reference network APIs or the Web component', () => {
+test('only FeedbackSender touches the network, and it posts to one HTTPS address', () => {
   const files = sources(fileURLToPath(new URL('ets/', root)));
-  assert.ok(files.some(([name]) => name === feedbackPage));
+  const own = files.find(([name]) => name === sender);
+  assert.ok(own, 'FeedbackSender exists');
   assert.deepEqual(networkViolations(files), []);
+  const urls = own[1].match(/https?:\/\/[^'"`\s]+/g) ?? [];
+  assert.equal(urls.length, 1);
+  assert.match(urls[0], /^https:\/\/[a-z0-9.-]+\/v1\/feedback$/);
+  assert.equal(/RequestMethod\.(?!POST\b)\w+|\.get\(/.test(own[1]), false);
 });
 
-test('network guard rejects added permissions and every forbidden reference outside the feedback page', () => {
-  assert.deepEqual(permissionViolations(['ohos.permission.GET_NETWORK_INFO', 'ohos.permission.SET_WIFI_INFO']),
-    ['ohos.permission.GET_NETWORK_INFO', 'ohos.permission.SET_WIFI_INFO']);
-  for (const source of ["import webview from '@ohos.web.webview';", "import http from '@ohos.net.http';", 'Web ({ src: url })']) {
-    assert.deepEqual(networkViolations([['pages/Other.ets', source]]), ['pages/Other.ets']);
-    assert.deepEqual(networkViolations([[feedbackPage, source]]), []);
+test('network guard rejects permissions, network use, web views and URLs elsewhere', () => {
+  assert.deepEqual(permissionViolations(['ohos.permission.GET_NETWORK_INFO']), ['ohos.permission.GET_NETWORK_INFO']);
+  for (const source of ["import { http } from '@kit.NetworkKit';", "import http from '@ohos.net.http';",
+    "import { rcp } from '@kit.RemoteCommunicationKit';"]) {
+    assert.deepEqual(networkViolations([['pages/Other.ets', source]]), ['pages/Other.ets: network API']);
+    assert.deepEqual(networkViolations([[sender, source]]), []);
   }
+  assert.deepEqual(networkViolations([[sender, 'Web ({ src: url })']]), [`${sender}: Web component`]);
+  assert.deepEqual(networkViolations([['presentation/X.ts', "const u = 'https://a.cn';"]]), ['presentation/X.ts: URL literal']);
 });

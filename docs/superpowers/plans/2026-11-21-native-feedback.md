@@ -60,7 +60,7 @@
 
 **Files:** 无代码改动。
 
-- [ ] **Step 1：请用户提供并确认以下各项**（密钥不要发在对话里，只说“已配好”）：
+- [x] **Step 1：请用户提供并确认以下各项**（密钥不要发在对话里，只说“已配好”）。2026-11-21 用户给出：接口 `https://feedback.toolminds.cc/v1/feedback`（自定义域名待 Task 7 绑定），华东1（杭州），OSS 桶 `nianji-feedback`，发信地址 `feedback@mail.toolminds.cc`；收件为已绑定微信“QQ 邮箱提醒”的 QQ 邮箱：
   - 反馈接口地址，形如 `https://feedback.<备案域名>/v1/feedback`。要绑定函数计算的自定义域名并开 HTTPS。
   - 收件 QQ 邮箱；微信里已打开“QQ 邮箱提醒”。
   - 邮件推送：发信域名已通过验证，发信地址形如 `feedback@<备案域名>`，已设 SMTP 密码。
@@ -546,7 +546,7 @@ Expected: PASS，7 个测试。
 - Modify: `entry/src/main/ets/pages/settings/FeedbackPage.ets`（整份替换）、`SettingsPage.ets:303`、`AboutPage.ets:56`
 - Test: `tests/feedback-boundary.test.mjs`（整份替换）
 
-- [ ] **Step 1：先改边界测试（会失败）**，整份替换 `tests/feedback-boundary.test.mjs`：
+- [x] **Step 1：先改边界测试（会失败）**，整份替换 `tests/feedback-boundary.test.mjs`：
 
 ```js
 import test from 'node:test';
@@ -618,7 +618,7 @@ test('network guard rejects permissions, network use, web views and URLs elsewhe
 Run: `node --no-warnings --import ./tests/register-ets.mjs --test tests/feedback-boundary.test.mjs`
 Expected: FAIL（`FeedbackSender` 不存在；`FeedbackPage.ets` 还在用 `Web`）。
 
-- [ ] **Step 2：写截图压缩** `entry/src/main/ets/infrastructure/ShotCompressor.ets`：
+- [x] **Step 2：写截图压缩** `entry/src/main/ets/infrastructure/ShotCompressor.ets`：
 
 ```ts
 import { image } from '@kit.ImageKit';
@@ -651,7 +651,7 @@ export async function compressShot(uri: string): Promise<FeedbackShot> {
 
 > 写之前在 API 26 文档里核对 `ImagePacker.packToData`、`createPixelMap` 的 `desiredSize` 和 `Base64Helper.encodeToStringSync` 的签名；与上面不同时按文档改。
 
-- [ ] **Step 3：写发送器** `entry/src/main/ets/infrastructure/FeedbackSender.ets`（地址用 Task 0 用户给的那一个替换 `feedback.example.cn`）：
+- [x] **Step 3：写发送器** `entry/src/main/ets/infrastructure/FeedbackSender.ets`（地址用 Task 0 用户给的那一个替换 `feedback.example.cn`）：
 
 ```ts
 import { http } from '@kit.NetworkKit';
@@ -683,7 +683,7 @@ export async function sendFeedback(body: string): Promise<number | null> {
 }
 ```
 
-- [ ] **Step 4：重写页面** `entry/src/main/ets/pages/settings/FeedbackPage.ets`。结构如下，具体间距、字号与组件以 Task 2 选定的设计稿为准，只用 `Theme.ets` 常量与 `FormParts` 现有组件：
+- [x] **Step 4：重写页面** `entry/src/main/ets/pages/settings/FeedbackPage.ets`。结构如下，具体间距、字号与组件以 Task 2 选定的设计稿为准，只用 `Theme.ets` 常量与 `FormParts` 现有组件：
 
 ```ts
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
@@ -795,11 +795,11 @@ export struct FeedbackPage {
 
 > `build()` 里的注释列出必须有的元素、id 和行为。执行者按设计稿把它们写成真正的组件，不要把注释留在代码里；大字号（约 1.75 倍起）下的排列遵守产品“状态与无障碍”。
 
-- [ ] **Step 5：改两处文案**
+- [x] **Step 5：改两处文案**
   - `SettingsPage.ets:303`：`note: '联网打开飞书表单'` → `note: '联网发送给开发者'`。
   - `AboutPage.ets:56`：隐私句改为 `'“问题反馈”会联网，把你填写的内容、所选截图和版本号发到念迹的服务器，再以邮件转给开发者，不附带任何设备标识。'`（与产品规划的隐私说明一致）。
 
-- [ ] **Step 6：运行电脑端检查**
+- [x] **Step 6：运行电脑端检查**
 
 Run: `node --no-warnings --import ./tests/register-ets.mjs --test tests/feedback-boundary.test.mjs tests/presentation-feedback.test.mjs tests/layering.test.mjs`
 Expected: PASS。
@@ -812,7 +812,7 @@ Expected: 选中的电脑端测试与编译全部通过。编译报 ArkTS 类型
 **Files:**
 - Modify: `entry/src/ohosTest/ets/test/SettingsUi.test.ets:386-396`、`scripts/impact-map.mjs`
 
-- [ ] **Step 1：改写设备用例**，替换 `feedbackOpensAndReturnsToSettings`。用例不联网、不发送：
+- [x] **Step 1：改写设备用例**，替换 `feedbackOpensAndReturnsToSettings`。用例不联网、不发送：
 
 ```ts
     it('feedbackFormChecksTextAndAsksBeforeLeaving', 0, async (): Promise<void> => {
@@ -840,13 +840,13 @@ Expected: 选中的电脑端测试与编译全部通过。编译报 ArkTS 类型
 
 > `byId`、`gone`、`settingsField`、`openSettings` 是该文件现有的辅助函数；`waitForComponent` 的写法以文件里现有用例为准。
 
-- [ ] **Step 2：更新对照表** `scripts/impact-map.mjs`：
+- [x] **Step 2：更新对照表** `scripts/impact-map.mjs`：
   - 第 134 行用例 id 改为 `SettingsUi#feedbackFormChecksTextAndAsksBeforeLeaving`，`screens` 不变。
   - `SCREENS.feedback` 不变（页面文件同名）。
   - 在第 148 行附近的“源文件 → 用例”映射里加上 `entry/src/main/ets/infrastructure/ShotCompressor.ets` 和 `entry/src/main/ets/infrastructure/FeedbackSender.ets`，都映射到 `['SettingsUi#feedbackFormChecksTextAndAsksBeforeLeaving']`。
   - 新测试 `tests/feedback-server.test.mjs` 映射到 `['server/feedback/**']`，`tests/feedback-limits.test.mjs` 映射到 `['server/feedback/limits.mjs', 'entry/src/main/ets/presentation/Feedback.ts']`，写法参照第 196 行。
 
-- [ ] **Step 3：运行判定与电脑端测试**
+- [x] **Step 3：运行判定与电脑端测试**
 
 Run: `node --no-warnings --import ./tests/register-ets.mjs --test tests/affected.test.mjs tests/impact-classify.test.mjs`
 Expected: PASS（对照表登记完整）。
@@ -854,7 +854,7 @@ Expected: PASS（对照表登记完整）。
 Run: `node scripts/affected.mjs`
 Expected: 列出 `SettingsUi#feedbackFormChecksTextAndAsksBeforeLeaving` 与 `ShotsUi` 的 `feedback`、`settings`、`about` 截图。设备用例与截图在 Task 8 跑。
 
-- [ ] **Step 4：提交 Task 1–6**（工作区须只有本计划的改动）
+- [x] **Step 4：提交 Task 1–6**（工作区须只有本计划的改动）
 
 ```bash
 git add entry/src/main/ets/presentation/Feedback.ts entry/src/main/ets/infrastructure/ShotCompressor.ets entry/src/main/ets/infrastructure/FeedbackSender.ets entry/src/main/ets/pages/settings/FeedbackPage.ets entry/src/main/ets/pages/settings/SettingsPage.ets entry/src/main/ets/pages/settings/AboutPage.ets entry/src/ohosTest/ets/test/SettingsUi.test.ets scripts/impact-map.mjs server/feedback tests/presentation-feedback.test.mjs tests/feedback-boundary.test.mjs tests/feedback-server.test.mjs tests/feedback-limits.test.mjs docs/design
