@@ -9,7 +9,7 @@ import { errorMessage } from '../../presentation/Errors';
 import { BuiltinScripture, BUILTIN_SCRIPTURES } from '../../domain/BuiltinScriptures';
 import {
   buildScriptureSpec, builtinFilledHint, builtinForm, builtinRowLabel, builtinSize, ChapterDraft, lockHint,
-  pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteConfirm, ScriptureField, ScriptureFieldError,
+  pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteBlocked, scriptureDeleteConfirm, ScriptureField, ScriptureFieldError,
   ScriptureFormFill, SEGMENT_UNITS
 } from '../../presentation/ScriptureForm';
 import { pressFeedback } from '../PressFeedback';
@@ -41,6 +41,8 @@ export struct ScriptureEditPage {
   @Local customUnit: boolean = false;
   @Local draft: ChapterDraft = { titles: [], edited: [] };
   @Local locked: boolean = false;
+  @Local deleteBlocked: string | null = null; // 被日课引用：说明是哪几项，不显示“删除”
+  @Local freeDays: number = 0;
   @Local ready: boolean = false;
   @Local busy: boolean = false;
   // 表单内容是否还压在保存栏下：决定保存栏是否浮起投影。
@@ -87,6 +89,9 @@ export struct ScriptureEditPage {
       this.count = `${view.scripture.chapters.length}`;
       this.customUnit = !SEGMENT_UNITS.includes(this.unit);
       this.locked = view.locked;
+      const usage = await services.scriptures.getUsage(this.scriptureId);
+      this.deleteBlocked = scriptureDeleteBlocked(usage.tasks, await services.settings.today());
+      this.freeDays = usage.freeDays;
       const draft: ChapterDraft = {
         titles: view.scripture.chapters.map((chapter: ChapterRecord): string => chapter.title),
         edited: view.scripture.chapters.map((): boolean => true),
@@ -181,7 +186,7 @@ export struct ScriptureEditPage {
 
   private async deleteScripture(): Promise<void> {
     const id = this.scriptureId;
-    if (id === null || this.locked || this.busy || !this.ready) return;
+    if (id === null || this.deleteBlocked !== null || this.busy || !this.ready) return;
     this.busy = true;
     this.failure = null;
     try {
@@ -356,19 +361,24 @@ export struct ScriptureEditPage {
                   .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
               }.width('100%').margin({ bottom: SPACE_S })
             }, (title: string, index: number): string => `${index}`)
-            if (this.scriptureId !== null && !this.locked && this.ready) {
+            if (this.scriptureId !== null && this.ready) {
               Column() {
-                LinkRow({ rowId: 'scripture-delete', danger: true, title: '删除这部经典',
-                  note: '只有没有日课引用的经典可以删除',
-                  onOpen: (): void => {
-                    this.getUIContext().animateTo(expandAnimation(), (): void => { this.deleteShown = true; });
-                  } })
-                if (this.deleteShown) {
-                  Column() {
-                    Text(scriptureDeleteConfirm(this.title)).fontSize(FS_BODY).fontColor($r('app.color.text'))
-                    ConfirmActions({ confirmLabel: '确认', confirmId: 'scripture-delete-confirm', danger: true, canAct: !this.busy,
-                      onCancel: (): void => this.dismissDelete(), onConfirm: (): void => { this.deleteScripture(); } })
-                  }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
+                if (this.deleteBlocked === null) {
+                  LinkRow({ rowId: 'scripture-delete', danger: true, title: '删除这部经典',
+                    note: '只有没有日课引用的经典可以删除',
+                    onOpen: (): void => {
+                      this.getUIContext().animateTo(expandAnimation(), (): void => { this.deleteShown = true; });
+                    } })
+                  if (this.deleteShown) {
+                    Column() {
+                      Text(scriptureDeleteConfirm(this.title, this.freeDays)).fontSize(FS_BODY).fontColor($r('app.color.text'))
+                      ConfirmActions({ confirmLabel: '确认', confirmId: 'scripture-delete-confirm', danger: true, canAct: !this.busy,
+                        onCancel: (): void => this.dismissDelete(), onConfirm: (): void => { this.deleteScripture(); } })
+                    }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
+                  }
+                } else {
+                  Text(this.deleteBlocked as string).id('scripture-delete-blocked')
+                    .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ top: SPACE_M, bottom: SPACE_M })
                 }
               }
               .width('100%').alignItems(HorizontalAlign.Start).margin({ top: SPACE_M })

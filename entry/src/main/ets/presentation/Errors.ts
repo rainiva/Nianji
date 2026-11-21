@@ -61,7 +61,7 @@ const SCRIPTURE_MESSAGES: Map<string, string> = new Map<string, string>([
   ['INVALID_CHAPTER_COUNT', `段数须是 1 到 ${grouped(MAX_CHAPTERS)} 之间的整数`],
   ['EMPTY_CHAPTER_TITLE', '段名不能为空'],
   ['SCRIPTURE_LOCKED', '这部经已有记录引用，段数与分段单位不能再改，只能改名称'],
-  ['SCRIPTURE_REFERENCED', '这部经典已被日课或记录引用，不能删除'],
+  ['SCRIPTURE_REFERENCED', '这部经典已被日课引用，不能删除'],
   ['SCRIPTURE_NOT_FOUND', '这部经典已不存在，返回列表可看到最新内容'],
 ]);
 
@@ -71,7 +71,7 @@ const SETTINGS_MESSAGES: Map<string, string> = new Map<string, string>([
 ]);
 
 const TASK_EDIT_MESSAGES: Map<string, string> = new Map<string, string>([
-  ['HAS_RECORDS', '这项日课已有记录，只能归档，原记录未改动'],
+  ['HAS_RECORDS', '这项日课已有记录，归档后才能删除，原记录未改动'],
   ['RECORDS_INCOMPATIBLE', '新目标生效那天已有的分项记录对不上新的子任务，原记录未改动。请先改那天的记录，或换一个生效日'],
   ['AFTER_ARCHIVED', '开始日期不能晚于归档日，原记录未改动'],
   ['RECORDS_AFTER_ARCHIVE', '归档日须晚于最后一条记录，原记录未改动'],

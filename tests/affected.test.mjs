@@ -438,7 +438,8 @@ test('layout modules select only referenced layout screens; domain direct refere
   assert.ok(r.deviceCases.length > 0);
   assert.ok(r.deviceCases.every(c => CASES.find(item => item.id === c.id).check === 'layout'));
   const domain = select(change(`${main}domain/LocalDate.ts`, 'export function addDays() { return old; }', 'export function addDays() { return next; }'));
-  assert.deepEqual(ids(domain), ['HistoryUi#monthStaysOpenAfterPickingADayAndFoldsOnSwipeUp', 'HistoryUi#recordDotsDistinguishAdjacentDaysInWeekAndMonth']);
+  assert.deepEqual(ids(domain), ['EditUi#deleteUnrecordedOrArchivedTasks',
+    'HistoryUi#monthStaysOpenAfterPickingADayAndFoldsOnSwipeUp', 'HistoryUi#recordDotsDistinguishAdjacentDaysInWeekAndMonth']);
   assert.equal(domain.compile.test, true);
 });
 

@@ -1,10 +1,11 @@
 /** 编辑页的输入与确认文字；详情保存和顺序基线确认各自持有独立的已保存值。 */
 import type { ScriptureView } from '../application/ScriptureService';
-import type { GoalInput, GoalStart, TaskEdit, TaskView } from '../application/TaskService';
+import { windowOf, type GoalInput, type GoalStart, type TaskEdit, type TaskView } from '../application/TaskService';
 import type { TaskKind } from '../domain/DailyRecord';
 import { addDays, type LocalDate } from '../domain/LocalDate';
 import type { Baseline } from '../domain/Sequential';
-import { monthDay } from './Format';
+import { canDeleteTask } from '../domain/TaskRules';
+import { grouped, monthDay } from './Format';
 import { parseCountForm, parseSequenceForm, type FieldError, type FormResult, type SequenceForm, type SubtaskRow, type TaskForm } from './TaskForm';
 
 export interface EditInitial {
@@ -121,13 +122,20 @@ export function archiveConfirm(name: string, archivedFrom: LocalDate, today: Loc
   return `${monthDay(archivedFrom)}起不再出现，历史与统计保留。`;
 }
 
-export function deleteConfirm(name: string): string {
-  return `删除「${name}」？这项日课没有记录，删除后不能恢复。`;
+export function deleteConfirm(name: string, recordCount: number): string {
+  if (recordCount === 0) return `删除「${name}」？这项日课没有记录，删除后不能恢复。`;
+  return `删除「${name}」和它 ${grouped(recordCount)} 天的记录？删除后不能恢复。`;
 }
 
-export function editActions(view: TaskView): EditActions {
+export function deleteNote(recordCount: number): string {
+  return recordCount === 0 ? '这项日课没有记录' : `连同 ${grouped(recordCount)} 天的记录一起删除`;
+}
+
+export function editActions(view: TaskView, today: LocalDate): EditActions {
   const scheduled = view.task.archivedFrom !== null;
-  const actions: EditActions = { archive: !scheduled, unarchive: scheduled, delete: view.recordCount === 0 };
+  const actions: EditActions = {
+    archive: !scheduled, unarchive: scheduled, delete: canDeleteTask(windowOf(view.task), view.recordCount, today),
+  };
   return actions;
 }
 

@@ -1,10 +1,11 @@
 import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
 import { common } from '@kit.AbilityKit';
 import { Component, Driver, MatchPattern, ON, On } from '@kit.TestKit';
+import { addDays } from '../../../main/ets/domain/LocalDate';
 import { monthDay } from '../../../main/ets/presentation/Format';
 import { startDateText } from '../../../main/ets/presentation/TaskForm';
 import { historyDates, HistoryDates } from './HistoryDates';
-import { refresh, seedCountTask, seedQuantity, seedToday } from './Seed';
+import { refresh, seedArchive, seedArchivedRecordedTask, seedCountTask, seedQuantity, seedToday } from './Seed';
 import {
   backToToday, byId, closeKeyboard, FAST_SCROLL, formField, gone, goneFromForm, initializeUiDatabase, openPanel,
   requireTestDatabase, saveTask, settled, shows, tapText, type
@@ -384,7 +385,7 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await taskRow(driver, 'today-row-', name);
     });
 
-    it('deleteOnlyForTasksWithoutRecords', 0, async (): Promise<void> => {
+    it('deleteUnrecordedOrArchivedTasks', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
       const name = '编辑-删除用例';
@@ -407,6 +408,33 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await edit(driver, recorded);
       await (await byId(driver, 'task-form')).scrollToBottom(FAST_SCROLL);
       expect(await driver.findComponent(ON.id('task-edit-delete')) === null).assertTrue();
+      // 今天有记录时只能安排明天归档：今天仍出现，仍不能删。
+      await backToToday(driver);
+      const today = await seedToday();
+      await seedArchive(recordedId, addDays(today, 1));
+      await refresh(driver, rowSelector('today-row-', recorded));
+      await edit(driver, recorded);
+      await formField(driver, 'task-edit-unarchive');
+      expect(await driver.findComponent(ON.id('task-edit-delete')) === null).assertTrue();
+      // 归档已生效的：从日课管理页进入，连同记录一起删除。
+      await backToToday(driver);
+      const archivedName = '编辑-已归档可删除用例';
+      // 昨天记一条、今天起归档：归档已生效。
+      await seedArchivedRecordedTask(archivedName, addDays(today, -1), today);
+      await openTaskManage(driver);
+      const found = await (await byId(driver, 'task-manage-list')).scrollSearch(ON.type('Text').text(archivedName));
+      expect(found === null || found === undefined).assertFalse();
+      await (found as Component).click();
+      await byId(driver, 'task-form');
+      await (await formField(driver, 'task-edit-delete')).click();
+      expect(await shows(driver, `删除「${archivedName}」和它 1 天的记录？删除后不能恢复。`)).assertTrue();
+      await (await formField(driver, 'task-edit-confirm')).click();
+      await gone(driver, ON.id('task-form'));
+      await (await byId(driver, 'task-manage-list')).scrollToBottom(FAST_SCROLL);
+      await settled(driver, ON.id('task-manage-list'));
+      const left = await driver.findComponent(ON.type('Text').text(archivedName));
+      expect(left === null || left === undefined).assertTrue();
+      await backToToday(driver);
     });
 
     it('startDateEarlierAllowsBackfill', 0, async (): Promise<void> => {

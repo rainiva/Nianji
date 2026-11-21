@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  editInitial, buildTaskEdit, startDateNote, baselineChanged, archiveConfirm, deleteConfirm, editActions, afterBaselineSaved,
+  editInitial, buildTaskEdit, startDateNote, baselineChanged, archiveConfirm, deleteConfirm, deleteNote, editActions, afterBaselineSaved,
 } from '../entry/src/main/ets/presentation/TaskEditForm.ts';
 
 const view = (changes = {}) => ({
@@ -131,15 +131,23 @@ test('archive and delete confirmations state the exact consequence', () => {
   assert.equal(archiveConfirm('拜佛', '2026-11-08', '2026-11-07', '2026-11-07'), '今天已有记录，明天起不再出现，历史与统计保留。');
   assert.equal(archiveConfirm('拜佛', '2026-11-08', '2026-11-07', null), '明天起不再出现，历史与统计保留。');
   assert.equal(archiveConfirm('拜佛', '2026-11-09', '2026-11-07', '2026-11-08'), '11月9日起不再出现，历史与统计保留。');
-  assert.equal(deleteConfirm('拜佛'), '删除「拜佛」？这项日课没有记录，删除后不能恢复。');
+  assert.equal(deleteConfirm('拜佛', 0), '删除「拜佛」？这项日课没有记录，删除后不能恢复。');
+  assert.equal(deleteConfirm('早课大悲咒', 1826), '删除「早课大悲咒」和它 1,826 天的记录？删除后不能恢复。');
 });
 
-test('scheduled or effective archives offer unarchive and deletion needs zero records', () => {
-  const v = view(); assert.deepEqual(editActions(v), { archive: true, unarchive: false, delete: false });
-  for (const date of ['2026-11-05', '2026-11-08']) {
-    v.task.archivedFrom = date; assert.deepEqual(editActions(v), { archive: false, unarchive: true, delete: false });
-  }
-  v.recordCount = 0; assert.equal(editActions(v).delete, true);
+test('deletion is offered without records, or once the archive has taken effect', () => {
+  const today = '2026-11-05';
+  const v = view(); assert.deepEqual(editActions(v, today), { archive: true, unarchive: false, delete: false });
+  v.task.archivedFrom = '2026-11-08';
+  assert.deepEqual(editActions(v, today), { archive: false, unarchive: true, delete: false });
+  v.task.archivedFrom = '2026-11-05';
+  assert.deepEqual(editActions(v, today), { archive: false, unarchive: true, delete: true });
+  v.task.archivedFrom = null; v.recordCount = 0; assert.equal(editActions(v, today).delete, true);
+});
+
+test('the delete row says what goes with the task', () => {
+  assert.equal(deleteNote(0), '这项日课没有记录');
+  assert.equal(deleteNote(1826), '连同 1,826 天的记录一起删除');
 });
 
 test('fixed-chapter edits use count fields and never write the bound scripture or chapter', () => {

@@ -1,6 +1,7 @@
 /**
  * scripture 与 scripture_chapter 的读写。写函数只由 ScriptureService 模块调用。
  */
+import type { TaskKind, TaskWindow } from '../domain/DailyRecord';
 import type { ScriptureSpec } from '../domain/Scripture';
 import type { SqlExecutor, SqlRow } from './SqlPort';
 
@@ -58,6 +59,26 @@ export async function isScriptureReferenced(sql: SqlExecutor, id: string): Promi
     'SELECT EXISTS (SELECT 1 FROM task WHERE scripture_id = ?) OR EXISTS (SELECT 1 FROM free_chapter_day WHERE scripture_id = ?) AS referenced',
     [id, id]);
   return Number(rows[0]['referenced']) === 1;
+}
+
+/** 引用这部经的日课（顺序通读或固定品，含已归档）。 */
+export interface TaskUse {
+  name: string;
+  window: TaskWindow;
+}
+
+/** 按用户排定的顺序。 */
+export async function scriptureTaskUses(sql: SqlExecutor, scriptureId: string): Promise<TaskUse[]> {
+  const rows = await sql.query(
+    'SELECT name, kind, active_from, archived_from FROM task WHERE scripture_id = ? ORDER BY sort_order, rowid', [scriptureId]);
+  return rows.map((row: SqlRow): TaskUse => {
+    const window: TaskWindow = {
+      kind: String(row['kind']) as TaskKind, activeFrom: String(row['active_from']),
+      archivedFrom: row['archived_from'] === null ? null : String(row['archived_from']),
+    };
+    const use: TaskUse = { name: String(row['name']), window: window };
+    return use;
+  });
 }
 
 export async function insertScripture(sql: SqlExecutor, id: string, spec: ScriptureSpec, nowMs: number): Promise<void> {

@@ -1,6 +1,7 @@
 /**
  * daily_record 与 daily_subtask_detail 的读写。计数类记录（DIRECT/SUBTASK）只由 DailyRecordService 写；
  * 顺序记录只由 SequenceService 写，并发由任务的 record_revision 把关，所以顺序记录的写入不再逐行比对版本。
+ * 删除已归档日课时，TaskService 经 deleteAllTaskRecords 一并删除它的全部记录。
  */
 import type { DailyEntry } from '../domain/DailyRecord';
 import type { LocalDate } from '../domain/LocalDate';
@@ -148,6 +149,13 @@ export async function insertSubtaskDetails(sql: SqlExecutor, recordId: string, d
 
 export async function deleteSubtaskDetails(sql: SqlExecutor, recordId: string): Promise<void> {
   await sql.run('DELETE FROM daily_subtask_detail WHERE record_id = ?', [recordId]);
+}
+
+/** 删除某任务的全部日记录（三种模式）及子项明细；只在 TaskService 删除已归档日课的事务里调用。 */
+export async function deleteAllTaskRecords(sql: SqlExecutor, taskId: string): Promise<void> {
+  // 外键为 RESTRICT，先删子项明细再删日记录（ADR-022）。
+  await sql.run('DELETE FROM daily_subtask_detail WHERE record_id IN (SELECT id FROM daily_record WHERE task_id = ?)', [taskId]);
+  await sql.run('DELETE FROM daily_record WHERE task_id = ?', [taskId]);
 }
 
 /** 比对 row_revision 后删除记录行（明细须先删），返回受影响行数。 */

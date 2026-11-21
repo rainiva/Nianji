@@ -1,7 +1,9 @@
 /** 经典表单：段名随段数与单位生成、粘贴品名、从内置经典填入、校验并转成 ScriptureSpec；结构规则仍由 ScriptureService 判定。 */
 import { type BuiltinScripture } from '../domain/BuiltinScriptures';
 import { defaultChapterTitles, validateScriptureSpec, type ScriptureSpec } from '../domain/Scripture';
-import { RuleViolation } from '../domain/DailyRecord';
+import type { TaskUse } from '../application/ScriptureRepository';
+import { isArchivedBy, RuleViolation } from '../domain/DailyRecord';
+import type { LocalDate } from '../domain/LocalDate';
 import { MAX_CHAPTERS } from '../domain/Sequential';
 import { grouped } from './Format';
 
@@ -133,6 +135,17 @@ export function lockHint(locked: boolean): string | null {
   return locked ? '已有记录引用：段数与顺序已锁定，只能改名称' : null;
 }
 
-export function scriptureDeleteConfirm(title: string): string {
-  return `删除「${title}」？没有日课或记录引用它，删除后不能恢复。`;
+export function scriptureDeleteConfirm(title: string, freeDays: number): string {
+  if (freeDays === 0) return `删除「${title}」？没有日课或记录引用它，删除后不能恢复。`;
+  return `删除「${title}」和它 ${grouped(freeDays)} 天的自由选品记录？删除后不能恢复。`;
+}
+
+/** 被日课引用时不能删除，说明是哪几项；没有日课引用时为 null。“已归档”按 isArchivedBy。 */
+export function scriptureDeleteBlocked(tasks: TaskUse[], today: LocalDate): string | null {
+  if (tasks.length === 0) return null;
+  const archived = (use: TaskUse): boolean => isArchivedBy(use.window, today);
+  const names = tasks.map((use: TaskUse): string => `「${use.name}」${archived(use) ? '（已归档）' : ''}`).join('、');
+  const which = tasks.length === 1 ? '那项' : '这些';
+  const verb = tasks.every(archived) ? '删除' : '归档并删除';
+  return `被${names}引用，${verb}${which}日课后才能删除这部经典`;
 }

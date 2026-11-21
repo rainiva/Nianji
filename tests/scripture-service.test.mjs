@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultChapterTitles } from '../entry/src/main/ets/domain/Scripture.ts';
-import { openServices } from './support/fixture.mjs';
+import { ScriptureService } from '../entry/src/main/ets/application/ScriptureService.ts';
+import { failingAt, openServices } from './support/fixture.mjs';
 
 const violation = code => error => error.code === code;
 const spec = (count, unit = '品', title = '法华经') => ({ title, segmentUnit: unit, chapterTitles: defaultChapterTitles(count, unit) });
@@ -24,22 +25,53 @@ test('a scripture used by a task, even an archived one, cannot be deleted', asyn
       longGoal: null, baselineQuantity: 0, baselineBooks: 0, baselineProgress: 0 },
     activeFrom: '2026-11-01', goal: { dailyTarget: null, subtasks: [] }, newScripture: null,
   });
+  assert.deepEqual(await scriptures.getUsage(id),
+    { tasks: [{ name: '通读', window: { kind: 'SEQUENTIAL', activeFrom: '2026-11-01', archivedFrom: null } }], freeDays: 0 });
   const before = await scriptures.getScripture(id);
   await assert.rejects(scriptures.deleteScripture(id), violation('SCRIPTURE_REFERENCED'));
   await tasks.archiveTask(taskId, '2026-11-05');
+  assert.deepEqual((await scriptures.getUsage(id)).tasks.map(use => use.window.archivedFrom), ['2026-11-05']);
   await assert.rejects(scriptures.deleteScripture(id), violation('SCRIPTURE_REFERENCED'));
   assert.deepEqual(await scriptures.getScripture(id), before);
 });
 
-test('a scripture used only by a free-chapter record cannot be deleted', async () => {
+const freeRows = async (db, scriptureId) => ({
+  days: (await db.query('SELECT COUNT(*) AS n FROM free_chapter_day WHERE scripture_id = ?', [scriptureId]))[0].n,
+  items: (await db.query('SELECT COUNT(*) AS n FROM free_chapter_item WHERE scripture_id = ?', [scriptureId]))[0].n,
+  chapters: (await db.query('SELECT COUNT(*) AS n FROM scripture_chapter WHERE scripture_id = ?', [scriptureId]))[0].n,
+  scripture: (await db.query('SELECT COUNT(*) AS n FROM scripture WHERE id = ?', [scriptureId]))[0].n,
+});
+
+async function freeDaysOn(freeDays, scriptures, scriptureId, dates) {
+  const [first, second] = (await scriptures.getScripture(scriptureId)).scripture.chapters;
+  for (const date of dates) {
+    await freeDays.replaceFreeChapterDay({ scriptureId, date, expected: null },
+      [{ chapterId: first.id, repeatCount: 1 }, { chapterId: second.id, repeatCount: 2 }]);
+  }
+}
+
+test('a scripture used only by free-chapter records is deleted together with them', async () => {
   const { db, scriptures, freeDays } = await openServices();
   const id = await scriptures.createScripture(spec(3, '品', '测试经'));
-  await referenceByFreeDay(freeDays, scriptures, id);
-  const before = await scriptures.getScripture(id);
-  const recordsBefore = await db.query('SELECT * FROM free_chapter_day');
-  await assert.rejects(scriptures.deleteScripture(id), violation('SCRIPTURE_REFERENCED'));
-  assert.deepEqual(await scriptures.getScripture(id), before);
-  assert.deepEqual(await db.query('SELECT * FROM free_chapter_day'), recordsBefore);
+  const other = await scriptures.createScripture(spec(3, '品', '另一经'));
+  await freeDaysOn(freeDays, scriptures, id, ['2026-11-03', '2026-11-04']);
+  await freeDaysOn(freeDays, scriptures, other, ['2026-11-04']);
+  const otherBefore = await freeRows(db, other);
+  assert.deepEqual(await scriptures.getUsage(id), { tasks: [], freeDays: 2 });
+  assert.deepEqual(await freeRows(db, id), { days: 2, items: 4, chapters: 3, scripture: 1 });
+  await scriptures.deleteScripture(id);
+  assert.deepEqual(await freeRows(db, id), { days: 0, items: 0, chapters: 0, scripture: 0 });
+  assert.deepEqual(await freeRows(db, other), otherBefore);
+});
+
+test('a failed scripture deletion keeps its free-chapter records', async () => {
+  const s = await openServices();
+  const id = await s.scriptures.createScripture(spec(3, '品', '测试经'));
+  await freeDaysOn(s.freeDays, s.scriptures, id, ['2026-11-03']);
+  const before = await freeRows(s.db, id);
+  const broken = new ScriptureService(failingAt(s.db, 'DELETE FROM scripture WHERE', 1), s.ids, s.clock);
+  await assert.rejects(broken.deleteScripture(id), /INJECTED/);
+  assert.deepEqual(await freeRows(s.db, id), before);
 });
 
 test('deleting a scripture that is already gone reports it as missing', async () => {

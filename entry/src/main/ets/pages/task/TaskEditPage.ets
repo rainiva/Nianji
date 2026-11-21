@@ -14,7 +14,7 @@ import { errorMessage, retryable } from '../../presentation/Errors';
 import { localDate, monthDay } from '../../presentation/Format';
 import { baselineImpactView, ImpactView } from '../../presentation/SequencePanel';
 import {
-  afterBaselineSaved, archiveConfirm, baselineChanged, buildTaskEdit, deleteConfirm, EditDraft, EditInitial,
+  afterBaselineSaved, archiveConfirm, baselineChanged, buildTaskEdit, deleteConfirm, deleteNote, EditDraft, EditInitial,
   EditResult, editActions, editInitial, startDateNote
 } from '../../presentation/TaskEditForm';
 import {
@@ -313,7 +313,7 @@ export struct TaskEditPage {
     if (action === 'ARCHIVE') {
       this.archiveDate = defaultArchiveDate(this.view.lastRecordDate, this.today, this.view.task.activeFrom);
       this.confirmLine = archiveConfirm(this.view.task.definition.name, this.archiveDate, this.today, this.view.lastRecordDate);
-    } else if (action === 'DELETE') this.confirmLine = deleteConfirm(this.view.task.definition.name);
+    } else if (action === 'DELETE') this.confirmLine = deleteConfirm(this.view.task.definition.name, this.view.recordCount);
     else this.confirmLine = `取消归档「${this.view.task.definition.name}」？`;
   }
 
@@ -396,7 +396,7 @@ export struct TaskEditPage {
     if (this.view !== null) {
       // The form owns no outer rules; separators belong only between these rows.
       Divider().strokeWidth(1).color($r('app.color.rule'))
-      if (editActions(this.view as TaskView).archive) {
+      if (editActions(this.view as TaskView, this.today).archive) {
         LinkRow({ rowId: 'task-edit-archive', title: '归档这项日课', note: '今后不再出现在今日，历史保留',
           onOpen: (): void => this.prepareAction('ARCHIVE') })
       } else {
@@ -404,9 +404,9 @@ export struct TaskEditPage {
           note: `${monthDay((this.view as TaskView).task.archivedFrom as string)}起归档`,
           onOpen: (): void => this.prepareAction('UNARCHIVE') })
       }
-      if (editActions(this.view as TaskView).delete) {
+      if (editActions(this.view as TaskView, this.today).delete) {
         Divider().strokeWidth(1).color($r('app.color.rule'))
-        LinkRow({ rowId: 'task-edit-delete', title: '删除', danger: true, note: '只有从未记录过的日课可以删除',
+        LinkRow({ rowId: 'task-edit-delete', title: '删除', danger: true, note: deleteNote((this.view as TaskView).recordCount),
           onOpen: (): void => this.prepareAction('DELETE') })
       }
       if (this.confirmLine !== null) {

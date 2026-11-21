@@ -3,7 +3,7 @@
  * lastRecordDate / firstRecordDate 为该任务已有日记录的最晚 / 最早日期，没有记录时为 null。
  */
 import { addDays, isValidLocalDate, type LocalDate } from './LocalDate';
-import { checkNotFutureDate, RuleViolation, type TaskKind, type TaskWindow } from './DailyRecord';
+import { checkNotFutureDate, isArchivedBy, RuleViolation, type TaskKind, type TaskWindow } from './DailyRecord';
 import type { Baseline } from './Sequential';
 
 /** 任务创建后的资料，字段与 task 表一一对应。 */
@@ -129,7 +129,13 @@ export function checkActiveFromChange(
   }
 }
 
-/** 只有从未产生日记录的任务可以删除；有记录的任务只能归档。 */
-export function checkTaskDeletable(recordCount: number): void {
-  if (recordCount > 0) throw new RuleViolation('HAS_RECORDS', 'Tasks with records can only be archived');
+/** 从未产生日记录的任务可以删除；有记录的须已归档（归档日不晚于今天），删除时连同全部记录。 */
+export function canDeleteTask(task: TaskWindow, recordCount: number, today: LocalDate): boolean {
+  return recordCount === 0 || isArchivedBy(task, today);
+}
+
+export function checkTaskDeletable(task: TaskWindow, recordCount: number, today: LocalDate): void {
+  if (!canDeleteTask(task, recordCount, today)) {
+    throw new RuleViolation('HAS_RECORDS', 'A task with records must be archived before it can be deleted');
+  }
 }

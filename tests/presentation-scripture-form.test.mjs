@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SEGMENT_UNITS, buildScriptureSpec, builtinFilledHint, builtinForm, builtinRowLabel, builtinSize, lockHint, pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteConfirm
+  SEGMENT_UNITS, buildScriptureSpec, builtinFilledHint, builtinForm, builtinRowLabel, builtinSize, lockHint, pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteBlocked, scriptureDeleteConfirm
 } from '../entry/src/main/ets/presentation/ScriptureForm.ts';
 import { BUILTIN_SCRIPTURES } from '../entry/src/main/ets/domain/BuiltinScriptures.ts';
 import { openServices } from './support/fixture.mjs';
@@ -42,8 +42,24 @@ test('the segment shortcuts are the four common units', () => {
   assert.deepEqual(SEGMENT_UNITS, ['品', '卷', '分', '章']);
 });
 
-test('deleting a scripture is confirmed with its name', () => {
-  assert.equal(scriptureDeleteConfirm('金刚经'), '删除「金刚经」？没有日课或记录引用它，删除后不能恢复。');
+test('deleting a scripture is confirmed with its name and the free-chapter days that go with it', () => {
+  assert.equal(scriptureDeleteConfirm('金刚经', 0), '删除「金刚经」？没有日课或记录引用它，删除后不能恢复。');
+  assert.equal(scriptureDeleteConfirm('金刚经', 12), '删除「金刚经」和它 12 天的自由选品记录？删除后不能恢复。');
+});
+
+test('a scripture used by tasks names them instead of offering deletion', () => {
+  const today = '2026-11-05';
+  const use = (name, archivedFrom = null) => ({ name, window: { kind: 'SEQUENTIAL', activeFrom: '2026-10-01', archivedFrom } });
+  assert.equal(scriptureDeleteBlocked([], today), null);
+  assert.equal(scriptureDeleteBlocked([use('早课金刚经', '2026-11-05')], today),
+    '被「早课金刚经」（已归档）引用，删除那项日课后才能删除这部经典');
+  // 只安排了以后归档的仍在用。
+  assert.equal(scriptureDeleteBlocked([use('早课金刚经', '2026-11-06')], today),
+    '被「早课金刚经」引用，归档并删除那项日课后才能删除这部经典');
+  assert.equal(scriptureDeleteBlocked([use('甲', '2026-11-01'), use('乙')], today),
+    '被「甲」（已归档）、「乙」引用，归档并删除这些日课后才能删除这部经典');
+  assert.equal(scriptureDeleteBlocked([use('甲', '2026-11-01'), use('乙', '2026-11-02')], today),
+    '被「甲」（已归档）、「乙」（已归档）引用，删除这些日课后才能删除这部经典');
 });
 
 test('changing the count or the unit regenerates only the untouched titles', () => {

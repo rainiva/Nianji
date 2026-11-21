@@ -8,7 +8,7 @@ import { validateGoalVersion, goalOn, dayStatus, goalChangeEffects, rebaseGoalVe
 import { countTotal, practiceDayStats, todaySummary, totalAfterSave } from '../entry/src/main/ets/domain/Stats.ts';
 import * as TaskRules from '../entry/src/main/ets/domain/TaskRules.ts';
 import {
-  checkArchiveDate, checkActiveFromChange, checkTaskDeletable, checkStartDate, validateTaskDefinition, checkSequentialBaseline
+  canDeleteTask, checkArchiveDate, checkActiveFromChange, checkTaskDeletable, checkStartDate, validateTaskDefinition, checkSequentialBaseline
 } from '../entry/src/main/ets/domain/TaskRules.ts';
 
 const vectors = JSON.parse(readFileSync(new URL('./fixtures/engine-vectors.json', import.meta.url), 'utf8'));
@@ -157,8 +157,17 @@ test('archive, start date and deletion follow the lifecycle rules', () => {
   assert.throws(() => checkActiveFromChange(count, '2026-11-03', '2026-11-02', '2026-11-05'), violation('RECORDS_BEFORE_ACTIVE'));
   assert.throws(() => checkActiveFromChange(count, '2026-11-06', null, '2026-11-05'), violation('FUTURE_DATE'));
 
-  checkTaskDeletable(0);
-  assert.throws(() => checkTaskDeletable(1), violation('HAS_RECORDS'));
+  const span = archivedFrom => ({ activeFrom: '2026-11-01', archivedFrom });
+  assert.equal(canDeleteTask(span(null), 0, '2026-11-05'), true);
+  assert.equal(canDeleteTask(span('2026-11-08'), 0, '2026-11-05'), true);
+  assert.equal(canDeleteTask(span(null), 3, '2026-11-05'), false);
+  // 只安排了以后归档，今天还出现，不算已归档。
+  assert.equal(canDeleteTask(span('2026-11-06'), 3, '2026-11-05'), false);
+  assert.equal(canDeleteTask(span('2026-11-05'), 3, '2026-11-05'), true);
+  assert.equal(canDeleteTask(span('2026-11-04'), 3, '2026-11-05'), true);
+  checkTaskDeletable(span('2026-11-04'), 3, '2026-11-05');
+  assert.throws(() => checkTaskDeletable(span(null), 1, '2026-11-05'), violation('HAS_RECORDS'));
+  assert.throws(() => checkTaskDeletable(span('2026-11-06'), 1, '2026-11-05'), violation('HAS_RECORDS'));
 });
 
 test('today summary counts recorded and reached tasks separately', () => {

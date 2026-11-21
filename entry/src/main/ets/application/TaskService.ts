@@ -11,7 +11,7 @@ import {
   checkActiveFromChange, checkArchiveDate, checkStartDate, checkTaskDeletable, validateTaskDefinition, type TaskDefinition
 } from '../domain/TaskRules';
 import type { Clock } from './Clock';
-import { entriesFrom, recordSpan } from './DailyRecordRepository';
+import { deleteAllTaskRecords, entriesFrom, recordSpan } from './DailyRecordRepository';
 import type { IdGenerator } from './Ids';
 import { createScriptureIn, requireScripture } from './ScriptureService';
 import type { SettingsService } from './SettingsService';
@@ -270,11 +270,16 @@ export class TaskService {
     });
   }
 
-  /** 只有没有日记录的任务可以删除；先删目标版本与长期目标历史再删任务（结构不用级联，ADR-022）。 */
+  /**
+   * 从未记录过的，或已归档的任务可以删除。同一事务里依次删除日记录与子项明细、目标版本、
+   * 长期目标历史，最后删任务（结构不用级联，ADR-022）。
+   */
   async deleteTask(id: string): Promise<void> {
+    const today = await this.settings.today();
     await this.db.transaction(async (tx): Promise<void> => {
-      await requireTask(tx, id);
-      checkTaskDeletable((await recordSpan(tx, id)).count);
+      const task = await requireTask(tx, id);
+      checkTaskDeletable(windowOf(task), (await recordSpan(tx, id)).count, today);
+      await deleteAllTaskRecords(tx, id);
       await deleteGoalVersions(tx, id);
       await deleteLongGoalHistory(tx, id);
       await deleteTaskRow(tx, id);

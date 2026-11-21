@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
 import { bundleManager, common } from '@kit.AbilityKit';
 import { KeyCode } from '@kit.InputKit';
 import { Component, Driver, MatchPattern, ON, On, Rect } from '@kit.TestKit';
-import { refresh, seedScripture, seedSequenceTask } from './Seed';
+import { refresh, seedFreeDay, seedScripture, seedSequenceTask, seedToday } from './Seed';
 import { DEFAULT_DAY_START_HOUR } from '../../../main/ets/domain/LocalDate';
 import { dayStartExplanation, dayStartLabel } from '../../../main/ets/presentation/SettingsView';
 import { BUILTIN_SCRIPTURES } from '../../../main/ets/domain/BuiltinScriptures';
@@ -263,7 +263,7 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       restoreFont = false;
     });
 
-    it('onlyUnreferencedScripturesCanBeDeleted', 0, async (): Promise<void> => {
+    it('scripturesWithoutTaskUseCanBeDeleted', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
       const suffix = Date.now() % 100000;
@@ -297,6 +297,26 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await settled(driver, ON.id('scripture-save'));
       const remove = await driver.findComponent(ON.id('scripture-delete'));
       expect(remove === null || remove === undefined).assertTrue();
+      expect(await (await byId(driver, 'scripture-delete-blocked')).getText())
+        .assertEqual(`被「${referenced}」引用，归档并删除那项日课后才能删除这部经典`);
+
+      // 只剩自由选品引用：连同自由选品记录一起删除。
+      const freeOnly = `设置自由选品经${suffix}`;
+      await backToToday(driver);
+      const freeId: string = await seedScripture(freeOnly);
+      await seedFreeDay(freeId, await seedToday(), [{ ordinal: 1, repeatCount: 1 }]);
+      await openScriptures(driver);
+      await scriptureListBottom(driver);
+      await tapText(driver, freeOnly);
+      await bySelector(driver, ON.id('scripture-save').enabled(true));
+      await (await formField(driver, 'scripture-delete', 'scripture-form')).click();
+      expect(await shows(driver, `删除「${freeOnly}」和它 1 天的自由选品记录？删除后不能恢复。`)).assertTrue();
+      await (await formField(driver, 'scripture-delete-confirm', 'scripture-form')).click();
+      await gone(driver, ON.id('scripture-form'));
+      await byId(driver, 'scripture-list');
+      await scriptureListBottom(driver);
+      const removed = await driver.findComponent(ON.type('Text').text(freeOnly));
+      expect(removed === null || removed === undefined).assertTrue();
     });
 
     it('scriptureDeleteConfirmFoldsWhenEditingStarts', 0, async (): Promise<void> => {

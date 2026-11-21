@@ -1,5 +1,5 @@
 /**
- * 经典与分段的唯一写者。被任务或自由选品引用后只能改名称（ADR-008）。
+ * 经典与分段的唯一写者。被任务或自由选品引用后只能改名称（ADR-008）；没有日课引用时可删除，连同这部经的自由选品一起删。
  * createScriptureIn 供 TaskService 在创建顺序任务的同一事务内当场新建经典，规则与这里相同。
  */
 import { RuleViolation } from '../domain/DailyRecord';
@@ -7,16 +7,23 @@ import {
   checkStructureChange, structureChanged, validateScriptureSpec, type ScriptureSpec
 } from '../domain/Scripture';
 import type { Clock } from './Clock';
+import { countFreeDays, deleteScriptureFreeDays } from './FreeChapterRepository';
 import type { IdGenerator } from './Ids';
 import {
   deleteChapter, deleteScriptureRows, findScripture, insertChapter, insertScripture, isScriptureReferenced, listScriptureIds, renameChapter,
-  specOf, updateScriptureRow, type ChapterRecord, type ScriptureRecord
+  scriptureTaskUses, specOf, updateScriptureRow, type ChapterRecord, type ScriptureRecord, type TaskUse
 } from './ScriptureRepository';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
 
 export interface ScriptureView {
   scripture: ScriptureRecord;
   locked: boolean; // 已被引用：段数与分段单位不可再改
+}
+
+/** 删除判断用：引用它的日课与有自由选品的天数。 */
+export interface ScriptureUsage {
+  tasks: TaskUse[];
+  freeDays: number;
 }
 
 export async function requireScripture(sql: SqlExecutor, id: string): Promise<ScriptureRecord> {
@@ -81,15 +88,25 @@ export class ScriptureService {
     });
   }
 
-  /** 只删除没有被任何日课（含已归档）或自由选品记录引用的经典；引用在同一事务里复查。 */
+  /**
+   * 没有被任何日课（含已归档）引用的经典可以删除，连同这部经的全部自由选品；引用在同一事务里复查。
+   * 子先父后：自由选品明细、汇总，品目，经典（ADR-022）。
+   */
   async deleteScripture(id: string): Promise<void> {
     await this.db.transaction(async (tx): Promise<void> => {
       await requireScripture(tx, id);
-      if (await isScriptureReferenced(tx, id)) {
-        throw new RuleViolation('SCRIPTURE_REFERENCED', 'A scripture used by a task or a record cannot be deleted');
+      if ((await scriptureTaskUses(tx, id)).length > 0) {
+        throw new RuleViolation('SCRIPTURE_REFERENCED', 'A scripture used by a task cannot be deleted');
       }
+      await deleteScriptureFreeDays(tx, id);
       await deleteScriptureRows(tx, id);
     });
+  }
+
+  async getUsage(id: string): Promise<ScriptureUsage> {
+    await requireScripture(this.db, id);
+    const usage: ScriptureUsage = { tasks: await scriptureTaskUses(this.db, id), freeDays: await countFreeDays(this.db, id) };
+    return usage;
   }
 
   async getScripture(id: string): Promise<ScriptureView> {

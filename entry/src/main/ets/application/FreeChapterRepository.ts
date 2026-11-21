@@ -1,5 +1,6 @@
 /**
- * free_chapter_day 与 free_chapter_item 的读写。写函数只由 FreeChapterService 调用。
+ * free_chapter_day 与 free_chapter_item 的读写。写函数只由 FreeChapterService 调用；
+ * 例外是删除经典时，ScriptureService 经 deleteScriptureFreeDays 一并删除这部经的自由选品。
  */
 import type { LocalDate } from '../domain/LocalDate';
 import type { SqlExecutor, SqlRow } from './SqlPort';
@@ -68,6 +69,19 @@ export async function deleteFreeItems(sql: SqlExecutor, dayId: string): Promise<
 /** 比对 row_revision 后删除当天汇总（明细须先删），返回受影响行数。 */
 export async function deleteFreeDayRow(sql: SqlExecutor, id: string, expectedRevision: number): Promise<number> {
   return sql.update('DELETE FROM free_chapter_day WHERE id = ? AND row_revision = ?', [id, expectedRevision]);
+}
+
+/** 某部经有自由选品的天数（同一经同一天只有一行）。 */
+export async function countFreeDays(sql: SqlExecutor, scriptureId: string): Promise<number> {
+  const rows = await sql.query('SELECT COUNT(*) AS n FROM free_chapter_day WHERE scripture_id = ?', [scriptureId]);
+  return Number(rows[0]['n']);
+}
+
+/** 删除某部经的全部自由选品；只在 ScriptureService 删除经典的事务里调用。 */
+export async function deleteScriptureFreeDays(sql: SqlExecutor, scriptureId: string): Promise<void> {
+  // 外键为 RESTRICT，先删明细再删汇总（ADR-022）。
+  await sql.run('DELETE FROM free_chapter_item WHERE scripture_id = ?', [scriptureId]);
+  await sql.run('DELETE FROM free_chapter_day WHERE scripture_id = ?', [scriptureId]);
 }
 
 /** 某天有自由选品的经，按经典的列表顺序（插入先后）。 */

@@ -39,7 +39,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 自由选品 | `FreeChapterService.replaceFreeChapterDay` / `deleteFreeChapterDay` | 同经同日整体替换 |
 | 任务创建、改资料、排序、改目标、改开始日期、归档、取消归档、删除 | `TaskService.createTask`、`updateDetails`、`reorderTasks`、`changeGoal`、`changeActiveFrom`、`archiveTask`、`unarchiveTask`、`deleteTask` | 规则见[目标、基线、开始日期与归档](#目标基线开始日期与归档)；编辑页所需读取（`getTask`、`listTasks`）也由该服务提供 |
 | 编辑日课（一次保存） | `TaskService.editTask` | 详情、开始日期、新目标在同一事务内依次写入，任一步被拒整笔回滚；与上一行的单项方法共用事务内函数，规则不另写。顺序通读的使用前进度不在此事务内，写者仍是 `SequenceService.confirmEdit`（编辑页单独预览并确认） |
-| 经典与分段 | `ScriptureService` | 有引用后锁定结构；读取（`getScripture`、`listScriptures`）也由该服务提供 |
+| 经典与分段 | `ScriptureService` | 有引用后锁定结构；没有日课引用时可删除，连同这部经的自由选品；读取（`getScripture`、`listScriptures`，删除判断用的 `getUsage`）也由该服务提供 |
 | 日界时间 | `SettingsService.setDayStartHour` | 只影响之后的新记录；“今天”是哪个修习日由 `SettingsService.today` 求得 |
 | 单手操作方式 | `SettingsService.setOneHandMode` | 跟随握姿时由 `GripSideAdapter` 提供左右侧，见[单手操作与握姿](#单手操作与握姿) |
 | 备份与恢复 | `BackupService.exportBackup` / `inspect` / `restore` | 见[备份与恢复](#备份与恢复) |
@@ -52,10 +52,10 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 
 | 事实 | 唯一权威来源 | 唯一写者 | 副本与派生 |
 |---|---|---|---|
-| 每日实际量 | `daily_record.actual_quantity`；子任务模式为 `daily_subtask_detail` 各行 | `DailyRecordService`、`SequenceService` | 今日状态、累计、部数均为派生，不存储 |
+| 每日实际量 | `daily_record.actual_quantity`；子任务模式为 `daily_subtask_detail` 各行 | `DailyRecordService`、`SequenceService`；删除已归档日课时由 `TaskService` 一并删除 | 今日状态、累计、部数均为派生，不存储 |
 | 子项名称快照 | `daily_subtask_detail.title_snapshot` | `DailyRecordService` | 历史显示的子项名称；含义见[目标版本](#目标基线开始日期与归档) |
 | 顺序推定起始品锚点 | `daily_record.seq_confirmed_start_ordinal` | `SequenceService` | 只用于核对历史修改，不参与计数 |
-| 自由选品 | `free_chapter_day` + `free_chapter_item` | `FreeChapterService` | 自由品次为派生 |
+| 自由选品 | `free_chapter_day` + `free_chapter_item` | `FreeChapterService`；删除经典时由 `ScriptureService` 一并删除这部经的自由选品 | 自由品次为派生 |
 | 每日目标与子任务配置 | `task_goal_version`（按生效日的不可变快照） | `TaskService` | 某日目标由 `goalOn` 现取 |
 | 任务定义、基线、开始与归档日期 | `task` | `TaskService`；创建后的顺序基线只由 `SequenceService` 写 | — |
 | 被替换掉的旧长期目标 | `task_long_goal_history`（结构版本 2 起） | `TaskService`：改资料时长期目标换掉（改数或清空），同一事务记下旧值与当天修习日；删除日课时一并删除 | 当前目标只在 `task.long_goal`；统计页“圆满过”由它与记录现算（ADR-029）；版本 2 之前改过的目标没有历史 |
@@ -108,7 +108,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 - **基线**：数量任务记开始前的累计量；顺序任务记已完成部数 B 与当前轮已读段数 P（0 ≤ P < 段数）。修改有历史的顺序基线，走与历史更正相同的预览确认。
 - **开始日期**：可提前；可推后到第一条记录当天为止；不晚于今天。调整时同一事务内调整目标版本（`rebaseGoalVersions`）：提前时首个版本随之提前；推后时新开始日期当天生效的版本移到新开始日期，更早的版本不再适用于任何日期而删除，之后再提前也不恢复。规则函数 `checkActiveFromChange`。
 - **归档**：归档日当天起不出现（`isEffectiveOn`）；归档日不晚于今天的才算已归档（`isArchivedBy`），归档日在以后的今天仍出现。归档日不早于开始日期、晚于最后一条记录（`checkArchiveDate`）；可取消归档；归档区间内不产生“未记录”。
-- **删除**：仅无日记录的任务可删（`checkTaskDeletable`），连同其目标版本一并删除；其余只能归档。
+- **删除**：无日记录的任务，或已归档（`isArchivedBy`）的任务可删（`canDeleteTask`、`checkTaskDeletable`），只安排了以后归档的不算；同一事务里依次删除日记录与子项明细、目标版本、长期目标历史，最后删任务。
 - **经典锁定**：被任务或自由选品引用后，段数、顺序、分段单位不可改，`structure_version` 不变；只允许改显示名称。未被引用时修改段数或分段单位，`structure_version` 加1，保留的段沿用原 id。
 
 ## 统计计算
@@ -274,7 +274,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | ADR-014 | Accepted 2026-11-05（用户确认默认3点） | 引入日界时间，作为用户设置项保存在 `app_meta.day_start_hour`，未设置时取 `DEFAULT_DAY_START_HOUR`；理由是晚课常过零点，按自然日记录会错记到次日。修改日界不搬动历史，设置随备份恢复 |
 | ADR-015 | Accepted 2026-11-05 | 分段单位归经典（`scripture.segment_unit`），顺序任务不再存单位；《华严经》按卷、《金刚经》按分，单位写死为“品”不符合实际，且两处存单位会成为双真源 |
 | ADR-016 | Accepted 2026-11-05 | 恢复前强制自动备份当前数据；备份格式标识改为 `nianji-backup` 并在首发前冻结；备份收录用户设置 |
-| ADR-017 | Accepted 2026-11-05 | 开始日期可提前、可推后至首条记录；归档日须晚于最后记录，可取消归档；只有无记录的任务可删除 |
+| ADR-017 | Accepted 2026-11-05；2026-11-21 修订（用户选定） | 开始日期可提前、可推后至首条记录；归档日须晚于最后记录，可取消归档；无记录的任务可删除，已归档的任务可连同全部记录删除 |
 | ADR-018 | Accepted 2026-11-05，计划 A 落实 | 业务规则唯一可执行版本在 `entry/src/main/ets/domain/`，原参考实现已删除；domain 与 application 用不依赖平台的 `.ts`，在 Node 上直接测试；ArkTS 编译只覆盖页面可达的文件，所以这两层由检查脚本用 SDK 自带 TypeScript 做严格类型检查；黄金样例保留在 `tests/fixtures/` |
 | ADR-019 | Accepted 2026-11-05 | 只有其他已有日期的推定起始段变化才要求重新确认；修改基线时所有已有日期都参与比较。理由是只变部数不会重新解释用户读过哪些段 |
 | ADR-020 | Accepted 2026-11-05（用户选定），2026-11-06 修订（用户选定） | 界面采用“念佛记数图”视觉方向，记数圈为唯一标志性元素，今日最多10圈并按目标换算（能整除时每圈一样多）、长期目标用108瓣重瓣莲花（原为莲花轮廓内的108圈点阵，用户认为不美观；2026-11-20 统计页改为莲座塔，见 ADR-029）；系统骨架用鸿蒙原生组件，品牌体现在配色、字体与记数圈。替代 v0.3 原型。理由：最贴近居士手填记数图的习惯；固定圈数解决上万声无法画圈的问题 |
@@ -307,7 +307,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 数据库结构 | `domain/Schema.ts` `SCHEMA_STATEMENTS`、`SCHEMA_VERSION` | 已实现（ArkData 已核验） |
 | 握持侧适配 | `presentation/GripSide.ts`（规则）；`infrastructure/GripSideAdapter.ets` `sync`、`hold`/`release`、`probe` | 已实现 |
 | 设置与修习日 | `application/SettingsService.ts` `getSettings`、`setDayStartHour`、`setColorMode`、`setFontStyle`、`setFontScale`、`setOneHandMode`、`today` | 已实现；字号经 `infrastructure/FontScaleAdapter` 套用 |
-| 经典与分段 | `domain/Scripture.ts`；`application/ScriptureService.ts` `createScripture`、`updateScripture`、`deleteScripture`、`getScripture`、`listScriptures`；`deleteScripture` 在一个事务里复查引用（日课含已归档、自由选品），被引用即拒绝，否则先删品目再删经典；内置名单 `domain/BuiltinScriptures.ts` `BUILTIN_SCRIPTURES`，填表 `presentation/ScriptureForm.ts` `builtinForm` | 已实现 |
+| 经典与分段 | `domain/Scripture.ts`；`application/ScriptureService.ts` `createScripture`、`updateScripture`、`deleteScripture`、`getScripture`、`listScriptures`、`getUsage`；`deleteScripture` 在一个事务里复查日课引用（含已归档），被日课引用即拒绝，否则依次删自由选品明细与汇总、品目、经典；经典页的删除说明与确认语由 `presentation/ScriptureForm.ts` `scriptureDeleteBlocked`、`scriptureDeleteConfirm` 生成；内置名单 `domain/BuiltinScriptures.ts` `BUILTIN_SCRIPTURES`，填表 `presentation/ScriptureForm.ts` `builtinForm` | 已实现 |
 | 任务管理 | `domain/TaskRules.ts` `validateTaskDefinition`、`checkStartDate`；`domain/Goals.ts` `goalChangeEffects`、`rebaseGoalVersions`；`application/TaskService.ts` | 已实现 |
 | 数量日记录 | `application/DailyRecordService.ts` `setDailyQuantity`、`replaceDailySubtasks`、`deleteDailyRecord`、`getDailyRecord` | 已实现 |
 | 自由选品 | `application/FreeChapterService.ts` `replaceFreeChapterDay`、`deleteFreeChapterDay`、`getFreeChapterDay` | 已实现 |

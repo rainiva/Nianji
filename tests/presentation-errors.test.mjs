@@ -7,7 +7,7 @@ import { DAY_START_HOUR_MAX } from '../entry/src/main/ets/domain/LocalDate.ts';
 const rule = code => new RuleViolation(code, 'internal message');
 
 test('scripture deletion explains referenced and missing scriptures', () => {
-  assert.equal(errorMessage(rule('SCRIPTURE_REFERENCED'), 'SCRIPTURE'), '这部经典已被日课或记录引用，不能删除');
+  assert.equal(errorMessage(rule('SCRIPTURE_REFERENCED'), 'SCRIPTURE'), '这部经典已被日课引用，不能删除');
   assert.equal(errorMessage(rule('SCRIPTURE_NOT_FOUND'), 'SCRIPTURE'), '这部经典已不存在，返回列表可看到最新内容');
 });
 
@@ -37,7 +37,7 @@ test('editing has its own unchanged-data fallback and specific rule messages', (
     assert.equal(retryable(error, 'TASK_EDIT'), true);
   }
   const cases = [
-    ['HAS_RECORDS', '这项日课已有记录，只能归档，原记录未改动'],
+    ['HAS_RECORDS', '这项日课已有记录，归档后才能删除，原记录未改动'],
     ['RECORDS_INCOMPATIBLE', '新目标生效那天已有的分项记录对不上新的子任务，原记录未改动。请先改那天的记录，或换一个生效日'],
     ['AFTER_ARCHIVED', '开始日期不能晚于归档日，原记录未改动'],
     ['RECORDS_AFTER_ARCHIVE', '归档日须晚于最后一条记录，原记录未改动'],

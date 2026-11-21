@@ -109,6 +109,20 @@ export async function seedArchivedTask(name: string): Promise<void> {
   await (await appServices()).tasks.archiveTask(id, await seedToday());
 }
 
+/** 从 recordedOn 开始、那天有一条记录、archivedFrom 起归档的数量日课。 */
+export async function seedArchivedRecordedTask(name: string, recordedOn: string, archivedFrom: string): Promise<string> {
+  requireTestDatabase();
+  const id: string = await seedCountTask(name, 500, null, 0, [], recordedOn);
+  await seedQuantity(id, recordedOn, 3);
+  await (await appServices()).tasks.archiveTask(id, archivedFrom);
+  return id;
+}
+
+export async function seedArchive(taskId: string, archivedFrom: string): Promise<void> {
+  requireTestDatabase();
+  await (await appServices()).tasks.archiveTask(taskId, archivedFrom);
+}
+
 export async function refresh(driver: Driver, selector: On): Promise<void> {
   requireTestDatabase();
   appSignals.dataVersion++;

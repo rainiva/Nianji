@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultChapterTitles } from '../entry/src/main/ets/domain/Scripture.ts';
 import * as TaskRules from '../entry/src/main/ets/domain/TaskRules.ts';
-import { openServices } from './support/fixture.mjs';
+import { TaskService } from '../entry/src/main/ets/application/TaskService.ts';
+import { failingAt, openServices } from './support/fixture.mjs';
 
 const violation = code => error => error.code === code;
 
@@ -281,7 +282,7 @@ test('archiving needs a date after the last record and can be undone', async () 
   assert.equal((await tasks.getTask(id)).task.archivedFrom, null);
 });
 
-test('only tasks without records can be deleted, together with their goal versions', async () => {
+test('tasks without records can be deleted, together with their goal versions', async () => {
   const { db, records, tasks } = await openServices();
   const unused = await tasks.createTask(newTask(countDef({ longGoal: 1000 }), { activeFrom: '2026-11-01', goal: goal(500) }));
   await tasks.changeGoal(unused, goal(800), 'TOMORROW');
@@ -294,6 +295,66 @@ test('only tasks without records can be deleted, together with their goal versio
   assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM task_long_goal_history WHERE task_id = ?', [unused]), [{ n: 0 }]);
   await assert.rejects(tasks.deleteTask(used), violation('HAS_RECORDS'));
   assert.equal((await tasks.getTask(used)).recordCount, 1);
+});
+
+const rowsOf = async (db, taskId) => ({
+  records: (await db.query('SELECT COUNT(*) AS n FROM daily_record WHERE task_id = ?', [taskId]))[0].n,
+  details: (await db.query(
+    'SELECT COUNT(*) AS n FROM daily_subtask_detail WHERE record_id IN (SELECT id FROM daily_record WHERE task_id = ?)', [taskId]))[0].n,
+  goals: (await db.query('SELECT COUNT(*) AS n FROM task_goal_version WHERE task_id = ?', [taskId]))[0].n,
+  history: (await db.query('SELECT COUNT(*) AS n FROM task_long_goal_history WHERE task_id = ?', [taskId]))[0].n,
+  task: (await db.query('SELECT COUNT(*) AS n FROM task WHERE id = ?', [taskId]))[0].n,
+});
+
+// 今天是 2026-11-05（fixture 默认）。分项日课记在 11-03、11-04，从 11-05 起归档；顺序通读记在 11-03，从 11-04 起归档。
+async function archivedWithRecords(s) {
+  const subtask = await s.tasks.createTask(newTask(countDef({ name: '早晚课', longGoal: 1000 }), { activeFrom: '2026-11-01', goal: morningEvening }));
+  const [morning, evening] = (await s.tasks.getTask(subtask)).goals[0].subtasks;
+  await s.records.replaceDailySubtasks({ taskId: subtask, date: '2026-11-03', expected: null },
+    [{ key: morning.key, quantity: 200 }, { key: evening.key, quantity: 300 }]);
+  await s.records.setDailyQuantity({ taskId: subtask, date: '2026-11-04', expected: null }, 500);
+  await s.tasks.updateDetails(subtask, { name: '早晚课', unit: '声', longGoal: 2000, baselineQuantity: 0 });
+  await s.tasks.archiveTask(subtask, '2026-11-05');
+  const scriptureId = await s.scriptures.createScripture(scriptureSpec(5));
+  const sequence = await s.tasks.createTask(newTask(sequentialDef({ scriptureId }), { activeFrom: '2026-11-01' }));
+  await s.sequences.confirmEdit(await s.sequences.previewDay(sequence, '2026-11-03', 2), false);
+  await s.tasks.archiveTask(sequence, '2026-11-04');
+  return { subtask, sequence };
+}
+
+test('an archived task is deleted together with all its records, details, goals and goal history', async () => {
+  const s = await openServices();
+  const { subtask, sequence } = await archivedWithRecords(s);
+  const other = await s.tasks.createTask(newTask(countDef({ name: '大悲咒' })));
+  await s.records.setDailyQuantity({ taskId: other, date: '2026-11-05', expected: null }, 7);
+  const otherBefore = await rowsOf(s.db, other);
+  assert.deepEqual(await rowsOf(s.db, subtask), { records: 2, details: 2, goals: 1, history: 1, task: 1 });
+  assert.equal((await rowsOf(s.db, sequence)).records, 1);
+  await s.tasks.deleteTask(subtask);
+  await s.tasks.deleteTask(sequence);
+  assert.deepEqual(await rowsOf(s.db, subtask), { records: 0, details: 0, goals: 0, history: 0, task: 0 });
+  assert.deepEqual(await rowsOf(s.db, sequence), { records: 0, details: 0, goals: 0, history: 0, task: 0 });
+  assert.deepEqual(await rowsOf(s.db, other), otherBefore);
+});
+
+test('a task with records cannot be deleted before its archive takes effect', async () => {
+  const s = await openServices();
+  const active = await s.tasks.createTask(newTask(countDef({ name: '大悲咒' })));
+  await s.records.setDailyQuantity({ taskId: active, date: '2026-11-05', expected: null }, 1);
+  await assert.rejects(s.tasks.deleteTask(active), violation('HAS_RECORDS'));
+  // 今天有记录时归档日只能是明天：只是安排了归档，仍不能删。
+  await s.tasks.archiveTask(active, '2026-11-06');
+  await assert.rejects(s.tasks.deleteTask(active), violation('HAS_RECORDS'));
+  assert.deepEqual(await rowsOf(s.db, active), { records: 1, details: 0, goals: 1, history: 0, task: 1 });
+});
+
+test('a failed deletion of an archived task leaves every row in place', async () => {
+  const s = await openServices();
+  const { subtask } = await archivedWithRecords(s);
+  const before = await rowsOf(s.db, subtask);
+  const broken = new TaskService(failingAt(s.db, 'DELETE FROM task WHERE', 1), s.ids, s.clock, s.settings);
+  await assert.rejects(broken.deleteTask(subtask), /INJECTED/);
+  assert.deepEqual(await rowsOf(s.db, subtask), before);
 });
 
 test('changing the day start moves no existing records', async () => {
