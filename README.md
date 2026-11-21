@@ -62,6 +62,37 @@ python -m http.server 8765 --bind 127.0.0.1
 
 提交钩子 `.githooks/pre-commit` 在工作区存在未暂存修改或未跟踪文件时拒绝提交，然后运行 `check.ps1 -Commit`。
 
+## 反馈服务
+
+`server/feedback/` 是“问题反馈”的服务端（函数计算 HTTP 触发器，Node.js 20）：先把反馈存进 OSS，再用邮件推送的 SMTP 把正文和截图附件发到收件邮箱。规则见[技术设计 ADR-031](docs/technical-design.md#重要决策)。
+
+部署前准备：函数计算（华东1杭州）、私有 OSS 桶、邮件推送发信地址与 SMTP 密码、函数服务角色对该桶的 `oss:GetObject` 与 `oss:PutObject` 权限。
+
+```powershell
+cd server/feedback
+npm ci --omit=dev
+tar -a -c -f ..\feedback.zip aliyun.mjs handler.mjs limits.mjs package.json node_modules
+```
+
+不要用 `Compress-Archive` 打包：它写出的条目路径带反斜杠，函数计算解压后 `node_modules` 目录名连成一串，运行时报 `Cannot find package`。
+
+在函数计算控制台建函数：运行环境 Node.js 20，请求处理程序 `aliyun.handler`，上传 `feedback.zip`，超时 60 秒；HTTP 触发器只允许 POST、认证方式“无需认证”；在“配置 → 高级配置 → 权限 → 函数角色”绑定带 OSS 权限的服务角色（不绑则运行时拿不到临时凭证，所有请求 502）；再绑定自定义域名并开启 HTTPS。
+
+环境变量（值填在函数配置里，不入库）：
+
+| 名称 | 含义 |
+|---|---|
+| `OSS_REGION` | 桶所在地域，形如 `oss-cn-hangzhou` |
+| `OSS_BUCKET` | 私有桶名 |
+| `SMTP_HOST` | `smtpdm.aliyun.com` |
+| `SMTP_USER` | 发信地址 |
+| `SMTP_PASS` | SMTP 密码 |
+| `MAIL_FROM` | 发信地址，与 `SMTP_USER` 相同 |
+| `MAIL_TO` | 收件邮箱 |
+| `IP_SALT` | 随机长串，用于给来源 IP 做哈希 |
+
+`SMTP_PASS`、`MAIL_TO`、`IP_SALT` 属敏感配置，只放在函数环境变量里，不进仓库、不进安装包。
+
 ## 自动拦截
 
 `.claude/settings.json` 为 Claude Code 配置了 hook，规则在 `scripts/hooks/agent-guard.mjs`，由 `tests/agent-guard.test.mjs` 守护。hook 只检查命令文本与文件内容，是安全带而不是证明。
@@ -101,6 +132,7 @@ docs/                 四份正式文档；docs/superpowers/plans/ 为实施计�
 entry/src/main/ets/   ArkTS 源码；domain/ 为业务规则
 AppScope/             应用级配置与图标
 tests/                测试与黄金样例 fixtures/
+server/feedback/      “问题反馈”的服务端（函数计算入口与依赖）
 scripts/              构建与检查脚本
 品牌/                 标志与图标
 _archive/             历史原稿

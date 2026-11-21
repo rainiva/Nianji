@@ -65,7 +65,8 @@
   - 收件 QQ 邮箱；微信里已打开“QQ 邮箱提醒”。
   - 邮件推送：发信域名已通过验证，发信地址形如 `feedback@<备案域名>`，已设 SMTP 密码。
   - OSS 桶（私有读写，和函数同地域），以及函数的服务角色有该桶 `oss:PutObject`、`oss:GetObject` 权限。
-- [ ] **Step 2：核对函数计算 3.0 HTTP 触发器的事件格式**。读官方文档“HTTP 触发器调用函数”（[链接](https://help.aliyun.com/zh/functioncompute/fc/user-guide/http-trigger-invoking-function-1)），确认这四项：`event` 是 JSON 字符串（或 Buffer）；包含 `body`、`isBase64Encoded`、`headers`、`requestContext.http.method` 与 `requestContext.http.sourceIp`；返回 `{ statusCode, headers, body }`；Node.js 20 运行时可以用 `.mjs` 作入口。Task 4 的 `parseEvent` 按这里的结论写；与本计划的假设不同时，按文档改并在提交说明里写明。
+  - 2026-11-21 更正：接口域名改为 `https://feedback.ibooks.cc/v1/feedback`——用户说明只有 `ibooks.cc` 已 ICP 备案，`toolminds.cc` 未备案；地域、OSS 桶与发信地址不变。
+- [x] **Step 2：核对函数计算 3.0 HTTP 触发器的事件格式**。读官方文档“HTTP 触发器调用函数”（[链接](https://help.aliyun.com/zh/functioncompute/fc/user-guide/http-trigger-invoking-function-1)），确认这四项：`event` 是 JSON 字符串（或 Buffer）；包含 `body`、`isBase64Encoded`、`headers`、`requestContext.http.method` 与 `requestContext.http.sourceIp`；返回 `{ statusCode, headers, body }`；Node.js 20 运行时可以用 `.mjs` 作入口。Task 4 的 `parseEvent` 按这里的结论写；与本计划的假设不同时，按文档改并在提交说明里写明。（2026-11-21 核对：`event` 为 Buffer，内容是 JSON 结构；上述字段均在；响应结构一致；`context.credentials` 含 `accessKeyId`、`accessKeySecret`、`securityToken`。见[请求处理程序](https://help.aliyun.com/zh/functioncompute/request-handlers)。）
 - [x] **Step 3：用户确认上面“替用户先定的几处”**，含两个第三方依赖（2026-11-21）。
 
 ### Task 1: App 端反馈规则（presentation）
@@ -867,7 +868,7 @@ git commit -m "问题反馈改为原生表单：截图压缩后连同文字与�
 - Create: `server/feedback/aliyun.mjs`
 - Modify: `README.md`（新增“反馈服务”一节，并在“目录”里加 `server/`）
 
-- [ ] **Step 1：写真实依赖** `server/feedback/aliyun.mjs`：
+- [x] **Step 1：写真实依赖** `server/feedback/aliyun.mjs`：
 
 ```js
 import { createHash, randomUUID } from 'node:crypto';
@@ -934,8 +935,8 @@ export async function handler(event, context) {
 
 > 凭证字段名（`context.credentials.accessKeyId` 等）与 OSS SDK 用法按 Task 0 Step 2 读过的官方文档核对。
 
-- [ ] **Step 2：README 写部署方法**（只写命令与环境，不写数值和密钥）：在 `server/feedback` 运行 `npm ci --omit=dev` 后打包上传（或用 Serverless Devs 部署）；运行时 Node.js 20；处理程序 `aliyun.handler`；HTTP 触发器只允许 POST、不鉴权；绑定自定义域名并开 HTTPS；环境变量 `OSS_REGION`、`OSS_BUCKET`、`SMTP_HOST`、`SMTP_USER`、`SMTP_PASS`、`MAIL_FROM`、`MAIL_TO`、`IP_SALT`（随机长串）；服务角色只授予该桶的 `oss:GetObject`、`oss:PutObject`。
-- [ ] **Step 3：部署（须用户授权）**，然后从电脑做一次冒烟。先用错误请求确认会拒收：
+- [x] **Step 2：README 写部署方法**（只写命令与环境，不写数值和密钥）：在 `server/feedback` 运行 `npm ci --omit=dev` 后打包上传（或用 Serverless Devs 部署）；运行时 Node.js 20；处理程序 `aliyun.handler`；HTTP 触发器只允许 POST、不鉴权；绑定自定义域名并开 HTTPS；环境变量 `OSS_REGION`、`OSS_BUCKET`、`SMTP_HOST`、`SMTP_USER`、`SMTP_PASS`、`MAIL_FROM`、`MAIL_TO`、`IP_SALT`（随机长串）；服务角色只授予该桶的 `oss:GetObject`、`oss:PutObject`。（2026-11-21 已写 README；本地 `npm install --omit=dev` 生成了 `package-lock.json`，`npm ci` 可用。）
+- [x] **Step 3：部署（须用户授权）**，然后从电脑做一次冒烟。先用错误请求确认会拒收：
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Content-Type: application/json" --data-binary "{}" https://<反馈地址>
@@ -943,10 +944,14 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Content-Type: application/j
 
 Expected: `400`，OSS 里没有新对象。再用一条标明“测试”、带一张小 JPEG 的有效请求，期望 `201`；OSS 有 `feedback/<日期>/<编号>/feedback.json` 和 `shot-1.jpg`；QQ 邮箱收到带附件的邮件；微信有提醒。结果告诉用户，测试数据由用户事后删除。
 
-- [ ] **Step 4：提交**
+2026-11-21 部署结果：自定义域名 `feedback.ibooks.cc` 已绑证书并强制 HTTPS；角色 `nianji-feedback-fc` 只绑自定义策略 `nianji-feedback-oss`（`oss:GetObject`、`oss:PutObject`，限该桶）；函数配置里已绑定该角色。冒烟：错误请求经域名返回 `400`；两次有效请求（一次无截图、一次带 1×1 JPEG）均 `201`，OSS 里 `feedback/2026-11-21/<编号>/` 下有 `feedback.json` 与 `shot-1.jpg`（631 字节，与提交一致）。邮件是否到达、微信有无提醒待用户确认，测试对象由用户决定是否删除。踩坑：`Compress-Archive` 打的包条目带反斜杠，运行时 `Cannot find package 'ali-oss'`，改用 `tar -a -c -f` 打包，README 已同步。
+
+用户当天回复两封邮件都已收到（微信提醒未单独报告）；确认后已把 `feedback/2026-11-21/` 下两个测试编号永久删除。
+
+- [x] **Step 4：提交**
 
 ```bash
-git add server/feedback/aliyun.mjs README.md
+git add server/feedback/aliyun.mjs server/feedback/package-lock.json README.md
 git commit -m "反馈服务接 OSS 与邮件推送 SMTP，补部署说明"
 ```
 

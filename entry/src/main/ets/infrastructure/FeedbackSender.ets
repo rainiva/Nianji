@@ -2,7 +2,7 @@ import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 /** 念迹唯一的联网地址（ADR-031）。只发 POST，不跟随其他网址。 */
-const FEEDBACK_ENDPOINT: string = 'https://feedback.toolminds.cc/v1/feedback';
+const FEEDBACK_ENDPOINT: string = 'https://feedback.ibooks.cc/v1/feedback';
 const CONNECT_TIMEOUT_MS: number = 15000;
 const READ_TIMEOUT_MS: number = 60000;
 
