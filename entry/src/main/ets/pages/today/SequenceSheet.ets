@@ -8,18 +8,18 @@ import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { sequenceDeleteWarning, SaveAction } from '../../presentation/RecordPanel';
 import {
-  IMPACT_CONFIRM_FULL, ImpactView, impactConfirmLabel, parseChapters, sequenceTitleSegments, SequencePicker, SequencePickerBook, SequenceChapterChip
+  impactActions, ImpactActions, ImpactView, parseChapters, sequenceTitleSegments, SequencePicker, SequencePickerBook, SequenceChapterChip
 } from '../../presentation/SequencePanel';
 import { SequenceSheetFlow, SequenceSheetState, SheetView } from '../../presentation/SequenceSheetFlow';
-import { Icon, ICON_ALERT, ICON_CLOSE } from '../Icon';
+import { Icon, ICON_CLOSE } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import { appearEffect } from '../Motion';
 import {
-  ChoiceFrame, ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, revealInScroll, SegmentLine
+  ChoiceFrame, ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, LoadFailure, revealInScroll, SegmentLine
 } from '../form/FormParts';
 import {
-  BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
-  CHIP_GRID_HEIGHT, CHIP_PITCH, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, TOUCH_REGION, WIDE_BUTTON_HEIGHT
+  FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
+  CHIP_GRID_HEIGHT, CHIP_PITCH, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
 /** 界面只绑定展示层状态机并渲染；窗口与键盘监听由页面持有。 */
@@ -307,6 +307,10 @@ export struct SequenceSheet {
     }
   }
 
+  private currentImpactActions(): ImpactActions {
+    return impactActions(this.impact()?.needsReaffirmation ?? false, stackedAt(textScaleSignal.fontScale));
+  }
+
   @Builder
   impactContent(): void {
     if (this.view === 'STALE') {
@@ -324,24 +328,32 @@ export struct SequenceSheet {
       ImpactPreview({ impact: this.renderedImpact as ImpactView, unit: this.task.unit, dimmed: this.view === 'STALE' })
       Flex({ direction: gripSideAdapter.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row }) {
         // 保留按钮自身标签供无障碍与 UI 测试读取；单行标签在空间不足时缩小。
-        Button(this.impact()?.needsReaffirmation ? impactConfirmLabel(stackedAt(textScaleSignal.fontScale)) : '保存')
-          .id('impact-confirm').accessibilityText(this.impact()?.needsReaffirmation ? IMPACT_CONFIRM_FULL : '保存')
+        Button(this.currentImpactActions().confirm.label)
+          .id('impact-confirm').accessibilityText(this.currentImpactActions().confirm.accessibility)
           .layoutWeight(1).height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
           .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
           .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
           .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
-          .fontSize(FS_BODY).fontColor($r('app.color.ink'))
+          .fontSize(FS_BODY)
+          .fontColor(this.currentImpactActions().confirm.tone === 'SOLID' ? $r('app.color.on_ink') : $r('app.color.ink'))
           .margin({ left: gripSideAdapter.side === 'LEFT' ? SPACE_S : 0, right: gripSideAdapter.side === 'LEFT' ? 0 : SPACE_S })
-          .backgroundColor(Color.Transparent).borderRadius(RADIUS_PILL)
-          .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_PILL })
+          .backgroundColor(this.currentImpactActions().confirm.tone === 'SOLID' ? $r('app.color.ink_fill') : Color.Transparent)
+          .borderRadius(RADIUS_PILL)
+          .border({ width: this.currentImpactActions().confirm.tone === 'OUTLINE' ? 1 : 0,
+            color: $r('app.color.ink'), radius: RADIUS_PILL })
           .enabled(!this.busy && this.view === 'IMPACT').onClick((): void => { this.confirmImpact(); })
-        Button('返回修改').id('impact-back').layoutWeight(1)
+        Button(this.currentImpactActions().back.label)
+          .id('impact-back').accessibilityText(this.currentImpactActions().back.accessibility).layoutWeight(1)
           .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
           .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
           .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
           .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
           .fontSize(FS_BODY)
-          .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink_fill')).borderRadius(RADIUS_PILL)
+          .fontColor(this.currentImpactActions().back.tone === 'SOLID' ? $r('app.color.on_ink') : $r('app.color.ink'))
+          .backgroundColor(this.currentImpactActions().back.tone === 'SOLID' ? $r('app.color.ink_fill') : Color.Transparent)
+          .borderRadius(RADIUS_PILL)
+          .border({ width: this.currentImpactActions().back.tone === 'OUTLINE' ? 1 : 0,
+            color: $r('app.color.ink'), radius: RADIUS_PILL })
           .enabled(!this.busy).onClick((): void => this.back())
       }.width('100%').margin({ top: SPACE_M })
       if (this.view === 'IMPACT' && this.impact()?.needsReaffirmation) {
@@ -360,24 +372,16 @@ export struct SequenceSheet {
   @Builder
   failureRow(): void {
     if (this.failure !== null) {
-      Row({ space: SPACE_S }) {
-        Icon({ path: ICON_ALERT, iconSize: 20, color: $r('app.color.text') })
-        Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
-        if (this.canRetry || this.view === 'CONFLICT') {
-          Button('重试').id(this.view === 'CONFLICT' ? 'conflict-retry' : 'record-retry')
-            .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
-            .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT }).padding({ left: 8, right: 8 })
-            .fontSize(FS_BODY)
-            .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-            .responseRegion(stackedAt(textScaleSignal.fontScale)
-              ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION).enabled(!this.busy).onClick((): void => {
-              if (this.view === 'CONFLICT') this.flow?.retryConflict();
-              else this.retry();
-            })
-        }
-      }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 }).margin({ top: SPACE_M })
-        .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
-        .transition(appearEffect())
+      LoadFailure({
+        message: this.failure,
+        retryId: this.view === 'CONFLICT' ? 'conflict-retry' : 'record-retry',
+        showRetry: this.canRetry || this.view === 'CONFLICT',
+        canRetry: !this.busy,
+        onRetry: (): void => {
+          if (this.view === 'CONFLICT') this.flow?.retryConflict();
+          else this.retry();
+        },
+      }).margin({ top: SPACE_M })
     }
   }
 

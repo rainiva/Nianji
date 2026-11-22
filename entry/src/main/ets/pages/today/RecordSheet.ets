@@ -13,8 +13,8 @@ import {
   SWITCH_PENDING_HINT, switchWarning, targetShortcut
 } from '../../presentation/RecordPanel';
 import type { TextPart } from '../../presentation/TodayView';
-import { Icon, ICON_ALERT, ICON_CLOSE } from '../Icon';
-import { ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, SegmentLine, SegmentSwitch } from '../form/FormParts';
+import { Icon, ICON_CLOSE } from '../Icon';
+import { ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, LoadFailure, SegmentLine, SegmentSwitch } from '../form/FormParts';
 import { appearEffect, expandAnimation, expandEffect } from '../Motion';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_INPUT, FS_NAME, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
@@ -184,7 +184,7 @@ export struct RecordSheet {
       .fontSize(FS_BODY)
       .fontColor($r('app.color.text'))
       .backgroundColor($r('app.color.surface'))
-      .border({ width: 1, color: $r('app.color.control'), radius: RADIUS_PILL })
+      .border({ width: 0.5, color: $r('app.color.control'), radius: RADIUS_PILL })
       .responseRegion(stackedAt(textScaleSignal.fontScale)
         ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
       .onClick(action)
@@ -215,7 +215,7 @@ export struct RecordSheet {
     .height(stackedAt(textScaleSignal.fontScale) ? FS_INPUT * textScaleSignal.fontScale + 24 : 56)
     .padding({ left: 18, right: 18 })
     .borderRadius(RADIUS_FIELD)
-    .backgroundColor($r('app.color.paper'))
+    .backgroundColor(Color.Transparent)
     .attributeModifier(this.focusedInput === 'quantity' ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
     if (parseQuantity(this.quantityText, this.task.actual !== null).error !== null) {
       Text(parseQuantity(this.quantityText, this.task.actual !== null).error ?? '')
@@ -259,7 +259,7 @@ export struct RecordSheet {
           .fontSize(FS_VALUE)
           .fontWeight(FontWeight.Medium)
           .borderRadius(RADIUS_FIELD)
-          .backgroundColor($r('app.color.paper'))
+          .backgroundColor(Color.Transparent)
           .attributeModifier(this.focusedInput === line.key ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
           .onFocus((): void => this.focusInput(line.key))
           .onBlur((): void => this.releaseInput(line.key))
@@ -376,31 +376,13 @@ export struct RecordSheet {
       .enabled(this.pendingMode === null && !this.confirmDelete && !this.busy)
 
       if (this.failure !== null) {
-        Row({ space: SPACE_S }) {
-          Icon({ path: ICON_ALERT, iconSize: 20, color: $r('app.color.text') })
-          Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
-          if (this.canRetry) {
-            Button('重试')
-              .id('record-retry')
-              .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
-              .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT })
-              .padding({ left: 8, right: 8 })
-              .fontSize(FS_BODY)
-              .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
-              .fontColor($r('app.color.ink'))
-              .backgroundColor(Color.Transparent)
-              .responseRegion(stackedAt(textScaleSignal.fontScale)
-                ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
-              .enabled(!this.busy && this.pendingMode === null && (!this.confirmDelete || this.lastWrite === 'DELETE'))
-              .onClick((): void => this.retry())
-          }
-        }
-        .width('100%')
-        .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-        .margin({ top: SPACE_M })
-        .borderRadius(RADIUS_FIELD)
-        .backgroundColor($r('app.color.notice'))
-        .transition(appearEffect())
+        LoadFailure({
+          message: this.failure,
+          retryId: 'record-retry',
+          showRetry: this.canRetry,
+          canRetry: !this.busy && this.pendingMode === null && (!this.confirmDelete || this.lastWrite === 'DELETE'),
+          onRetry: (): void => this.retry(),
+        }).margin({ top: SPACE_M })
       }
 
       Button(this.saveAction().label)

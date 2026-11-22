@@ -12,7 +12,7 @@ import { appServices } from '../../infrastructure/AppServices';
 import { gripSideAdapter, GripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage, retryable } from '../../presentation/Errors';
 import { localDate, monthDay } from '../../presentation/Format';
-import { baselineImpactView, IMPACT_CONFIRM_FULL, impactConfirmLabel, ImpactView } from '../../presentation/SequencePanel';
+import { baselineImpactView, impactActions, ImpactActions, ImpactView } from '../../presentation/SequencePanel';
 import {
   afterBaselineSaved, ARCHIVE_NOTE, archiveConfirm, archivedSummary, baselineChanged, buildTaskEdit, deleteConfirm, deleteNote, EditDraft, EditInitial,
   EditResult, editActions, editInitial, isArchivedEdit, startDateNote
@@ -21,11 +21,11 @@ import {
   FieldError, parseSequenceForm, SequenceForm, SubtaskRow, TaskField, TaskForm, taskErrorField, UNIT_CHOICES
 } from '../../presentation/TaskForm';
 import { ConfirmActions, FieldNote, FormField, LinkRow, LoadFailure, SAVE_BAR_FLAT, SAVE_BAR_RAISED, SegmentSwitch } from '../form/FormParts';
-import { Icon, ICON_BACK } from '../Icon';
+import { PageHeader } from '../form/PageHeader';
 import { ImpactPreview } from '../record/ImpactPreview';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
 import {
-  FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_M, SPACE_S, SPACE_XS, WIDE_BUTTON_HEIGHT
+  FS_BODY, FS_NOTE, FS_VALUE, GUTTER, RADIUS_PILL, SPACE_M, SPACE_S, SPACE_XS, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import { CountFieldsForm, CountFormRow, CountTaskFields } from './CountTaskFields';
 import { FixedTaskFields } from './FixedTaskFields';
@@ -482,15 +482,17 @@ export struct TaskEditPage {
       .enabled(this.view !== null && !this.busy).onClick((): void => { this.save(); })
   }
 
+  private currentImpactActions(): ImpactActions {
+    return impactActions(this.impact?.needsReaffirmation ?? false, stackedAt(textScaleSignal.fontScale));
+  }
+
   build() {
     NavDestination() {
       Column() {
-        Row({ space: SPACE_XS }) {
-          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
-            .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
-            .onClick((): void => { this.stack.pop('back'); })
-          Text(this.archived() ? '已归档的日课' : '编辑日课').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
+        PageHeader({
+          title: this.archived() ? '已归档的日课' : '编辑日课',
+          onBack: (): void => { this.stack.pop('back'); },
+        })
         Scroll(this.formScroller) {
           Column() {
             if (this.initial !== null) {
@@ -501,29 +503,44 @@ export struct TaskEditPage {
                 }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
               } else {
                 Column() {
-                ImpactPreview({ impact: this.impact, unit: this.sequence.segmentUnit })
-                Flex({ direction: this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row,
-                  alignItems: ItemAlign.Center }) {
-                Button() {
-                  Text(this.impact.needsReaffirmation ? impactConfirmLabel(stackedAt(textScaleSignal.fontScale)) : '保存').fontSize(FS_BODY).fontColor($r('app.color.on_ink')).textAlign(TextAlign.Center)
-                    .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
-                    .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-                }.id('impact-confirm').accessibilityText(this.impact.needsReaffirmation ? IMPACT_CONFIRM_FULL : '保存').constraintSize({ minHeight: WIDE_BUTTON_HEIGHT }).layoutWeight(1)
-                  .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-                  .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink_fill'))
-                  .onClick((): void => { this.confirmBaseline(); })
-                Button() {
-                  Text('返回修改').fontSize(FS_BODY).fontColor($r('app.color.ink')).textAlign(TextAlign.Center)
-                    .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
-                    .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-                }.id('impact-back').constraintSize({ minHeight: MIN_TOUCH }).layoutWeight(1)
-                  .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-                  .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-                  .onClick((): void => {
-                    this.preview = null; this.failure = null; this.canRetry = false;
-                    this.getUIContext().animateTo(expandAnimation(), (): void => { this.impact = null; });
-                  })
-                }.width('100%')
+                  ImpactPreview({ impact: this.impact, unit: this.sequence.segmentUnit })
+                  Flex({ direction: this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row,
+                    alignItems: ItemAlign.Center }) {
+                    Button(this.currentImpactActions().confirm.label)
+                      .id('impact-confirm')
+                      .accessibilityText(this.currentImpactActions().confirm.accessibility)
+                      .layoutWeight(1)
+                      .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+                      .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
+                      .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
+                      .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
+                      .fontSize(FS_BODY)
+                      .fontColor(this.currentImpactActions().confirm.tone === 'SOLID' ? $r('app.color.on_ink') : $r('app.color.ink'))
+                      .margin({ left: this.grip.side === 'LEFT' ? SPACE_S : 0, right: this.grip.side === 'LEFT' ? 0 : SPACE_S })
+                      .backgroundColor(this.currentImpactActions().confirm.tone === 'SOLID' ? $r('app.color.ink_fill') : Color.Transparent)
+                      .borderRadius(RADIUS_PILL)
+                      .border({ width: this.currentImpactActions().confirm.tone === 'OUTLINE' ? 1 : 0,
+                        color: $r('app.color.ink'), radius: RADIUS_PILL })
+                      .onClick((): void => { this.confirmBaseline(); })
+                    Button(this.currentImpactActions().back.label)
+                      .id('impact-back')
+                      .accessibilityText(this.currentImpactActions().back.accessibility)
+                      .layoutWeight(1)
+                      .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+                      .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
+                      .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
+                      .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
+                      .fontSize(FS_BODY)
+                      .fontColor(this.currentImpactActions().back.tone === 'SOLID' ? $r('app.color.on_ink') : $r('app.color.ink'))
+                      .backgroundColor(this.currentImpactActions().back.tone === 'SOLID' ? $r('app.color.ink_fill') : Color.Transparent)
+                      .borderRadius(RADIUS_PILL)
+                      .border({ width: this.currentImpactActions().back.tone === 'OUTLINE' ? 1 : 0,
+                        color: $r('app.color.ink'), radius: RADIUS_PILL })
+                      .onClick((): void => {
+                        this.preview = null; this.failure = null; this.canRetry = false;
+                        this.getUIContext().animateTo(expandAnimation(), (): void => { this.impact = null; });
+                      })
+                  }.width('100%').margin({ top: SPACE_M })
                 }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
               }
             }

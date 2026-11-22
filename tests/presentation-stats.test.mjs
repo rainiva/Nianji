@@ -151,8 +151,14 @@ test('chapter tables attach only to the first active sequential task of each scr
   assert.equal(table.unit, '品');
   assert.equal(table.note, '三种来源分开统计，仅作参考，不能折算成完整部数；不含使用前的部数。');
   assert.equal(table.rows.length, 28);
-  assert.deepEqual(table.rows[0], { ordinal: '第1品', title: '序品', sequential: 2, fixed: 3, free: 4, total: 9 });
-  assert.deepEqual(table.rows[27], { ordinal: '第28品', title: '普贤菩萨劝发品', sequential: 0, fixed: 0, free: 0, total: 0 });
+  assert.deepEqual(table.rows[0], {
+    ordinal: '第1品', title: '序品', sequential: 2, fixed: 3, free: 4, total: 9,
+    sourceSegments: ['顺序 2 ·', '固定 3 ·', '自由 4 ·', '合计 9'],
+  });
+  assert.deepEqual(table.rows[27], {
+    ordinal: '第28品', title: '普贤菩萨劝发品', sequential: 0, fixed: 0, free: 0, total: 0,
+    sourceSegments: ['顺序 0 ·', '固定 0 ·', '自由 0 ·', '合计 0'],
+  });
   assert.equal(page.sections[2].chapters, null);
   assert.equal(page.sections[3].chapters, null);
   assert.deepEqual(page.tables.map(t => t.scriptureId), ['diamond', 'old']);

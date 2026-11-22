@@ -121,7 +121,7 @@ export struct DateStrip {
       if (this.selected !== '' && this.today !== '') {
         Row() {
           ForEach(dateStrip(this.selected, this.today, this.recordedDates).weekdays, (name: string): void => {
-            Text(name).fontSize(FS_NOTE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor($r('app.color.control'))
+            Text(name).fontSize(FS_NOTE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor($r('app.color.muted'))
               .layoutWeight(1).textAlign(TextAlign.Center)
               .padding({ top: 8, bottom: 8 })
           }, (name: string): string => name)

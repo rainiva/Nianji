@@ -79,6 +79,8 @@ test('header and navigation icons do not take the main color', () => {
   assert.match(readFileSync(join(pages, 'Icon.ets'), 'utf8'), /@Param color: ResourceColor = \$r\('app\.color\.text'\)/);
   for (const file of etsFiles(pages)) {
     for (const arg of callArguments(readFileSync(file, 'utf8'), 'Icon')) {
+      // 例外：反馈页虚线“添加”格是内容区的 ink 次要操作入口，不是页头导航图标。
+      if (file.endsWith('FeedbackPage.ets') && /ICON_PLUS\b/.test(arg)) continue;
       if (/ICON_(BACK|SETTINGS|PLUS)\b/.test(arg)) assert.doesNotMatch(arg, /app\.color\.ink'/, `${file}: Icon(${arg})`);
     }
   }

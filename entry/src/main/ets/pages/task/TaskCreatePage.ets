@@ -1,6 +1,5 @@
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
-import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import type { TaskRecord } from '../../application/TaskRepository';
 import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
@@ -9,14 +8,14 @@ import {
   buildNewTask, buildSequenceTask, buildFixedTask, FIXED_DEFAULTS, FieldError, kindHint, SequenceForm,
   TaskField, taskErrorField
 } from '../../presentation/TaskForm';
-import { Icon, ICON_BACK } from '../Icon';
 import { CountTaskFields, CountFieldsForm, CountFormRow } from './CountTaskFields';
 import { SequenceTaskFields } from './SequenceTaskFields';
 import { FixedTaskFields } from './FixedTaskFields';
 import { SAVE_BAR_FLAT, SAVE_BAR_RAISED, SegmentSwitch } from '../form/FormParts';
+import { PageHeader } from '../form/PageHeader';
 import type { ScripturePickParam, ScripturePickResult } from '../scripture/ScripturePickPage';
 import {
-  FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS,
+  FS_BODY, FS_NOTE, FS_VALUE, GUTTER, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S,
   WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import { appearEffect, expandAnimation, expandEffect } from '../Motion';
@@ -80,7 +79,6 @@ class SequenceState implements SequenceForm {
 /** 三份状态由页面持有；条件分支销毁字段组件时仍保留输入。 */
 @ComponentV2
 export struct TaskCreatePage {
-  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local kind: CreateKind = 'COUNT';
   @Local count: CountState = new CountState();
@@ -204,12 +202,10 @@ export struct TaskCreatePage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: SPACE_XS }) {
-          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
-            .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
-            .onClick((): void => { this.stack.pop(); })
-          Text('新建日课').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
+        PageHeader({
+          title: '新建日课',
+          onBack: (): void => { this.stack.pop(); },
+        })
         Scroll(this.formScroller) {
           Column() {
             SegmentSwitch({

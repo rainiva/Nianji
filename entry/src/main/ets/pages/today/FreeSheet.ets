@@ -7,7 +7,7 @@ import { stackedAt } from '../../presentation/TextScale';
 import { FreeSheetFlow, FreeSheetState, FreeSheetView } from '../../presentation/FreeSheetFlow';
 import { chapterLabel } from '../../presentation/Format';
 import { SaveAction } from '../../presentation/RecordPanel';
-import { ChoiceFrame, ConfirmActions, OutlineWideButton, revealInScroll, SegmentLine } from '../form/FormParts';
+import { ChoiceFrame, ConfirmActions, LoadFailure, OutlineWideButton, revealInScroll, SegmentLine } from '../form/FormParts';
 import { appearEffect, rowEnterExitEffect } from '../Motion';
 import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
@@ -297,16 +297,13 @@ export struct FreeSheet {
         this.deleteConfirmation()
       }
       if (this.failure !== null) {
-        Row({ space: SPACE_S }) {
-          Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).layoutWeight(1)
-          if (this.canRetry) {
-            Button('重试').id('record-retry').height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH }).fontSize(FS_BODY)
-            .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
-              .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent).enabled(!this.busy)
-              .onClick((): void => { this.flow?.retry(); })
-          }
-        }.width('100%').margin({ top: SPACE_M })
-          .transition(appearEffect())
+        LoadFailure({
+          message: this.failure,
+          retryId: 'record-retry',
+          showRetry: this.canRetry,
+          canRetry: !this.busy,
+          onRetry: (): void => { this.flow?.retry(); },
+        }).margin({ top: SPACE_M })
       }
   }
 

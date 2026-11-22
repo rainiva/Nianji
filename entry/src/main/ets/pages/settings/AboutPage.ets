@@ -1,11 +1,11 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { bundleManager } from '@kit.AbilityKit';
 import { VERSION_READ_FAILED } from '../../presentation/Errors';
-import { LoadFailure } from '../form/FormParts';
-import { Icon, ICON_BACK, ICON_CHEVRON } from '../Icon';
+import { LinkRow, LoadFailure } from '../form/FormParts';
+import { PageHeader } from '../form/PageHeader';
 import { LotusMark } from '../today/LotusMark';
 import {
-  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE, GUTTER, MIN_TOUCH, SPACE_M, SPACE_S, SPACE_XS
+  FS_BODY, FS_NOTE, FS_TITLE, GUTTER, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
 
 const ABOUT_LOTUS_SIZE: number = 88;
@@ -27,12 +27,10 @@ export struct AboutPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: SPACE_XS }) {
-          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
-            .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
-            .onClick((): void => { this.stack.pop('back'); })
-          Text('关于与隐私').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
+        PageHeader({
+          title: '关于与隐私',
+          onBack: (): void => { this.stack.pop('back'); },
+        })
         Scroll() {
           Column({ space: SPACE_M }) {
             // 扉页：竖版组合（莲花、名称、口号）居中，下面是版本号。莲花用应用内同一组花瓣与主色。
@@ -56,14 +54,8 @@ export struct AboutPage {
             Text('“问题反馈”会联网，把你填写的内容、所选截图和版本号发到念迹的服务器，再以邮件转给开发者，不附带任何设备标识。')
               .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%').padding({ bottom: 12 })
             Divider().strokeWidth(1).color($r('app.color.rule'))
-            Row({ space: SPACE_S }) {
-              Column({ space: SPACE_XS }) {
-                Text('字体许可').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
-                Text('霞鹜文楷 · SIL OFL 1.1').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-              }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-              Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') })
-            }.id('about-license').width('100%').constraintSize({ minHeight: MIN_TOUCH })
-              .padding({ top: 12, bottom: 12 }).onClick((): void => { this.stack.pushPathByName('license', ''); })
+            LinkRow({ rowId: 'about-license', title: '字体许可', note: '霞鹜文楷 · SIL OFL 1.1',
+              onOpen: (): void => { this.stack.pushPathByName('license', ''); } })
           }.width('100%').alignItems(HorizontalAlign.Start)
             .padding({ left: GUTTER, right: GUTTER, top: 24, bottom: 28 })
         }.id('about-list').width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)

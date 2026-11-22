@@ -64,3 +64,17 @@ test('chapterRowKey is unique for default-named chapters and changes when any co
     assert.notEqual(chapterRowKey({ ...base, [field]: 1 }, 0), baseKey, `key must change with ${field}`);
   }
 });
+
+test('chapter rows provide rule-4 wrapped segments with grouped numbers for large font', () => {
+  const model = statsPage(view([], [{
+    scriptureId: 'lotus', title: '法华经', segmentUnit: '品', freeInstances: 0,
+    chapters: [{ ordinal: 1, title: '序品', sequential: 1200, fixed: 0, free: 2, total: 1202 }],
+  }]));
+  assert.deepEqual(model.tables[0].rows[0].sourceSegments, [
+    '顺序 1,200 ·',
+    '固定 0 ·',
+    '自由 2 ·',
+    '合计 1,202',
+  ]);
+  assert.equal(model.tables[0].rows[0].sourceSegments.join(' '), '顺序 1,200 · 固定 0 · 自由 2 · 合计 1,202');
+});

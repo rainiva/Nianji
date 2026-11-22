@@ -1,16 +1,14 @@
-import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { common } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
 import { LICENSE_READ_FAILED } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
-import { Icon, ICON_BACK } from '../Icon';
+import { PageHeader } from '../form/PageHeader';
 import {
-  FS_BODY, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_XS
+  FS_BODY, GUTTER
 } from '../Theme';
 
 @ComponentV2
 export struct LicensePage {
-  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local license: string = '';
   @Local failure: string | null = null;
@@ -27,12 +25,10 @@ export struct LicensePage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: SPACE_XS }) {
-          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
-            .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
-            .onClick((): void => { this.stack.pop('back'); })
-          Text('字体许可').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
+        PageHeader({
+          title: '字体许可',
+          onBack: (): void => { this.stack.pop('back'); },
+        })
         if (this.failure !== null) {
           LoadFailure({ message: this.failure, onRetry: (): void => this.load() })
             .padding({ left: GUTTER, right: GUTTER })

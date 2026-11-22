@@ -162,7 +162,7 @@ test('completing a book only today saves directly with one tap', async () => {
 test('the impact count line is rendered only when it is non-null', () => {
   const sheet = readFileSync(new URL('../entry/src/main/ets/pages/today/SequenceSheet.ets', import.meta.url), 'utf8');
   const preview = readFileSync(new URL('../entry/src/main/ets/pages/record/ImpactPreview.ets', import.meta.url), 'utf8');
-  assert.match(preview, /if \(this\.impact\.count !== null\)\s*\{\s*Text\(this\.impact\.count\)/);
+  assert.match(preview, /if \(this\.impact\.count !== null && this\.impact\.countParts !== null\)\s*\{\s*Text\(\) \{/);
   assert.match(sheet, /ImpactPreview\(\{\s*impact: this\.renderedImpact as ImpactView,\s*unit: this\.task\.unit,\s*dimmed: this\.view === 'STALE'\s*\}\)/);
 });
 

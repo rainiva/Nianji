@@ -7,10 +7,11 @@ import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
 import { chapterLabel } from '../../presentation/Format';
 import { LoadFailure, OutlineWideButton } from '../form/FormParts';
+import { PageHeader } from '../form/PageHeader';
 import { pressFeedback } from '../PressFeedback';
-import { Icon, ICON_BACK, ICON_PLUS } from '../Icon';
+import { ICON_PLUS } from '../Icon';
 import {
-  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
+  FS_BODY, FS_NAME, FS_NOTE, GUTTER, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
 import type { ScriptureEditParam } from './ScriptureEditPage';
 import { expandAnimation, expandEffect } from '../Motion';
@@ -97,17 +98,10 @@ export struct ScripturePickPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: SPACE_XS }) {
-          Button({ type: ButtonType.Circle }) {
-            Icon({ fixed: true, path: ICON_BACK })
-          }
-          .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent)
-          .accessibilityText('返回')
-          .onClick((): void => { this.stack.pop(); })
-          Text(this.mode === 'MANAGE' ? '经典' : (this.mode === 'CHAPTER' ? '选择经典与品' : '选择经典'))
-            .fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }
-        .width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
+        PageHeader({
+          title: this.mode === 'MANAGE' ? '经典' : (this.mode === 'CHAPTER' ? '选择经典与品' : '选择经典'),
+          onBack: (): void => { this.stack.pop(); },
+        })
 
         List() {
           if (this.failure !== null) {

@@ -10,6 +10,7 @@ import {
 } from '../domain/Sequential';
 import { amount, chapterLabel, grouped, monthDay } from './Format';
 import { clearLabel, type ParsedQuantity, type SaveAction } from './RecordPanel';
+import type { TextPart } from './TodayView';
 
 /** 日期与顺序阅读说明各自成段，默认字号仍用空格拼接的完整文案。 */
 export function sequenceTitleSegments(date: LocalDate, today: LocalDate, unit: string): string[] {
@@ -107,12 +108,29 @@ export interface ImpactRow {
 
 export interface ImpactView {
   heading: string;
+  title: string;
   count: string | null;
+  countParts: TextPart[] | null;
   rows: ImpactRow[];
   books: string;
+  booksParts: TextPart[];
   completions: string[]; // 各部完成日期的变化：“第 6 部完成日期 11月3日 → 11月2日”“第 7 部于 11月3日 完成（新增）”
   progress: string;
+  progressParts: TextPart[];
   needsReaffirmation: boolean; // 之后的起始品会变，须用户确认；为 false 时只展示部数变化，按普通保存处理
+}
+
+export type ImpactButtonTone = 'SOLID' | 'OUTLINE' | 'TEXT';
+
+export interface ImpactAction {
+  label: string;
+  accessibility: string;
+  tone: ImpactButtonTone;
+}
+
+export interface ImpactActions {
+  confirm: ImpactAction;
+  back: ImpactAction;
 }
 
 export const CONFLICT_READ_FAILURE: string = '没有读出是哪几天';
@@ -253,6 +271,22 @@ export function impactConfirmLabel(stacked: boolean): string {
   return stacked ? '确认调整' : IMPACT_CONFIRM_FULL;
 }
 
+/** 需要重新确认时主按钮给“返回修改”、确认描边；仅保存时“保存”为实心、“返回修改”为无边文字按钮。 */
+export function impactActions(needsReaffirmation: boolean, stacked: boolean = false): ImpactActions {
+  if (needsReaffirmation) {
+    const actions: ImpactActions = {
+      confirm: { label: impactConfirmLabel(stacked), accessibility: IMPACT_CONFIRM_FULL, tone: 'OUTLINE' },
+      back: { label: '返回修改', accessibility: '返回修改', tone: 'SOLID' },
+    };
+    return actions;
+  }
+  const actions: ImpactActions = {
+    confirm: { label: '保存', accessibility: '保存', tone: 'SOLID' },
+    back: { label: '返回修改', accessibility: '返回修改', tone: 'TEXT' },
+  };
+  return actions;
+}
+
 export function baselineImpactView(
   preview: SequencePreview, scriptureTitle: string, titles: string[], unit: string, before: Baseline, after: Baseline
 ): ImpactView {
@@ -265,12 +299,30 @@ function impactDetails(preview: SequencePreview, heading: string, titles: string
   const impact = preview.impact;
   const moved = impact.changedDays.filter((day: ChangedDay): boolean => day.date !== date && day.startChanged).length;
   const count = titles.length;
-  const books = impact.before.totalBooks === impact.after.totalBooks
-    ? `完整部数不变，共 ${impact.after.totalBooks} 部`
-    : `完整部数 ${impact.before.totalBooks} 部 → ${impact.after.totalBooks} 部`;
+  const unitLabel = unit === '品' ? '品目' : unit;
+  const title = impact.requiresReaffirmation
+    ? `这次修改会改变之后的${unitLabel}`
+    : '这次修改会改变之后的部数';
+  const countParts: TextPart[] | null = moved === 0 ? null : (moved > 10
+    ? [{ text: '共影响 ', strong: false }, { text: `${moved} 天`, strong: true }]
+    : [{ text: '之后 ', strong: false }, { text: `${moved} 天`, strong: true }, { text: `推定读到的${unitLabel}会变`, strong: false }]);
+  const countText: string | null = countParts === null ? null
+    : countParts.map((part: TextPart): string => part.text).join('');
+  const booksParts: TextPart[] = impact.before.totalBooks === impact.after.totalBooks
+    ? [{ text: '完整部数不变，共 ', strong: false }, { text: `${impact.after.totalBooks} 部`, strong: true }]
+    : [{ text: `完整部数 ${impact.before.totalBooks} 部 → `, strong: false }, { text: `${impact.after.totalBooks} 部`, strong: true }];
+  const books: string = booksParts.map((part: TextPart): string => part.text).join('');
+  const progressParts: TextPart[] = [
+    { text: `当前进度 ${impact.before.progressChapters} / ${count} ${unit} → `, strong: false },
+    { text: `${impact.after.progressChapters} / ${count} ${unit}`, strong: true },
+    { text: `，下次${chapterText(impact.after.nextChapter, titles, unit)}`, strong: false },
+  ];
+  const progress: string = progressParts.map((part: TextPart): string => part.text).join('');
   const view: ImpactView = {
     heading: heading,
-    count: moved === 0 ? null : (moved > 10 ? `共影响 ${moved} 天` : `之后 ${moved} 天推定读到的${unit === '品' ? '品目' : unit}会变`),
+    title: title,
+    count: countText,
+    countParts: countParts,
     rows: impact.changedDays.map((day: ChangedDay): ImpactRow => {
       const row: ImpactRow = {
         date: monthDay(day.date), quantity: String(quantityOn(impact.after, day.date)),
@@ -279,10 +331,11 @@ function impactDetails(preview: SequencePreview, heading: string, titles: string
       return row;
     }),
     books: books,
+    booksParts: booksParts,
     completions: completionLines(impact.before, impact.after),
     needsReaffirmation: impact.requiresReaffirmation,
-    progress: `当前进度 ${impact.before.progressChapters} / ${count} ${unit} → ${impact.after.progressChapters} / ${count} ${unit}，`
-      + `下次${chapterText(impact.after.nextChapter, titles, unit)}`,
+    progress: progress,
+    progressParts: progressParts,
   };
   return view;
 }

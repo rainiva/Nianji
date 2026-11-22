@@ -1,5 +1,3 @@
-import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
-import { CHROME_MAX_FONT_SCALE } from '../../presentation/TextScale';
 import { StatsView } from '../../application/StatsService';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
@@ -7,9 +5,9 @@ import { LatestRead } from '../../presentation/LatestRead';
 import { statsTaskDetail, statsTableDetail } from '../../presentation/StatsDetails';
 import { ChapterTable, StatsPageModel, statsPage, TaskSection } from '../../presentation/StatsSections';
 import { LoadFailure } from '../form/FormParts';
-import { Icon, ICON_BACK } from '../Icon';
+import { PageHeader } from '../form/PageHeader';
 import {
-  FS_BODY, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_L, SPACE_XS
+  FS_BODY, GUTTER, SPACE_L
 } from '../Theme';
 import { TaskEditParam } from '../task/TaskEditPage';
 import { StatsArchivedLines, StatsChapterTable, StatsTaskSection } from './StatsDetailParts';
@@ -24,7 +22,6 @@ interface StatsDetailParam {
 /** 三种详情共用一次只读投影与刷新生命周期，不在导航参数里保存派生统计。 */
 @ComponentV2
 export struct StatsDetailPage {
-  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Require @Param kind: StatsDetailKind;
   @Local signals: AppSignals = appSignals;
@@ -96,16 +93,11 @@ export struct StatsDetailPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: SPACE_XS }) {
-          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
-            .flexShrink(0)
-            .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
-            .onClick((): void => { this.stack.pop('back'); })
-          Text(this.title).fontFamily(this.kind === 'TASK' && this.section !== null ? this.fonts.name : this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-            .maxFontScale(CHROME_MAX_FONT_SCALE).maxLines(1).minFontSize(FS_BODY).maxFontSize(FS_SECTION)
-            .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
-          .backgroundColor($r('app.color.paper'))
+        PageHeader({
+          title: this.title,
+          titleAsName: this.kind === 'TASK' && this.section !== null,
+          onBack: (): void => { this.stack.pop('back'); },
+        })
         Scroll() {
           Column() {
             if (this.failure !== null) {

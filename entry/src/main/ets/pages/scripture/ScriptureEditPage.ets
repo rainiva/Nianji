@@ -18,9 +18,9 @@ import {
   OutlineWideButton,
   SAVE_BAR_FLAT, SAVE_BAR_RAISED, UnitChip
 } from '../form/FormParts';
-import { Icon, ICON_BACK } from '../Icon';
+import { PageHeader } from '../form/PageHeader';
 import {
-  BUTTON_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_M, SPACE_S,
+  BUTTON_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_M, SPACE_S,
   SPACE_XS, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import { appearEffect, expandAnimation, expandEffect } from '../Motion';
@@ -204,17 +204,10 @@ export struct ScriptureEditPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: SPACE_XS }) {
-          Button({ type: ButtonType.Circle }) {
-            Icon({ fixed: true, path: ICON_BACK })
-          }
-          .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent)
-          .accessibilityText('返回')
-          .onClick((): void => { this.stack.pop(); })
-          Text(this.scriptureId === null ? '新建经典' : '编辑经典')
-            .fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }
-        .width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
+        PageHeader({
+          title: this.scriptureId === null ? '新建经典' : '编辑经典',
+          onBack: (): void => { this.stack.pop(); },
+        })
 
         Scroll(this.formScroller) {
           Column() {

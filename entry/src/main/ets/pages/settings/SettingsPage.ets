@@ -12,13 +12,13 @@ import { manageModel } from '../../presentation/TaskManage';
 import { fontSummary } from '../../presentation/FontPrefs';
 import { AppearanceSwitch, appearanceSwitches, nextColorMode, dayStartExample, dayStartLabel,
   taskSummary, scriptureSummary } from '../../presentation/SettingsView';
-import { Icon, ICON_BACK } from '../Icon';
 import {
-  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_M, SPACE_S, SPACE_XS
+  FS_BODY, FS_NAME, FS_NOTE, GUTTER, MIN_TOUCH, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
 import { ScripturePickParam } from '../scripture/ScripturePickPage';
 import { openBackupRestore } from './BackupFlow';
 import { ConfirmActions, LinkRow, LoadFailure } from '../form/FormParts';
+import { PageHeader } from '../form/PageHeader';
 import { appearEffect, expandAnimation, expandEffect } from '../Motion';
 
 @ComponentV2
@@ -217,13 +217,11 @@ export struct SettingsPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: SPACE_XS }) {
-          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
-            .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
-            .enabled(!this.backupBusy)
-            .onClick((): void => { this.stack.pop('back'); })
-          Text('设置').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
+        PageHeader({
+          title: '设置',
+          canBack: !this.backupBusy,
+          onBack: (): void => { this.stack.pop('back'); },
+        })
         if (this.loadFailure !== null) {
           LoadFailure({ message: this.loadFailure, canRetry: !this.busy,
             onRetry: (): void => { this.reload(); } }).padding({ left: GUTTER, right: GUTTER })

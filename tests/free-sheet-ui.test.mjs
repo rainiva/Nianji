@@ -95,3 +95,11 @@ test('chapter grids and the selected list fade at a scrollable edge and reveal w
   assert.match(helper, /viewport - SPACE_L/);
   assert.match(helper, /animation: !motionReduced\(\)/);
 });
+
+test('all three recording sheets render failures through the shared LoadFailure bar', () => {
+  for (const name of ['today/RecordSheet', 'today/SequenceSheet', 'today/FreeSheet']) {
+    const source = read(name);
+    assert.match(source, /LoadFailure\(\{[\s\S]*?message: this\.failure/, `${name} must use LoadFailure`);
+    assert.doesNotMatch(source, /Text\(this\.failure\)/, `${name} must not render failure manually`);
+  }
+});

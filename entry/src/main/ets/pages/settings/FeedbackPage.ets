@@ -1,6 +1,5 @@
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
-import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { LengthMetrics } from '@kit.ArkUI';
 import { bundleManager } from '@kit.AbilityKit';
@@ -16,10 +15,11 @@ import { sendFeedback } from '../../infrastructure/FeedbackSender';
 import {
   ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, FieldNote, FormField, LoadFailure, SAVE_BAR_FLAT, SAVE_BAR_RAISED
 } from '../form/FormParts';
+import { PageHeader } from '../form/PageHeader';
 import { appearEffect } from '../Motion';
-import { Icon, ICON_BACK, ICON_CLOSE } from '../Icon';
+import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import {
-  FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, NOTICE_MS, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S,
+  FS_BODY, FS_NOTE, FS_VALUE, GUTTER, MIN_TOUCH, NOTICE_MS, OUTLINE_ICON_SIZE, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S,
   SPACE_XS, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
@@ -50,7 +50,6 @@ struct FieldLabel {
 /** 问题反馈（产品“设置 · 关于”，ADR-031）：规则在 presentation/Feedback，联网只经 FeedbackSender。 */
 @ComponentV2
 export struct FeedbackPage {
-  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local text: string = '';
   @Local contact: string = '';
@@ -211,14 +210,12 @@ export struct FeedbackPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: SPACE_XS }) {
-          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
-            .id('feedback-back').width(MIN_TOUCH).height(MIN_TOUCH)
-            .backgroundColor(Color.Transparent).accessibilityText('返回')
-            .onClick((): void => this.back())
-          Text('问题反馈').id('feedback-title').fontFamily(this.fonts.title).fontSize(FS_SECTION)
-            .fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
+        PageHeader({
+          title: '问题反馈',
+          backId: 'feedback-back',
+          titleId: 'feedback-title',
+          onBack: (): void => this.back(),
+        })
 
         Scroll(this.formScroller) {
           Column() {
@@ -286,7 +283,7 @@ export struct FeedbackPage {
                 if (this.shots.length < FEEDBACK_LIMITS.maxShots) {
                   // 加号与“添加”分两行：格子固定 74 宽，最大字号下一行放不下。
                   Column({ space: SPACE_XS }) {
-                    Text('＋').fontSize(FS_NOTE).fontColor($r('app.color.ink'))
+                    Icon({ path: ICON_PLUS, iconSize: OUTLINE_ICON_SIZE, color: $r('app.color.ink') })
                     Text('添加').fontSize(FS_NOTE).fontColor($r('app.color.ink'))
                   }
                   .id('feedback-add-shot').width(SHOT_WIDTH).height(SHOT_HEIGHT).justifyContent(FlexAlign.Center)

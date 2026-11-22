@@ -8,41 +8,56 @@ import {
 import {
   FS_BODY, FS_INPUT, FS_META, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
+import { SegmentLine } from '../form/FormParts';
 import { GoalCircles } from './GoalCircles';
 import { PagodaCanvas } from './PagodaCanvas';
 
-/** 四列数字固定同宽，长品名换行，避免挤压三种来源与合计。 */
+/** 四列数字固定同宽，长品名换行，避免挤压三种来源与合计；大字号改为一条一块。 */
 @ComponentV2
 struct StatsChapterRow {
   @Local fonts: FontSignal = fontSignal;
+  @Local textScale: TextScaleSignal = textScaleSignal;
   @Require @Param row: ChapterRow;
   @Require @Param scriptureId: string;
   @Require @Param ordinalNumber: number;
 
   build() {
-    Row() {
+    if (stackedAt(this.textScale.fontScale)) {
       Column({ space: SPACE_XS }) {
         if (this.row.ordinal !== '') {
           Text(this.row.ordinal).fontSize(FS_META).fontColor($r('app.color.muted'))
         }
         Text(this.row.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
-      }.alignItems(HorizontalAlign.Start).width('48%').padding({ right: 8 })
-      Text(grouped(this.row.sequential)).width('13%').textAlign(TextAlign.End)
-        .fontSize(FS_BODY).fontColor($r('app.color.text'))
-      Text(grouped(this.row.fixed)).width('13%').textAlign(TextAlign.End)
-        .fontSize(FS_BODY).fontColor($r('app.color.text'))
-      Text(grouped(this.row.free)).width('13%').textAlign(TextAlign.End)
-        .fontSize(FS_BODY).fontColor($r('app.color.text'))
-      Text(grouped(this.row.total)).width('13%').textAlign(TextAlign.End).fontWeight(FontWeight.Bold)
-        .fontSize(FS_BODY).fontColor($r('app.color.text'))
-    }.id(`stats-chapter-${this.scriptureId}-${this.ordinalNumber}`).width('100%').padding({ top: 9, bottom: 9 })
-      .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
+        SegmentLine({ segments: this.row.sourceSegments, fontSize: FS_BODY, fontColor: $r('app.color.text') })
+      }.id(`stats-chapter-${this.scriptureId}-${this.ordinalNumber}`).width('100%')
+        .alignItems(HorizontalAlign.Start).padding({ top: 9, bottom: 9 })
+        .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
+    } else {
+      Row() {
+        Column({ space: SPACE_XS }) {
+          if (this.row.ordinal !== '') {
+            Text(this.row.ordinal).fontSize(FS_META).fontColor($r('app.color.muted'))
+          }
+          Text(this.row.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
+        }.alignItems(HorizontalAlign.Start).width('48%').padding({ right: 8 })
+        Text(grouped(this.row.sequential)).width('13%').textAlign(TextAlign.End)
+          .fontSize(FS_BODY).fontColor($r('app.color.text'))
+        Text(grouped(this.row.fixed)).width('13%').textAlign(TextAlign.End)
+          .fontSize(FS_BODY).fontColor($r('app.color.text'))
+        Text(grouped(this.row.free)).width('13%').textAlign(TextAlign.End)
+          .fontSize(FS_BODY).fontColor($r('app.color.text'))
+        Text(grouped(this.row.total)).width('13%').textAlign(TextAlign.End).fontWeight(FontWeight.Bold)
+          .fontSize(FS_BODY).fontColor($r('app.color.text'))
+      }.id(`stats-chapter-${this.scriptureId}-${this.ordinalNumber}`).width('100%').padding({ top: 9, bottom: 9 })
+        .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
+    }
   }
 }
 
 @ComponentV2
 export struct StatsChapterTable {
   @Local fonts: FontSignal = fontSignal;
+  @Local textScale: TextScaleSignal = textScaleSignal;
   @Require @Param table: ChapterTable;
   @Param showTitle: boolean = true;
 
@@ -52,14 +67,16 @@ export struct StatsChapterTable {
         Text(this.table.title).fontFamily(this.fonts.title).fontSize(FS_NAME).fontColor($r('app.color.text'))
       }
       Text(this.table.note).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ top: SPACE_S, bottom: SPACE_S })
-      Row() {
-        Text(this.table.unit).width('48%').fontSize(FS_META).fontColor($r('app.color.muted'))
-        Text('顺序').width('13%').textAlign(TextAlign.End).fontSize(FS_META).fontColor($r('app.color.muted'))
-        Text('固定').width('13%').textAlign(TextAlign.End).fontSize(FS_META).fontColor($r('app.color.muted'))
-        Text('自由').width('13%').textAlign(TextAlign.End).fontSize(FS_META).fontColor($r('app.color.muted'))
-        Text('合计').width('13%').textAlign(TextAlign.End).fontSize(FS_META).fontColor($r('app.color.muted'))
-      }.width('100%').padding({ top: 6, bottom: 6 })
-        .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
+      if (!stackedAt(this.textScale.fontScale)) {
+        Row() {
+          Text(this.table.unit).width('48%').fontSize(FS_META).fontColor($r('app.color.muted'))
+          Text('顺序').width('13%').textAlign(TextAlign.End).fontSize(FS_META).fontColor($r('app.color.muted'))
+          Text('固定').width('13%').textAlign(TextAlign.End).fontSize(FS_META).fontColor($r('app.color.muted'))
+          Text('自由').width('13%').textAlign(TextAlign.End).fontSize(FS_META).fontColor($r('app.color.muted'))
+          Text('合计').width('13%').textAlign(TextAlign.End).fontSize(FS_META).fontColor($r('app.color.muted'))
+        }.width('100%').padding({ top: 6, bottom: 6 })
+          .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
+      }
       ForEach(this.table.rows, (row: ChapterRow, index: number): void => {
         StatsChapterRow({ row: this.table.rows[index], scriptureId: this.table.scriptureId, ordinalNumber: index + 1 })
       }, (row: ChapterRow, index: number): string => chapterRowKey(row, index))

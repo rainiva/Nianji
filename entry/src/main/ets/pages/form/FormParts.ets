@@ -292,11 +292,12 @@ export struct MoreSettingsRow {
   }
 }
 
-/** 页面读取失败的统一提示；页面继续持有重试入口及忙碌状态。 */
+/** 页面与记录面板失败的统一提示；页面继续持有重试入口及忙碌状态。 */
 @ComponentV2
 export struct LoadFailure {
   @Require @Param message: string;
   @Param retryId: string = 'load-retry';
+  @Param showRetry: boolean = true;
   @Param canRetry: boolean = true;
   @Event onRetry: () => void = (): void => {};
 
@@ -304,12 +305,15 @@ export struct LoadFailure {
     Row({ space: SPACE_S }) {
       Icon({ path: ICON_ALERT, iconSize: 20, color: $r('app.color.text') })
       Text(this.message).fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
-      Button('重试').id(this.retryId).height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
-      .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT }).fontSize(FS_BODY)
-        .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
-        .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-        .responseRegion(stackedAt(textScaleSignal.fontScale)
-          ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION).enabled(this.canRetry).onClick((): void => this.onRetry())
+      if (this.showRetry) {
+        Button('重试').id(this.retryId).height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
+          .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT })
+          .padding({ left: 8, right: 8 }).fontSize(FS_BODY)
+          .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
+          .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+          .responseRegion(stackedAt(textScaleSignal.fontScale)
+            ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION).enabled(this.canRetry).onClick((): void => this.onRetry())
+      }
     }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 })
       .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
       .transition(appearEffect())

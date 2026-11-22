@@ -1,17 +1,15 @@
-import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { lunarDayOf } from '../../infrastructure/LunarCalendar';
 import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { nextMemorials } from '../../domain/Observances';
 import { memorialSections, MemorialRowModel, MemorialSection } from '../../presentation/MemorialList';
 import { stackedAt } from '../../presentation/TextScale';
 import { SegmentLine } from '../form/FormParts';
-import { Icon, ICON_BACK } from '../Icon';
-import { FS_BODY, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_M, SPACE_XS } from '../Theme';
+import { PageHeader } from '../form/PageHeader';
+import { FS_BODY, FS_NOTE, GUTTER, SPACE_M, SPACE_XS } from '../Theme';
 
 /** 佛菩萨纪念日：从今日页点日期行进入，参数是修习日。只读，规则见 domain/Observances。 */
 @ComponentV2
 export struct MemorialPage {
-  @Local fonts: FontSignal = fontSignal;
   @Local textScale: TextScaleSignal = textScaleSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local sections: MemorialSection[] = [];
@@ -19,12 +17,10 @@ export struct MemorialPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: SPACE_XS }) {
-          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
-            .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
-            .onClick((): void => { this.stack.pop('back'); })
-          Text('佛菩萨纪念日').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
+        PageHeader({
+          title: '佛菩萨纪念日',
+          onBack: (): void => { this.stack.pop('back'); },
+        })
         Scroll() {
           Column() {
             ForEach(this.sections, (section: MemorialSection) => {

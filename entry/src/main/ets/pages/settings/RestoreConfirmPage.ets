@@ -1,6 +1,6 @@
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
-import { applyFontStyle, FontSignal, fontSignal } from '../../infrastructure/FontSignal';
+import { applyFontStyle } from '../../infrastructure/FontSignal';
 import type { common } from '@kit.AbilityKit';
 import { RuleViolation } from '../../domain/DailyRecord';
 import { appServices, appSignals } from '../../infrastructure/AppServices';
@@ -9,15 +9,14 @@ import { applyFontScale } from '../../infrastructure/FontScaleAdapter';
 import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { restoreButtonLabel, restoreResultNote, restoreSummary } from '../../presentation/BackupView';
 import { errorMessage } from '../../presentation/Errors';
-import { Icon, ICON_BACK } from '../Icon';
+import { PageHeader } from '../form/PageHeader';
 import {
-  FS_BODY, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_L, SPACE_XS, WIDE_BUTTON_HEIGHT
+  FS_BODY, FS_NOTE, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_L, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import type { RestoreConfirmParam } from './BackupFlow';
 
 @ComponentV2
 export struct RestoreConfirmPage {
-  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local title: string = '从备份恢复';
   @Local revert: boolean = false;
@@ -66,12 +65,11 @@ export struct RestoreConfirmPage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: SPACE_XS }) {
-          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
-            .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
-            .enabled(!this.busy).onClick((): void => this.cancel())
-          Text(this.title).fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
+        PageHeader({
+          title: this.title,
+          canBack: !this.busy,
+          onBack: (): void => this.cancel(),
+        })
         Scroll() {
           Column({ space: SPACE_L }) {
             ForEach(this.lines, (line: string): void => {

@@ -37,10 +37,10 @@ export struct FixedTaskFields {
         Row() {
           Text(this.selection === null ? '选择经典与品' :
             `${this.selection.title} · ${chapterLabel(this.selection.chapterOrdinal, this.selection.chapterTitle, this.selection.segmentUnit)}`)
-            .fontSize(FS_VALUE).fontColor($r('app.color.text')).layoutWeight(1)
+            .fontSize(FS_VALUE).fontColor(this.selection === null ? $r('app.color.muted') : $r('app.color.text')).layoutWeight(1)
         }
         .id('task-scripture').width('100%').constraintSize({ minHeight: FIELD_HEIGHT })
-        .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+        .padding({ left: this.editMode ? 0 : 14, right: this.editMode ? 0 : 14, top: 10, bottom: 10 })
         .backgroundColor(Color.Transparent)
         .border({ width: this.editMode ? 0 : 0.5, color: $r('app.color.control'), radius: RADIUS_FIELD })
         .onClick((): void => { if (!this.editMode) this.onPick(); })

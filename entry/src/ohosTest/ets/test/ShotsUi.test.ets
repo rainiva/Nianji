@@ -4,6 +4,7 @@ import { fileIo } from '@kit.CoreFileKit';
 import { Component, Driver, MatchPattern, ON, On, Point, Rect } from '@kit.TestKit';
 import { appServices } from '../../../main/ets/infrastructure/AppServices';
 import type { ColorMode } from '../../../main/ets/application/SettingsService';
+import { addDays } from '../../../main/ets/domain/LocalDate';
 import { applyColorMode } from '../../../main/ets/infrastructure/Appearance';
 import { PAGODA_FILL_MS, PAGODA_GOLD_MS } from '../../../main/ets/pages/Theme';
 import { monthDay } from '../../../main/ets/presentation/Format';
@@ -22,6 +23,8 @@ const ARCHIVED: string = '截图·已归档日课';
 const SCRIPTURE: string = '截图·三品经';
 const TABLE_SCRIPTURE: string = '截图·固定品专用经';
 const TABLE_FIXED: string = '截图·各品次数日课';
+const IMPACT_SCRIPTURE: string = '截图·影响经';
+const IMPACT_SEQUENCE: string = '截图·影响读经';
 
 /** 每轮只持有当前窗口的句柄；找不到或始终被遮住必须失败，不能截到错误页面。 */
 async function reachable(driver: Driver, selector: On, container: string): Promise<Component> {
@@ -384,6 +387,35 @@ export default function shotsUiTests(context: common.UIAbilityContext): void {
       // 农历与斋日开关默认打开，日期行可点；名单 25 行，截第一屏。
       await (await byId(driver, 'today-lunar')).click();
       await capturePair(context, driver, 'memorials', 'memorial-0');
+    });
+    it('sequenceImpact', 0, async (): Promise<void> => {
+      const driver: Driver = Driver.create();
+      const today: string = await seedToday();
+      const yesterday: string = addDays(today, -1);
+      // 独立造一条连续两天的顺序记录，改前一天段数打开影响预览，不影响前面已截屏的样例数据。
+      const scriptureId: string = await seedScripture(IMPACT_SCRIPTURE);
+      const taskId: string = await seedSequenceTask(IMPACT_SEQUENCE, scriptureId, 2, yesterday);
+      await seedSequenceDay(taskId, yesterday, 2);
+      await seedSequenceDay(taskId, today, 1);
+      await refresh(driver, ON.id('today-row-', MatchPattern.STARTS_WITH).text(IMPACT_SEQUENCE, MatchPattern.CONTAINS));
+      await history(driver);
+      if (await driver.findComponent(ON.id(`history-day-${yesterday}`)) === null) {
+        await (await byId(driver, 'history-prev-week')).click();
+        await settled(driver, ON.id('history-month'));
+      }
+      await (await byId(driver, `history-day-${yesterday}`)).click();
+      const title: Component | null = await driver.waitForComponent(
+        ON.id('history-day-title').text(monthDay(yesterday), MatchPattern.STARTS_WITH), 5000);
+      if (title === null || title === undefined) throw new Error(`History did not select ${yesterday}`);
+      await gone(driver, ON.text('正在读取…'));
+      const rowId: string = await (await reachable(driver,
+        ON.id('history-row-', MatchPattern.STARTS_WITH).text(IMPACT_SEQUENCE, MatchPattern.CONTAINS), 'history-day-scroll')).getId();
+      await openPanel(driver, rowId);
+      await type(await byId(driver, 'sequence-count'), '1');
+      await closeKeyboard(driver, 'sequence-save');
+      await (await byId(driver, 'sequence-save')).click();
+      await byId(driver, 'impact-back');
+      await capturePair(context, driver, 'sequence-impact', 'impact-back', 'sequence-scroll');
     });
   });
 }

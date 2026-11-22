@@ -227,15 +227,40 @@ test('the more-settings row keeps its chevron inside the gutter at every scale',
 
 // 并排的两个按钮在大字号下各约半屏宽，最大字号时放不下五个字：影响预览的确认按钮改短（大字号规则 3，2026-11-22 用户发现）。
 test('side-by-side impact buttons keep their labels to four characters at large scale', async () => {
-  const { impactConfirmLabel } = await import('../entry/src/main/ets/presentation/SequencePanel.ts');
+  const { impactActions, impactConfirmLabel } = await import('../entry/src/main/ets/presentation/SequencePanel.ts');
   assert.equal(impactConfirmLabel(false), '确认调整记录');
   assert.ok(impactConfirmLabel(true).length <= 4);
   assert.ok('返回修改'.length <= 4);
+  assert.equal(impactActions(true, true).confirm.label.length <= 4, true);
+  assert.equal(impactActions(true, true).confirm.accessibility, '确认调整记录');
   for (const name of ['task/TaskEditPage', 'today/SequenceSheet']) {
     const source = read(name);
-    assert.match(source, /impactConfirmLabel\(stackedAt\(textScaleSignal\.fontScale\)\)/, name);
-    // 全称只留给读屏。
+    assert.match(source, /impactActions\([^\n]*stackedAt\(textScaleSignal\.fontScale\)\)/, name);
+    // 全称只留给读屏，由 impactActions 提供。
     assert.doesNotMatch(source, /'确认调整记录'/, name);
-    assert.match(source, /\.accessibilityText\([^\n]*IMPACT_CONFIRM_FULL/, name);
+    assert.match(source, /\.accessibilityText\([^\n]*\.confirm\.accessibility/, name);
+  }
+});
+
+// 各品次数表过阈值改为一条一块，隐藏表头、用 SegmentLine 展示来源与合计（大字号规则 1 与 4）。
+test('chapter table switches to labelled blocks and hides column headers above the threshold', () => {
+  const source = read('stats/StatsDetailParts');
+  assert.match(source, /if \(!stackedAt\(this\.textScale\.fontScale\)\) \{\s*Row\(\) \{\s*Text\(this\.table\.unit\)/);
+  assert.match(source, /SegmentLine\(\{ segments: this\.row\.sourceSegments,/);
+});
+
+// 带返回箭头的整页共用 PageHeader，页名按页头上限放大、单行放不下时缩小。
+test('every NavDestination page uses the shared PageHeader with capped single-line title', () => {
+  const header = read('form/PageHeader');
+  assert.match(header, /export struct PageHeader/);
+  assert.match(header, /\.maxFontScale\(CHROME_MAX_FONT_SCALE\)/);
+  assert.match(header, /\.maxLines\(1\)/);
+  assert.match(header, /\.minFontSize\(FS_BODY\)/);
+  const navPages = pages().filter(file => readFileSync(file, 'utf8').includes('NavDestination()'));
+  assert.equal(navPages.length, 14);
+  for (const file of navPages) {
+    const source = readFileSync(file, 'utf8');
+    assert.match(source, /\bPageHeader\(/, file.pathname);
+    assert.doesNotMatch(source, /\bICON_BACK\b/, file.pathname);
   }
 });

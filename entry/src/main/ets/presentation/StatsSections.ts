@@ -64,6 +64,7 @@ export interface ChapterRow {
   fixed: number;
   free: number;
   total: number;
+  sourceSegments: string[]; // 大字号下“一条一块”的分段文字，分隔点留在前段末尾
 }
 
 /** 各品次数表 ForEach 键：包含序号、品名与四列数字，避免默认品名重复键及次数变化不重画。 */
@@ -266,6 +267,12 @@ function chapterTable(scripture: ScriptureStats): ChapterTable {
       ordinal: chapter.title === `第${chapter.ordinal}${scripture.segmentUnit}` ? '' : `第${chapter.ordinal}${scripture.segmentUnit}`,
       title: chapter.title,
       sequential: chapter.sequential, fixed: chapter.fixed, free: chapter.free, total: chapter.total,
+      sourceSegments: [
+        `顺序 ${grouped(chapter.sequential)} ·`,
+        `固定 ${grouped(chapter.fixed)} ·`,
+        `自由 ${grouped(chapter.free)} ·`,
+        `合计 ${grouped(chapter.total)}`,
+      ],
     };
     return row;
   });

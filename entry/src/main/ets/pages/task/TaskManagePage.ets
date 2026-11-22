@@ -5,12 +5,13 @@ import type { TaskRecord } from '../../application/TaskRepository';
 import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
 import { manageModel, ManageRow, moveItem, reorderedIds } from '../../presentation/TaskManage';
-import { Icon, ICON_BACK, ICON_DRAG_HANDLE } from '../Icon';
+import { Icon, ICON_DRAG_HANDLE } from '../Icon';
 import {
-  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_S, SPACE_XS
+  FS_BODY, FS_NAME, FS_NOTE, GUTTER, MIN_TOUCH, SPACE_S, SPACE_XS
 } from '../Theme';
 import type { TaskEditParam } from './TaskEditPage';
 import { LIFTED_CARD, LoadFailure, RESTING_ITEM } from '../form/FormParts';
+import { PageHeader } from '../form/PageHeader';
 import { noPressFeedback, pressFeedback } from '../PressFeedback';
 import { rowEnterExitEffect } from '../Motion';
 import { motionReduced } from '../../infrastructure/Feedback';
@@ -65,7 +66,6 @@ struct ManageTaskRow {
 /** 只绑定管理模型和规范写入入口；持久化排列始终包含未归档与已归档的全部日课。 */
 @ComponentV2
 export struct TaskManagePage {
-  @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local activeRows: ManageRow[] = [];
   @Local archivedRows: ManageRow[] = [];
@@ -174,12 +174,10 @@ export struct TaskManagePage {
   build() {
     NavDestination() {
       Column() {
-        Row({ space: SPACE_XS }) {
-          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
-            .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
-            .onClick((): void => { this.stack.pop('back'); })
-          Text('日课管理').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
+        PageHeader({
+          title: '日课管理',
+          onBack: (): void => { this.stack.pop('back'); },
+        })
         if (this.failure !== null) {
           LoadFailure({ message: this.failure, canRetry: !this.busy,
             onRetry: (): void => { this.failure = null; this.reload(); } })
@@ -205,8 +203,8 @@ export struct TaskManagePage {
             .onMove(this.busy ? undefined : (from: number, to: number): void => { this.reorder(from, to); }, this.dragEvents())
           if (this.archivedRows.length > 0) {
             ListItem() {
-              Text('已归档').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.muted'))
-                .padding({ top: 28, bottom: 8 })
+              Text('已归档').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                .padding({ top: 24, bottom: 6 }).width('100%')
             }
             ForEach(this.archivedRows, (row: ManageRow): void => {
               ListItem() {

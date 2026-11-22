@@ -6,9 +6,11 @@ import { applyFontScale, systemFollowPaused } from '../../infrastructure/FontSca
 import { FOLLOW_RESTART_NOTE, fontScaleLevels, FontScaleLevel, fontStyleLabel } from '../../presentation/FontPrefs';
 import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
-import { Icon, ICON_BACK, ICON_CHECK } from '../Icon';
+import { PageHeader } from '../form/PageHeader';
+import { Icon, ICON_CHECK } from '../Icon';
+import { pressFeedback } from '../PressFeedback';
 import {
-  FS_BODY, FS_META, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
+  FS_BODY, FS_META, FS_NAME, FS_NOTE, GUTTER, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
 import { appearEffect, expandAnimation, expandEffect } from '../Motion';
 
@@ -88,10 +90,11 @@ export struct FontPage {
         Text(note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       if (this.style === style) { Icon({ path: ICON_CHECK, color: $r('app.color.ink') }) }
-    }.id(`font-style-${style}`).width('100%').constraintSize({ minHeight: MIN_TOUCH })
-      .padding({ top: 12, bottom: 12 }).enabled(!this.busy)
+    }.id(`font-style-${style}`).width('calc(100% + 20vp)').margin({ left: -10, right: -10 })
+      .constraintSize({ minHeight: MIN_TOUCH }).padding({ left: 10, right: 10, top: 12, bottom: 12 }).enabled(!this.busy)
       .accessibilityGroup(true).accessibilityText(title + '，' + note + (this.style === style ? '，已选中' : ''))
       .onClick((): void => { this.selectStyle(style); })
+      .attributeModifier(pressFeedback)
   }
 
   @Builder
@@ -102,24 +105,25 @@ export struct FontPage {
         if (note !== '') { Text(note).fontSize(FS_NOTE).fontColor($r('app.color.muted')) }
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       if (system === (this.chosenScale === 'SYSTEM')) { Icon({ path: ICON_CHECK, color: $r('app.color.ink') }) }
-    }.id(system ? 'font-scale-system' : 'font-scale-custom').width('100%')
-      .constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 12, bottom: 12 }).enabled(!this.busy)
+    }.id(system ? 'font-scale-system' : 'font-scale-custom').width('calc(100% + 20vp)').margin({ left: -10, right: -10 })
+      .constraintSize({ minHeight: MIN_TOUCH }).padding({ left: 10, right: 10, top: 12, bottom: 12 }).enabled(!this.busy)
       .accessibilityGroup(true).accessibilityText(title + (note === '' ? '' : '，' + note) +
         (system === (this.chosenScale === 'SYSTEM') ? '，已选中' : ''))
       .onClick((): void => {
         if (system !== (this.chosenScale === 'SYSTEM')) this.selectScale(system ? 'SYSTEM' : 'STANDARD');
       })
+      .attributeModifier(pressFeedback)
   }
 
   build() {
     NavDestination() {
       Column() {
-        Row({ space: SPACE_XS }) {
-          Button({ type: ButtonType.Circle }) { Icon({ fixed: true, path: ICON_BACK }) }
-            .id('font-back').width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent)
-            .accessibilityText('返回').enabled(!this.busy).onClick((): void => { this.stack.pop('back'); })
-          Text('字体').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
+        PageHeader({
+          title: '字体',
+          backId: 'font-back',
+          canBack: !this.busy,
+          onBack: (): void => { this.stack.pop('back'); },
+        })
         if (this.loadFailure !== null) {
           LoadFailure({ message: this.loadFailure, canRetry: !this.busy,
             onRetry: (): void => { this.reload(); } }).padding({ left: GUTTER, right: GUTTER })
@@ -141,8 +145,8 @@ export struct FontPage {
                 .padding({ left: 14, right: 14, top: 14, bottom: 16 })
                 .backgroundColor($r('app.color.surface')).borderRadius(RADIUS_FIELD).margin({ bottom: SPACE_S })
                 .accessibilityGroup(true).accessibilityText('预览，念佛，未记录，记 50,000 声')
-              Text('字体样式').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
-                .margin({ top: SPACE_M, bottom: SPACE_XS })
+              Text('字体样式').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                .padding({ top: 24, bottom: 6 }).width('100%')
               this.styleRow('STANDARD', fontStyleLabel('STANDARD'), '页面标题用楷体，如“今日日课”“设置”；日课名、经名和各项设置用鸿蒙黑体。')
               Divider().strokeWidth(1).color($r('app.color.rule'))
               this.styleRow('KAI', fontStyleLabel('KAI'), '页面标题，以及日课名、经名和各项设置的名称都用楷体。')
@@ -150,8 +154,8 @@ export struct FontPage {
               this.styleRow('SANS', fontStyleLabel('SANS'), '全部文字都用鸿蒙黑体，页面标题也是。')
               Text('数字、按钮和说明文字在三种样式下都用鸿蒙黑体，小字号也清楚。楷体没有收录的生僻字会用黑体显示。')
                 .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ top: SPACE_S })
-              Text('字体大小').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
-                .margin({ top: SPACE_L, bottom: SPACE_XS })
+              Text('字体大小').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                .padding({ top: 24, bottom: 6 }).width('100%')
               this.scaleRow(true, '跟随系统', '随手机设置里的字体大小变化')
               if (this.chosenScale === 'SYSTEM' && this.followPaused) {
                 Text(FOLLOW_RESTART_NOTE).id('font-follow-restart-note').fontSize(FS_NOTE)

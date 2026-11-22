@@ -122,7 +122,7 @@ export struct SequenceTaskFields {
         .id('task-scripture')
         .width('100%')
         .constraintSize({ minHeight: FIELD_HEIGHT })
-        .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+        .padding({ left: this.editMode ? 0 : 14, right: this.editMode ? 0 : 14, top: 12, bottom: 12 })
         .backgroundColor(Color.Transparent)
         .border({ width: this.editMode ? 0 : 0.5, color: $r('app.color.control'), radius: RADIUS_FIELD })
         .onClick((): void => { if (!this.editMode) this.onPick(); })
