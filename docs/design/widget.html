@@ -13,7 +13,13 @@
 .medium { width: 350px; height: 168px; padding: 10px 16px 0; }
 .medium .top { display: flex; align-items: center; gap: 8px; height: 34px; }
 .medium .rw { display: flex; justify-content: space-between; align-items: center; height: 44px; border-top: 1px solid var(--rule); }
-.name { font-family: var(--kai); font-size: var(--fs-name); }
+.name { font-size: var(--fs-name); }
+/* 卡片在桌面进程里渲染，用不了应用注册的霞鹜文楷，名称与数字都用系统字体（产品规划“桌面卡片”） */
+.card .kai { font-family: inherit; }
+.small .next { display: flex; flex-direction: column; gap: 2px; }
+.small .btn, .medium .btn { justify-content: center; white-space: nowrap; }
+.small .btn { width: 100%; height: 36px; }
+.medium .btn { height: 32px; padding: 0 12px; font-size: var(--fs-note); }
 .note { font-size: var(--fs-meta); color: var(--muted); }
 .gold { color: var(--gold-text); }
 .label { width: 100%; font-size: var(--fs-meta); color: #3D3F3B; margin-top: -10px; }
@@ -22,21 +28,31 @@
 </head><body>
 <div class="status"><span>07:12</span><span>5G 86%</span></div>
 <div class="desk">
-  <div class="card small" role="img" aria-label="今日日课，已记录 4 项，共 6 项，达标 1 项，共 5 项，11月22日">
+  <div class="card small">
+    <div style="display:flex;justify-content:space-between"><span class="note">今日 1/3</span><span class="note">11月22日</span></div>
+    <div class="next"><span class="name">大悲咒</span><span class="note">未记录 · 目标 21 遍</span></div>
+    <button class="btn hollow">记 21 遍</button>
+  </div>
+  <div class="card small">
+    <div style="display:flex;justify-content:space-between"><span class="note">今日 1/3</span><span class="note">11月22日</span></div>
+    <div class="next"><span class="name">大悲咒</span><span class="note">未记录 · 目标 21 遍</span></div>
+    <button class="btn solid">再点一下确认</button>
+  </div>
+  <div class="label">小卡 2×2 · 下一项：按今日页顺序第一项能按目标记录的日课；点“记 N”变为“再点一下确认”（右），3 秒内再点记下并换成下一项，不点则恢复；点名称打开那项的记录面板</div>
+  <div class="card small" role="img" aria-label="今日日课，已记录 2 项，共 3 项，11月22日">
     <div style="display:flex;justify-content:space-between;align-items:flex-start"><span class="kai" style="font-size:var(--fs-name)">今日日课</span><svg width="30" height="31" viewBox="290 170 444 460" aria-hidden="true"><g><path fill="var(--sage)" d="M306.3 354.9C397.9 382.4 566.8 420.3 512 600C325.5 622.8 317.5 449.9 306.3 354.9Z"/><path fill="var(--sage)" d="M717.7 354.9C706.5 449.9 698.5 622.8 512 600C457.2 420.3 626.1 382.4 717.7 354.9Z"/><path fill="var(--ink)" d="M512 180C564.5 285 669.5 465.6 512 600C354.5 465.6 459.5 285 512 180Z"/></g></svg></div>
-    <div><div class="count">4<span>/6</span></div><div class="note" style="font-size:var(--fs-note)">已记录 · 达标 1/5</div><div class="note">11月22日</div></div>
+    <div><div class="count">2<span>/3</span></div><div class="note" style="font-size:var(--fs-note)">还有 1 项未记录</div><div class="note">11月22日</div></div>
   </div>
   <div class="card small" role="img" aria-label="今日日课，全部达标，11月22日">
     <div style="display:flex;justify-content:space-between;align-items:flex-start"><span class="kai" style="font-size:var(--fs-name)">今日日课</span><svg width="30" height="31" viewBox="290 170 444 460" aria-hidden="true"><g fill="var(--gold-fill)"><path d="M306.3 354.9C397.9 382.4 566.8 420.3 512 600C325.5 622.8 317.5 449.9 306.3 354.9Z"/><path d="M717.7 354.9C706.5 449.9 698.5 622.8 512 600C457.2 420.3 626.1 382.4 717.7 354.9Z"/><path stroke="var(--paper)" stroke-width="14" d="M512 180C564.5 285 669.5 465.6 512 600C354.5 465.6 459.5 285 512 180Z"/></g></svg></div>
-    <div><div class="count">6<span>/6</span></div><div class="gold" style="font-size:var(--fs-note)">全部达标</div><div class="note">11月22日</div></div>
+    <div><div class="count">3<span>/3</span></div><div class="gold" style="font-size:var(--fs-note)">全部达标</div><div class="note">11月22日</div></div>
   </div>
-  <div class="label">小卡 2×2：不显示日课名称，点任何地方打开今日页（左：进行中；右：全部达标）</div>
+  <div class="label">没有能直接记的项时显示进度，点开今日页（左：剩顺序通读等只能进念迹记的；右：全部达标）</div>
   <div class="card medium">
-    <div class="top"><span class="name" style="font-size:var(--fs-name)">今日日课</span><span class="note">11月22日</span><span style="flex:1"></span><svg width="18" height="19" viewBox="290 170 444 460" aria-hidden="true"><path fill="var(--sage)" d="M306.3 354.9C397.9 382.4 566.8 420.3 512 600C325.5 622.8 317.5 449.9 306.3 354.9Z"/><path fill="var(--sage)" d="M717.7 354.9C706.5 449.9 698.5 622.8 512 600C457.2 420.3 626.1 382.4 717.7 354.9Z"/><path fill="var(--ink)" d="M512 180C564.5 285 669.5 465.6 512 600C354.5 465.6 459.5 285 512 180Z"/></svg><span style="font-size:var(--fs-note)">4/6 · 达标 1/5</span></div>
+    <div class="top"><span class="name" style="font-size:var(--fs-name)">今日日课</span><span class="note">11月22日</span><span style="flex:1"></span><svg width="18" height="19" viewBox="290 170 444 460" aria-hidden="true"><path fill="var(--sage)" d="M306.3 354.9C397.9 382.4 566.8 420.3 512 600C325.5 622.8 317.5 449.9 306.3 354.9Z"/><path fill="var(--sage)" d="M717.7 354.9C706.5 449.9 698.5 622.8 512 600C457.2 420.3 626.1 382.4 717.7 354.9Z"/><path fill="var(--ink)" d="M512 180C564.5 285 669.5 465.6 512 600C354.5 465.6 459.5 285 512 180Z"/></svg><span style="font-size:var(--fs-note)">1/2 · 达标 0/2</span></div>
     <div class="rw"><span class="name">念佛</span><span>1,800 <span class="note" style="font-size:var(--fs-note)">/ 3,000 声</span></span></div>
-    <div class="rw"><span class="name">法华经</span><span class="note" style="font-size:var(--fs-note)">未记录</span></div>
-    <div class="note" style="text-align:right;line-height:30px;border-top:1px solid var(--rule)">另 4 项 · 2 项未记录</div>
+    <div class="rw"><span class="name">大悲咒</span><button class="btn hollow">记 21 遍</button></div>
   </div>
-  <div class="label">中卡 2×4：按今日页顺序最多列两项，行高 44 便于点准（行高按真机实际尺寸微调）；点一行弹出那项的记录面板，点页头打开今日页</div>
+  <div class="label">中卡 2×4：按今日页顺序最多列两项，行高 44；未记录、有目标的行尾是“记 N”，点两下记下，规则同小卡；其余点名称打开那项的记录面板，点页头打开今日页；放不下时末行写“另 3 项 · 1 项未记录”</div>
 </div>
 </body></html>
