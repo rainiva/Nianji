@@ -413,7 +413,7 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await settingsField(driver, 'settings-feedback');
     });
 
-    // 发送不联网：测试与应用同进程，直接让发送器答 201。核对清空后成功提示仍在，且在屏幕上。
+    // 发送不联网：测试与应用同进程，直接让发送器答 201。核对清空后成功提示仍在、在屏幕上，几秒后自己消失。
     it('feedbackSuccessShowsThanksAfterClearing', 0, async (): Promise<void> => {
       requireTestDatabase();
       answerFeedbackLocally(201);
@@ -429,6 +429,8 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       const rect: Rect = await (await byId(driver, 'feedback-done')).getBounds();
       const size = await driver.getDisplaySize();
       expect(rect.top >= 0 && rect.bottom <= size.y && rect.bottom > rect.top).assertTrue();
+      // 几秒后自己淡出，不常驻（2026-11-22 用户选定）。
+      await gone(driver, ON.id('feedback-done'));
       // 已清空，返回不再确认放弃（键盘若还在，第一次返回只收起键盘）。
       await backUntilShown(driver, 'settings-feedback');
       await gone(driver, ON.id('feedback-title'));

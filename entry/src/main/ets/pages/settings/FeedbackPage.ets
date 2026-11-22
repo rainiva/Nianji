@@ -18,8 +18,8 @@ import {
 import { appearEffect } from '../Motion';
 import { Icon, ICON_BACK, ICON_CLOSE } from '../Icon';
 import {
-  FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS,
-  WIDE_BUTTON_HEIGHT
+  FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, NOTICE_MS, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S,
+  SPACE_XS, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
 const SHOT_WIDTH: number = 74;
@@ -67,6 +67,7 @@ export struct FeedbackPage {
   @Local barRaised: boolean = false;
   private formScroller: Scroller = new Scroller();
   private gripToken: number | null = null;
+  private doneTimer: number | null = null;
 
   aboutToAppear(): void {
     try {
@@ -78,6 +79,16 @@ export struct FeedbackPage {
 
   aboutToDisappear(): void {
     this.releaseGrip();
+    this.clearDone();
+  }
+
+  /** 收起成功提示；停留计时一并取消。 */
+  private clearDone(): void {
+    if (this.doneTimer !== null) {
+      clearTimeout(this.doneTimer);
+      this.doneTimer = null;
+    }
+    this.done = null;
   }
 
   private releaseGrip(): void {
@@ -96,7 +107,7 @@ export struct FeedbackPage {
   }
 
   private edited(): void {
-    this.done = null;
+    this.clearDone();
     this.confirmingLeave = false;
   }
 
@@ -166,7 +177,7 @@ export struct FeedbackPage {
       return;
     }
     this.failure = null;
-    this.done = null;
+    this.clearDone();
     this.sending = true;
     const outcome = sendOutcome(await sendFeedback(feedbackBody(this.draft(), this.version)));
     this.sending = false;
@@ -175,6 +186,11 @@ export struct FeedbackPage {
       this.contact = '';
       this.shots = [];
       this.done = feedbackMessage('OK');
+      // 停留几秒后淡出（提示行带 appearEffect），不常驻。
+      this.doneTimer = setTimeout((): void => {
+        this.doneTimer = null;
+        this.done = null;
+      }, NOTICE_MS);
       // 成功提示在表单顶部；带截图时点发送的人多半已滚到下方。
       this.formScroller.scrollEdge(Edge.Top);
     } else {

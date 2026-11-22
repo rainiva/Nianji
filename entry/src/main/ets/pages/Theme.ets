@@ -62,6 +62,9 @@ export const UNFOLD_MS: number = 300;
 // 删日课、删经典须按住确认按钮这么久才删（2026-11-22 用户选定，按真机手感再调）
 export const HOLD_DELETE_MS: number = 1000;
 
+// 反馈发送成功的提示停留这么久后淡出，不常驻（2026-11-22 用户选定）
+export const NOTICE_MS: number = 4000;
+
 // 统计页莲座塔：进页时沙涨到现在的时长、今年圆满的转金时长、列表各行错开的间隔；列表小图与详情大图的高度
 export const PAGODA_FILL_MS: number = 800;
 export const PAGODA_GOLD_MS: number = 300;
