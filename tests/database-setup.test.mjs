@@ -166,13 +166,15 @@ test('foreign keys that are not enforced are detected by a probe write', async (
   assert.deepEqual(await db.query("SELECT COUNT(*) AS n FROM task_goal_version WHERE id = '__fk_probe__'"), [{ n: 0 }]);
 });
 
-test('only nianji-uitest database names are accepted from a launch parameter', () => {
+test('only nianji-uitest database names are accepted from a launch parameter when allowed', () => {
   assert.equal(UITEST_DATABASE_PARAM, 'nianji.uitestDatabase');
-  assert.equal(databaseNameFor(null), DATABASE_NAME);
+  assert.equal(databaseNameFor(null, true), DATABASE_NAME);
   assert.equal(DATABASE_NAME, 'nianji.db');
-  assert.equal(databaseNameFor('nianji-uitest.db'), 'nianji-uitest.db');
-  assert.equal(databaseNameFor('nianji-uitest-2.db'), 'nianji-uitest-2.db');
+  assert.equal(databaseNameFor('nianji-uitest.db', true), 'nianji-uitest.db');
+  assert.equal(databaseNameFor('nianji-uitest-2.db', true), 'nianji-uitest-2.db');
   for (const other of ['nianji.db', 'other.db', 'nianji-uitest.db.bak', '../nianji-uitest.db', 'nianji-uitest/x.db', '']) {
-    assert.equal(databaseNameFor(other), DATABASE_NAME, other);
+    assert.equal(databaseNameFor(other, true), DATABASE_NAME, other);
   }
+  assert.equal(databaseNameFor('nianji-uitest.db', false), DATABASE_NAME);
+  assert.equal(databaseNameFor('nianji-uitest-2.db', false), DATABASE_NAME);
 });

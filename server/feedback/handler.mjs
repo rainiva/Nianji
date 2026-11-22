@@ -66,8 +66,8 @@ function mailOf(record) {
 }
 
 /**
- * 处理一次提交。deps: now、newId、ipHash、limiter.take(key) → 是否放行、store.save(record)、mailer.send(mail)。
- * 先限频，再存 OSS，最后发信；发信失败返回 503，已存的不删。
+ * 处理一次提交。deps: now、newId、ipHash、limiter.takeBoth(ipKey, allKey) → 是否放行、store.save(record)、mailer.send(mail)。
+ * 先限频，再存 OSS，最后发信；发信失败返回 202，已存的不删。
  */
 export async function handleFeedback(request, deps) {
   if (request.method !== 'POST') return reply(405, 'POST only');
@@ -77,7 +77,7 @@ export async function handleFeedback(request, deps) {
   const now = deps.now();
   const date = now.toISOString().slice(0, 10);
   const ipHash = deps.ipHash(request.sourceIp);
-  if (!(await deps.limiter.take(`${date}/ip/${ipHash}`)) || !(await deps.limiter.take(`${date}/all`))) {
+  if (!(await deps.limiter.takeBoth(`${date}/ip/${ipHash}`, `${date}/all`))) {
     return reply(429, 'too many');
   }
   const record = { id: deps.newId(), date, receivedAt: now.toISOString(), ipHash, ...checked };
@@ -86,7 +86,7 @@ export async function handleFeedback(request, deps) {
     await deps.mailer.send(mailOf(record));
   } catch (error) {
     console.error(`feedback ${date}/${record.id} stored but mail failed:`, error);
-    return reply(503, 'stored, mail failed');
+    return reply(202, 'stored, mail failed');
   }
   return reply(201, 'ok');
 }

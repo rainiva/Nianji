@@ -27,6 +27,7 @@ test('the request body carries only the text, contact, shots and version', () =>
 test('HTTP results map to what the page can tell the user', () => {
   assert.equal(sendOutcome(200), 'OK');
   assert.equal(sendOutcome(201), 'OK');
+  assert.equal(sendOutcome(202), 'OK');
   assert.equal(sendOutcome(null), 'OFFLINE');
   assert.equal(sendOutcome(429), 'RATE_LIMITED');
   for (const status of [400, 413, 415]) assert.equal(sendOutcome(status), 'REJECTED');
@@ -49,10 +50,12 @@ test('leaving asks first only when something was filled', () => {
   assert.equal(hasUnsent(draft({ text: '', shots: [shot(1)] })), true);
 });
 
-test('scaling keeps the aspect ratio and never enlarges', () => {
+test('scaling keeps the aspect ratio, never enlarges and stays at least 1 pixel', () => {
   assert.deepEqual(fitWithin(1260, 2800, 2000), { width: 900, height: 2000 });
   assert.deepEqual(fitWithin(2800, 1260, 2000), { width: 2000, height: 900 });
   assert.deepEqual(fitWithin(800, 600, 2000), { width: 800, height: 600 });
+  assert.deepEqual(fitWithin(1, 10000, 2000), { width: 1, height: 2000 });
+  assert.deepEqual(fitWithin(10000, 1, 2000), { width: 2000, height: 1 });
 });
 
 // 校验提示就近显示在出问题的那一栏下方（2026-11-22 用户选定“先写下反馈内容”挪到输入框下方）。

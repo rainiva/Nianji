@@ -79,7 +79,7 @@ export function feedbackBody(draft: FeedbackDraft, version: string): string {
 /** status 为 null 表示请求没有到达服务器（没网、超时、证书错误）。 */
 export function sendOutcome(status: number | null): SendOutcome {
   if (status === null) return 'OFFLINE';
-  if (status === 200 || status === 201) return 'OK';
+  if (status === 200 || status === 201 || status === 202) return 'OK';
   if (status === 429) return 'RATE_LIMITED';
   if (status === 400 || status === 413 || status === 415) return 'REJECTED';
   return 'SERVER';
@@ -111,8 +111,8 @@ export interface PixelSize {
   height: number;
 }
 
-/** 按长边缩到 longEdge 以内，保持比例，不放大。 */
+/** 按长边缩到 longEdge 以内，保持比例，不放大，且宽高至少为 1 像素。 */
 export function fitWithin(width: number, height: number, longEdge: number): PixelSize {
   const scale = Math.min(1, longEdge / Math.max(width, height));
-  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }

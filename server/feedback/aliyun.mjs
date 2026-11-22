@@ -10,6 +10,15 @@ const env = (name) => {
   return value;
 };
 
+async function readCount(oss, name) {
+  try {
+    return Number((await oss.get(name)).content.toString()) || 0;
+  } catch (error) {
+    if (error.code === 'NoSuchKey') return 0;
+    throw error;
+  }
+}
+
 // 函数角色的临时凭证会过期轮换，实例可能活得更久：凭证变了就重建客户端，不沿用旧的。
 let deps = null;
 let depsToken = null;
@@ -23,6 +32,7 @@ export function realDeps(context, makeOss = (config) => new OSS(config), makeSmt
   });
   const smtp = makeSmtp({
     host: env('SMTP_HOST'), port: 465, secure: true,
+    connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
     auth: { user: env('SMTP_USER'), pass: env('SMTP_PASS') },
   });
   deps = {
@@ -30,18 +40,16 @@ export function realDeps(context, makeOss = (config) => new OSS(config), makeSmt
     newId: () => randomUUID(),
     ipHash: (ip) => createHash('sha256').update(`${env('IP_SALT')}:${ip}`).digest('hex').slice(0, 16),
     limiter: {
-      // 计数存在 OSS，按天一个对象。并发时可能多放行一两条，可以接受。
-      async take(key) {
-        const name = `ratelimit/${key}`;
-        const max = key.includes('/ip/') ? LIMITS.perIpPerDay : LIMITS.allPerDay;
-        let count = 0;
-        try {
-          count = Number((await oss.get(name)).content.toString()) || 0;
-        } catch (error) {
-          if (error.code !== 'NoSuchKey') throw error;
-        }
-        if (count >= max) return false;
-        await oss.put(name, Buffer.from(String(count + 1)));
+      // 计数存在 OSS，按天一个对象。先读出两个计数、都没满再各加一；并发时可能多放行一两条，可以接受。
+      async takeBoth(ipKey, allKey) {
+        const ipName = `ratelimit/${ipKey}`;
+        const allName = `ratelimit/${allKey}`;
+        const [ipCount, allCount] = await Promise.all([readCount(oss, ipName), readCount(oss, allName)]);
+        if (ipCount >= LIMITS.perIpPerDay || allCount >= LIMITS.allPerDay) return false;
+        await Promise.all([
+          oss.put(ipName, Buffer.from(String(ipCount + 1))),
+          oss.put(allName, Buffer.from(String(allCount + 1))),
+        ]);
         return true;
       },
     },

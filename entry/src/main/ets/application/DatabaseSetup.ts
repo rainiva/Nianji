@@ -12,8 +12,9 @@ export const DATABASE_NAME: string = 'nianji.db';
 export const UITEST_DATABASE_PARAM: string = 'nianji.uitestDatabase';
 const UITEST_DATABASE_PATTERN: RegExp = /^nianji-uitest[a-z0-9-]*\.db$/;
 
-/** 启动参数里的库名只接受 nianji-uitest 开头的测试库；没有或不合规时用正式数据库。 */
-export function databaseNameFor(requested: Object | null | undefined): string {
+/** 启动参数里的库名只在调试构建接受 nianji-uitest 开头的测试库；正式包或参数不合规时用正式数据库。 */
+export function databaseNameFor(requested: Object | null | undefined, allowTestDatabase: boolean): string {
+  if (!allowTestDatabase) return DATABASE_NAME;
   return typeof requested === 'string' && UITEST_DATABASE_PATTERN.test(requested) ? requested : DATABASE_NAME;
 }
 

@@ -111,8 +111,9 @@ test('commit-before-notice crash is repaired; cleanup failure keeps persisted su
 test('only resolved production database participates, including fallback launch arguments', () => {
   assert.equal(typeof setup.participatesInSystemBackup, 'function');
   for (const [requested, expected] of [['nianji-uitest-backup.db',false],[null,true],['bad.db',true],[23,true]]) {
-    assert.equal(setup.participatesInSystemBackup(setup.databaseNameFor(requested)), expected);
+    assert.equal(setup.participatesInSystemBackup(setup.databaseNameFor(requested, true)), expected);
   }
+  assert.equal(setup.participatesInSystemBackup(setup.databaseNameFor('nianji-uitest-backup.db', false)), true);
 });
 
 test('real malformed and inconsistent incoming are quarantined without changing current records', async () => {

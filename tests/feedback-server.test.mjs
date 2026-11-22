@@ -14,7 +14,7 @@ function fakes({ allow = true, mailFails = false } = {}) {
       now: () => new Date('2026-11-21T08:00:00Z'),
       newId: () => 'id-1',
       ipHash: (ip) => `hash-of-${ip.length}`,
-      limiter: { take: async (key) => { calls.counted.push(key); return allow; } },
+      limiter: { takeBoth: async (ipKey, allKey) => { calls.counted.push([ipKey, allKey]); return allow; } },
       store: { save: async (record) => { calls.stored.push(record); } },
       mailer: { send: async (mail) => { if (mailFails) throw new Error('smtp down'); calls.mailed.push(mail); } },
     },
@@ -56,19 +56,19 @@ test('mail body keeps the text first, then a short divider before the details', 
   assert.equal(lines.length, 7);
 });
 
-test('mail failure answers 503 but keeps the stored copy', async () => {
+test('mail failure answers 202 and keeps the stored copy', async () => {
   const { deps, calls } = fakes({ mailFails: true });
   const response = await handleFeedback(request(valid), deps);
-  assert.equal(response.statusCode, 503);
+  assert.equal(response.statusCode, 202);
   assert.equal(calls.stored.length, 1);
 });
 
-test('rate limits are checked per IP and for everyone, before storing', async () => {
+test('rate limits are checked per IP and for everyone together, before storing', async () => {
   const { deps, calls } = fakes({ allow: false });
   const response = await handleFeedback(request(valid), deps);
   assert.equal(response.statusCode, 429);
   assert.equal(calls.stored.length, 0);
-  assert.deepEqual(calls.counted, ['2026-11-21/ip/hash-of-7']);
+  assert.deepEqual(calls.counted, [['2026-11-21/ip/hash-of-7', '2026-11-21/all']]);
 });
 
 test('bad requests are rejected without storing or counting', async () => {
@@ -128,6 +128,53 @@ test('rotated function credentials rebuild the OSS client instead of reusing the
     assert.equal(made.length, 2, 'expired token must not reuse the old client');
     assert.equal(made[1].stsToken, 'tok-2');
     assert.equal(made[1].accessKeyId, 'key-2');
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  }
+});
+
+test('realDeps configures bounded SMTP timeouts and checks both rate limits before incrementing either', async () => {
+  const env = {
+    OSS_REGION: 'oss-cn-hangzhou', OSS_BUCKET: 'b', SMTP_HOST: 'h', SMTP_USER: 'u',
+    SMTP_PASS: 'p', MAIL_FROM: 'f', MAIL_TO: 't', IP_SALT: 's',
+  };
+  const saved = Object.fromEntries(Object.keys(env).map(k => [k, process.env[k]]));
+  Object.assign(process.env, env);
+  try {
+    const { realDeps } = await import('../server/feedback/aliyun.mjs?timeouts-and-limit');
+    const objects = new Map();
+    const oss = {
+      async get(name) {
+        if (!objects.has(name)) { const e = new Error('missing'); e.code = 'NoSuchKey'; throw e; }
+        return { content: objects.get(name) };
+      },
+      async put(name, content) { objects.set(name, content); },
+    };
+    const smtpConfigs = [];
+    const deps = realDeps(
+      { credentials: { accessKeyId: 'k', accessKeySecret: 's', securityToken: 'tok-limit' } },
+      () => oss,
+      (config) => { smtpConfigs.push(config); return { sendMail: async () => {} }; },
+    );
+    assert.equal(smtpConfigs.length, 1);
+    const { connectionTimeout, greetingTimeout, socketTimeout } = smtpConfigs[0];
+    assert.ok(connectionTimeout > 0 && greetingTimeout > 0 && socketTimeout > 0);
+    assert.ok(connectionTimeout + greetingTimeout + socketTimeout < 60_000);
+
+    // 总量已满时拒绝，且不增加来源 IP 计数。
+    objects.set('ratelimit/2026-11-21/all', Buffer.from(String(LIMITS.allPerDay)));
+    objects.set('ratelimit/2026-11-21/ip/abc', Buffer.from('1'));
+    assert.equal(await deps.limiter.takeBoth('2026-11-21/ip/abc', '2026-11-21/all'), false);
+    assert.equal(objects.get('ratelimit/2026-11-21/ip/abc').toString(), '1');
+    assert.equal(objects.get('ratelimit/2026-11-21/all').toString(), String(LIMITS.allPerDay));
+
+    // 两者均未满时才同时加一。
+    objects.set('ratelimit/2026-11-21/all', Buffer.from('10'));
+    assert.equal(await deps.limiter.takeBoth('2026-11-21/ip/abc', '2026-11-21/all'), true);
+    assert.equal(objects.get('ratelimit/2026-11-21/ip/abc').toString(), '2');
+    assert.equal(objects.get('ratelimit/2026-11-21/all').toString(), '11');
   } finally {
     for (const [k, v] of Object.entries(saved)) {
       if (v === undefined) delete process.env[k]; else process.env[k] = v;

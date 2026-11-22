@@ -1,6 +1,7 @@
 import { AbilityConstant, Configuration, UIAbility, Want } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import BuildProfile from 'BuildProfile';
 import { databaseNameFor, UITEST_DATABASE_PARAM } from '../application/DatabaseSetup';
 import type { Settings } from '../application/SettingsService';
 import { appServices, appSignals, AppServices, startAppServices } from '../infrastructure/AppServices';
@@ -54,7 +55,7 @@ export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     captureSystemFontScale(this.context);
     const requested: Object | undefined = want.parameters === undefined ? undefined : want.parameters[UITEST_DATABASE_PARAM];
-    startAppServices(this.context, databaseNameFor(typeof requested === 'string' ? requested as string : null));
+    startAppServices(this.context, databaseNameFor(typeof requested === 'string' ? requested as string : null, BuildProfile.DEBUG));
     takeWidgetLaunch(want);
     try {
       this.callee.on(WIDGET_RECORD_METHOD, takeCardRecord);
