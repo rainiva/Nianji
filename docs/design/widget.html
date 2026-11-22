@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=390">
+<title>桌面卡片</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="design.css">
+<style>
+.desk { position: absolute; inset: 0; background: #C9CFC8; padding: 72px 20px 0; display: flex; flex-wrap: wrap; gap: 18px 14px; align-content: flex-start; }
+:root[data-theme="dark"] .desk { background: #2B302E; }
+.card { background: var(--paper); color: var(--text); border-radius: 20px; }
+.small { width: 168px; height: 168px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; }
+.small .count { font-size: 28px; font-weight: 500; line-height: 1.1; }
+.small .count span { font-size: var(--fs-body); color: var(--muted); }
+.medium { width: 350px; height: 168px; padding: 10px 16px 0; }
+.medium .top { display: flex; align-items: center; gap: 8px; height: 34px; }
+.medium .rw { display: flex; justify-content: space-between; align-items: center; height: 36px; border-top: 1px solid var(--rule); }
+.name { font-family: var(--kai); font-size: var(--fs-name); }
+.note { font-size: var(--fs-meta); color: var(--muted); }
+.gold { color: var(--gold-text); }
+.label { width: 100%; font-size: var(--fs-meta); color: #3D3F3B; margin-top: -10px; }
+:root[data-theme="dark"] .label { color: #C9CFC8; }
+</style>
+</head><body>
+<div class="status"><span>07:12</span><span>5G 86%</span></div>
+<div class="desk">
+  <div class="card small" role="img" aria-label="今日日课，已记录 4 项，共 6 项，达标 1 项，共 5 项，11月22日">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start"><span class="kai" style="font-size:var(--fs-name)">今日日课</span><svg width="30" height="31" viewBox="290 170 444 460" aria-hidden="true"><g><path fill="var(--sage)" d="M306.3 354.9C397.9 382.4 566.8 420.3 512 600C325.5 622.8 317.5 449.9 306.3 354.9Z"/><path fill="var(--sage)" d="M717.7 354.9C706.5 449.9 698.5 622.8 512 600C457.2 420.3 626.1 382.4 717.7 354.9Z"/><path fill="var(--ink)" d="M512 180C564.5 285 669.5 465.6 512 600C354.5 465.6 459.5 285 512 180Z"/></g></svg></div>
+    <div><div class="count">4<span>/6</span></div><div class="note" style="font-size:var(--fs-note)">已记录 · 达标 1/5</div><div class="note">11月22日</div></div>
+  </div>
+  <div class="card small" role="img" aria-label="今日日课，全部达标，11月22日">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start"><span class="kai" style="font-size:var(--fs-name)">今日日课</span><svg width="30" height="31" viewBox="290 170 444 460" aria-hidden="true"><g fill="var(--gold-fill)"><path d="M306.3 354.9C397.9 382.4 566.8 420.3 512 600C325.5 622.8 317.5 449.9 306.3 354.9Z"/><path d="M717.7 354.9C706.5 449.9 698.5 622.8 512 600C457.2 420.3 626.1 382.4 717.7 354.9Z"/><path stroke="var(--paper)" stroke-width="14" d="M512 180C564.5 285 669.5 465.6 512 600C354.5 465.6 459.5 285 512 180Z"/></g></svg></div>
+    <div><div class="count">6<span>/6</span></div><div class="gold" style="font-size:var(--fs-note)">全部达标</div><div class="note">11月22日</div></div>
+  </div>
+  <div class="label">小卡 2×2：不显示日课名称，点任何地方打开今日页（左：进行中；右：全部达标）</div>
+  <div class="card medium">
+    <div class="top"><span class="name" style="font-size:var(--fs-name)">今日日课</span><span class="note">11月22日</span><span style="flex:1"></span><svg width="18" height="19" viewBox="290 170 444 460" aria-hidden="true"><path fill="var(--sage)" d="M306.3 354.9C397.9 382.4 566.8 420.3 512 600C325.5 622.8 317.5 449.9 306.3 354.9Z"/><path fill="var(--sage)" d="M717.7 354.9C706.5 449.9 698.5 622.8 512 600C457.2 420.3 626.1 382.4 717.7 354.9Z"/><path fill="var(--ink)" d="M512 180C564.5 285 669.5 465.6 512 600C354.5 465.6 459.5 285 512 180Z"/></svg><span style="font-size:var(--fs-note)">4/6 · 达标 1/5</span></div>
+    <div class="rw"><span class="name">念佛</span><span>1,800 <span class="note" style="font-size:var(--fs-note)">/ 3,000 声</span></span></div>
+    <div class="rw"><span class="name">法华经</span><span class="note" style="font-size:var(--fs-note)">未记录</span></div>
+    <div class="rw"><span class="name">往生咒</span><span>108 遍 <span class="gold" style="font-size:var(--fs-note)">· 已达标</span></span></div>
+    <div class="note" style="text-align:right;margin-top:-4px">另 3 项 · 1 项未记录</div>
+  </div>
+  <div class="label">中卡 2×4：按今日页顺序列出放得下的几项（行数按真机上点得准的高度定）；点一行弹出那项的记录面板，点页头打开今日页</div>
+</div>
+</body></html>
