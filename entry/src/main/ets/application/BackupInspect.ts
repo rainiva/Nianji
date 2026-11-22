@@ -62,7 +62,13 @@ export async function parseBackup(text: string, digest: Digest): Promise<BackupD
   if (!isBackupTime(doc['exportedAt'])) invalid('备份时间不正确');
   const payload = objectOf(doc['payload'], 'payload');
   if (typeof doc['payloadHashSha256'] !== 'string' || !/^[a-f0-9]{64}$/.test(doc['payloadHashSha256'] as string)) invalid('缺少有效摘要');
-  if (await digest.sha256Hex(canonicalJson(payload)) !== doc['payloadHashSha256']) throw new RuleViolation('BACKUP_DAMAGED', '备份内容与摘要不符');
+  let canonicalPayload: string = '';
+  try { canonicalPayload = canonicalJson(payload); }
+  catch (error) {
+    if (error instanceof RangeError) invalid('备份内容嵌套过深');
+    throw error;
+  }
+  if (await digest.sha256Hex(canonicalPayload) !== doc['payloadHashSha256']) throw new RuleViolation('BACKUP_DAMAGED', '备份内容与摘要不符');
   for (const spec of BACKUP_TABLES) {
     if (legacy && ADDED_IN_VERSION_2.includes(spec.key)) {
       if (payload[spec.key] !== undefined) invalid(`版本 1 的备份不应有 ${spec.key}`);

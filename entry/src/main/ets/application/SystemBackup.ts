@@ -36,10 +36,17 @@ export class SystemBackup {
     const work = this.publicationTail.then(async (): Promise<void> => {
       const text = await this.backup.exportBackup(this.now());
       const old = await this.files.readExport();
-      // 文件由本服务产生；inspect 核验摘要后再读取头部作比较。
+      // 文件由本服务产生；inspect 核验摘要后再读取头部作比较，旧文件损坏则视为不同并覆盖。
       if (old !== null) {
-        await this.backup.inspect(old);
-        if ((JSON.parse(old) as BackupHeader).payloadHashSha256 === (JSON.parse(text) as BackupHeader).payloadHashSha256) return;
+        const currentHash = (JSON.parse(text) as BackupHeader).payloadHashSha256;
+        let same: boolean = false;
+        try {
+          await this.backup.inspect(old);
+          same = (JSON.parse(old) as BackupHeader).payloadHashSha256 === currentHash;
+        } catch (_) {
+          same = false;
+        }
+        if (same) return;
       }
       await this.files.writeExport(text);
     });

@@ -25,6 +25,7 @@ export class SystemBackupDir implements SystemBackupFiles, SystemExportPublicati
     try {
       // 必须按 UTF-8 字节数核对；字符数会把中文文件的短写误判成完整写入。
       if (fileIo.writeSync(file.fd, bytes.buffer) !== bytes.byteLength) throw new Error('Incomplete system backup write');
+      fileIo.fsyncSync(file.fd);
     } finally { fileIo.closeSync(file); }
   }
   async promoteStaging(): Promise<void> {

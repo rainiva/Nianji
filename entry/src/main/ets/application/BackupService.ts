@@ -6,7 +6,7 @@ import { BACKUP_FORMAT, BACKUP_FORMAT_VERSION, BACKUP_TABLES, canonicalJson, typ
 import { backupSummary, isBackupTime, parseBackup } from './BackupInspect';
 import type { BackupStore, Digest } from './BackupPorts';
 import { SETTING_KEYS, writeMeta, writeMetaIn } from './SettingsService';
-import { SqlRollbackError, type SqlDatabase, type SqlExecutor, type SqlRow, type SqlValue } from './SqlPort';
+import { SqlConstraintError, SqlRollbackError, type SqlDatabase, type SqlExecutor, type SqlRow, type SqlValue } from './SqlPort';
 
 export type SystemRestoreNoticeKind = 'SUCCESS' | 'CONTENT' | 'ROLLBACK';
 export interface SystemRestoreNotice { kind: SystemRestoreNoticeKind; text: string; at: string; }
@@ -99,6 +99,7 @@ export class BackupService {
         throw new BackupRollbackError(error, recoverySaved);
       }
       if (snapshot !== null) await this.store.discardPending();
+      if (error instanceof SqlConstraintError) throw new RuleViolation('BACKUP_INCONSISTENT', error.message);
       if (error instanceof RuleViolation) throw error;
       throw new RuleViolation('BACKUP_RESTORE_FAILED', (error as Error).message);
     }
@@ -123,7 +124,12 @@ export class BackupService {
   private async settleIn(tx: SqlExecutor): Promise<void> {
     const pendingText = await this.store.readPending();
     if (pendingText === null) return;
-    const pending = await parseBackup(pendingText, this.digest);
+    let pending: BackupDocument;
+    try { pending = await parseBackup(pendingText, this.digest); }
+    catch (error) {
+      if (error instanceof RuleViolation) { await this.store.quarantinePending(); return; }
+      throw error;
+    }
     const current = await parseBackup(await this.snapshotIn(tx, new Date().toISOString()), this.digest);
     if (pending.payloadHashSha256 === current.payloadHashSha256) await this.store.discardPending();
     else await this.store.promotePending();

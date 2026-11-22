@@ -179,11 +179,54 @@ test('restore replaces a whole dataset and keeps local export metadata; undo tog
 test('constraint and injected insertion failures roll back without replacing the previous recovery slot', async () => {
   const s = await openServices(); await populateBackup(s); const text = await s.backups.exportBackup(at); const before = await snapshot(s);
   s.backupStore.before = 'previous';
-  await assert.rejects(s.backups.restore(altered(text, b => { b.payload.dailyRecords[0].mode = 'INVALID'; })), code('BACKUP_RESTORE_FAILED'));
+  await assert.rejects(s.backups.restore(altered(text, b => { b.payload.dailyRecords[0].mode = 'INVALID'; })), code('BACKUP_INCONSISTENT'));
   assert.deepEqual(await snapshot(s), before); assert.equal(s.backupStore.before, 'previous');
   const injected = new BackupService(failingAt(s.db, 'INSERT INTO task(', 1), s.digest, s.backupStore);
   await assert.rejects(injected.restore(text), code('BACKUP_RESTORE_FAILED'));
   assert.deepEqual(await snapshot(s), before); assert.equal(s.backupStore.before, 'previous');
+});
+
+test('unique constraint failure during restore is reported as BACKUP_INCONSISTENT', async () => {
+  const s = await openServices(); await populateBackup(s); const text = await s.backups.exportBackup(at); const before = await snapshot(s);
+  const duplicateDay = altered(text, b => {
+    const second = { ...b.payload.dailyRecords[0], id: 'dup-record-id' };
+    b.payload.dailyRecords.push(second);
+  });
+  await s.backups.inspect(duplicateDay);
+  await assert.rejects(s.backups.restore(duplicateDay), code('BACKUP_INCONSISTENT'));
+  assert.deepEqual(await snapshot(s), before);
+});
+
+test('deeply nested payload is rejected as BACKUP_INVALID rather than RangeError', async () => {
+  const s = await openServices();
+  const depth = 100000;
+  const nestedArray = '['.repeat(depth) + ']'.repeat(depth);
+  const deepText = JSON.stringify({
+    format: 'nianji-backup', backupFormatVersion: 2, schemaVersion: 2,
+    datasetId: 'ds', exportedAt: at, payloadHashSha256: '0'.repeat(64),
+    payload: { extra: '__DEEP__' }
+  }).replace('"__DEEP__"', nestedArray);
+  await assert.rejects(s.backups.inspect(deepText), code('BACKUP_INVALID'));
+});
+
+test('unreadable pending snapshot is quarantined and does not block settlement or restore', async () => {
+  const source = await openServices(); await populateBackup(source); const text = await source.backups.exportBackup(at);
+  for (const bad of ['', text.slice(0, 100)]) {
+    const s1 = await openServices(); await populateBackup(s1);
+    s1.backupStore.before = 'previous'; s1.backupStore.pending = bad;
+    await s1.backups.settlePendingSnapshot();
+    assert.equal(s1.backupStore.pending, null);
+    assert.equal(s1.backupStore.quarantined, bad);
+    assert.equal(s1.backupStore.before, 'previous');
+
+    const s2 = await openServices(); const old = await snapshot(s2);
+    s2.backupStore.before = 'previous'; s2.backupStore.pending = bad;
+    await s2.backups.restore(text);
+    assert.equal(s2.backupStore.pending, null);
+    assert.equal(s2.backupStore.quarantined, bad);
+    assert.deepEqual(await snapshot(s2), await snapshot(source));
+    assert.deepEqual(JSON.parse(await s2.backupStore.readBeforeRestore()).payload, old);
+  }
 });
 
 test('pending write failure rolls back and promotion failure preserves committed data plus pending recovery', async () => {

@@ -7,11 +7,13 @@ import { RuleViolation } from '../domain/DailyRecord';
 export class FileBackupStore implements BackupStore {
   private readonly directory: string;
   private readonly pending: string;
+  private readonly unreadable: string;
   private readonly before: string;
 
   constructor(filesDir: string) {
     this.directory = `${filesDir}/backups`;
     this.pending = `${this.directory}/before-restore.pending.json`;
+    this.unreadable = `${this.directory}/before-restore.unreadable.json`;
     this.before = `${this.directory}/before-restore.json`;
   }
 
@@ -55,6 +57,10 @@ export class FileBackupStore implements BackupStore {
     if (fileIo.accessSync(temporary)) fileIo.unlinkSync(temporary);
   }
 
+  async quarantinePending(): Promise<void> {
+    fileIo.renameSync(this.pending, this.unreadable);
+  }
+
   async readBeforeRestore(): Promise<string | null> {
     return this.readOptional(this.before);
   }
@@ -68,6 +74,7 @@ export class FileBackupStore implements BackupStore {
     const file = fileIo.openSync(path, fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
     try {
       if (fileIo.writeSync(file.fd, bytes.buffer) !== bytes.byteLength) throw new Error('Incomplete backup write');
+      fileIo.fsyncSync(file.fd);
     } finally {
       fileIo.closeSync(file);
     }

@@ -17,5 +17,6 @@ export interface BackupStore {
   readPending(): Promise<string | null>;
   promotePending(): Promise<void>;
   discardPending(): Promise<void>;
+  quarantinePending(): Promise<void>;
   readBeforeRestore(): Promise<string | null>;
 }

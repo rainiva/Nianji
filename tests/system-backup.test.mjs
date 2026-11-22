@@ -155,3 +155,32 @@ test('overlapping background and delayed publications use one staging slot in or
   assert.equal(h.files.writes, 2); assert.equal(JSON.parse(h.files.published).payload.settings.color_mode, 'DARK');
   assert.deepEqual(h.files.locations, ['system-staging','system-backup','system-staging','system-backup']);
 });
+test('unreadable pending snapshot does not block system restore importIncoming', async () => {
+  const h = await harness();
+  h.s.backupStore.pending = '';
+  h.files.incoming = await source();
+  await h.system.importIncoming();
+  assert.equal(h.s.backupStore.quarantined, '');
+  assert.equal(h.files.incoming, null);
+  assert.equal((await h.s.backups.readSystemRestoreNotice()).kind, 'SUCCESS');
+});
+test('corrupted previous system export is overwritten by refreshExport', async () => {
+  const { s, files, system } = await harness();
+  files.published = '';
+  await system.refreshExport();
+  assert.equal(files.writes, 1);
+  await s.backups.inspect(files.published);
+});
+test('incoming failing a SQL unique constraint during restore is quarantined as CONTENT', async () => {
+  const h = await harness(); const before = await h.s.backups.exportBackup(at);
+  const b = JSON.parse(await source());
+  b.payload.dailyRecords.push({ ...b.payload.dailyRecords[0], id: 'dup-record-id' });
+  b.payloadHashSha256 = createHash('sha256').update(canonicalJson(b.payload)).digest('hex');
+  const text = canonicalJson(b);
+  h.files.incoming = text;
+  await h.system.importIncoming();
+  assert.equal(h.files.incoming, null);
+  assert.equal(h.files.failed, text);
+  assert.equal((await h.s.backups.readSystemRestoreNotice()).kind, 'CONTENT');
+  assert.equal(await h.s.backups.exportBackup(at), before);
+});
