@@ -9,7 +9,7 @@ import { BUILTIN_SCRIPTURES } from '../../../main/ets/domain/BuiltinScriptures';
 import { builtinFilledHint, builtinSize } from '../../../main/ets/presentation/ScriptureForm';
 import {
   backToToday, byId, closeKeyboard, createUiScripture, FAST_SCROLL, formField, gone, goneFromForm, initializeUiDatabase,
-  requireTestDatabase, settled, shows, tapText, type
+  holdToDelete, requireTestDatabase, settled, shows, tapText, type
 } from './UiHelpers';
 
 async function bySelector(driver: Driver, selector: On): Promise<Component> {
@@ -140,7 +140,7 @@ async function restoreFontDefaults(driver: Driver): Promise<void> {
   await (await fontField(driver, 'font-scale-system')).click();
   await (await bySelector(driver, ON.id('font-back').enabled(true))).click();
   await gone(driver, ON.id('font-list'));
-  await fontSummaryIs(driver, '标准 · 跟随系统');
+  await fontSummaryIs(driver, '默认 · 跟随系统');
 }
 
 export default function settingsUiTests(context: common.UIAbilityContext): void {
@@ -283,7 +283,7 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await scriptureListBottom(driver);
       await tapText(driver, removable);
       await (await formField(driver, 'scripture-delete', 'scripture-form')).click();
-      await (await formField(driver, 'scripture-delete-confirm', 'scripture-form')).click();
+      await holdToDelete(driver, 'scripture-delete-confirm', 'scripture-form');
       await gone(driver, ON.id('scripture-form'));
       await byId(driver, 'scripture-list');
       await scriptureListBottom(driver);
@@ -318,7 +318,7 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await bySelector(driver, ON.id('scripture-save').enabled(true));
       await (await formField(driver, 'scripture-delete', 'scripture-form')).click();
       expect(await shows(driver, `删除「${freeOnly}」和它 1 天的自由选品记录？删除后不能恢复。`)).assertTrue();
-      await (await formField(driver, 'scripture-delete-confirm', 'scripture-form')).click();
+      await holdToDelete(driver, 'scripture-delete-confirm', 'scripture-form');
       await gone(driver, ON.id('scripture-form'));
       await byId(driver, 'scripture-list');
       await scriptureListBottom(driver);

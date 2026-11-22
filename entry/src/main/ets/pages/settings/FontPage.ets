@@ -3,7 +3,7 @@ import { DEFAULT_FONT_SCALE, DEFAULT_FONT_STYLE, FontScale, FontStyle } from '..
 import { appServices } from '../../infrastructure/AppServices';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { applyFontScale, systemFollowPaused } from '../../infrastructure/FontScaleAdapter';
-import { FOLLOW_RESTART_NOTE, fontScaleLevels, FontScaleLevel } from '../../presentation/FontPrefs';
+import { FOLLOW_RESTART_NOTE, fontScaleLevels, FontScaleLevel, fontStyleLabel } from '../../presentation/FontPrefs';
 import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK, ICON_CHECK } from '../Icon';
@@ -119,7 +119,7 @@ export struct FontPage {
             .id('font-back').width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent)
             .accessibilityText('返回').enabled(!this.busy).onClick((): void => { this.stack.pop('back'); })
           Text('字体').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
+        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
         if (this.loadFailure !== null) {
           LoadFailure({ message: this.loadFailure, canRetry: !this.busy,
             onRetry: (): void => { this.reload(); } }).padding({ left: GUTTER, right: GUTTER })
@@ -140,11 +140,11 @@ export struct FontPage {
                 .accessibilityGroup(true).accessibilityText('预览，念佛，今日 30,000 / 50,000 声，记 20,000 声')
               Text('字体样式').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
                 .margin({ top: SPACE_M, bottom: SPACE_XS })
-              this.styleRow('STANDARD', '标准', '页面标题用楷体，如“今日”“设置”；日课名、经名和各项设置用鸿蒙黑体。')
+              this.styleRow('STANDARD', fontStyleLabel('STANDARD'), '页面标题用楷体，如“今日”“设置”；日课名、经名和各项设置用鸿蒙黑体。')
               Divider().strokeWidth(1).color($r('app.color.rule'))
-              this.styleRow('KAI', '楷体', '页面标题，以及日课名、经名和各项设置的名称都用楷体。')
+              this.styleRow('KAI', fontStyleLabel('KAI'), '页面标题，以及日课名、经名和各项设置的名称都用楷体。')
               Divider().strokeWidth(1).color($r('app.color.rule'))
-              this.styleRow('SANS', '黑体', '全部文字都用鸿蒙黑体，页面标题也是。')
+              this.styleRow('SANS', fontStyleLabel('SANS'), '全部文字都用鸿蒙黑体，页面标题也是。')
               Text('数字、按钮和说明文字在三种样式下都用鸿蒙黑体，小字号也清楚。楷体没有收录的生僻字会用黑体显示。')
                 .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ top: SPACE_S })
               Text('字体大小').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))

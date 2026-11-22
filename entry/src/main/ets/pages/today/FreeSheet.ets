@@ -266,7 +266,7 @@ export struct FreeSheet {
       }
       if (this.empty) {
         Text(FREE_EMPTY_LIBRARY)
-          .fontSize(FS_BODY).fontColor($r('app.color.muted'))
+          .fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ bottom: SPACE_M })
         OutlineWideButton({
           label: '新建经典', icon: ICON_PLUS, buttonId: 'free-create-scripture',
           onTap: (): void => { this.releaseSheet(); this.onCreateScripture(this.session); },

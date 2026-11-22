@@ -175,7 +175,7 @@ export struct FeedbackPage {
             .onClick((): void => this.back())
           Text('问题反馈').id('feedback-title').fontFamily(this.fonts.title).fontSize(FS_SECTION)
             .fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
+        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
 
         Scroll(this.formScroller) {
           Column() {

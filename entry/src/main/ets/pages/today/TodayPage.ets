@@ -482,7 +482,8 @@ export struct TodayPage {
       }
       .id('today-settings').width(MIN_TOUCH).height(MIN_TOUCH)
       .flexShrink(0)
-      .margin({ top: -6, right: -12 }).backgroundColor(Color.Transparent)
+      // 齿轮的齿尖离图标格右边约 2vp，多外移 2vp，与返回箭头离屏幕边的距离一致。
+      .margin({ top: -6, right: -14 }).backgroundColor(Color.Transparent)
       .accessibilityText('设置')
       .enabled(!this.busy)
       .onClick((): void => {

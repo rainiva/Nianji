@@ -8,6 +8,11 @@ export function motionReduced(): boolean {
   return accessibility.isAnimationReduceEnabledSync();
 }
 
+/** 屏幕朗读开启时不能按住，“按住删除”改为双击即删。 */
+export function screenReaderOn(): boolean {
+  return accessibility.isScreenReaderOpenSync();
+}
+
 /** 保存成功的轻微震动。震动只是附加反馈，失败只记日志，不影响已保存的结果。 */
 export function saveVibration(): void {
   const effect: string = vibrator.HapticFeedback.EFFECT_SOFT;

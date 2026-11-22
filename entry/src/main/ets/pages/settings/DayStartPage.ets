@@ -59,7 +59,7 @@ export struct DayStartPage {
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })
           Text('日界时间').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
+        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
         if (this.loadFailure !== null) {
           LoadFailure({ message: this.loadFailure, canRetry: !this.busy,
             onRetry: (): void => { this.reload(); } }).padding({ left: GUTTER, right: GUTTER })

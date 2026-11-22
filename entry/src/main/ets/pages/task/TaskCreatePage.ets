@@ -203,7 +203,7 @@ export struct TaskCreatePage {
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop(); })
           Text('新建日课').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
+        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
         Scroll(this.formScroller) {
           Column() {
             SegmentSwitch({

@@ -18,6 +18,7 @@
     { "name": "seg_thumb", "value": "#FBF8F1" },
     { "name": "lotus_empty", "value": "#C9C0AC" },
     { "name": "danger", "value": "#A2412F" },
+    { "name": "danger_wash", "value": "#29A2412F" },
     { "name": "notice", "value": "#EFE6CF" },
     { "name": "knob", "value": "#FFFFFF" },
     { "name": "scrim", "value": "#612B2A27" },

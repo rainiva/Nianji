@@ -96,7 +96,7 @@ export struct CountTaskFields {
     }
 
     Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
-      alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_S) } }) {
+      alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_M) } }) {
       Column() {
         this.label('长期目标（选填）')
         FormField({ fieldId: 'task-long-goal', text: this.form.longGoal, placeholder: '如 10,000', numeric: true, suffix: this.form.unit, onInput: (value: string): void => {

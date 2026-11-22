@@ -214,7 +214,7 @@ export struct ScriptureEditPage {
           Text(this.scriptureId === null ? '新建经典' : '编辑经典')
             .fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }
-        .width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
+        .width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
 
         Scroll(this.formScroller) {
           Column() {
@@ -317,7 +317,7 @@ export struct ScriptureEditPage {
               Text(`各${this.unit}名称，可逐个修改`).fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
               Button('粘贴品名').id('scripture-paste').height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
                 .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT })
-                .fontSize(FS_BODY)
+                .fontSize(FS_BODY).padding({ left: SPACE_S, right: 0 })
                 .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
                 .responseRegion(stackedAt(textScaleSignal.fontScale)
                   ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
@@ -325,11 +325,11 @@ export struct ScriptureEditPage {
                   this.dismissDelete();
                   this.getUIContext().animateTo(expandAnimation(), (): void => { this.pasteShown = !this.pasteShown; });
                 })
-            }.width('100%').margin({ top: SPACE_XS, bottom: SPACE_S })
+            }.width('100%').margin({ bottom: SPACE_XS })
             if (this.pasteShown) {
               Column() {
                 TextArea({ text: this.pasteText, placeholder: '一行一个品名，空行会忽略' })
-                  .id('scripture-paste-input').width('100%').height(160)
+                  .id('scripture-paste-input').width('100%').height(160).margin({ bottom: SPACE_S })
                   .barState(BarState.Off)
                   .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor(Color.Transparent)
                   .attributeModifier(this.pasteFocused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
@@ -372,7 +372,7 @@ export struct ScriptureEditPage {
                   if (this.deleteShown) {
                     Column() {
                       Text(scriptureDeleteConfirm(this.title, this.freeDays)).fontSize(FS_BODY).fontColor($r('app.color.text'))
-                      ConfirmActions({ confirmLabel: '确认', confirmId: 'scripture-delete-confirm', danger: true, canAct: !this.busy,
+                      ConfirmActions({ confirmLabel: '确认', confirmId: 'scripture-delete-confirm', danger: true, hold: true, canAct: !this.busy,
                         onCancel: (): void => this.dismissDelete(), onConfirm: (): void => { this.deleteScripture(); } })
                     }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
                   }

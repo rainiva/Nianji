@@ -8,7 +8,7 @@ import { historyDates, HistoryDates } from './HistoryDates';
 import { refresh, seedArchive, seedArchivedRecordedTask, seedCountTask, seedQuantity, seedToday } from './Seed';
 import {
   backToToday, byId, closeKeyboard, FAST_SCROLL, formField, gone, goneFromForm, initializeUiDatabase, openPanel,
-  requireTestDatabase, saveTask, settled, shows, tapText, type
+  holdToDelete, requireTestDatabase, saveTask, settled, shows, tapText, type
 } from './UiHelpers';
 
 async function pageScroll(driver: Driver): Promise<Component> {
@@ -394,8 +394,8 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await (await formField(driver, 'task-edit-delete')).click();
       await formField(driver, 'task-edit-confirm');
       expect(await shows(driver, `删除「${name}」？这项日课没有记录，删除后不能恢复。`)).assertTrue();
-      expect(await (await byId(driver, 'task-edit-confirm')).getText()).assertEqual('确认');
-      await (await formField(driver, 'task-edit-confirm')).click();
+      expect(await shows(driver, '按住删除')).assertTrue();
+      await holdToDelete(driver, 'task-edit-confirm');
       await gone(driver, ON.id('task-form'));
       await byId(driver, 'today-add');
       await gone(driver, rowSelector('today-row-', name));
@@ -433,7 +433,7 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       expect(await driver.findComponent(ON.id('task-more')) === null).assertTrue();
       await (await formField(driver, 'task-edit-delete')).click();
       expect(await shows(driver, `删除「${archivedName}」和它 1 天的记录？删除后不能恢复。`)).assertTrue();
-      await (await formField(driver, 'task-edit-confirm')).click();
+      await holdToDelete(driver, 'task-edit-confirm');
       await gone(driver, ON.id('task-form'));
       await (await byId(driver, 'task-manage-list')).scrollToBottom(FAST_SCROLL);
       await settled(driver, ON.id('task-manage-list'));

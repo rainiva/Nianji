@@ -1,15 +1,15 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { CHROME_MAX_FONT_SCALE, stackedAt } from '../../presentation/TextScale';
-import { LengthMetrics } from '@kit.ArkUI';
+import { AnimatorResult, LengthMetrics } from '@kit.ArkUI';
 import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
-import { motionReduced } from '../../infrastructure/Feedback';
+import { motionReduced, screenReaderOn } from '../../infrastructure/Feedback';
 import { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_ALERT, ICON_CHEVRON } from '../Icon';
 import { pressFeedback } from '../PressFeedback';
 import {
-  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, OUTLINE_ICON_SIZE, RADIUS_FIELD,
-  RADIUS_PILL, SPACE_L, SPACE_S, SPACE_XS, TOUCH_REGION
+  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, HOLD_DELETE_MS, MIN_TOUCH,
+  OUTLINE_ICON_SIZE, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_S, SPACE_XS, TOUCH_REGION
 } from '../Theme';
 import { appearEffect, expandAnimation, ExpandChevron, expandEffect } from '../Motion';
 
@@ -123,7 +123,12 @@ class LiftedItemFrame implements AttributeModifier<CommonAttribute> {
 export const LIFTED_CARD: LiftedItemFrame = new LiftedItemFrame(true);
 export const RESTING_ITEM: LiftedItemFrame = new LiftedItemFrame(false);
 
-/** 取消始终位于拇指侧，确认或删除留在远侧；业务状态和动作仍由调用页持有。 */
+export const HOLD_DELETE_LABEL: string = '按住删除';
+
+/**
+ * 取消始终位于拇指侧，确认或删除留在远侧；业务状态和动作仍由调用页持有。
+ * hold：删日课、删经典这类连带全部记录且不能恢复的删除，须按住确认按钮走满进度才生效，点一下不算；屏幕朗读开启时双击即删。
+ */
 @ComponentV2
 export struct ConfirmActions {
   @Param cancelLabel: string = '取消';
@@ -132,13 +137,64 @@ export struct ConfirmActions {
   @Param cancelId: string = '';
   @Param danger: boolean = false;
   @Param canAct: boolean = true;
+  @Param hold: boolean = false;
   @Local grip: GripSideAdapter = gripSideAdapter;
+  @Local holdProgress: number = 0;
   @Event onCancel: () => void = (): void => {};
   @Event onConfirm: () => void = (): void => {};
+  private holdAnimator: AnimatorResult | null = null;
+
+  aboutToDisappear(): void {
+    this.holdAnimator?.cancel();
+  }
+
+  // 进度由逐帧回调推进，走满才删；渐变底色不经 animateTo 插值，所以不用它。
+  private startHold(): void {
+    if (!this.canAct || this.holdAnimator !== null) return;
+    const animator: AnimatorResult = this.getUIContext().createAnimator({
+      duration: HOLD_DELETE_MS, easing: 'linear', delay: 0, fill: 'forwards', direction: 'normal', iterations: 1, begin: 0, end: 1
+    });
+    animator.onFrame = (value: number): void => { this.holdProgress = value; };
+    animator.onFinish = (): void => {
+      this.holdAnimator = null;
+      this.holdProgress = 0;
+      this.onConfirm();
+    };
+    this.holdAnimator = animator;
+    animator.play();
+  }
+
+  private stopHold(): void {
+    if (this.holdAnimator === null) return;
+    const animator: AnimatorResult = this.holdAnimator;
+    this.holdAnimator = null;
+    animator.onFinish = (): void => {};
+    animator.cancel();
+    this.holdProgress = 0;
+  }
 
   build() {
     Flex({ direction: this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row,
       alignItems: ItemAlign.Center, justifyContent: FlexAlign.End, space: { main: LengthMetrics.vp(SPACE_S) } }) {
+      if (this.hold) {
+        // 按住时浅 danger 底从左向右铺开作进度。
+        Button(HOLD_DELETE_LABEL).id(this.confirmId === '' ? undefined : this.confirmId).type(ButtonType.Capsule)
+          .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
+          .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT }).padding({ left: 14, right: 14 }).fontSize(FS_BODY)
+          .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
+          .fontColor($r('app.color.danger')).backgroundColor(Color.Transparent).stateEffect(false)
+          .linearGradient({ direction: GradientDirection.Right, colors: [[$r('app.color.danger_wash'), 0],
+            [$r('app.color.danger_wash'), this.holdProgress], [Color.Transparent, this.holdProgress], [Color.Transparent, 1]] })
+          .border({ width: 1, color: $r('app.color.danger'), radius: RADIUS_PILL })
+          .responseRegion(stackedAt(textScaleSignal.fontScale)
+            ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION).enabled(this.canAct)
+          .onTouch((event: TouchEvent): void => {
+            if (event.type === TouchType.Down) this.startHold();
+            else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.stopHold();
+          })
+          // 点一下不删；读屏的双击无法按住，只在读屏开启时把点按当作确认。
+          .onClick((): void => { if (screenReaderOn()) this.onConfirm(); })
+      } else {
       Button(this.confirmLabel).id(this.confirmId === '' ? undefined : this.confirmId).type(ButtonType.Capsule)
         .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
         .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT }).padding({ left: 14, right: 14 }).fontSize(FS_BODY)
@@ -148,6 +204,7 @@ export struct ConfirmActions {
         .border({ width: 1, color: this.danger ? $r('app.color.danger') : $r('app.color.control'), radius: RADIUS_PILL })
         .responseRegion(stackedAt(textScaleSignal.fontScale)
           ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION).enabled(this.canAct).onClick((): void => this.onConfirm())
+      }
       Button(this.cancelLabel).id(this.cancelId === '' ? undefined : this.cancelId)
         .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
         .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT }).padding({ left: 8, right: 8 }).fontSize(FS_BODY)

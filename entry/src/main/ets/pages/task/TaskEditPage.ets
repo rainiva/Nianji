@@ -436,7 +436,7 @@ export struct TaskEditPage {
       if (this.confirmLine !== null) {
         Column() {
           Text(this.confirmLine).fontSize(FS_BODY).fontColor($r('app.color.text')).margin({ top: SPACE_M })
-          ConfirmActions({ confirmLabel: '确认', confirmId: 'task-edit-confirm', danger: this.action === 'DELETE',
+          ConfirmActions({ confirmLabel: '确认', confirmId: 'task-edit-confirm', danger: this.action === 'DELETE', hold: this.action === 'DELETE',
             onCancel: (): void => this.dismissAction(),
             onConfirm: (): void => { this.confirmAction(); } })
         }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
@@ -483,7 +483,7 @@ export struct TaskEditPage {
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })
           Text(this.archived() ? '已归档的日课' : '编辑日课').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
+        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
         Scroll(this.formScroller) {
           Column() {
             if (this.initial !== null) {

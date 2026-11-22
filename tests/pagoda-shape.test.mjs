@@ -131,12 +131,12 @@ test('list sand is the tower body cut off at the sand surface, in straight lines
   assert.deepEqual(sandPieces(tower(1, true), 300), []);
   assert.deepEqual(sandPieces(heap(0.5), 300), []);
   const full = sandPieces(tower(1), 300);
-  assert.equal(full.length, 12);
+  assert.equal(full.length, 11);
   assert.ok(full.every(p => isTowerPart(p.part) && p.ink === 'SAND' && p.seam === 0 && !/[QCA]/.test(p.commands)));
   for (const fill of [0.05, 0.37, 0.5, 0.93]) {
     const top = pagodaDrawing(tower(fill), 300, false).sandTop;
     const pieces = sandPieces(tower(fill), 300);
-    assert.ok(pieces.length > 0 && pieces.length <= 12);
+    assert.ok(pieces.length > 0 && pieces.length <= 11);
     for (const piece of pieces) {
       for (const [, y] of points(piece.commands)) assert.ok(y >= top - 0.01 && y <= px(772, 300) + 0.01, `${fill} ${piece.part} ${y}`);
     }
@@ -230,4 +230,15 @@ test('every Path2D on the detail canvas is built in px', async () => {
   const made = [...source.matchAll(/new Path2D\(([^)]*)\)/g)].map(match => match[1]);
   assert.ok(made.length >= 2);
   for (const args of made) assert.match(args, /LengthMetricsUnit\.PX/, `new Path2D(${args})`);
+});
+
+// 两层塔基是一整片阶梯形：各层分开垫缝时，上层的纸色缝会咬掉下层两肩，金塔与空塔露出切口而沙塔没有。
+test('the two-tier base is one stepped piece, so its seam only rings the outside', () => {
+  for (const input of [tower(0), tower(1, true)]) {
+    const bases = pagodaDrawing(input, 300, true).pieces.filter(piece => piece.part === 'BASE');
+    assert.equal(bases.length, 1);
+    assert.equal(points(bases[0].commands).length, 8, 'stepped outline has eight corners');
+  }
+  const sand = sandPieces(tower(0.02), 300).filter(piece => piece.part === 'BASE');
+  assert.equal(sand.length, 1);
 });

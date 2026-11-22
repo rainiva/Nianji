@@ -74,7 +74,7 @@ export struct RestoreConfirmPage {
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .enabled(!this.busy).onClick((): void => this.cancel())
           Text(this.title).fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
+        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
         Scroll() {
           Column({ space: SPACE_L }) {
             ForEach(this.lines, (line: string): void => {

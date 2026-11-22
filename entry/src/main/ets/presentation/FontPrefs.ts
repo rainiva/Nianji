@@ -32,8 +32,13 @@ export function fontScaleLevels(): FontScaleLevel[] {
   ];
 }
 
+/** 字体样式的显示名；设置页摘要与字体页共用。 */
+export function fontStyleLabel(style: FontStyle): string {
+  return style === 'STANDARD' ? '默认' : (style === 'KAI' ? '楷体' : '黑体');
+}
+
 export function fontSummary(settings: Settings): string {
-  const style = settings.fontStyle === 'STANDARD' ? '标准' : (settings.fontStyle === 'KAI' ? '楷体' : '黑体');
+  const style = fontStyleLabel(settings.fontStyle);
   const level = fontScaleLevels().find((item: FontScaleLevel): boolean => item.value === settings.fontScale);
   return `${style} · ${level === undefined ? '跟随系统' : level.label}`;
 }

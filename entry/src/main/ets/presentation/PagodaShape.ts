@@ -93,6 +93,9 @@ const HEAP_ROUNDING: number = 0.16;
 const BOWL_MARGIN: number = 30;
 const BOWL_DEPTH: number = 0.62;
 
+/** 塔基顶面，第一层屋身从这里起。 */
+const BASE_TOP: number = GROUND - BASES.reduce((sum: number, item: Storey): number => sum + item.height, 0);
+
 /** 塔身顶：塔基与五层屋身、檐叠起来的高度，沙最多填到这里。 */
 const TOWER_TOP: number = GROUND - BASES.reduce((sum: number, item: Storey): number => sum + item.height, 0)
   - STOREYS.reduce((sum: number, item: Storey): number => sum + item.height + EAVE_HEIGHT, 0);
@@ -163,11 +166,11 @@ function eave(pen: Pen, item: Storey, bottom: number): string {
 function towerPieces(pen: Pen, gold: boolean, detail: boolean, scale: number): PagodaPiece[] {
   const ink: PagodaInk = gold ? 'GOLD' : 'EMPTY';
   const pieces: PagodaPiece[] = [];
-  let floor: number = GROUND;
-  for (const base of BASES) {
-    pieces.push(piece('BASE', pen.rect(CENTER_X - base.body / 2, floor - base.height, base.body, base.height), ink, BASE_SEAM * scale));
-    floor -= base.height;
-  }
+  // 两层塔基画成一整片阶梯形，缝只垫在外圈；分层各垫一圈时上层的缝会咬掉下层两肩。
+  const baseCommands: string = baseOutline().points
+    .map((point: Point, index: number): string => `${index === 0 ? 'M' : 'L'}${pen.point(point.x, point.y)}`).join(' ') + ' Z';
+  pieces.push(piece('BASE', baseCommands, ink, BASE_SEAM * scale));
+  let floor: number = BASE_TOP;
   const doorFloor: number = floor;
   for (const storey of STOREYS) {
     const top: number = floor - storey.height;
@@ -292,14 +295,25 @@ function eaveOutline(item: Storey, bottom: number): Outline {
   return outline;
 }
 
-/** 塔基、屋身与檐的轮廓（标志坐标），与 pagodaDrawing 画出的同一组形状。 */
-function towerOutlines(): Outline[] {
-  const outlines: Outline[] = [];
+/** 两层塔基合成的阶梯形轮廓（标志坐标）：左边自下而上，右边自上而下。 */
+function baseOutline(): Outline {
+  const left: Point[] = [];
+  const right: Point[] = [];
   let floor: number = GROUND;
   for (const base of BASES) {
-    outlines.push(rectOutline('BASE', CENTER_X - base.body / 2, floor - base.height, base.body, base.height));
-    floor -= base.height;
+    const top: number = floor - base.height;
+    left.push(at(CENTER_X - base.body / 2, floor), at(CENTER_X - base.body / 2, top));
+    right.unshift(at(CENTER_X + base.body / 2, top), at(CENTER_X + base.body / 2, floor));
+    floor = top;
   }
+  const outline: Outline = { part: 'BASE', points: left.concat(right) };
+  return outline;
+}
+
+/** 塔基、屋身与檐的轮廓（标志坐标），与 pagodaDrawing 画出的同一组形状。 */
+function towerOutlines(): Outline[] {
+  const outlines: Outline[] = [baseOutline()];
+  let floor: number = BASE_TOP;
   for (const storey of STOREYS) {
     const top: number = floor - storey.height;
     outlines.push(rectOutline('BODY', CENTER_X - storey.body / 2, top, storey.body, storey.height));

@@ -101,7 +101,7 @@ export struct StatsDetailPage {
           Text(this.title).fontFamily(this.kind === 'TASK' && this.section !== null ? this.fonts.name : this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
             .maxFontScale(CHROME_MAX_FONT_SCALE).maxLines(1).minFontSize(FS_BODY).maxFontSize(FS_SECTION)
             .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-        }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
+        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
           .backgroundColor($r('app.color.paper'))
         Scroll() {
           Column() {

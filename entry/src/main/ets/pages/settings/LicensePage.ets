@@ -32,7 +32,7 @@ export struct LicensePage {
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })
           Text('字体许可').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
+        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
         if (this.failure !== null) {
           LoadFailure({ message: this.failure, onRetry: (): void => this.load() })
             .padding({ left: GUTTER, right: GUTTER })

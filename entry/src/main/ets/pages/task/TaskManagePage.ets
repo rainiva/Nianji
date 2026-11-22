@@ -30,28 +30,32 @@ struct ManageTaskRow {
   @Event onUnarchive: () => void = (): void => {};
 
   build() {
-    Row({ space: SPACE_S }) {
-      Column({ space: SPACE_XS }) {
-        Text(this.row.name).fontFamily(this.fonts.name).fontSize(FS_NAME)
-          .fontColor(this.archived ? $r('app.color.muted') : $r('app.color.text'))
-        if (this.row.note !== '') {
-          Text(this.row.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+    Column() {
+      Row({ space: SPACE_S }) {
+        Column({ space: SPACE_XS }) {
+          Text(this.row.name).fontFamily(this.fonts.name).fontSize(FS_NAME)
+            .fontColor(this.archived ? $r('app.color.muted') : $r('app.color.text'))
+          if (this.row.note !== '') {
+            Text(this.row.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+          }
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          .constraintSize({ minHeight: MIN_TOUCH }).justifyContent(FlexAlign.Center)
+        if (this.row.canUnarchive) {
+          Button('取消归档').id(`task-manage-unarchive-${this.row.taskId}`)
+            .height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH }).padding({ left: 4, right: 4 }).fontSize(FS_BODY)
+            .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
+            .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+            .onClick((): void => this.onUnarchive())
         }
-      }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-        .constraintSize({ minHeight: MIN_TOUCH }).justifyContent(FlexAlign.Center)
-        .onClick((): void => this.onOpen())
-        .attributeModifier(this.lifted ? noPressFeedback : pressFeedback)
-      if (this.row.canUnarchive) {
-        Button('取消归档').id(`task-manage-unarchive-${this.row.taskId}`)
-          .height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH }).padding({ left: 4, right: 4 }).fontSize(FS_BODY)
-          .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
-          .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-          .onClick((): void => this.onUnarchive())
+        if (!this.archived) {
+          Icon({ path: ICON_DRAG_HANDLE, color: $r('app.color.muted') })
+        }
       }
-      if (!this.archived) {
-        Icon({ path: ICON_DRAG_HANDLE, color: $r('app.color.muted') })
-      }
-    }.id(`task-manage-row-${this.index}`).width('100%').padding({ top: 12, bottom: 12 })
+      // 与今日行同一写法：整行按下，底色左右各外扩 10vp，文字与按钮位置不变；分隔线留在外层，仍是内容宽度。
+      .width('calc(100% + 20vp)').margin({ left: -10, right: -10 }).padding({ left: 10, right: 10, top: 12, bottom: 12 })
+      .onClick((): void => this.onOpen())
+      .attributeModifier(this.lifted ? noPressFeedback : pressFeedback)
+    }.id(`task-manage-row-${this.index}`).width('100%')
       .border({ width: { bottom: this.lifted ? 0 : 1 }, color: $r('app.color.rule') }).enabled(!this.busy)
   }
 }
@@ -171,7 +175,7 @@ export struct TaskManagePage {
             .width(MIN_TOUCH).height(MIN_TOUCH).backgroundColor(Color.Transparent).accessibilityText('返回')
             .onClick((): void => { this.stack.pop('back'); })
           Text('日课管理').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
-        }.width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
+        }.width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
         if (this.failure !== null) {
           LoadFailure({ message: this.failure, canRetry: !this.busy,
             onRetry: (): void => { this.failure = null; this.reload(); } })

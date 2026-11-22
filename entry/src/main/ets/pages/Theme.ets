@@ -59,6 +59,9 @@ export const EXPAND_FADE_OUT_MS: number = 100;
 // 历史页整月从选中这一周上下拉开、再合回这一行：行多，比一般展开稍长，先快后慢停稳
 export const UNFOLD_MS: number = 300;
 
+// 删日课、删经典须按住确认按钮这么久才删（2026-11-22 用户选定，按真机手感再调）
+export const HOLD_DELETE_MS: number = 1000;
+
 // 统计页莲座塔：进页时沙涨到现在的时长、今年圆满的转金时长、列表各行错开的间隔；列表小图与详情大图的高度
 export const PAGODA_FILL_MS: number = 800;
 export const PAGODA_GOLD_MS: number = 300;

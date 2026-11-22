@@ -106,7 +106,7 @@ export struct ScripturePickPage {
           Text(this.mode === 'MANAGE' ? '经典' : (this.mode === 'CHAPTER' ? '选择经典与品' : '选择经典'))
             .fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text')).layoutWeight(1)
         }
-        .width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
+        .width('100%').padding({ left: 0, right: 12, top: 4, bottom: 8 })
 
         List() {
           if (this.failure !== null) {
