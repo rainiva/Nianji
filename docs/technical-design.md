@@ -4,21 +4,23 @@
 
 ## 当前代码形态
 
-HarmonyOS 工程已建立（`entry/` 单模块），尚无业务页面。业务规则的唯一可执行版本在 `entry/src/main/ets/domain/`：
+HarmonyOS 工程已建立（`entry/` 单模块），首版功能、页面、桌面卡片、系统备份与反馈服务端已实现。业务规则的唯一可执行版本在 `entry/src/main/ets/domain/`：
 
 | 位置 | 内容 |
 |---|---|
-| `entry/src/main/ets/domain/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径、记数圈换算、建表语句 |
-| `entry/src/main/ets/application/` | 端口 `SqlPort`、`IdGenerator`、`Clock` 与初始化 `prepareDatabase`；用例服务 `SettingsService`、`ScriptureService`、`TaskService`、`DailyRecordService`、`FreeChapterService`、`SequenceService` 及其仓储；只读查询 `DayQueryService`、`StatsService`（只经数据库端口执行 SQL） |
-| `entry/src/main/ets/infrastructure/` | ArkData 实现 `RdbDatabase`、桌面卡片的只读连接 `ReadOnlyRdbDatabase`、系统 UUID |
+| `entry/src/main/ets/domain/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径、记数圈与莲座塔换算、内置经典与纪念日规则、建表语句 |
+| `entry/src/main/ets/application/` | 端口 `SqlPort`、`IdGenerator`、`Clock`、`BackupPorts` 与初始化 `prepareDatabase`；用例服务与仓储；只读查询 `DayQueryService`、`StatsService`（只经数据库端口执行 SQL） |
+| `entry/src/main/ets/presentation/` | 不依赖平台的显示模型、文案、表单与面板流程判断 |
+| `entry/src/main/ets/pages/` | ArkUI 页面、记录面板与公共组件 |
+| `entry/src/main/ets/infrastructure/` | ArkData 实现 `RdbDatabase`、桌面卡片只读连接 `ReadOnlyRdbDatabase`、文件备份、系统农历、握姿、字号、反馈发送与压缩等平台适配 |
 | `entry/src/main/ets/formability/`、`widget/` | 桌面卡片扩展 `TodayFormAbility`（单独的卡片进程）与小卡、中卡页面；卡片页面只引用 `pages/Theme` 的字号，不引用应用页面 |
-| `tests/` | 在电脑上直接运行 `domain/` 与 `application/` 的测试；`tests/fixtures/engine-vectors.json` 是黄金样例 |
+| `tests/` | 在电脑上直接运行 `domain/`、`application/`、`presentation/` 与服务端的测试；`tests/fixtures/engine-vectors.json` 是黄金样例 |
 
-`domain/` 与 `application/` 写成不依赖平台模块的 `.ts`，由 `tests/register-ets.mjs` 补全无扩展名导入后在 Node 上测试；页面与平台适配写 `.ets`，由 hvigor 编译。ArkTS 编译只覆盖页面可达的文件，因此 `domain/` 与 `application/` 另由检查脚本用 SDK 自带 TypeScript 做严格类型检查。分层方向由 `tests/layering.test.mjs` 守护。
+`domain/`、`application/` 与 `presentation/` 写成不依赖平台模块的 `.ts`，由 `tests/register-ets.mjs` 补全无扩展名导入后在 Node 上测试；页面与平台适配写 `.ets`，由 hvigor 编译。ArkTS 编译只覆盖页面可达的文件，因此这三层另由检查脚本用 SDK 自带 TypeScript 做严格类型检查。分层方向由 `tests/layering.test.mjs` 守护。
 
 ## 分层与规范入口
 
-目标工程采用单应用、单进程、模块化单体：
+目标工程采用模块化单体：应用一个进程；桌面卡片扩展在单独的卡片进程，只读（ADR-032）：
 
 ```text
 pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断）→ application/（用例服务）→ domain/（纯规则）
@@ -89,6 +91,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | `scripture` / `scripture_chapter` | 经典与分段；`segment_unit` 是该经的分段单位；`(scripture_id, ordinal)` 唯一且 1～N 连续 |
 | `task` | 日课定义，`kind` 为 `COUNT` 或 `SEQUENTIAL`；固定品是带 `scripture_id + fixed_chapter_id` 的 `COUNT`；基线是开始日期之前的状态 |
 | `task_goal_version` | 每个生效日一份目标配置，子任务以 `subtask_plan_json` 快照保存 |
+| `task_long_goal_history` | 被替换掉的旧长期目标（目标值与替换日），供统计页现算“圆满过”（ADR-029） |
 | `daily_record` | 每任务每修习日最多一条，`mode` 为 `DIRECT`、`SUBTASK` 或 `SEQUENTIAL` |
 | `daily_subtask_detail` | 子任务模式下各子项当天实际量，以稳定 `subtask_key` 关联当日配置 |
 | `free_chapter_day` / `free_chapter_item` | 某经某日的自由选品汇总与各品次数 |
@@ -131,7 +134,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 
 - 普门品这类单篇以“部”为单位的数量任务，其“部”属于该任务，不与顺序完整部数合并。
 - 不同单位或不同任务的数值不相加成“总功课数”。
-- 顺序投影的部数与进度每天用整除和取模计算，不把品数展开成逐条存储记录；当天全部推定品目由领域投影生成，查询与面板直接使用，不另设截断规则。品目数组的生成时间与空间随记录的总品数增长。统计每次全量现算、不缓存；日记录与分项明细按任务各一次查询读出（`entriesFrom`），查询次数不随天数增长。多年数据下的读取耗时仍超线，见[工作清单](work.md)。
+- 顺序投影的部数与进度每天用整除和取模计算，不把品数展开成逐条存储记录；当天全部推定品目由领域投影生成，查询与面板直接使用，不另设截断规则。品目数组的生成时间与空间随记录的总品数增长。统计每次全量现算、不缓存；日记录与分项明细按任务各一次查询读出（`entriesFrom`），查询次数不随天数增长。
 
 ## 历史更正与影响预览
 
@@ -169,7 +172,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 保存顺序记录或改顺序基线 | 比对并递增任务 revision → 写当日或基线 → 更新受影响锚点 |
 | 保存自由选品 | 插入或更新 `free_chapter_day`，整体替换当日 `free_chapter_item`，递增 revision |
 | 改开始日期 | `task.active_from` 与目标版本的调整（见[开始日期](#目标基线开始日期与归档)） |
-| 删除任务 | 先删目标版本，再删任务 |
+| 删除任务 | 依次删除日记录与子项明细、目标版本、长期目标历史，最后删任务 |
 | 恢复备份 | 见[备份与恢复](#备份与恢复) |
 
 - 界面在执行中禁用重复提交；`UNIQUE(task_id, local_date)` 与 `UNIQUE(scripture_id, local_date)` 是最后一道防线。
@@ -186,21 +189,21 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 ```json
 {
   "format": "nianji-backup",
-  "backupFormatVersion": 1,
-  "schemaVersion": 1,
+  "backupFormatVersion": "<BACKUP_FORMAT_VERSION>",
+  "schemaVersion": "<SCHEMA_VERSION>",
   "datasetId": "uuid",
   "exportedAt": "2026-11-05T15:00:00+08:00",
   "payloadHashSha256": "<规范化 payload 的 SHA-256>",
   "payload": {
     "settings": {}, "scriptures": [], "chapters": [], "tasks": [],
-    "goalVersions": [], "dailyRecords": [], "subtaskDetails": [],
+    "goalVersions": [], "longGoalHistory": [], "dailyRecords": [], "subtaskDetails": [],
     "freeDays": [], "freeItems": []
   }
 }
 ```
 
 - 规范化：对象键按字典序、数组按主键排序、UTF-8、无多余空白，再计算摘要。摘要只发现意外损坏，不防篡改，也不是加密。
-- `settings` 收录 `app_meta` 中的用户设置（日界时间、外观、字体样式、字号偏好与单手操作方式）。旧备份缺少字体键时取默认；已有非法值拒绝恢复，不静默替换。
+- `settings` 收录 `app_meta` 中 `SETTING_KEYS` 所列的用户设置。旧备份缺少新增设置键时取默认；已有非法值拒绝恢复，不静默替换。
 - **导出**：一致性读取全部表 → 规范化序列化 → 计算摘要 → 写入用户在系统选择器中选定的文件 → 读回核对。用户文件 URI 打开即被清空，不能做沙箱式原子替换，所以写入失败或读回不一致时提示“这个文件可能不完整，请重新导出”，并且不更新“上次导出”（`app_meta.last_export_at`，本机元数据，不进备份，恢复后保留本机原值）。
 - 经典另带 `list_position`（按 `rowid` 的名次），恢复按它插入，保持列表先后。头部的格式版本与结构版本同升同降：当前导出为 2（含长期目标历史）；仍接受版本 1 的旧备份（两者都为 1、没有 `longGoalHistory`，读入后按空历史处理），更新的版本拒绝；恢复后的数据集校验另查历史是否指向备份里的日课（设备上事务内不执行外键）。
 - **恢复**：解析与头部、摘要、逐行字段校验（`BackupInspect`，设置值经 `SettingsService.parseSettings`；嵌套过深触发栈溢出时同样按格式无效拒收）→ 展示备份日期、日课数、记录数并确认 → 一个排队事务（`BackupService.restore`）：读当前数据快照 → 子先父后删除全部业务行 → 父先子后插入、写设置与 `dataset_id` → 整库一致性核对（`domain/DatasetCheck`：经典品目连续、任务与目标版本、记录区间与模式、子任务明细归属、自由选品、顺序锚点）→ 把快照写入暂存文件（写完强制落盘后再改名发布）→ 提交 → 用暂存替换应用内唯一一份“恢复前备份”。任何一步失败整笔回滚、删除暂存，原数据与原有的恢复前备份不动（数据库约束错误按内容不一致 `BACKUP_INCONSISTENT` 报告，不视作环境错误）；回滚本身失败时保留暂存并升为恢复前备份、提示数据状态需要核对。启动或下次恢复前若有遗留暂存，比较其摘要与当前数据：相同则删除，不同则升为恢复前备份；暂存读不出来时改名挪开保留（`before-restore.unreadable.json`），不再拦住恢复。提交后重读各页、重新套用外观与握姿订阅。
@@ -293,14 +296,14 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | ADR-023 | Accepted 2026-11-06（用户确认） | 新增 `presentation/` 层承载显示文案与界面判断，页面只摆放与绑定。理由：页面代码在电脑上跑不了测试，逻辑写进页面只能靠真机界面测试，慢且覆盖弱；放进 `application/` 又会把界面文案混进用例 |
 | ADR-024 | Accepted 2026-11-06（用户确认） | 数据库调用由包在数据库端口外的一层统一排队、依次执行，页面不自行保证先后。理由：数据库同一时刻只允许一个事务（含只读短事务），同时发出时第二个会失败，电脑端已复现；由一处排队比要求每个页面串行可靠。代价：前提是服务不在事务回调里再直接调用数据库，否则互相等待 |
 | ADR-025 | Accepted 2026-11-06（用户选定） | 霞鹜文楷只打包一个字重，并子集化为 GB2312 全部汉字加界面文案用字与常用符号，子集由脚本从字体原件生成并提交进库；字表外的字由系统字体显示。理由：一个字重原件约 26 MB；日课名由用户输入，只收界面用字不够 |
-| ADR-033 | Accepted 2026-11-22（用户选定），已实现 | 农历与斋日只显示、现算、不存储。公历到农历的换算用系统 `@ohos.i18n` 的中国农历，只在 `infrastructure/LunarCalendar` 一处调用：按修习日的年月日取当天正午换算（不用当前时刻，免得日界前后取错天），输出农历月（平台月份从 0 起，在适配器内换成从 1 起）、日、是否闰月、是否小月（从这天往后数到“三十”，落在下月初一即小月，不依赖未核实的月长接口）。十斋日与纪念日的判定、纪念日名单归 `domain/Observances`，是纯函数与只读常量，在电脑上测试；日期行、第二行与读屏整句归 `presentation/`，今日页与历史页共用。页面拿到修习日后调用适配器，把结果交给展示层，自己不写规则。农历与标记不建表、不进备份；唯一存下的是设置里的总开关 `app_meta.lunar_marks`（缺行为打开），由 `SettingsService` 写，随备份导出与恢复，关掉时页面不调适配器。纪念日列表（今日页点日期行进入）由 `domain/Observances.nextMemorials` 从修习日起逐日换算，每个纪念日取下一次，最多查 400 天（含闰月的一年也覆盖）；同样现算、不存储。不自带农历表、不引第三方库：系统已有这项能力，自带表还要维护到哪一年；系统换算已上机核对，见平台待核验第 8 项 |
-| ADR-032 | Accepted 2026-11-22（用户选定），已实现 | 桌面卡片与今日页共用同一个查询和同一套文案，只换数据库连接。数据库端口增加“一致读取”，`DayQueryService` 只依赖这项只读能力：应用里仍走现有的排队写事务，行为不变；卡片扩展在自己进程里以只读方式打开 `nianji.db`，一致读取用 DEFERRED 读事务；卡片进程不支持开事务时退为直接读，最坏在应用写入的一瞬间差一笔，下次推送纠正；卡片扩展每次读都新开连接（见平台待核验第 7 项）。“今天是哪个修习日”的读设置部分拆成只读函数，两边共用。卡片内容由 `presentation/` 的一个纯函数从当天视图算出，行尾沿用今日页 `taskRow`。两条更新路径：记录写入后应用用自己的查询算好、`updateForm` 推送；添加卡片和过日界由卡片扩展自己查。不只靠应用推送，因为应用没开时卡片也要换天。2026-11-22 用户改为中卡可直接记目标：卡片与卡片扩展仍只读，写入一律由应用进程经规范用例完成（卡片 call 事件后台拉起 `EntryAbility`，需 `KEEP_BACKGROUND_RUNNING` 权限），数据库仍只有应用一个写者；call 事件读到的参数串为 params 原样 JSON，解析不出不写入；写完应用立即推送卡片 |
-| ADR-031 | Accepted 2026-11-21（用户决定），已实现；替代 ADR-027 | 问题反馈改为念迹原生表单，经自建服务器转成邮件。去向：App 以 HTTPS 一次提交（文字、选填联系方式、至多 3 张截图、版本号）到用户已备案域名上的阿里云函数计算；函数先把原件存入 OSS，再用阿里云邮件推送把正文和截图附件发到开发者的 QQ 邮箱，开发者靠微信的“QQ 邮箱提醒”收到通知。存 OSS 在前，邮件失败不丢反馈；发信失败回 202，App 把 202 视为已收到，SMTP 设连接/握手/读写超时（总和小于函数超时），限频先读来源 IP 与总量两个计数均未满再各自加一。边界：App 唯一联网的地方仍是反馈页；请求只由 `infrastructure/FeedbackSender.ets` 发出，提交地址也只写在这里，页面只调用它；限制、校验与文案在 `presentation/Feedback.ts`，与服务端的同名限制由测试核对一致；不再使用 `Web` 组件；只申请 `ohos.permission.INTERNET`；截图经系统照片选择器选取（不申请相册权限），发送前在本机压缩；不带设备标识，限频由服务端按来源 IP 做，并校验字段长度与图片类型、大小。服务端代码与 App 同仓（`server/feedback/`），有自己的电脑端测试，部署须用户授权。`tests/feedback-boundary.test.mjs` 改为守护“只有该适配器引用网络接口、只发往登记的地址、网络权限只此一项、没有 `Web`”。理由：飞书不便通知、手机上不便查看，且外观不能定制；用户最常看微信，邮件也开着通知。没选：飞书或企业微信机器人 Webhook 直连（地址写进安装包，等于公开，挡不住刷写）、第三方推送服务（多一家经手）、系统邮件分享（要用户自己发送）。地址 `https://feedback.ibooks.cc/v1/feedback`（`ibooks.cc` 是用户唯一已 ICP 备案的域名；发信域名 `mail.toolminds.cc` 不要求备案），资源在华东1（杭州）。设备界面测试不联网：测试与应用同进程，测试直接调 `FeedbackSender.answerFeedbackLocally(状态码)`，之后的发送不建请求、直接得到该状态码，用来核对发送后的界面；应用代码里不调用它（`feedback-boundary` 守护，2026-11-22）。2026-11-21 加固（用户决定）：服务端只接受 `Content-Type: application/json`（可带 `charset`）的请求，否则回 415；跨站网页用 `text/plain` 简单请求可绕过预检借访客浏览器提交。UTF-8 方面回 400：函数计算在进入函数前已把请求体按文本解码，非法字节变成替换符，所以除严格解码外还拒收正文含 U+FFFD 的提交；GBK 字节恰好构成合法 UTF-8 的（如 `D6 A4`）仍无法识别，属已知限制 |
-| ADR-030 | Accepted 2026-11-20（用户选定），未实现；2026-11-22 起随云同步搁置 | 云同步用整份快照三方合并：本机留上次同步的基准快照，与云端快照分别比较后由纯函数 `domain/SyncMerge` 按业务单位（以自然键识别，如日课 + 日期）合并，云端只存一份带版本号与代次的快照、仅在版本未变时覆盖。理由：合并规则不依赖云端，将来可换跨平台后端；删除由“基准有、现在无”识别，不需删除标记、不改 ADR-022；复用备份格式、校验与 `DatasetCheck`。不选逐行增量同步（每表加删除标记与修改时间，迁移大、与华为绑得紧），不选系统端云同步（冲突由平台决定，做不到“两值都保留可换回”，仅鸿蒙可用）。后保存按不倒退的保存时刻判断，跨设备时钟偏差由“两值都保留、可换回”兜底。需结构版本 3 与备份格式 3。细节与开工前关卡见[云同步设计](superpowers/specs/2026-11-20-cloud-sync-design.md) |
-| ADR-029 | Accepted 2026-11-20（用户选定），已实现 | 长期目标保留历史：`task.long_goal` 仍是当前目标的唯一所有者；新表只记“被替换掉的旧目标”（目标值与替换日），由 `TaskService` 在改长期目标的同一事务里写入。统计页莲座塔“圆满过”由历史与记录现算：某个旧目标在替换日的累计已达到即为圆满过。迁移只建新表、升结构版本，不改现有行；本版之前改过的目标没有历史，算不到。不在日课上存“曾圆满”标记（派生值，补记、删除后会与记录不一致），也不改成整表版本（与 `task.long_goal` 长期双写，删列又要重建表）。这是第一次结构迁移，需同时让恢复接受结构版本 1 的旧备份。见[实施计划](superpowers/plans/2026-11-20-stats-pagoda.md) Task 1 |
-| ADR-028 | Accepted 2026-11-08（用户选定） | 字体按标题、名称角色取用，三档语义见产品规划“视觉方向”；数字、按钮与说明始终用系统字体，避免文楷单字重与生僻字覆盖影响常读内容。字体名唯一来源在纯层 `FontPrefs`，`Theme` 重导出注册名，避免纯层反向依赖页面。设置由 `SettingsService` 保存，提交成功后通知 `FontSignal`；启动及备份恢复经同一套用函数重建投影。`FontScaleAdapter` 在启动、页面保存与备份恢复后统一调用平台字号接口；启动时在任何应用覆盖之前捕获系统字号，首次跟随系统不调用接口，自选切回时恢复捕获值。固定档位直接替换系统倍数，布局信号以受应用上限约束的生效倍数为准；真机核对（2026-11-08）：本进程调用过设置接口后，平台不再下发系统字号变化，`settings.display.FONT_SCALE` 也读不到实际字号（恒为 1），直到进程重启；平台无“恢复跟随”接口，故切回跟随系统后由字体页提示“重新打开念迹后生效”（用户选定），不自动重启 |
-| ADR-027 | Accepted 2026-11-08（用户决定）；2026-11-21 被 ADR-031 替代，内嵌表单已移除 | 唯一联网点是设置里的“问题反馈”页：`pages/settings/FeedbackPage.ets` 用系统 `Web` 内嵌飞书表单，地址与预填（`prefill_版本号`）只在 `presentation/Feedback.ts`，顶层导航只放行 https 的 `feishu.cn` 及子域；应用只申请 `ohos.permission.INTERNET`，不建网络模块、不发请求，记录不离开本机。`tests/feedback-boundary.test.mjs` 守护“网络权限只此一项、只有反馈页引用 Web 与网络接口”。理由：用户要求在应用内直接填写反馈；系统浏览器打开虽不需联网权限，但要离开应用。对 ADR-012 的修订：首版仍无账号、无同步，离线范围改为“除问题反馈外” |
 | ADR-026 | Accepted 2026-11-08（用户决定） | 外观为应用级设置，存 `app_meta.color_mode`，默认跟随系统；设置页“深色模式”“跟随系统”两个互斥开关，两个都关为浅色。由 `infrastructure/Appearance` 调 `ApplicationContext.setColorMode` 套用：SDK 要求在首页 `loadContent` 之后调用，所以启动时先按系统外观显示首页，数据库就绪后再套用；不为此推迟首页加载。随备份导出与恢复 |
+| ADR-027 | Accepted 2026-11-08（用户决定）；2026-11-21 被 ADR-031 替代，内嵌表单已移除 | 唯一联网点是设置里的“问题反馈”页：`pages/settings/FeedbackPage.ets` 用系统 `Web` 内嵌飞书表单，地址与预填（`prefill_版本号`）只在 `presentation/Feedback.ts`，顶层导航只放行 https 的 `feishu.cn` 及子域；应用只申请 `ohos.permission.INTERNET`，不建网络模块、不发请求，记录不离开本机。`tests/feedback-boundary.test.mjs` 守护“网络权限只此一项、只有反馈页引用 Web 与网络接口”。理由：用户要求在应用内直接填写反馈；系统浏览器打开虽不需联网权限，但要离开应用。对 ADR-012 的修订：首版仍无账号、无同步，离线范围改为“除问题反馈外” |
+| ADR-028 | Accepted 2026-11-08（用户选定） | 字体按标题、名称角色取用，三档语义见产品规划“视觉方向”；数字、按钮与说明始终用系统字体，避免文楷单字重与生僻字覆盖影响常读内容。字体名唯一来源在纯层 `FontPrefs`，`Theme` 重导出注册名，避免纯层反向依赖页面。设置由 `SettingsService` 保存，提交成功后通知 `FontSignal`；启动及备份恢复经同一套用函数重建投影。`FontScaleAdapter` 在启动、页面保存与备份恢复后统一调用平台字号接口；启动时在任何应用覆盖之前捕获系统字号，首次跟随系统不调用接口，自选切回时恢复捕获值。固定档位直接替换系统倍数，布局信号以受应用上限约束的生效倍数为准；真机核对（2026-11-08）：本进程调用过设置接口后，平台不再下发系统字号变化，`settings.display.FONT_SCALE` 也读不到实际字号（恒为 1），直到进程重启；平台无“恢复跟随”接口，故切回跟随系统后由字体页提示“重新打开念迹后生效”（用户选定），不自动重启 |
+| ADR-029 | Accepted 2026-11-20（用户选定），已实现 | 长期目标保留历史：`task.long_goal` 仍是当前目标的唯一所有者；新表只记“被替换掉的旧目标”（目标值与替换日），由 `TaskService` 在改长期目标的同一事务里写入。统计页莲座塔“圆满过”由历史与记录现算：某个旧目标在替换日的累计已达到即为圆满过。迁移只建新表、升结构版本，不改现有行；本版之前改过的目标没有历史，算不到。不在日课上存“曾圆满”标记（派生值，补记、删除后会与记录不一致），也不改成整表版本（与 `task.long_goal` 长期双写，删列又要重建表）。这是第一次结构迁移，需同时让恢复接受结构版本 1 的旧备份。见[实施计划](superpowers/plans/2026-11-20-stats-pagoda.md) Task 1 |
+| ADR-030 | Accepted 2026-11-20（用户选定），未实现；2026-11-22 起随云同步搁置 | 云同步用整份快照三方合并：本机留上次同步的基准快照，与云端快照分别比较后由纯函数 `domain/SyncMerge` 按业务单位（以自然键识别，如日课 + 日期）合并，云端只存一份带版本号与代次的快照、仅在版本未变时覆盖。理由：合并规则不依赖云端，将来可换跨平台后端；删除由“基准有、现在无”识别，不需删除标记、不改 ADR-022；复用备份格式、校验与 `DatasetCheck`。不选逐行增量同步（每表加删除标记与修改时间，迁移大、与华为绑得紧），不选系统端云同步（冲突由平台决定，做不到“两值都保留可换回”，仅鸿蒙可用）。后保存按不倒退的保存时刻判断，跨设备时钟偏差由“两值都保留、可换回”兜底。需结构版本 3 与备份格式 3。细节与开工前关卡见[云同步设计](superpowers/specs/2026-11-20-cloud-sync-design.md) |
+| ADR-031 | Accepted 2026-11-21（用户决定），已实现；替代 ADR-027 | 问题反馈改为念迹原生表单，经自建服务器转成邮件。去向：App 以 HTTPS 一次提交（文字、选填联系方式、至多 3 张截图、版本号）到用户已备案域名上的阿里云函数计算；函数先把原件存入 OSS，再用阿里云邮件推送把正文和截图附件发到开发者的 QQ 邮箱，开发者靠微信的“QQ 邮箱提醒”收到通知。存 OSS 在前，邮件失败不丢反馈；发信失败回 202，App 把 202 视为已收到，SMTP 设连接/握手/读写超时（总和小于函数超时），限频先读来源 IP 与总量两个计数均未满再各自加一。边界：App 唯一联网的地方仍是反馈页；请求只由 `infrastructure/FeedbackSender.ets` 发出，提交地址也只写在这里，页面只调用它；限制、校验与文案在 `presentation/Feedback.ts`，与服务端的同名限制由测试核对一致；不再使用 `Web` 组件；只申请 `ohos.permission.INTERNET`；截图经系统照片选择器选取（不申请相册权限），发送前在本机压缩；不带设备标识，限频由服务端按来源 IP 做，并校验字段长度与图片类型、大小。服务端代码与 App 同仓（`server/feedback/`），有自己的电脑端测试，部署须用户授权。`tests/feedback-boundary.test.mjs` 改为守护“只有该适配器引用网络接口、只发往登记的地址、网络权限只此一项、没有 `Web`”。理由：飞书不便通知、手机上不便查看，且外观不能定制；用户最常看微信，邮件也开着通知。没选：飞书或企业微信机器人 Webhook 直连（地址写进安装包，等于公开，挡不住刷写）、第三方推送服务（多一家经手）、系统邮件分享（要用户自己发送）。地址 `https://feedback.ibooks.cc/v1/feedback`（`ibooks.cc` 是用户唯一已 ICP 备案的域名；发信域名 `mail.toolminds.cc` 不要求备案），资源在华东1（杭州）。设备界面测试不联网：测试与应用同进程，测试直接调 `FeedbackSender.answerFeedbackLocally(状态码)`，之后的发送不建请求、直接得到该状态码，用来核对发送后的界面；应用代码里不调用它（`feedback-boundary` 守护，2026-11-22）。2026-11-21 加固（用户决定）：服务端只接受 `Content-Type: application/json`（可带 `charset`）的请求，否则回 415；跨站网页用 `text/plain` 简单请求可绕过预检借访客浏览器提交。UTF-8 方面回 400：函数计算在进入函数前已把请求体按文本解码，非法字节变成替换符，所以除严格解码外还拒收正文含 U+FFFD 的提交；GBK 字节恰好构成合法 UTF-8 的（如 `D6 A4`）仍无法识别，属已知限制 |
+| ADR-032 | Accepted 2026-11-22（用户选定），已实现 | 桌面卡片与今日页共用同一个查询和同一套文案，只换数据库连接。数据库端口增加“一致读取”，`DayQueryService` 只依赖这项只读能力：应用里仍走现有的排队写事务，行为不变；卡片扩展在自己进程里以只读方式打开 `nianji.db`，一致读取用 DEFERRED 读事务；卡片进程不支持开事务时退为直接读，最坏在应用写入的一瞬间差一笔，下次推送纠正；卡片扩展每次读都新开连接（见平台待核验第 7 项）。“今天是哪个修习日”的读设置部分拆成只读函数，两边共用。卡片内容由 `presentation/` 的一个纯函数从当天视图算出，行尾沿用今日页 `taskRow`。两条更新路径：记录写入后应用用自己的查询算好、`updateForm` 推送；添加卡片和过日界由卡片扩展自己查。不只靠应用推送，因为应用没开时卡片也要换天。2026-11-22 用户改为中卡可直接记目标：卡片与卡片扩展仍只读，写入一律由应用进程经规范用例完成（卡片 call 事件后台拉起 `EntryAbility`，需 `KEEP_BACKGROUND_RUNNING` 权限），数据库仍只有应用一个写者；call 事件读到的参数串为 params 原样 JSON，解析不出不写入；写完应用立即推送卡片 |
+| ADR-033 | Accepted 2026-11-22（用户选定），已实现 | 农历与斋日只显示、现算、不存储。公历到农历的换算用系统 `@ohos.i18n` 的中国农历，只在 `infrastructure/LunarCalendar` 一处调用：按修习日的年月日取当天正午换算（不用当前时刻，免得日界前后取错天），输出农历月（平台月份从 0 起，在适配器内换成从 1 起）、日、是否闰月、是否小月（从这天往后数到“三十”，落在下月初一即小月，不依赖未核实的月长接口）。十斋日与纪念日的判定、纪念日名单归 `domain/Observances`，是纯函数与只读常量，在电脑上测试；日期行、第二行与读屏整句归 `presentation/`，今日页与历史页共用。页面拿到修习日后调用适配器，把结果交给展示层，自己不写规则。农历与标记不建表、不进备份；唯一存下的是设置里的总开关 `app_meta.lunar_marks`（缺行为打开），由 `SettingsService` 写，随备份导出与恢复，关掉时页面不调适配器。纪念日列表（今日页点日期行进入）由 `domain/Observances.nextMemorials` 从修习日起逐日换算，每个纪念日取下一次，最多查 400 天（含闰月的一年也覆盖）；同样现算、不存储。不自带农历表、不引第三方库：系统已有这项能力，自带表还要维护到哪一年；系统换算已上机核对，见平台待核验第 8 项 |
 
 ## 模块地图
 
@@ -356,5 +359,5 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | I16 | 自由选品的品属于该经；空明细即删除当日汇总 | `normalizeFreeDay` + 数据库外键 | `tests/daily-rules.test.mjs`、`tests/schema.test.mjs`、`tests/free-chapter-service.test.mjs` |
 | I17 | 修习日由本地时钟与日界时间求得；修改日界不搬动已有记录 | `practiceDate`、`SettingsService` | 换算：`tests/local-date.test.mjs`；不搬动：`tests/task-service.test.mjs`；设置保存与重开：`tests/settings-service.test.mjs` |
 | I18 | 顺序任务的单位只来自经典 | 数据库 CHECK | `tests/schema.test.mjs` |
-| I19 | 归档、开始日期调整与删除不让任何记录落在任务区间外 | `taskRules.ts` | `tests/daily-rules.test.mjs`、`tests/task-service.test.mjs` |
+| I19 | 归档、开始日期调整与删除不让任何记录落在任务区间外 | `TaskRules.ts` | `tests/daily-rules.test.mjs`、`tests/task-service.test.mjs` |
 | I20 | 每日目标不超过单日上限，“按目标记录”总能保存 | `validateGoalVersion` | `tests/daily-rules.test.mjs`、`tests/task-service.test.mjs` |
