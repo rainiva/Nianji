@@ -69,13 +69,7 @@ try {
     & $runHost
   }
   if ($Affected -or $Commit) {
-    # Reminder only: signing, installation and device execution remain explicit user actions.
-    Write-Host ('==> Device command: ' + $plan.deviceCommand)
-    foreach ($case in $plan.deviceCases) { Write-Host ('  ' + $case.id) }
-    Write-Host '==> Screenshots (test DB, default and maximum font):'
-    foreach ($screen in $plan.screenshots) { Write-Host ('  ' + $screen) }
     if ($plan.full) { Write-Host ('==> Full storage foundation: ' + $plan.full) }
-    if ($plan.nearFull) { Write-Host '==> Device selection is close to full (see impact-map.mjs threshold)' }
   }
 } finally {
   Pop-Location

@@ -30,7 +30,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
 # 只跑测试与类型检查，不编译
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Quick
 
-# 按改动判定并只跑选中的电脑端检查，打印要跑的设备用例与要截图的屏幕
+# 按改动判定并只跑选中的电脑端检查（设备用例由开发者逐条选定，脚本不选）
 # （默认对比 HEAD，含未跟踪文件；-Base <提交> 从已测过的提交算起）
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Affected
 node scripts/affected.mjs --base <提交>
@@ -47,7 +47,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1 -Task 'oh
 
 # 设备测试（需获授权安装到指定设备；设备标识见 hdc list targets）
 # 安装前由 scripts/stale-haps.mjs 核对：签名包比源码旧或不存在时先自动签名该目标，不必手动跑上面两条
-# -Cases 取判定脚本给出的列表（套件名或 套件#用例，逗号分隔）；不带 -Cases 为全量，须经审批
+# -Cases 取逐条选定的列表（套件名或 套件#用例，逗号分隔）；不带 -Cases 为全量，须经审批
 # 含 ShotsUi 截图用例时，截图拉回 entry/build/shots/（失败也拉回）；手机须亮屏解锁
 # 每个套件以独立进程和新测试库单独运行（分组见 node scripts/affected.mjs --runs <用例列表|all>），ShotsUi 最后，合并判定结果
 # 每 10 秒核对手机上的测试进程（以 uitest 守护进程登记的 pid 为准）；它消失后该组约 20 秒内中止并判失败，接着跑下一组

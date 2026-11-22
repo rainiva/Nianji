@@ -4,11 +4,10 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDiff, parseCases } from './impact-source.mjs';
-import { selectAffected, deviceEntries, countCases, runGroups } from './impact-select.mjs';
+import { selectAffected, countCases, runGroups } from './impact-select.mjs';
 import { git } from './impact-git.mjs';
-import { NEAR_FULL_RATIO } from './impact-map.mjs';
-export { classifyPage, parseCases, changedLines, changedSymbols, layoutLines, importsOf, parseDiff } from './impact-source.mjs';
-export { selectAffected, categoryOf, deviceEntries, countCases, runGroups, collapseReasons } from './impact-select.mjs';
+export { parseCases, changedLines, importsOf, parseDiff } from './impact-source.mjs';
+export { selectAffected, categoryOf, countCases, runGroups } from './impact-select.mjs';
 
 export const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const isTextPath = path => /\.(?:mjs|ts|ets|json|json5|md|ps1|txt|css|html)$/.test(path) || path.startsWith('.githooks/') || /^\.git(?:attributes|ignore)$/.test(path);
@@ -46,39 +45,22 @@ export function gitChanges(base = 'HEAD', root = ROOT) {
   });
 }
 
-export function deviceCommand(result) {
-  const cases = [...result.deviceCases, ...result.shotCases];
-  if (!cases.length) return '(none)';
-  return `scripts/device-test.ps1 -Target <id> -Cases "${deviceEntries(cases.map(c => c.id)).join(',')}"`;
-}
-
 export function humanSummary(result) {
   const out = ['变更文件'];
-  for (const f of result.files) out.push(`  ${f.path}: ${f.category}${f.kind ? ` / ${f.kind}` : ''}`);
+  for (const f of result.files) out.push(`  ${f.path}: ${f.category}`);
   if (!result.files.length) out.push('  无');
   out.push('', '电脑端');
   out.push(...(result.nodeTests.length ? result.nodeTests.map(p => `  ${p}`) : ['  Node 测试: 无']));
   out.push(`  tsc: ${result.tsc ? '是' : '否'}`, `  compile main: ${result.compile.main ? '是' : '否'}`, `  compile test: ${result.compile.test ? '是' : '否'}`);
-  out.push('', `设备用例 (${result.deviceCases.length})`);
-  let suite = '';
-  for (const c of result.deviceCases) {
-    const [name, test] = c.id.split('#');
-    if (suite !== name) { suite = name; out.push(`  ${suite}`); }
-    out.push(`    ${test}: ${c.reasons.join('; ')}`);
-  }
-  if (!result.deviceCases.length) out.push('  无');
-  out.push('', '截图（默认与最大字号，测试库）');
-  out.push(...(result.shotCases.length ? result.shotCases.map(c => `  ${c.id}: ${c.reasons.join('; ')}`) : ['  无']));
-  out.push(`  ${deviceCommand(result)}`);
+  out.push('', '设备用例：由开发者逐条选定（见 docs/quality.md 最小充分回归）');
   out.push('', `全量（存储底座）: ${result.full || '否'}`);
-  if (result.nearFull) out.push(`提示: 已选择至少 ${NEAR_FULL_RATIO * 100}% 的设备用例，接近全量。`);
   if (result.files.some(f => f.category === 'brand')) out.push('品牌源稿只有 gen_logo.py 的缝宽由 presentation-lotus 核对；应用输出按页面/资源规则检查，字体清单按 font-coverage 检查。');
   return out.join('\n');
 }
 
 /** Windows PowerShell 5 decodes native pipes using its console code page. */
 export function jsonSummary(result) {
-  return JSON.stringify({ ...result, deviceCommand: deviceCommand(result) }, null, 2)
+  return JSON.stringify(result, null, 2)
     .replace(/[\u007f-\uffff]/g, ch => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 

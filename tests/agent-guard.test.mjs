@@ -78,7 +78,7 @@ for (const command of [
     const result = checkShell(command);
     assert.equal(result.decision, 'ask');
     assert.match(result.reason, /全量设备测试需审批/);
-    assert.match(result.reason, /scripts\/affected\.mjs/);
+    assert.match(result.reason, /-Cases/);
     assert.match(result.reason, /docs\/quality\.md.*最小充分回归/);
   });
 }

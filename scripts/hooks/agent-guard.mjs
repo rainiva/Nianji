@@ -6,7 +6,7 @@ const SCRIPT = fileURLToPath(import.meta.url);
 const ROOT = resolve(dirname(SCRIPT), '../..');
 const allow = () => ({ decision: null, reason: '' });
 const deny = reason => ({ decision: 'deny', reason });
-const fullRunReason = '全量设备测试需审批，先用 scripts/affected.mjs 定向；规则见 docs/quality.md 最小充分回归。';
+const fullRunReason = '全量设备测试需审批，先逐条选定用例并用 -Cases 定向；规则见 docs/quality.md 最小充分回归。';
 
 // Keep quoted paths together; evaluate each pipeline/chain member independently so
 // flags on a later command cannot authorize an earlier destructive invocation.
