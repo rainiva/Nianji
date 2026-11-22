@@ -50,11 +50,14 @@ function validate(body) {
   return { version: version.trim(), text: text.trim(), contact: contact.trim(), shots: images };
 }
 
+// 十个 ASCII 连字符：全角破折号会被手机邮箱把相邻两个连成一段。再长会被邮箱折成两行。
+const DIVIDER = '----------';
+
 function mailOf(record) {
   const firstLine = record.text.split('\n')[0].slice(0, 30);
   return {
     subject: `念迹反馈 · ${record.version} · ${firstLine}`,
-    text: [record.text, '', `联系方式：${record.contact || '（未填）'}`, `版本：${record.version}`,
+    text: [record.text, '', '', DIVIDER, `联系方式：${record.contact || '（未填）'}`, `版本：${record.version}`,
       `编号：${record.date}/${record.id}`].join('\n'),
     attachments: record.shots.map((content, index) => ({
       filename: `shot-${index + 1}.jpg`, content, contentType: 'image/jpeg',

@@ -43,6 +43,19 @@ test('a valid feedback is stored first, then mailed with its shots attached', as
   assert.equal(JSON.stringify(calls.stored[0]).includes('1.2.3.4'), false);
 });
 
+test('mail body keeps the text first, then a short divider before the details', async () => {
+  const { deps, calls } = fakes();
+  await handleFeedback(request(valid), deps);
+  const lines = calls.mailed[0].text.split('\n');
+  assert.equal(lines[0], '保存后没有震动');
+  assert.deepEqual(lines.slice(1, 3), ['', ''], '正文后空两行，附加信息不再像正文的最后一段');
+  assert.match(lines[3], /^-{8,12}$/, '短分割线，手机上看不折行');
+  assert.equal(lines[4], '联系方式：微信 abc');
+  assert.equal(lines[5], '版本：1.2.0');
+  assert.equal(lines[6], '编号：2026-11-21/id-1');
+  assert.equal(lines.length, 7);
+});
+
 test('mail failure answers 503 but keeps the stored copy', async () => {
   const { deps, calls } = fakes({ mailFails: true });
   const response = await handleFeedback(request(valid), deps);

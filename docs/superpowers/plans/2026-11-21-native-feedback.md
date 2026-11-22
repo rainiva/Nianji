@@ -952,6 +952,8 @@ Expected: `400`，OSS 里没有新对象。再用一条标明“测试”、带�
 
 2026-11-21 重新部署（凭证轮换修复）：`aliyun.mjs` 的 `realDeps` 改为按 `context.credentials.securityToken` 缓存，凭证轮换后重建 OSS 客户端（原实现实例内永久复用首个客户端，实例活得比凭证久时全部失败）。补测试 `feedback-server.test.mjs`“rotated function credentials rebuild the OSS client”，先失败（`realDeps` 未导出），实现后通过；把缓存条件临时改回 `if (deps)` 能复现失败，恢复后通过。执行挑选脚本选出的 `tests/affected.test.mjs`、`tests/feedback-server.test.mjs`，61 项全过。用 `tar -a -c -f` 重新打包，20:19:46 部署；冒烟 `400`、GET `405`、有效请求 `201`。乱码插曲：用 curl 在 Windows 命令行直接带中文，发出去的是 GBK 字节（本机抓包复现，非 UTF-8），OSS 与邮件均显示乱码；服务端自拼的中文正常，改用 UTF-8 文件 `--data-binary` 后 `201`。App 端真机发送的记录正常保留，说明 App 的 UTF-8 请求不受影响。自己发起的测试对象已删除，README 补了这条冒烟写法。
 
+2026-11-22 邮件正文排版（用户选定）：正文放最前；正文后空两行，加一条短分割线（再长会在手机上折成两行），下面再列联系方式、版本号与编号；继续用纯文本，不改网页格式。先加测试核对空行、分割线与字段顺序并确认失败，再改 `mailOf`，`tests/feedback-server.test.mjs` 7 项全过；重新打包后部署，用标注“测试”的反馈冒烟（`201`，邮件到达，空行与分割线正确）。部署后发现手机邮箱把相邻两个全角破折号连成一段，十个只显示五段；经用户选定改用十个 ASCII 连字符，测试同步，09:14 重新打包、09:27:12 部署，test2 冒烟 `201`、邮件到达。用户要求复验上传，09:41:23 再次上传同一包并自动部署；健康检查 `text/plain` 回 `415`，未产生记录。两条测试记录（`cbfcd0f5-…` 与 test2 一条）待删。
+
 - [x] **Step 4：提交**
 
 ```bash
