@@ -2,7 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 修掉 2026-11-22 两轮全项目审查中核对属实的问题：备份坏文件卡死恢复、统计与卡片的真 bug、只读查询的多余外键检查、测试选择与拦截脚本的漏洞、正式包的测试库入口、反馈服务端的超时与重复提交，以及四份正式文档的漂移。
+**Goal:** 修掉 2026-11-22 两轮全项目审查中核对属实的问题：备份坏文件卡死恢复、统计与卡片的真 bug、只读查询的多余外键检查、测试选择与拦截脚本的漏洞、正式包的测试库入口、反馈服务端的超时与重复提交，四份正式文档的漂移，以及界面偏离已定设计规范的地方。
+
+**进度：** 第一至五批已实施并提交（50d5cbc～3fa5112）。第六批（界面）为 2026-11-22 新增，尚未开始；实施者从第六批做起。
 
 **Architecture:** 不加新模块、不改存储结构与备份格式。每个修复落在问题所属的那一层：规则与判断放 `domain/`、`application/`、`presentation/`（电脑上可测），平台适配只做薄改动。分层与规范入口见[技术设计](../../technical-design.md#分层与规范入口)。
 
@@ -240,6 +242,133 @@
 
 ---
 
+## 第六批：界面偏离已定规范的地方
+
+来源是 2026-11-22 的视觉层级审查。只收**代码偏离了[设计规范](../../design/README.md)或已定设计稿**的条目；属于口味、要用户看草图再定的，列在本批末尾，不做。下面各处都是规范定稿（2026-11-16）之前写的，`git log` 里没有后来有意调成这样的记录。
+
+**改界面前必做：** 按[设计规范](../../design/README.md)开头的说明，色值与字号只用 `color.json` 与 `Theme.ets` 里已有的名称，不新增数值；按钮、提示条、页头等能复用 `pages/form/FormParts.ets` 里现成组件的就复用。界面上的判断（哪个按钮是主按钮、大字号下怎么排）按 ADR-023 放进 `presentation/`，在电脑上测。
+
+### 任务 6.1 影响预览的主次按钮统一
+
+**问题：** 设计稿 `docs/design/sheet-impact.html` 里，需要重新确认时实心给“返回修改”、“确认调整记录”为描边。顺序面板（`pages/today/SequenceSheet.ets`）照此做了，但不需要重新确认、按钮写“保存”时实心仍给了“返回修改”；编辑页改使用前进度（`pages/task/TaskEditPage.ets` 的影响预览）整个反了，实心给了“确认调整”。
+
+**规则（写进设计规范）：** 需要重新确认时，“返回修改”实心、确认为描边；不需要重新确认时，“保存”实心、“返回修改”为无边文字按钮。左右位置仍按握姿（“返回修改”在拇指侧），不变。
+
+- [ ] **写失败测试**（`tests/presentation-sequence-panel.test.mjs` 或新建 `tests/presentation-impact-actions.test.mjs`）：`presentation/` 新增 `impactActions(needsReaffirmation)`，返回两个按钮的文案与哪个是主按钮；两种情况各断言一次。
+- [ ] **实现**：两处页面都按它决定样式；实心用 `ink_fill` + `on_ink`，描边用 `ink` 细边 + `ink` 字。新建 `.ts` 时在 `scripts/impact-map.mjs` 登记类别。
+- [ ] 设备：`HistoryUi#editingAnOldSequentialDayAsksToReaffirmAndCanSwitchToFree`、`HistoryUi#confirmingTheImpactRewritesLaterStarts`、`AccessUi#largeTextKeepsActionsReachable`（这三条按 `impact-confirm`/`impact-back` 找按钮，证明换样式后仍点得到、行为不变）。编辑页改使用前进度没有设备用例，请用户手动看一次。
+
+### 任务 6.2 影响预览按设计稿还原层次
+
+**问题：** 设计稿有：楷体小标题“这次修改会改变之后的品目”，“之后 **1 天** 推定读到的品目会变”里天数加粗，“所改”为 `ink` 细边小胶囊，部数与进度放在纸色底块里、关键数字加粗，警示语单独一段。`pages/record/ImpactPreview.ets` 全部写成同字号、同颜色的 `FS_BODY` 正文。
+
+- [ ] **写失败测试**（`tests/presentation-sequence-panel.test.mjs`，被测的是 `presentation/SequencePanel.ts` 的 `impactView`）：标题、导语里的加粗片段、部数块里的加粗片段以 `TextPart` 片段给出（与今日页 `summaryParts` 同一写法），读屏整句不变。
+- [ ] **实现**：页面按设计稿摆放；小标题用 `FS_SECTION` 与标题字体，部数块用 `paper` 底、`RADIUS_FIELD`；大字号下表格已有的“一条一块”排法不动。
+- [ ] 截图：`ShotsUi` 目前没有影响预览这一屏（见[工作清单](../../work.md)截图缺口）。新增 `ShotsUi#sequenceImpact`：造一条之后还有日子的顺序记录，改段数打开影响预览后截图，默认与最大字号各一张。
+
+### 任务 6.3 各品次数表在大字号下改为一条一块
+
+**问题：** `pages/stats/StatsDetailParts.ets` 的 `StatsChapterRow` 四列各写死 `13%` 宽，过阈值不换排法，违反大字号通用规则第 1 条“多列表格过阈值改为一条一块”。
+
+- [ ] **写失败测试**（`tests/presentation-stats-details.test.mjs`）：`StatsSections` 为每行再给一份大字号用的分段文字（如“顺序 3 · 固定 0 · 自由 2 · 合计 5”），按通用规则第 4 条分段。
+- [ ] **实现**：`stackedAt` 时名称一行、分段文字一行（用现有 `SegmentLine`），表头隐藏；默认字号不变。
+- [ ] 截图：`ShotsUi#statsTable`（默认与最大字号）。
+
+### 任务 6.4 历史页星期名改用文字色
+
+**问题：** `pages/history/DateStrip.ets` 星期表头用 `control`（规范里是输入框边框与开关关闭色，不是文字色）。
+
+- [ ] **实现**：星期表头改 `muted`。未来日期的禁用样子不在本任务里改。
+- [ ] 截图：`ShotsUi#history`（默认与最大字号）。
+
+### 任务 6.5 自由选品面板的保存失败用统一的失败提示条
+
+**问题：** 规范“加载失败：提示条底、警示图标、正文说明与灰绿字‘重试’”。数量与顺序面板都这样做了，`pages/today/FreeSheet.ets` 的失败只有一行 `danger` 红字加重试。
+
+- [ ] **实现**：改用 `FormParts.ets` 的 `LoadFailure`（与另两个面板同样的参数与淡入）。
+- [ ] **守护**：在已有的界面源码检查（如 `tests/free-sheet-ui.test.mjs`）里加一条：三个面板的失败都经 `LoadFailure` 显示。
+- [ ] 设备：保存失败无法在设备上按需制造，只编译、靠代码审阅；报告里写明“未上机看”。
+
+### 任务 6.6 数量面板的输入框与面板同底
+
+**问题：** 规范“输入框：与所在底色同底（不铺 `surface`），只靠细边区分；平时 `control` 0.5 细边”。`pages/today/RecordSheet.ets` 面板是 `surface` 底，大数字输入行与分项输入框却铺了 `paper` 底。
+
+- [ ] **实现**：这两处底色改为透明，细边按规范（平时 0.5 `control`，聚焦 1 `ink`）；顺带核对同面板单位快捷项未选中时的边框是否为 0.5，不是就改。
+- [ ] 截图：`ShotsUi#recordSheet`（默认与最大字号）。
+
+### 任务 6.7 分组标题统一为灰色小字
+
+**问题：** 规范“分组标题为灰色小字”（设置页、纪念日页都是 `FS_NOTE` `muted`）。`pages/settings/FontPage.ets` 的“字体样式”“字体大小”用了 `FS_SECTION` 楷体正文色，与同页页名同级；`pages/task/TaskManagePage.ets` 的“已归档”用了 `FS_SECTION` 楷体。
+
+- [ ] **实现**：三处改为 `FS_NOTE` `muted` 系统字体，上下间距沿用设置页分组标题的写法。
+- [ ] 截图：`ShotsUi#settingsFont`、`ShotsUi#taskManage`（默认与最大字号）。
+
+### 任务 6.8 补齐整行的按下反馈
+
+**问题：** 规范“整行可点处按下铺 `press_wash` 淡墨圆角底”。日界时间页每个钟点的行（`pages/settings/DayStartPage.ets`）、字体页的样式与字号选项行（`FontPage.ets`）、关于页的“字体许可”行（`AboutPage.ets`）都可点却没有按下反馈。
+
+- [ ] **实现**：前两处套用 `pressFeedback`（写法同设置页链接行，含左右外扩与负外边距抵消）；关于页那一行直接改用 `LinkRow`。
+- [ ] **守护**：若已有检查“可点整行带按下反馈”的源码测试，把这三个文件纳入；没有就不新建（按下状态截图拍不到，靠代码审阅）。
+
+### 任务 6.9 反馈页“添加”格的加号改用线条图标
+
+**问题：** 规范“‘＋ 添加’格……加号沿用线条图标”；`pages/settings/FeedbackPage.ets` 用的是文字“＋”。
+
+- [ ] **实现**：改用 `Icon` + `ICON_PLUS`，尺寸 `OUTLINE_ICON_SIZE`，颜色 `ink`；“添加”二字不变，仍分两行。
+- [ ] 截图：`ShotsUi#feedback`（默认与最大字号）。
+
+### 任务 6.10 固定品“选择经典与品”未选时用灰色
+
+**问题：** `pages/task/FixedTaskFields.ets` 未选时提示文字用正文色，看上去像已填的值；顺序通读的同类入口（`SequenceTaskFields.ets`）用 `muted`。
+
+- [ ] **实现**：未选时 `muted`，选了之后正文色。
+- [ ] 截图：`ShotsUi#taskForm` 只截数量日课，不覆盖固定品；请用户手动看一次。
+
+### 任务 6.11 抽出共用整页页头，页名加大字号上限
+
+**问题：** 规范“页面大标题……按 `TextScale.ts` 的上限放大，单行，放不下就缩小”。带返回箭头的整页里只有统计详情等少数页给页名加了 `maxFontScale(CHROME_MAX_FONT_SCALE)`、`maxLines(1)`、`minFontSize`；设置、新建与编辑日课、日课管理、经典、日界、字体、反馈、关于、字体许可、恢复确认、纪念日等页都没有。页头本身在这些页里各写一份（[工作清单](../../work.md)已登记）。
+
+- [ ] **实现**：在 `pages/form/` 新建一个整页页头组件（返回箭头贴边、楷体页名、可选的右侧内容、纸色底），页名带上述上限；各整页改用它，只传页名、返回动作与右侧内容。不改页头的视觉。在 `scripts/impact-map.mjs` 登记新文件类别。
+- [ ] **守护**：加一条源码检查：带返回箭头的整页都使用这个组件（或至少页名都带 `CHROME_MAX_FONT_SCALE`）。
+- [ ] 截图：所有带返回页头的屏，即 `ShotsUi#settings`、`settingsDayStart`、`settingsFont`、`feedback`、`about`、`backup`、`scripture`、`taskForm`、`taskManage`、`memorials`、`statsDetail`、`statsTable`、`statsArchived`（默认与最大字号）。理由：每一屏的页头都换成了新组件。
+- [ ] 完成后删去工作清单里“整页页头在各页各写一份”那一条。
+
+### 任务 6.12 编辑页只读字段左缘缩进　【先复现】
+
+审查称编辑日课时“经典”“经与品”去掉边框后仍保留 14 的左内边距，只读的经名比上方标签缩进一截。
+
+- [ ] 读 `CountTaskFields.ets`、`FixedTaskFields.ets`、`SequenceTaskFields.ets` 的编辑态写法核对；属实就在编辑态把左右内边距归零（或改用规范的只读提示样式：`muted` 字加左侧 2vp `control` 竖线，二选一时用前者，改动更小）。编辑页没有截图，请用户手动看一次。
+
+### 第六批验证与收尾
+
+- [ ] `check.ps1 -Affected` 通过。
+- [ ] 设备用例与截图按各任务所列合并成一次运行（`-Cases` 逐条列出，截图组最后），安装需授权；手机须亮屏解锁。
+- [ ] 文档：[设计规范](../../design/README.md)的“影响预览”写上 6.1 的主次规则，“页头”写上共用组件与字号上限，“链接行”里“分组标题为灰色小字”补上字体页与日课管理页；[工作清单](../../work.md)删去已修的页头条目、截图缺口里补上新增的 `sequenceImpact`。
+- [ ] 提交（需授权）。
+
+### 本批不做、需用户看草图再定的视觉条目
+
+这些不是偏离已定规范，而是口味取舍；要做时先画对比草图请用户选，不在本批实施：
+
+| 条目 | 说明 |
+|---|---|
+| 统计详情：沙堆说明夹在图与总数之间 | 动线建议，设计稿未规定 |
+| 统计详情：“设定新目标”只是一行文字 | 是否改为空心胶囊 |
+| 统计详情：已归档整页发灰 | 是否名称与数值恢复正文色 |
+| 各品次数表：零值是否变灰或写“—” | 降噪建议 |
+| 统计总览与次数表合计用 `Bold` | 是否统一为 `Medium` |
+| 三个记录面板页头顺序（日期在上还是标题在上） | 自由选品与另两个相反，设计稿 `sheet-free.html` 为准时先核对 |
+| 面板主按钮的禁用样子 | 数量面板退灰，另两个仍是实心绿；是否统一 |
+| 表单里的选择入口不带箭头 | 是否加右箭头区分于输入框 |
+| 今日空状态说明用 `FS_VALUE` 正文色 | 是否降为 `FS_BODY` `muted` |
+| 日界时间页分组留白与分隔线 | 版面建议 |
+| 历史页“补记”胶囊偏紧 | 规范只要求“小胶囊” |
+| 历史页周条底边加细线 | 规范只要求固定区铺纸色 |
+| 历史页当日概览数字加粗、自由选品行与今日页同样式 | 一致性建议 |
+| 历史页未来日期的禁用颜色 | 禁用态对比度，WCAG 不强制 |
+
+---
+
 ## 不修的条目（审查提过，核对后不做）
 
 | 条目 | 理由 |
@@ -255,7 +384,8 @@
 
 ## 完成定义
 
-- 五批各自电脑端检查通过，所列设备用例通过或写明未获授权。
+- 六批各自电脑端检查通过，所列设备用例与截图通过或写明未获授权。
 - 每个【先复现】任务都写明“已复现并修复”或“未复现、未改”。
 - 文档按各批收尾与第五批同步完毕。
+- 第六批的截图由用户过目；需要用户手动看的几处在报告里逐条列出。
 - 最终报告按 AGENTS：先结论与对用户的影响，再细节；电脑上的结果与真机结果分开写；列出未验证的部分。
