@@ -8,7 +8,8 @@ import { systemRestoreNoticeText } from '../presentation/BackupView';
 import { SystemBackupDir } from './SystemBackupDir';
 import { DayQueryService, type DayTask } from '../application/DayQueryService';
 import type { RecordTarget } from '../application/DailyRecordService';
-import { targetRecord, taskRow } from '../presentation/TodayView';
+import { targetRecord } from '../presentation/TodayView';
+import { cardRecordTask } from '../presentation/WidgetView';
 import { FreeChapterService } from '../application/FreeChapterService';
 import { ScriptureService } from '../application/ScriptureService';
 import { SequenceService } from '../application/SequenceService';
@@ -84,10 +85,9 @@ export class AppServices {
   async recordTargetFromCard(taskId: string, date: string): Promise<void> {
     const today = await this.settings.today();
     const view = today === date ? await this.days.dayView(today) : null;
-    const task = view === null ? undefined : view.tasks.find((item: DayTask): boolean => item.taskId === taskId);
-    if (task === undefined || taskRow(task).primaryAction !== 'RECORD_TARGET') {
-      hilog.info(0x0000, 'Nianji', 'card record skipped: today=%{public}s card=%{public}s found=%{public}s',
-        today, date, task === undefined ? 'no' : 'not by goal');
+    const task = cardRecordTask(today, date, view, taskId);
+    if (task === null) {
+      hilog.info(0x0000, 'Nianji', 'card record skipped: today=%{public}s card=%{public}s', today, date);
       if (this.widgets !== null) await this.widgets.pushNow();
       return;
     }

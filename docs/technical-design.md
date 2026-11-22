@@ -177,7 +177,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 - 修改或删除已有数量日记录、自由选品须带回读取时的行身份与版本（`RowVersion`：行 id 与 `row_revision`），两者都对上才写，否则返回 `STALE_RECORD`，提示“记录已被其他操作更新，请刷新核对”，不显示保存成功。只比版本不够：删除后同一天重建的新行版本也从 1 开始。内容与已存相同的重复保存、删除已不存在的记录直接视为成功（`sameEntry`、`sameFreeItems`），所以重复点击不会报冲突。
 - 顺序日记录与顺序基线的并发由任务的 `record_revision` 把关（见[历史更正与影响预览](#历史更正与影响预览)），不逐行比对版本。
 - 不用 SQLite 的 `REPLACE` 冲突策略：它会隐式删除旧行再插入，有子项时违反外键（结构不用级联，见 ADR-022）。显式判断存在后 UPDATE 或 INSERT，或使用在目标 SDK 上验证过的 UPSERT。
-- 数据库端口只对 UPDATE/DELETE 返回受影响行数（`update`），乐观并发一律用它判断；其余写语句用 `run`。事务失败后回滚也失败时抛 `SqlRollbackError`，保留两个错误，调用方不得当作已回滚。
+- 数据库端口只对 UPDATE/DELETE 返回受影响行数（`update`），乐观并发一律用它判断；其余写语句用 `run`。没有写入（未调用 `run`/`update`）的事务不做提交前外键检查。事务失败后回滚也失败时抛 `SqlRollbackError`，保留两个错误，调用方不得当作已回滚。
 
 ## 备份与恢复
 
@@ -326,7 +326,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 自由选品 | `application/FreeChapterService.ts` `replaceFreeChapterDay`、`deleteFreeChapterDay`、`getFreeChapterDay` | 已实现 |
 | 顺序记录与顺序基线 | `domain/TaskRules.ts` `checkSequentialBaseline`；`application/SequenceService.ts` `previewDay`、`previewBaseline`、`confirmEdit` | 已实现 |
 | 今日与历史某日 | `application/DayQueryService.ts` `dayView`、`recordedDates`；顺序历史读取：`application/SequenceService.ts` 导出的 `readSequence` | 已实现 |
-| 桌面卡片 | `presentation/WidgetView.ts`；`infrastructure/ReadOnlyRdbDatabase.ets`、`WidgetCards.ets`、`WidgetPublisher.ets`；`formability/TodayFormAbility.ets`；`widget/pages/TodaySmallCard.ets`、`TodayMediumCard.ets`；配置 `resources/base/profile/form_config.json` | 已实现；卡片外观、推送与换天待真机核对 |
+| 桌面卡片 | `presentation/WidgetView.ts`（含 `cardRecordTask`、`widgetRowKey`）；`infrastructure/ReadOnlyRdbDatabase.ets`、`WidgetCards.ets`、`WidgetPublisher.ets`；`formability/TodayFormAbility.ets`；`widget/pages/TodaySmallCard.ets`、`TodayMediumCard.ets`；配置 `resources/base/profile/form_config.json` | 已实现；卡片外观、推送与换天待真机核对 |
 | 统计查询 | `domain/Sequential.ts` `bookCompletions`；`application/StatsService.ts` `overview` | 已实现 |
 | 备份与恢复 | `application/BackupService.ts` `exportBackup`、`markExported`、`inspect`、`restore`、`settlePendingSnapshot`；`domain/DatasetCheck.ts`；系统备份 `application/SystemBackup.ts` `refreshExport`、`importIncoming` | 已实现 |
 | 问题反馈 | `presentation/Feedback.ts`（限制、校验、文案）；`infrastructure/ShotCompressor.ets` `compressShot`、`infrastructure/FeedbackSender.ets` `sendFeedback`；服务端 `server/feedback/handler.mjs` `handleFeedback`、`aliyun.mjs` `handler`，见 ADR-031 | 已实现 |

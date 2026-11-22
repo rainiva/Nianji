@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  WIDGET_RECORD_METHOD, WIDGET_ROWS, widgetCard, widgetConfirmParams, widgetConfirmRequest, widgetLaunch, widgetParams,
-  widgetRecordParams, widgetRecordRequest, withConfirm
+  WIDGET_RECORD_METHOD, WIDGET_ROWS, cardRecordTask, widgetCard, widgetConfirmParams, widgetConfirmRequest, widgetLaunch, widgetParams,
+  widgetRecordParams, widgetRecordRequest, widgetRowKey, withConfirm
 } from '../entry/src/main/ets/presentation/WidgetView.ts';
 import { taskRow } from '../entry/src/main/ets/presentation/TodayView.ts';
 
@@ -157,4 +157,38 @@ test('the small card offers the first task the today page records by goal, then 
   assert.equal(onlySequential.remainingText, '还有 1 项未记录');
   const done = widgetCard(view([recorded('a', 3000)], { recorded: 1, total: 1, reached: 1, targeted: 1 }));
   assert.deepEqual([done.next, done.remainingText], [null, null]);
+});
+
+test('widgetRowKey changes when name, value, suffix, record label or confirm state changes', () => {
+  const base = {
+    taskId: 't1', name: '念佛', valueText: '未记录', valueSuffix: '/ 3,000 声',
+    tone: 'MUTED', accessibilityText: '念佛', recordLabel: '记 3,000 声',
+  };
+  const key = widgetRowKey(base, null);
+  assert.notEqual(widgetRowKey({ ...base, name: '早课念佛' }, null), key);
+  assert.notEqual(widgetRowKey({ ...base, valueText: '3,000' }, null), key);
+  assert.notEqual(widgetRowKey({ ...base, valueSuffix: '/ 5,000 声' }, null), key);
+  assert.notEqual(widgetRowKey({ ...base, recordLabel: null }, null), key);
+  assert.notEqual(widgetRowKey(base, 't1'), key);
+  assert.equal(widgetRowKey(base, 'other'), key);
+});
+
+test('cardRecordTask accepts only today unrecorded targeted tasks and rejects all other cases', () => {
+  const targetTask = task('a');
+  const recordedTask = recorded('b', 3000);
+  const noTarget = task('c', { target: null });
+  const sequential = task('d', {
+    kind: 'SEQUENTIAL', target: 2, unit: '品',
+    sequence: { totalBooks: 0, progressChapters: 0, chapterCount: 3, nextChapter: 1, nextChapterTitle: '甲', conflicts: [], day: null, baselineBooks: 0 },
+  });
+  const archivedTask = task('e', { archived: true });
+  const todayView = view([targetTask, recordedTask, noTarget, sequential, archivedTask], { recorded: 1, total: 5, reached: 1, targeted: 4 });
+  assert.strictEqual(cardRecordTask('2026-11-22', '2026-11-22', todayView, 'a'), targetTask);
+  assert.equal(cardRecordTask('2026-11-23', '2026-11-22', todayView, 'a'), null, 'different date');
+  assert.equal(cardRecordTask('2026-11-22', '2026-11-22', null, 'a'), null, 'missing view');
+  assert.equal(cardRecordTask('2026-11-22', '2026-11-22', todayView, 'missing'), null, 'not found or archived out of view');
+  assert.equal(cardRecordTask('2026-11-22', '2026-11-22', todayView, 'b'), null, 'already recorded');
+  assert.equal(cardRecordTask('2026-11-22', '2026-11-22', todayView, 'c'), null, 'no target');
+  assert.equal(cardRecordTask('2026-11-22', '2026-11-22', todayView, 'd'), null, 'sequential');
+  assert.equal(cardRecordTask('2026-11-22', '2026-11-22', todayView, 'e'), null, 'archived');
 });

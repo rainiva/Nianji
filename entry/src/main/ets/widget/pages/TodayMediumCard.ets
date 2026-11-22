@@ -1,6 +1,7 @@
 import { FS_BODY, FS_META, FS_NAME, FS_NOTE } from '../../pages/Theme';
 import {
-  WIDGET_CONFIRM_LABEL, widgetCard, widgetConfirmParams, widgetParams, widgetRecordParams, type WidgetCard, type WidgetRow
+  WIDGET_CONFIRM_LABEL, widgetCard, widgetConfirmParams, widgetParams, widgetRecordParams, widgetRowKey,
+  type WidgetCard, type WidgetRow
 } from '../../presentation/WidgetView';
 import { WidgetLotus } from '../WidgetLotus';
 
@@ -98,8 +99,8 @@ struct TodayMediumCard {
       } else {
         ForEach(this.card.rows, (row: WidgetRow) => {
           this.taskLine(row)
-        // 键要含行的内容：只用编号时，记录后同一项的行不重画，按钮一直留着（2026-11-22 真机发现）。
-        }, (row: WidgetRow): string => `${row.taskId}|${row.valueText}|${row.valueSuffix}|${row.recordLabel}|${this.card.confirmTaskId === row.taskId}`)
+        // 键要含行的完整内容（含名称与确认态）：否则改名或记录后同一行不重画。
+        }, (row: WidgetRow): string => widgetRowKey(row, this.card.confirmTaskId))
         if (this.card.overflowText !== null) {
           Text(this.card.overflowText).fontSize(FS_META).fontColor($r('app.color.muted'))
             .width('100%').height(OVERFLOW_HEIGHT).textAlign(TextAlign.End)

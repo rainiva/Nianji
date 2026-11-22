@@ -22,6 +22,19 @@ export interface WidgetRow {
   recordLabel: string | null;  // 能在卡片上直接按目标记录时为“记 450 声”，与今日页行尾按钮同一判断；否则 null
 }
 
+/** 中卡行 ForEach 键：包含名称、数值、后缀、按钮文案与确认态，任一变化时触发重画。 */
+export function widgetRowKey(row: WidgetRow, confirmTaskId: string | null): string {
+  return `${row.taskId}|${row.name}|${row.valueText}|${row.valueSuffix}|${row.recordLabel}|${confirmTaskId === row.taskId}`;
+}
+
+/** 桌面卡片点两下写入前的守卫：卡片仍是今天且该项今天仍可按目标记录时才返回它。 */
+export function cardRecordTask(today: LocalDate, cardDate: LocalDate, view: DayView | null, taskId: string): DayTask | null {
+  if (today !== cardDate || view === null) return null;
+  const task = view.tasks.find((item: DayTask): boolean => item.taskId === taskId);
+  if (task === undefined || task.archived || taskRow(task).primaryAction !== 'RECORD_TARGET') return null;
+  return task;
+}
+
 export interface WidgetCard {
   unavailable: boolean;        // 读不到数据（库不存在、版本不符、打开失败）：只显示“打开念迹”
   date: LocalDate | '';        // 卡片显示的修习日；占位为空。卡片上记录时带回，应用据此拒绝写进已过去的一天

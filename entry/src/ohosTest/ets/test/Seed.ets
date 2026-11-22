@@ -32,6 +32,15 @@ export async function seedScripture(title: string = '界面测试经', chapterPr
   });
 }
 
+export async function seedDefaultScripture(title: string, chapterCount: number = 3): Promise<string> {
+  requireTestDatabase();
+  const titles: string[] = [];
+  for (let i: number = 1; i <= chapterCount; i++) titles.push(`第${i}品`);
+  return (await appServices()).scriptures.createScripture({
+    title: title, segmentUnit: '品', chapterTitles: titles
+  });
+}
+
 export async function seedCountTask(name: string, target: number = 500, longGoal: number | null = null,
   baseline: number = 0, subtasks: SeedSubtask[] = [], activeFrom: string = ''): Promise<string> {
   requireTestDatabase();

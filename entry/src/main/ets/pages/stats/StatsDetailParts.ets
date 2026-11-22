@@ -3,7 +3,7 @@ import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScale
 import { stackedAt } from '../../presentation/TextScale';
 import { grouped } from '../../presentation/Format';
 import {
-  ArchivedLine, ChapterRow, ChapterTable, CompletionLine, TaskSection
+  ArchivedLine, ChapterRow, ChapterTable, chapterRowKey, CompletionLine, TaskSection
 } from '../../presentation/StatsSections';
 import {
   FS_BODY, FS_INPUT, FS_META, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
@@ -62,7 +62,7 @@ export struct StatsChapterTable {
         .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
       ForEach(this.table.rows, (row: ChapterRow, index: number): void => {
         StatsChapterRow({ row: this.table.rows[index], scriptureId: this.table.scriptureId, ordinalNumber: index + 1 })
-      }, (row: ChapterRow): string => row.ordinal)
+      }, (row: ChapterRow, index: number): string => chapterRowKey(row, index))
     }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: SPACE_L })
   }
 }

@@ -15,6 +15,7 @@ import {
 export default class TodayFormAbility extends FormExtensionAbility {
   // 同一进程里的读取依次进行：每次新开、读完即关，不同时开两个连接。
   private tail: Promise<void> = Promise.resolve();
+  private readonly confirmTimers: Map<string, number> = new Map<string, number>();
 
   onAddForm(want: Want): formBindingData.FormBindingData {
     const formId = want.parameters === undefined ? undefined : want.parameters[formInfo.FormParam.IDENTITY_KEY];
@@ -38,7 +39,9 @@ export default class TodayFormAbility extends FormExtensionAbility {
     this.confirm(formId, taskId);
   }
 
-  onRemoveForm(formId: string): void {}
+  onRemoveForm(formId: string): void {
+    this.clearConfirmTimer(formId);
+  }
 
   onAcquireFormState(want: Want): formInfo.FormState {
     return formInfo.FormState.READY;
@@ -62,7 +65,16 @@ export default class TodayFormAbility extends FormExtensionAbility {
     return result;
   }
 
+  private clearConfirmTimer(formId: string): void {
+    const timer = this.confirmTimers.get(formId);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      this.confirmTimers.delete(formId);
+    }
+  }
+
   private async confirm(formId: string, taskId: string): Promise<void> {
+    this.clearConfirmTimer(formId);
     try {
       const snapshot = await this.read();
       if (snapshot !== null) {
@@ -72,9 +84,12 @@ export default class TodayFormAbility extends FormExtensionAbility {
     } catch (error) {
       hilog.error(0x0000, 'Nianji', 'card confirm failed: %{public}s', (error as Error).message);
     }
-    setTimeout((): void => {
+    this.clearConfirmTimer(formId);
+    const timer = setTimeout((): void => {
+      this.confirmTimers.delete(formId);
       this.refresh([formId]);
     }, WIDGET_CONFIRM_MS);
+    this.confirmTimers.set(formId, timer);
   }
 
   // 读不到（应用还没建库、版本不符）时推“打开念迹”占位；读取出错同样占位并记日志，不让卡片停在旧内容上冒充最新。

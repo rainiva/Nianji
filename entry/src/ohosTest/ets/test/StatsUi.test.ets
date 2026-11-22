@@ -2,7 +2,10 @@ import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
 import { common } from '@kit.AbilityKit';
 import { Component, Driver, MatchPattern, ON, On } from '@kit.TestKit';
 import { KeyCode } from '@kit.InputKit';
-import { refresh, seedCountTask, seedFixedTask, seedQuantity, seedScripture, seedSequenceDay, seedSequenceTask, seedToday } from './Seed';
+import {
+  refresh, seedCountTask, seedDefaultScripture, seedFixedTask, seedFreeDay, seedQuantity, seedScripture,
+  seedSequenceDay, seedSequenceTask, seedToday
+} from './Seed';
 import {
   backToToday, byId, closeKeyboard, FAST_SCROLL, formField, gone, initializeUiDatabase,
   requireTestDatabase, saveTask, shows, tapText, type
@@ -200,6 +203,47 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       await byId(driver, 'stats-detail-scroll');
       await scrollTo(driver, ON.id(`stats-chapter-${scriptureId}-2`));
       await sectionText(driver, `stats-chapter-${scriptureId}-2`, '乙品');
+    });
+
+    it('defaultNamedChaptersAllShowInTable', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      const scripture = `统计经-默认品名${Date.now()}`;
+      await backToToday(driver);
+      const seededScriptureId: string = await seedDefaultScripture(scripture, 3);
+      await seedFreeDay(seededScriptureId, await seedToday(), [
+        { ordinal: 1, repeatCount: 2 },
+        { ordinal: 3, repeatCount: 1 }
+      ]);
+      await refresh(driver, ON.id('today-add'));
+      await stats(driver);
+      await scrollTo(driver, ON.type('Text').text(`${scripture}各品次数`)
+        .within(ON.id('stats-table-row-', MatchPattern.STARTS_WITH)));
+      const rows = await driver.findComponents(ON.id('stats-table-row-', MatchPattern.STARTS_WITH));
+      let scriptureId: string = '';
+      for (const row of rows) {
+        const id = await row.getId();
+        const title = await driver.findComponent(ON.type('Text').text(`${scripture}各品次数`).within(ON.id(id)));
+        if (title !== null && title !== undefined) {
+          scriptureId = id.slice('stats-table-row-'.length);
+          await (await byId(driver, id)).click();
+          break;
+        }
+      }
+      expect(scriptureId !== '').assertTrue();
+      await byId(driver, 'stats-detail-scroll');
+      // 滚到最后一行，确保全部 3 行进入视口后再逐行核对。
+      await scrollTo(driver, ON.id(`stats-chapter-${scriptureId}-3`));
+      const expectedTotals: string[] = ['2', '0', '1'];
+      for (let ordinal: number = 1; ordinal <= 3; ordinal++) {
+        const rowId = `stats-chapter-${scriptureId}-${ordinal}`;
+        await byId(driver, rowId);
+        const cells = await driver.findComponents(ON.type('Text').within(ON.id(rowId)));
+        const values: string[] = [];
+        for (const cell of cells) values.push(await cell.getText());
+        expect(values.includes(`第${ordinal}品`)).assertTrue();
+        expect(values[values.length - 1]).assertEqual(expectedTotals[ordinal - 1]);
+      }
     });
 
     it('newGoalRefreshesDetailAndListOnReturn', 0, async (): Promise<void> => {

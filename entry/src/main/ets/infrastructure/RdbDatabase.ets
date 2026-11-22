@@ -113,12 +113,17 @@ export class RdbDatabase implements SqlDatabase {
 
   async transaction<T>(work: (tx: SqlExecutor) => Promise<T>): Promise<T> {
     const tx = await this.store.createTransaction({ transactionType: relationalStore.TransactionType.IMMEDIATE });
+    let wrote: boolean = false;
     const executor = new RdbExecutor(
-      (sql: string, args: Array<relationalStore.ValueType>): Promise<relationalStore.ValueType> => tx.execute(sql, args),
+      (sql: string, args: Array<relationalStore.ValueType>): Promise<relationalStore.ValueType> => {
+        wrote = true;
+        return tx.execute(sql, args);
+      },
       (sql: string, args: Array<relationalStore.ValueType>): Promise<relationalStore.ResultSet> => tx.querySql(sql, args));
     try {
       const result = await work(executor);
-      await assertNoForeignKeyViolations(executor);
+      // 没有写入的只读事务不可能产生新的外键违规，跳过全库外键检查。
+      if (wrote) await assertNoForeignKeyViolations(executor);
       await tx.commit();
       return result;
     } catch (error) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { statsPage } from '../entry/src/main/ets/presentation/StatsSections.ts';
+import { chapterRowKey, statsPage } from '../entry/src/main/ets/presentation/StatsSections.ts';
 import { statsTaskDetail, statsTableDetail } from '../entry/src/main/ets/presentation/StatsDetails.ts';
 
 const count = (taskId, changes = {}) => ({ taskId, name: taskId, kind: 'COUNT', unit: '声',
@@ -47,4 +47,20 @@ test('each sequential detail includes its scripture table without changing overv
   assert.strictEqual(second.chapters, model.sections[0].chapters);
   assert.equal(second.taskId, 'second');
   assert.equal(model.sections[1].chapters, null, 'overview still renders the table only once');
+});
+
+test('chapterRowKey is unique for default-named chapters and changes when any count changes', () => {
+  const chapters = Array.from({ length: 28 }, (_, i) => ({
+    ordinal: i + 1, title: `第${i + 1}品`, sequential: 0, fixed: 0, free: 0, total: 0,
+  }));
+  const model = statsPage(view([], [{ scriptureId: 'lotus', title: '法华经', segmentUnit: '品', freeInstances: 0, chapters }]));
+  const rows = model.tables[0].rows;
+  assert.ok(rows.every(row => row.ordinal === ''));
+  const keys = rows.map((row, index) => chapterRowKey(row, index));
+  assert.equal(new Set(keys).size, 28);
+  const base = rows[0];
+  const baseKey = chapterRowKey(base, 0);
+  for (const field of ['sequential', 'fixed', 'free', 'total']) {
+    assert.notEqual(chapterRowKey({ ...base, [field]: 1 }, 0), baseKey, `key must change with ${field}`);
+  }
 });

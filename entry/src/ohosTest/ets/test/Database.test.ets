@@ -197,5 +197,32 @@ export default function databaseTests(context: common.UIAbilityContext): void {
       expect(caught instanceof SqlConstraintError).assertTrue();
       expect(await recordCount(opened)).assertEqual(1);
     });
+
+    it('readOnlyTransactionSkipsTheForeignKeyCheckButWritesStillDo', 0, async (): Promise<void> => {
+      const opened = await open();
+      await seed(opened);
+      await opened.run(INSERT_RECORD, ['R1', '2026-11-05', 320]);
+      const readCount = await opened.read(async (q): Promise<number> => {
+        const rows = await q.query('SELECT COUNT(*) AS n FROM daily_record');
+        return Number(rows[0]['n']);
+      });
+      expect(readCount).assertEqual(1);
+      const txReadCount = await opened.transaction(async (tx: SqlExecutor): Promise<number> => {
+        const rows = await tx.query('SELECT COUNT(*) AS n FROM daily_record');
+        return Number(rows[0]['n']);
+      });
+      expect(txReadCount).assertEqual(1);
+      let caught: Object | undefined = undefined;
+      try {
+        await opened.transaction(async (tx: SqlExecutor): Promise<void> => {
+          await tx.run(INSERT_RECORD, ['R2', '2026-11-06', 500]);
+          await tx.run("INSERT INTO task_goal_version VALUES ('G','missing-task','2026-11-05',500,'[]',1)");
+        });
+      } catch (error) {
+        caught = error as Object;
+      }
+      expect(caught instanceof SqlConstraintError).assertTrue();
+      expect(await recordCount(opened)).assertEqual(1);
+    });
   });
 }

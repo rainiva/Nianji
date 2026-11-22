@@ -66,6 +66,11 @@ export interface ChapterRow {
   total: number;
 }
 
+/** 各品次数表 ForEach 键：包含序号、品名与四列数字，避免默认品名重复键及次数变化不重画。 */
+export function chapterRowKey(row: ChapterRow, index: number): string {
+  return `${index}|${row.ordinal}|${row.title}|${row.sequential}|${row.fixed}|${row.free}|${row.total}`;
+}
+
 export interface ChapterTable {
   scriptureId: string;
   title: string;
