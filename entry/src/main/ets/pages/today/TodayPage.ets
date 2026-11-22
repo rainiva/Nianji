@@ -616,7 +616,7 @@ export struct TodayPage {
           }
         }
         .width('100%')
-        .padding({ left: GUTTER, right: GUTTER, bottom: 14 })
+        .padding({ left: GUTTER, right: GUTTER, top: SPACE_S, bottom: 14 })
         .backgroundColor($r('app.color.paper'))
       }
       // 页头与概览固定，只让台账及其空态、错误提示占用剩余空间滚动。

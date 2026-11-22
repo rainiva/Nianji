@@ -52,8 +52,8 @@
 :root[data-theme="dark"] {
   --paper: #131716;
   --surface: #1C2220;
-  --ink: #7FB39E;
-  --ink-fill: #7FB39E;
+  --ink: #93C2AE;
+  --ink-fill: #689885;
   --on-ink: #10221B;
   --ink-soft: #24352E;
   --press-wash: rgba(233, 228, 216, .07);

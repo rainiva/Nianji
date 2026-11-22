@@ -1,4 +1,4 @@
-import { FS_META, FS_NAME, FS_NOTE } from '../../pages/Theme';
+import { FS_BODY, FS_META, FS_NAME, FS_NOTE } from '../../pages/Theme';
 import {
   WIDGET_CONFIRM_LABEL, widgetCard, widgetConfirmParams, widgetParams, widgetRecordParams, type WidgetCard, type WidgetRow
 } from '../../presentation/WidgetView';
@@ -71,7 +71,7 @@ struct TodayMediumCard {
   build() {
     Column() {
       Row() {
-        Text(this.card.title).fontSize(FS_NAME).fontColor($r('app.color.text'))
+        Text(this.card.title).fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
         if (this.card.dateText !== '') {
           Text(this.card.dateText).fontSize(FS_META).fontColor($r('app.color.muted')).margin({ left: 8 })
         }
