@@ -207,7 +207,7 @@ export struct StatsPage {
     if (this.model !== null) {
       if (this.model.empty) {
         Column({ space: SPACE_L }) {
-          LotusMark({ state: 'EMPTY', markSize: 72, label: '' }).accessibilityLevel('no')
+          LotusMark({ state: 'EMPTY', markSize: 72, label: '', brandSeam: true }).accessibilityLevel('no')
           Text('记录几天后，这里会出现每项日课的累计、长期目标和通读部数。')
             .fontSize(FS_BODY).fontColor($r('app.color.muted')).textAlign(TextAlign.Center)
         }.id('stats-empty').width('100%').padding({ top: 80, bottom: 80, left: 24, right: 24 })

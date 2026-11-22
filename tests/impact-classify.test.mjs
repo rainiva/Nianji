@@ -118,3 +118,36 @@ test('animateTo wrappers compare by their statements; timing of an existing anim
   assert.equal(classifyPage(timed(250), timed(600)), 'structural');
   assert.equal(classifyPage('Text(x).id(\'a\')', 'Text(x).id(\'a\').transition(appearEffect())'), 'motion');
 });
+
+// 调用处只多传或改一个“只用来画样子”的参数（组件里该参数只出现在绘制属性中），只截图；参数参与判断或交互的仍算结构改动。
+// 颜色与图片资源的替换同样只是样子；文案资源仍按文字处理（2026-11-22 用户：纯文字、纯图片、纯 logo 不该选满整屏）。
+test('a call-site argument for a paint-only param is style; one that drives logic stays structural', () => {
+  const ctx = { layout: [], paintParams: new Map([['Mark', new Set(['seam', 'tint'])]]) };
+  assert.equal(classifyPage("Mark({ state: 'A', size: 64 })", "Mark({ state: 'A', size: 64, seam: true })", undefined, ctx), 'style');
+  assert.equal(classifyPage("Mark({ state: 'A', seam: false })", "Mark({ state: 'A', seam: true })", undefined, ctx), 'style');
+  assert.equal(classifyPage("Mark({ state: 'A' })", "Mark({ state: 'A', tint: $r('app.color.ink') })", undefined, ctx), 'style');
+  // 不在名单里的参数（如 state、onTap）仍是结构改动。
+  assert.equal(classifyPage("Mark({ state: 'A' })", "Mark({ state: 'A', open: true })", undefined, ctx), 'structural');
+  assert.equal(classifyPage("Mark({ state: 'A' })", "Mark({ state: 'B', seam: true })", undefined, ctx), 'text');
+  assert.equal(classifyPage("Mark({ state: 'A' })", "Mark({ state: 'A', seam: true })", undefined, { layout: [] }), 'structural');
+});
+
+test('swapping a color or image resource is style; a string resource is still text', () => {
+  assert.equal(classifyPage("Text(x).fontColor(a ? $r('app.color.gold_text') : $r('app.color.text'))", "Text(x).fontColor($r('app.color.text'))"), 'style');
+  assert.equal(classifyPage("Image($r('app.media.lotus_old')).width(72)", "Image($r('app.media.lotus_new')).width(72)"), 'style');
+  assert.equal(classifyPage("Text($r('app.string.old_name'))", "Text($r('app.string.new_name'))"), 'structural');
+});
+
+test('paint-only params are read from component sources, and the real empty-state lotus edit takes screenshots only', () => {
+  const stats = page('stats/StatsPage');
+  const text = sources[stats];
+  const plain = text.replace("LotusMark({ state: 'EMPTY', markSize: 72, label: '', brandSeam: true })", "LotusMark({ state: 'EMPTY', markSize: 72, label: '' })");
+  assert.notEqual(plain, text, 'the empty-state lotus passes brandSeam');
+  const r = select({ path: stats, oldText: plain, newText: text });
+  assert.equal(r.files[0].kind, 'style');
+  assert.deepEqual(ids(r), []);
+  assert.ok(r.screenshots.includes('stats-list'), r.screenshots.join());
+  // label 是读屏文字（不是绘制属性），改它仍不算纯样式。
+  const label = select({ path: stats, oldText: text, newText: text.replace("markSize: 72, label: '', brandSeam: true", "markSize: 72, label: '莲花', brandSeam: true") });
+  assert.notEqual(label.files[0].kind, 'style');
+});

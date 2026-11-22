@@ -500,7 +500,7 @@ export struct TodayPage {
   @Builder
   emptyToday(): void {
     Column() {
-      LotusMark({ state: 'EMPTY', label: '还没有日课', markSize: 64 })
+      LotusMark({ state: 'EMPTY', label: '还没有日课', markSize: 64, brandSeam: true })
       Text('从一项日课开始')
         .fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
         .margin({ top: SPACE_L, bottom: SPACE_M })

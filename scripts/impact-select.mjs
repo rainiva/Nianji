@@ -1,6 +1,6 @@
 // Pure selection policy: repository texts are inputs, never read from disk here.
 import { CASES, SCREENS, SHOT_CASES, RULES, INFRA, LAYOUT_MODULES, NODE_TEXT_SCANS, NEAR_FULL_RATIO } from './impact-map.mjs';
-import { changedLines, changedSymbols, classifyPage, importsOf, matchesGlob, parseCases, word, mask, modifierKinds, symbolKinds, maxKind, lineKinds, textWords, wordsOf, linesOf, declarations } from './impact-source.mjs';
+import { changedLines, changedSymbols, classifyPage, importsOf, matchesGlob, parseCases, word, mask, modifierKinds, symbolKinds, maxKind, lineKinds, textWords, wordsOf, linesOf, declarations, paintOnlyParams } from './impact-source.mjs';
 import { casesReferencing, globalLookupTypes, structuralScope } from './impact-scope.mjs';
 
 export function categoryOf(path) {
@@ -156,7 +156,9 @@ export function selectAffected(changes, sourceTexts) {
   const [modifiersBefore, modifiersAfter] = [modifiersOf(oldSources), modifiersOf(sources)];
   const modifiers = new Map([...modifiersBefore, ...modifiersAfter]);
   for (const [name, kind] of modifiersBefore) if (kind === 'structural') modifiers.set(name, kind);
-  const context = { layout: layoutNames, modifiers, lookupTypes: [...globalLookupTypes(sources)] };
+  // A changed component file is classified on its own; call sites only need the params it paints with now.
+  const paintParams = paintOnlyParams(Object.entries(sources).filter(([p]) => p.endsWith('.ets')).map(([, t]) => t), layoutNames);
+  const context = { layout: layoutNames, modifiers, lookupTypes: [...globalLookupTypes(sources)], paintParams };
   const nodeTests = Object.keys(sources).filter(p => /^tests\/[^/]+\.test\.mjs$/.test(p)).sort();
   const suites = Object.keys(sources).filter(p => /^entry\/src\/ohosTest\/ets\/test\/[^/]+\.test\.ets$/.test(p));
   const result = { files: [], nodeTests: [], tsc: false, compile: { main: false, test: false }, deviceCases: [], shotCases: [], full: false, screenshots: [], docsOnly: false, nearFull: false };

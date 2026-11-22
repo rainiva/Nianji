@@ -397,7 +397,10 @@ export function lineKinds(oldText, newText, diff = changedLines(oldText, newText
     // Path-data strings (only drawing commands and numbers) cannot be text a test looks up.
     const pathData = text => /^export\s+const\s+(\w+)\s*:\s*string\s*=\s*'[MLHVCSQTAZmlhvcsqtaz\d\s.,+-]+'\s*;\s*$/.exec(text)?.[1];
     if (numericConstants && pathData(line) && (!counterpart.length || counterpart.some(k => pathData(raw[1 - side][k - 1].trim()) === pathData(line)))) return 'style';
-    const small = counterpart.map(k => side ? smallEdit(raw[0][k - 1].trim(), line) : smallEdit(line, raw[1][k - 1].trim())).filter(Boolean);
+    // A field default is judged by its uses above, never by the resource kind it holds.
+    const paintResources = !field(line);
+    const small = counterpart.map(k => side ? smallEdit(raw[0][k - 1].trim(), line, context.paintParams, paintResources)
+      : smallEdit(line, raw[1][k - 1].trim(), context.paintParams, paintResources)).filter(Boolean);
     if (small.length) return ['style', 'text', 'structural'].find(kind => small.includes(kind));
     return 'structural';
   };
@@ -416,12 +419,66 @@ const LITERAL = /'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)"/g;
 /** Literal contents that can be on-screen words (resource names like 'app.color.ink' are not). */
 export const wordsOf = line => [...line.matchAll(LITERAL)].map(m => m[1] ?? m[2]).filter(s => s.length >= 2 && !/^app\./.test(s));
 
+const PAINT_RESOURCE = /^['"]app\.(?:color|media|float)\./;
+
+/** Top-level comma split of an argument object body, ignoring commas inside brackets and strings. */
+function topLevelEntries(body) {
+  const entries = [];
+  let depth = 0, quote = null, start = 0;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (quote) { if (ch === '\\') i++; else if (ch === quote) quote = null; continue; }
+    if (ch === "'" || ch === '"' || ch === '`') quote = ch;
+    else if ('([{'.includes(ch)) depth++;
+    else if (')]}'.includes(ch)) depth--;
+    else if (ch === ',' && depth === 0) { entries.push(body.slice(start, i)); start = i + 1; }
+  }
+  entries.push(body.slice(start));
+  return entries.map(e => e.trim()).filter(Boolean);
+}
+
+/** Drop `key: value` arguments that the called component only paints with (see paintOnlyParams). */
+function withoutPaintArgs(line, paintParams) {
+  if (!paintParams?.size) return line;
+  return line.replace(/\b([A-Z]\w*)\(\{((?:[^{}]|\{[^{}]*\})*)\}\)/g, (whole, name, body) => {
+    const keys = paintParams.get(name);
+    if (!keys) return whole;
+    const kept = topLevelEntries(body).filter(entry => !keys.has(/^(\w+)\s*:/.exec(entry)?.[1]));
+    return `${name}({ ${kept.join(', ')} })`;
+  });
+}
+
+/**
+ * Component params used only inside painting attributes, per struct: a call site that adds or changes one of them
+ * changes how the component looks, not what a test can find or do.
+ */
+export function paintOnlyParams(texts, layoutNames = []) {
+  const result = new Map();
+  for (const text of texts) {
+    if (!text) continue;
+    const heads = [...mask(text, false).matchAll(/\bstruct\s+(\w+)\s*\{/g)];
+    heads.forEach((head, i) => {
+      const body = text.slice(head.index, i + 1 < heads.length ? heads[i + 1].index : text.length);
+      const names = [...mask(body, false).matchAll(/@Param\s+(\w+)\s*:/g)].map(m => m[1])
+        .filter(name => new RegExp(`\\bthis\\.${name}\\b`).test(body) && paintedUses(body, name, layoutNames) !== null);
+      if (names.length) result.set(head[1], new Set(names));
+    });
+  }
+  return result;
+}
+
 /**
  * Classify a changed line against one counterpart when they differ only in plain string contents ('text'),
  * an ICON_ constant, or animation timing (duration/delay numbers, Curve.X); null when the edit is anything else.
  */
-export function smallEdit(before, after) {
+export function smallEdit(before, after, paintParams, paintResources = false) {
   if (before === after || /\.id\s*\(/.test(before + after)) return null;
+  // Arguments a component only paints with are dropped first; what remains is judged as usual.
+  const [plainBefore, plainAfter] = [withoutPaintArgs(before, paintParams), withoutPaintArgs(after, paintParams)];
+  if (plainBefore !== before || plainAfter !== after) {
+    if (plainBefore.replace(/\s/g, '') === plainAfter.replace(/\s/g, '')) return 'style';
+    return smallEdit(plainBefore, plainAfter, undefined, paintResources);
+  }
   const literals = line => [...line.matchAll(LITERAL)].map(m => m[0]);
   const blank = line => line.replace(LITERAL, "''");
   const icons = line => line.replace(/\bICON_[A-Z0-9_]+\b/g, 'ICON_');
@@ -433,6 +490,9 @@ export function smallEdit(before, after) {
   if (norm(before) !== norm(after)) return null;
   const [a, b] = [timings(before), timings(after)];
   if (a.length !== b.length || a.some(([name, value], i) => b[i][0] !== name || !withinFixedWaits(value, b[i][1]))) return 'structural';
+  // Color, image and dimension resources only paint; other resource names (strings) stay below.
+  const plainWords = line => literals(line).filter(l => !PAINT_RESOURCE.test(l)).join('\0');
+  if (paintResources && plainWords(before) === plainWords(after)) return 'style';
   const words = literals(before).join('\0') !== literals(after).join('\0');
   if (!words) return 'style';
   // Resource names and templates are not plain words; a changed resource reference stays structural.

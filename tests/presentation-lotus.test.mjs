@@ -26,7 +26,7 @@ test('logo lotus is five petals drawn back to front with the center petal last',
 });
 
 // 关于页扉页的莲花与品牌标志同缝：中瓣四周的缝按 gen_logo.py 的 CENTER_SEAM 加宽；今日页仍统一缝宽（2026-11-22 用户提出）。
-test('the about page lotus widens the center seam like the brand mark, the today lotus does not', async () => {
+test('display lotuses widen the center seam like the brand mark, the small header lotus does not', async () => {
   const { readFileSync } = await import('node:fs');
   const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
   const { LOTUS_SEAM, LOTUS_CENTER_SEAM } = await import('../entry/src/main/ets/presentation/Lotus.ts');
@@ -38,8 +38,11 @@ test('the about page lotus widens the center seam like the brand mark, the today
   const mark = read('entry/src/main/ets/pages/today/LotusMark.ets');
   assert.match(mark, /@Param brandSeam: boolean = false;/);
   assert.match(mark, /this\.brandSeam && index === LOTUS_CENTER \? LOTUS_CENTER_SEAM : LOTUS_SEAM/);
+  // 作展示图案的大莲花（关于页、今日与统计的空状态）用品牌缝；今日页头的小状态莲花保持统一缝宽（2026-11-22 用户选定）。
   assert.match(read('entry/src/main/ets/pages/settings/AboutPage.ets'), /LotusMark\(\{[^}]*brandSeam: true/);
-  for (const page of ['entry/src/main/ets/pages/today/TodayPage.ets', 'entry/src/main/ets/pages/stats/StatsPage.ets']) {
-    assert.doesNotMatch(read(page), /brandSeam/);
-  }
+  assert.match(read('entry/src/main/ets/pages/stats/StatsPage.ets'), /LotusMark\(\{ state: 'EMPTY', markSize: 72,[^}]*brandSeam: true/);
+  const today = read('entry/src/main/ets/pages/today/TodayPage.ets');
+  assert.match(today, /LotusMark\(\{ state: 'EMPTY',[^}]*markSize: 64,[^}]*brandSeam: true/);
+  assert.match(today, /LotusMark\(\{ state: this\.header\.lotus, label: [^}]*\}\)/);
+  assert.doesNotMatch(today.match(/LotusMark\(\{ state: this\.header\.lotus[^}]*\}\)/)[0], /brandSeam/);
 });
