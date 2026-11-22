@@ -29,7 +29,7 @@ export function loadSources(root = ROOT) {
 export function gitChanges(base = 'HEAD', root = ROOT) {
   // Validate revision once; a missing old blob then means an added file, not an invalid base.
   git(['rev-parse', '--verify', `${base}^{commit}`], root);
-  const tracked = git(['diff', '-w', '--no-renames', '--name-only', '-z', base, '--'], root).split('\0').filter(Boolean);
+  const tracked = git(['diff', '--ignore-cr-at-eol', '--no-renames', '--name-only', '-z', base, '--'], root).split('\0').filter(Boolean);
   const untracked = git(['ls-files', '--others', '--exclude-standard', '-z'], root).split('\0').filter(Boolean);
   const oldPaths = new Set(git(['ls-tree', '-r', '--name-only', '-z', base], root).split('\0'));
   return [...new Set([...tracked, ...untracked])].sort().map(path => {
@@ -40,7 +40,7 @@ export function gitChanges(base = 'HEAD', root = ROOT) {
     // Non-source files (e.g. brand .py) have no text here, so line ranges from Git would point past it.
     const diff = !textual ? { removed: [], added: [] } : untracked.includes(path) || !existsSync(join(root, path))
       ? { removed: oldText ? oldText.split('\n').map((_, i) => i + 1) : [], added: newText ? newText.split('\n').map((_, i) => i + 1) : [] }
-      : parseDiff(git(['diff', '-w', '-U0', '--no-color', '--no-renames', base, '--', path], root));
+      : parseDiff(git(['diff', '--ignore-cr-at-eol', '-U0', '--no-color', '--no-renames', base, '--', path], root));
     return { path, oldText, newText, diff };
   });
 }

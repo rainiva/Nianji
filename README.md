@@ -106,7 +106,7 @@ tar -a -c -f ..\feedback.zip aliyun.mjs handler.mjs limits.mjs package.json node
 |---|---|---|
 | 执行命令前 | 卸载应用、清除应用数据、经 `hdc shell` 删除文件、向应用数据目录发送文件 | 拒绝 |
 | 执行命令前 | 启动念迹却没带测试库参数 | 请用户确认 |
-| 执行命令前 | 不带 `-Cases` 的设备测试、不带 `-s class` 的 `aa test` | 请用户确认（全量须审批） |
+| 执行命令前 | 不带 `-Cases` 或 `-Cases` 为空的设备测试、不带 `-s class` 的 `aa test` | 请用户确认（全量须审批） |
 | 执行命令前、写文件前 | 写入 `_archive/` | 拒绝 |
 | 写文件后 | 带 BOM、不是合法 UTF-8、`.ps1` 含非 ASCII 字符 | 要求立即改正 |
 

@@ -12,11 +12,20 @@ function file(root, path, seconds) {
   utimesSync(full, seconds, seconds);
 }
 
+function setTreeTime(path, seconds) {
+  utimesSync(path, seconds, seconds);
+}
+
 function project(t) {
   const root = mkdtempSync(join(tmpdir(), 'stale-haps-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   file(root, 'entry/src/main/ets/pages/Page.ets', 100);
+  file(root, 'entry/src/main/ets/pages/Extra.ets', 100);
   file(root, 'entry/src/ohosTest/ets/test/Ui.test.ets', 100);
+  for (const dir of [
+    'entry/src/main/ets/pages', 'entry/src/main/ets', 'entry/src/main',
+    'entry/src/ohosTest/ets/test', 'entry/src/ohosTest/ets', 'entry/src/ohosTest',
+  ]) setTreeTime(join(root, dir), 100);
   file(root, SIGNED.default, 200);
   file(root, SIGNED.ohosTest, 200);
   return root;
@@ -38,6 +47,12 @@ test('a missing signed package counts as stale', (t) => {
   const root = project(t);
   rmSync(join(root, SIGNED.ohosTest));
   assert.deepEqual(staleTargets(root), ['ohosTest']);
+});
+
+test('deleting a source file marks affected signed packages stale', (t) => {
+  const root = project(t);
+  rmSync(join(root, 'entry/src/main/ets/pages/Extra.ets'));
+  assert.deepEqual(staleTargets(root), ['default', 'ohosTest']);
 });
 
 test('the device runner signs stale packages before installing', () => {

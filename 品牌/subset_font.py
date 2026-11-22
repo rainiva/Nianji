@@ -1,7 +1,7 @@
 """生成应用内置的霞鹜文楷子集（ADR-025）。
 
 用法：python 品牌/subset_font.py
-收字：GB2312 全部字符（含 6763 个汉字与符号）+ ASCII 可打印字符 + presentation/ 与 pages/ 源码里出现的全部非 ASCII 字符。
+收字：GB2312 全部字符（含 6763 个汉字与符号）+ ASCII 可打印字符 + domain/、presentation/、pages/ 与 widget/ 源码里出现的全部非 ASCII 字符。
 输出：entry/src/main/resources/rawfile/fonts/LXGWWenKai-Subset.ttf、同目录的 OFL.txt，以及收字清单 品牌/字体子集.txt。
 字体原件缺任何一个要收的字时报错退出、不写文件（fontTools 会静默跳过缺字）。
 界面文案改动后重新运行；tests/font-coverage.test.mjs 检查清单覆盖了界面用字、子集字体里每个字都有字形。
@@ -19,7 +19,7 @@ LICENSE = os.path.join(HERE, "字体", "OFL.txt")
 OUT_DIR = os.path.join(ROOT, "entry", "src", "main", "resources", "rawfile", "fonts")
 OUT_FONT = os.path.join(OUT_DIR, "LXGWWenKai-Subset.ttf")
 MANIFEST = os.path.join(HERE, "字体子集.txt")
-SOURCE_DIRS = [os.path.join(ROOT, "entry", "src", "main", "ets", d) for d in ("presentation", "pages")]
+SOURCE_DIRS = [os.path.join(ROOT, "entry", "src", "main", "ets", d) for d in ("domain", "presentation", "pages", "widget")]
 
 
 def gb2312_chars():

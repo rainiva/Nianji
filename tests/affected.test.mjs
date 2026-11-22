@@ -70,10 +70,16 @@ test('TestAbility registration-only edits do not trigger full; other edits retai
 });
 
 test('tsc, compile.main and compile.test follow the computer-side rules', () => {
-  // Pure layers trigger tsc and compile.main; a domain file not imported by ohosTest does not trigger compile.test.
+  // Pure layers trigger tsc and compile.main; a pure file outside ohosTest transitive closure does not trigger compile.test.
+  const feedback = select(change(`${main}presentation/Feedback.ts`, 'export const fake = 1;', 'export const fake = 2;'));
+  assert.equal(feedback.tsc, true);
+  assert.deepEqual(feedback.compile, { main: true, test: false });
+  assert.ok(feedback.nodeTests.includes('tests/presentation-feedback.test.mjs'));
+
+  // A main file transitively imported by ohosTest triggers compile.test.
   const stats = select(change(`${main}domain/Stats.ts`, 'export const fake = 1;', 'export const fake = 2;'));
   assert.equal(stats.tsc, true);
-  assert.deepEqual(stats.compile, { main: true, test: false });
+  assert.deepEqual(stats.compile, { main: true, test: true });
   assert.ok(stats.nodeTests.includes('tests/stats-service.test.mjs'));
 
   // A main file imported by an ohosTest file triggers compile.test (including shared pages with no style exemption).
@@ -170,6 +176,11 @@ test('node graph follows dynamic imports, extensionless TS, deleted imports, fix
   // register-ets selects every node test.
   const register = select(change('tests/register-ets.mjs', 'a', 'b'));
   assert.equal(register.nodeTests.length, Object.keys(sources).filter(p => /^tests\/[^/]+\.test\.mjs$/.test(p)).length);
+
+  // Tests that use variable dynamic import() are still selected when their targets change.
+  assert.ok(select(change(`${main}application/SystemBackup.ts`, 'a', 'b')).nodeTests.includes('tests/system-backup.test.mjs'));
+  assert.ok(select(change(`${main}presentation/FontPrefs.ts`, 'a', 'b')).nodeTests.includes('tests/presentation-font-prefs.test.mjs'));
+  assert.ok(select(change('entry/src/ohosTest/ets/test/HistoryDates.ts', 'a', 'b')).nodeTests.includes('tests/history-ui-dates.test.mjs'));
 });
 
 test('brand originals only reach the lotus seam check; generated Lotus and font manifest have consumers', () => {
@@ -261,6 +272,24 @@ test('files outside source classification carry no line ranges even when Git dif
     assert.deepEqual(changes.find(c => c.path === 'gen.py'), { path: 'gen.py', oldText: '', newText: '', diff: { removed: [], added: [] } });
     const view = changes.find(c => c.path === 'View.ts').diff;
     assert.deepEqual([view.removed, view.added], [[1], [1]]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('gitChanges preserves whitespace-only edits inside strings', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nianji-gitspace-'));
+  try {
+    const run = args => git(['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], dir);
+    run(['init', '-q']);
+    writeFileSync(join(dir, 'View.ts'), 'export const label = "7/28 品";\n');
+    run(['add', '.']);
+    run(['commit', '-q', '-m', 'base']);
+    writeFileSync(join(dir, 'View.ts'), 'export const label = "7 / 28 品";\n');
+    const changes = gitChanges('HEAD', dir);
+    const view = changes.find(c => c.path === 'View.ts');
+    assert.ok(view, 'whitespace-only edit inside string must be detected');
+    assert.deepEqual([view.diff.removed, view.diff.added], [[1], [1]]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

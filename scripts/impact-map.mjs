@@ -31,7 +31,7 @@ export const NODE_TEXT_SCANS = {
   'tests/agent-guard.test.mjs': ['scripts/hooks/agent-guard.mjs'],
   'tests/affected.test.mjs': ['entry/**', 'scripts/**', 'tests/**', 'AppScope/**', 'hvigor/**', '*.json5', 'hvigorfile.ts', '.githooks/**', '.gitattributes', '.gitignore'],
   'tests/layering.test.mjs': ['entry/src/main/ets/**'],
-  'tests/font-coverage.test.mjs': ['entry/src/main/ets/pages/**', 'entry/src/main/ets/presentation/**', 'entry/src/main/resources/rawfile/fonts/**', '品牌/字体子集.txt'],
+  'tests/font-coverage.test.mjs': ['entry/src/main/ets/domain/**', 'entry/src/main/ets/pages/**', 'entry/src/main/ets/presentation/**', 'entry/src/main/ets/widget/**', 'entry/src/main/resources/rawfile/fonts/**', '品牌/字体子集.txt'],
   'tests/feedback-boundary.test.mjs': ['entry/src/main/ets/**', 'entry/src/main/module.json5'],
   'tests/stale-haps.test.mjs': ['scripts/device-test.ps1'],
   'tests/device-test-guards.test.mjs': ['entry/src/ohosTest/ets/**', 'scripts/device-test.ps1', 'entry/src/main/ets/pages/history/HistoryPage.ets'],
@@ -64,4 +64,7 @@ export const NODE_TEXT_SCANS = {
   'tests/today-swipe-layout.test.mjs': ['entry/src/main/ets/pages/today/TodayPage.ets'],
   'tests/daily-rules.test.mjs': ['tests/fixtures/engine-vectors.json'],
   'tests/sequential.test.mjs': ['tests/fixtures/engine-vectors.json'],
+  'tests/system-backup.test.mjs': ['entry/src/main/ets/application/SystemBackup.ts', 'entry/src/main/ets/application/BackupTime.ts'],
+  'tests/presentation-font-prefs.test.mjs': ['entry/src/main/ets/presentation/FontPrefs.ts'],
+  'tests/history-ui-dates.test.mjs': ['entry/src/ohosTest/ets/test/HistoryDates.ts'],
 };

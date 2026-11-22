@@ -13,6 +13,8 @@ const CLI = join(ROOT, 'scripts/hooks/agent-guard.mjs');
 const denied = [
   'hdc uninstall com.app.nianji',
   'hdc -t X uninstall com.app.nianji',
+  'hdc -l 3 -t X uninstall com.app.nianji',
+  'hdc -t "a b" uninstall com.app.nianji',
   '& $hdc -t $Target uninstall com.app.nianji',
   '& "C:\\Program Files\\SDK\\hdc.exe" -t X uninstall com.app.nianji',
   'HDC.EXE shell bm uninstall -n com.app.nianji',
@@ -69,6 +71,9 @@ for (const command of [
 
 for (const command of [
   'scripts/device-test.ps1 -Target X',
+  'scripts/device-test.ps1 -Target X -Cases ""',
+  "scripts/device-test.ps1 -Target X -Cases ''",
+  'scripts/device-test.ps1 -Target X -Cases:""',
   '& "D:\\Project\\Nianji\\scripts\\device-test.ps1" -Target X',
   'hdc shell aa test -b com.app.nianji -s unittest NianjiTestRunner',
   '& $hdc -t $Target shell aa test -b com.app.nianji',

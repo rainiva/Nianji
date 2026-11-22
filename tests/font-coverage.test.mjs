@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const SOURCES = ['entry/src/main/ets/presentation', 'entry/src/main/ets/pages'];
+const SOURCES = ['entry/src/main/ets/domain', 'entry/src/main/ets/presentation', 'entry/src/main/ets/pages', 'entry/src/main/ets/widget'];
 const FONT = join(root, 'entry/src/main/resources/rawfile/fonts/LXGWWenKai-Subset.ttf');
 const MANIFEST = join(root, '品牌/字体子集.txt');
 

@@ -31,15 +31,35 @@ function archiveWrite(tokens) {
   return /\bCopy-Item\b/i.test(text) && destination >= 0 && archive(tokens[destination + 1] ?? '');
 }
 
+function hdcSubcommandArgs(tokens, hdcIndex) {
+  let i = hdcIndex + 1;
+  while (i < tokens.length && tokens[i].startsWith('-')) {
+    if (/^-(?:t|l|s|p)$/i.test(tokens[i])) i += 2;
+    else i += 1;
+  }
+  return tokens.slice(i).join(' ');
+}
+
+function hasNonEmptyCases(tokens) {
+  for (let i = 0; i < tokens.length; i++) {
+    if (/^-Cases$/i.test(tokens[i])) {
+      const value = (tokens[i + 1] ?? '').trim();
+      if (value.length > 0 && !value.startsWith('-')) return true;
+    } else if (/^-Cases:/i.test(tokens[i])) {
+      const value = tokens[i].slice('-Cases:'.length).replace(/^(['"])(.*)\1$/, '$2').trim();
+      if (value.length > 0) return true;
+    }
+  }
+  return false;
+}
+
 /** Inspect raw shell text only; never execute or expand variables from a hook. */
 export function checkShell(command) {
   let result = allow();
   for (const tokens of commands(command)) {
-    const text = tokens.join(' ');
     if (archiveWrite(tokens)) return deny('禁止写入冻结的 _archive/ 原稿；请在维护中的源码或文档目录修改。');
     const hdc = tokens.findIndex(token => /(?:^|[\\/])hdc(?:\.exe)?$/i.test(token) || /^\$hdc$/i.test(token));
-    let args = hdc < 0 ? '' : tokens.slice(hdc + 1).join(' ');
-    args = args.replace(/^-t\s+\S+\s+/i, '');
+    const args = hdc < 0 ? '' : hdcSubcommandArgs(tokens, hdc);
     if (/^uninstall\b/i.test(args) || /^shell\s+bm\s+(?:uninstall|clean)\b/i.test(args)) {
       return deny('禁止卸载应用或清除应用数据、缓存，手机保存着用户的真实修习记录；请使用 install -r 覆盖安装并保留数据，测试使用独立测试数据库。');
     }
@@ -53,7 +73,7 @@ export function checkShell(command) {
         && !/(?:^|\s)--ps\s+nianji\.uitestDatabase\s+nianji-uitest[^\s]*\.db(?:\s|$)/i.test(args)) {
       result = { decision: 'ask', reason: '手工检查必须使用测试数据库，请添加 --ps nianji.uitestDatabase nianji-uitest-manual.db；只有用户明确要求打开真实数据时才可批准。' };
     }
-    if ((tokens.some(token => /(?:^|[\\/])device-test\.ps1$/i.test(token)) && !/(?:^|\s)-Cases(?:\s|:|$)/i.test(text))
+    if ((tokens.some(token => /(?:^|[\\/])device-test\.ps1$/i.test(token)) && !hasNonEmptyCases(tokens))
         || (/^shell\s+aa\s+test\b/i.test(args) && !/(?:^|\s)-s\s+class(?:\s|$)/i.test(args))) {
       result = { decision: 'ask', reason: fullRunReason };
     }

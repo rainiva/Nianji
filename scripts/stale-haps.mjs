@@ -18,7 +18,8 @@ function newest(path) {
   if (!existsSync(path)) return 0;
   const stat = statSync(path);
   if (!stat.isDirectory()) return stat.mtimeMs;
-  return readdirSync(path).reduce((latest, name) => Math.max(latest, newest(join(path, name))), 0);
+  // 纳入目录自身的 mtime：删除或重命名目录下源文件时会更新目录修改时间。
+  return readdirSync(path).reduce((latest, name) => Math.max(latest, newest(join(path, name))), stat.mtimeMs);
 }
 
 /** 返回要重新签名的目标；安装包不存在也算旧。 */

@@ -106,8 +106,8 @@ export function selectAffected(changes, sourceTexts) {
       result.compile = { main: true, test: true };
     }
     if (path.startsWith('entry/src/main/') && ohosTestFiles.some(testFile =>
-      importsOf(testFile, sources[testFile] ?? '', sources).includes(path) ||
-      importsOf(testFile, oldSources[testFile] ?? '', oldSources).includes(path))) {
+      closure(testFile, sources).has(path) ||
+      closure(testFile, oldSources).has(path))) {
       result.compile.test = true;
     }
     if (category === 'resource' && path.includes('/rawfile/fonts/')) nodes.add('tests/font-coverage.test.mjs');
