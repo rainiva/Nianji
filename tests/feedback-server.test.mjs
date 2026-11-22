@@ -22,7 +22,8 @@ function fakes({ allow = true, mailFails = false } = {}) {
 }
 
 const request = (payload, extra = {}) => ({
-  method: 'POST', sourceIp: '1.2.3.4', body: Buffer.from(JSON.stringify(payload)), ...extra,
+  method: 'POST', sourceIp: '1.2.3.4', contentType: 'application/json; charset=utf-8',
+  body: Buffer.from(JSON.stringify(payload)), ...extra,
 });
 const valid = { version: '1.2.0', text: '保存后没有震动', contact: '微信 abc', shots: [jpeg64] };
 
@@ -60,7 +61,10 @@ test('rate limits are checked per IP and for everyone, before storing', async ()
 test('bad requests are rejected without storing or counting', async () => {
   const cases = [
     [request(valid, { method: 'GET' }), 405],
-    [{ method: 'POST', sourceIp: '1.2.3.4', body: Buffer.from('not json') }, 400],
+    // 只接受 JSON：别的网页可以用 text/plain 发简单请求，不触发预检就借访客浏览器提交
+    [request(valid, { contentType: 'text/plain' }), 415],
+    [request(valid, { contentType: '' }), 415],
+    [{ method: 'POST', sourceIp: '1.2.3.4', contentType: 'application/json', body: Buffer.from('not json') }, 400],
     [request({ ...valid, text: '  ' }), 400],
     [request({ ...valid, text: '字'.repeat(LIMITS.maxTextChars + 1) }), 400],
     [request({ ...valid, contact: 'a'.repeat(LIMITS.maxContactChars + 1) }), 400],
@@ -69,7 +73,18 @@ test('bad requests are rejected without storing or counting', async () => {
     [request({ ...valid, shots: [Buffer.from('GIF89a').toString('base64')] }), 415],
     [request({ ...valid, shots: [Buffer.alloc(LIMITS.maxShotBytes + 1, 0xff).toString('base64')] }), 413],
     [request({ ...valid, extra: 'x' }), 400],
-    [{ method: 'POST', sourceIp: '1.2.3.4', body: Buffer.alloc(LIMITS.maxBodyBytes + 1) }, 413],
+    [{ method: 'POST', sourceIp: '1.2.3.4', contentType: 'application/json', body: Buffer.alloc(LIMITS.maxBodyBytes + 1) }, 413],
+    // 函数计算先把请求体当文本解码，非法字节到这里已是替换符；替换符不得入库
+    [request({ ...valid, text: '保存后没有震动\uFFFD\uFFFD' }), 400],
+    // GBK 的“你好”（0xC4 0xE3 0xBA 0xC3）不是合法 UTF-8；直接喂字节时由严格解码拦住
+    [{
+      method: 'POST', sourceIp: '1.2.3.4', contentType: 'application/json',
+      body: Buffer.concat([
+        Buffer.from('{"version":"1.2.0","text":"'),
+        Buffer.from([0xc4, 0xe3, 0xba, 0xc3]),
+        Buffer.from('","contact":"","shots":[]}'),
+      ]),
+    }, 400],
   ];
   for (const [req, status] of cases) {
     const { deps, calls } = fakes();
@@ -107,15 +122,18 @@ test('rotated function credentials rebuild the OSS client instead of reusing the
   }
 });
 
-test('parseEvent reads method, source IP and a base64 or plain body', () => {
+test('parseEvent reads method, source IP, content type and a base64 or plain body', () => {
   const event = Buffer.from(JSON.stringify({
     body: Buffer.from('{"a":1}').toString('base64'), isBase64Encoded: true,
+    headers: { 'content-type': 'application/json; charset=utf-8' },
     requestContext: { http: { method: 'POST', sourceIp: '5.6.7.8' } },
   }));
   const parsed = parseEvent(event);
   assert.equal(parsed.method, 'POST');
   assert.equal(parsed.sourceIp, '5.6.7.8');
+  assert.equal(parsed.contentType, 'application/json; charset=utf-8');
   assert.equal(parsed.body.toString(), '{"a":1}');
   const plain = parseEvent(JSON.stringify({ body: 'hi', isBase64Encoded: false, requestContext: { http: { method: 'POST', sourceIp: 'x' } } }));
   assert.equal(plain.body.toString(), 'hi');
+  assert.equal(plain.contentType, '');
 });

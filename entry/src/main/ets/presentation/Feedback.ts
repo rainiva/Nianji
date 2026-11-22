@@ -85,7 +85,7 @@ export function feedbackMessage(reason: DraftProblem | SendOutcome): string {
     case 'CONTACT_TOO_LONG': return `联系方式最多 ${FEEDBACK_LIMITS.maxContactChars} 字`;
     case 'TOO_MANY_SHOTS': return `最多附 ${FEEDBACK_LIMITS.maxShots} 张截图`;
     case 'SHOT_TOO_LARGE': return '这张图太大或无法读取，请换一张';
-    case 'OK': return '已收到，谢谢';
+    case 'OK': return '反馈已收到，谢谢';
     case 'OFFLINE': return `没有发出去，请检查网络后再试${KEPT}`;
     case 'RATE_LIMITED': return `今天发送的次数太多了，请明天再试${KEPT}`;
     case 'REJECTED': return `服务器没有接收这条反馈，请检查截图后再试${KEPT}`;

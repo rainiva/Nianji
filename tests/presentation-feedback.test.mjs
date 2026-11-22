@@ -34,7 +34,7 @@ test('HTTP results map to what the page can tell the user', () => {
 });
 
 test('every failure message says the filled content is kept', () => {
-  assert.equal(feedbackMessage('OK'), '已收到，谢谢');
+  assert.equal(feedbackMessage('OK'), '反馈已收到，谢谢');
   for (const outcome of ['OFFLINE', 'RATE_LIMITED', 'REJECTED', 'SERVER']) {
     assert.match(feedbackMessage(outcome), /，已填的内容还在$/, outcome);
   }

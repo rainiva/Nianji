@@ -58,7 +58,7 @@ export struct FeedbackPage {
   @Local picking: boolean = false;
   @Local note: string | null = null;      // 校验与选图提示
   @Local failure: string | null = null;   // 发送失败，可重试
-  @Local done: string | null = null;      // “已收到，谢谢”
+  @Local done: string | null = null;      // 发送成功的提示
   @Local confirmingLeave: boolean = false;
   @Local textFocused: boolean = false;
   @Local barRaised: boolean = false;
