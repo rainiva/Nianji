@@ -565,30 +565,34 @@ test('structural edits narrow to cases that reference the edited builder, or fal
   const run = (next, before = page2(head, foot)) => select(change(path, before, next));
   // A narrowed structural edit still runs the large-text layout cases through the screen.
   const layoutCases = CASES.filter(c => c.check === 'layout' && c.screens.includes('today')).map(c => c.id).sort();
-  const quiet = run(page2(head, [...foot, 'Divider()']));
+  const plain = run(page2(head, [...foot, 'Divider()'])); // touches no logic: screenshots only (2026-11-22)
+  assert.deepEqual([plain.files[0].kind, ids(plain), plain.screenshots], ['style', [], ['today']]);
+  const quiet = run(page2(head, [...foot, 'Row() {}.onClick((): void => {})']));
   assert.deepEqual([quiet.files[0].kind, ids(quiet), quiet.screenshots], ['structural', layoutCases, ['today']]);
   // Shown data (Text(this.…)) is found by tests through variables, so those cases are kept.
   const shown = run(page2(head, [...foot, 'Text(this.name)']));
   assert.ok(ids(shown).includes('EditUi#editRenamesAndChangesGoalFromTomorrow'), ids(shown).join());
-  const touched = run(page2([...head, 'Divider()'], foot));
+  const touched = run(page2([...head, 'Row() {}.onClick((): void => {})'], foot));
   assert.ok(ids(touched).length > 0 && ids(touched).length < todayFunctional().length, ids(touched).join());
   assert.ok(ids(touched).includes('SettingsUi#settingsIsOnlyReachedFromTodayTab'));
   assert.deepEqual(ids(run(page2(head, foot, 'this.ready = false;'))), todayFunctional());
   assert.deepEqual(ids(run(page2(head, [...foot, 'Scroll() {}']))), todayFunctional());
   const unresolved = page2(head, ['Row() {}.id(this.zzUnknown)']);
-  assert.deepEqual(ids(run(page2(head, ['Row() {}.id(this.zzUnknown)', 'Divider()']), unresolved)), todayFunctional());
+  assert.deepEqual(ids(run(page2(head, ['Row() {}.id(this.zzUnknown)', 'Row() {}.onClick((): void => {})']), unresolved)), todayFunctional());
   // Wrapping a child component reaches every id inside it, and template prefixes passed to it count as ids.
   const host = page2(head, ['TaskRow({ rowId: `today-row-${index}` })']);
-  const wrapped = run(page2(head, ['Column() {', '  TaskRow({ rowId: `today-row-${index}` })', '}']), host);
+  const plainWrap = run(page2(head, ['Column() {', '  TaskRow({ rowId: `today-row-${index}` })', '}']), host);
+  assert.ok(ids(plainWrap).every(id => CASES.find(c => c.id === id).check === 'layout'), ids(plainWrap).join());
+  const wrapped = run(page2(head, ['Column() {', '  TaskRow({ rowId: `today-row-${index}` })', '}.onClick((): void => {})']), host);
   assert.ok(ids(wrapped).includes('EditUi#editRenamesAndChangesGoalFromTomorrow'), ids(wrapped).join());
   // A param id is resolved against callers of the struct that owns it, not the first struct in the file.
   const twoStructs = body => ['@ComponentV2', 'export struct TaskRow {', '  build() {', '    Row() {}', '  }', '}',
     '@ComponentV2', 'struct ZzInner {', '  @Param rowId: string = \'\';', '  build() {', '    Column() {',
     ...body.map(l => `      ${l}`), '    }', '  }', '}', ''].join('\n');
-  const inner = run(twoStructs(['Row() {}.id(this.rowId)', 'Divider()']), twoStructs(['Row() {}.id(this.rowId)']));
+  const inner = run(twoStructs(['Row() {}.id(this.rowId)', 'Row() {}.onClick((): void => {})']), twoStructs(['Row() {}.id(this.rowId)']));
   assert.deepEqual(ids(inner), todayFunctional());
   const resolved = page2(head, ['Row() {}.id(`${this.rowId}-name`)']);
-  const viaParam = run(page2(head, ['Row() {}.id(`${this.rowId}-name`)', 'Divider()']), resolved);
+  const viaParam = run(page2(head, ['Row() {}.id(`${this.rowId}-name`)', 'Row() {}.onClick((): void => {})']), resolved);
   assert.ok(ids(viaParam).length < todayFunctional().length, ids(viaParam).join());
 });
 

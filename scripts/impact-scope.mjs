@@ -1,5 +1,5 @@
 // Narrow page edits to the device cases that can reach the edited words, ids or builder. Pure: texts are inputs.
-import { mask, linesOf, parseCases, declarations, importsOf, wordsOf } from './impact-source.mjs';
+import { mask, linesOf, parseCases, declarations, importsOf, wordsOf, structMembers as members } from './impact-source.mjs';
 
 const TEST_DIR = 'entry/src/ohosTest/ets/test/';
 // A deleted file has no text in the new version.
@@ -30,11 +30,11 @@ export function casesReferencing({ ids = [], words = [], variableText = false },
   const idNeedles = [...new Set(ids.filter(n => n.length >= 2))];
   // Chinese words also match a test fragment inside them (tests look up part of a sentence), but only fragments of
   // three or more characters: two-character labels like the 今日 tab are tapped by every case and are not sentence parts.
-  // ASCII values match only as whole substrings.
-  const wordNeedles = [...new Set(words.filter(w => cjk(w) || w.length >= 3))];
+  // ASCII values match only a whole test string; all-caps codes ('SEQUENTIAL') are never on-screen text (2026-11-22).
+  const wordNeedles = [...new Set(words.filter(w => cjk(w) || (w.length >= 3 && !/^[A-Z][A-Z0-9_]*$/.test(w))))];
   if (!idNeedles.length && !wordNeedles.length && !variableText) return [];
   const matches = piece => idNeedles.some(id => piece.includes(id)) ||
-    wordNeedles.some(word => piece.includes(word) || (cjk(word) && cjk(piece) && piece.length >= 3 && word.includes(piece)));
+    wordNeedles.some(word => cjk(word) ? piece.includes(word) || (cjk(piece) && piece.length >= 3 && word.includes(piece)) : piece === word);
   const files = testFiles(sources);
   const cleanOf = Object.fromEntries(files.map(p => [p, stripImports(mask(sources[p], false))]));
   const selected = new Set(), visited = new Set();
@@ -82,31 +82,6 @@ export function casesReferencing({ ids = [], words = [], variableText = false },
   return [...selected].sort();
 }
 
-/** Struct members with their line ranges and whether they build UI (build() or @Builder). */
-function members(text) {
-  const clean = mask(text), result = [];
-  let depth = 0, structDepth = -1, headerStart = 0, struct;
-  for (let i = 0; i < clean.length; i++) {
-    const ch = clean[i];
-    if (ch === '{') {
-      const opened = structDepth < 0 ? /\bstruct\s+(\w+)\s*$/.exec(clean.slice(Math.max(0, i - 80), i)) : null;
-      if (opened) { structDepth = depth; headerStart = i + 1; struct = opened[1]; }
-      else if (structDepth >= 0 && depth === structDepth + 1) {
-        const header = text.slice(headerStart, i);
-        const name = [...header.matchAll(/(\w+)\s*\(/g)].at(-1)?.[1];
-        const ui = /@Builder\b/.test(header) || name === 'build';
-        result.push({ start: lineAt(text, headerStart + header.search(/\S/)), open: i, ui, name, struct });
-      }
-      depth++;
-    } else if (ch === '}') {
-      depth--;
-      if (structDepth >= 0 && depth === structDepth + 1 && result.length && result.at(-1).end === undefined) {
-        result.at(-1).end = lineAt(text, i); headerStart = i + 1;
-      } else if (structDepth >= 0 && depth === structDepth) structDepth = -1;
-    } else if (ch === ';' && structDepth >= 0 && depth === structDepth + 1) headerStart = i + 1;
-  }
-  return result.filter(m => m.end !== undefined);
-}
 
 /** Literal id prefixes passed by callers for a property such as rowId; null when any caller is not a literal prefix. */
 function passedPrefixes(struct, property, sources) {
@@ -128,6 +103,36 @@ function passedPrefixes(struct, property, sources) {
  * { ids, words, dynamicText }: ids, id prefixes and words inside the UI members touched by structural lines; null means the edit can reach
  * any case on the screen (logic member, unresolvable id, or a component type tests find screen-wide).
  */
+// Code that runs whenever the page opens or leaves: every case through the screen passes it.
+const LIFECYCLE = /^(?:aboutToAppear|aboutToDisappear|aboutToReuse|aboutToRecycle|onPageShow|onPageHide|onBackPress|onDidBuild|build)$/;
+
+/**
+ * UI members (build/@Builder) that use the method or field a structural line sits in, following calls through other
+ * methods of the same struct. null for lifecycle code, decorated watchers, or when no UI member uses it.
+ */
+function uiUsers(text, scopes, scope, changed) {
+  const field = /^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:private|public|protected|readonly|static)\s+)*(\w+)\s*[:=]/.exec(changed)?.[1];
+  const name = scope ? scope.name : field;
+  const struct = scope?.struct ?? scopes.find(s => s.ui)?.struct;
+  if (!name || !struct || LIFECYCLE.test(name)) return null;
+  const head = linesOf(text).slice(Math.max(0, (scope?.start ?? 1) - 3), scope?.start ?? 0).join('\n');
+  if (scope && /@(?:Monitor|Watch|Computed)\b/.test(head)) return null;
+  const clean = linesOf(mask(text, false));
+  const bodyOf = s => clean.slice(s.start - 1, s.end).join('\n');
+  const own = scopes.filter(s => s.struct === struct);
+  const found = new Set(), seen = new Set([name]), queue = [name];
+  while (queue.length) {
+    const use = new RegExp(`\\bthis\\.${queue.shift()}\\b`);
+    for (const s of own) {
+      if (!use.test(bodyOf(s))) continue;
+      if (s.ui) found.add(s);
+      else if (LIFECYCLE.test(s.name)) return null;
+      else if (!seen.has(s.name)) { seen.add(s.name); queue.push(s.name); }
+    }
+  }
+  return found.size ? [...found] : null;
+}
+
 export function structuralScope(oldText, newText, kinds, sources) {
   const types = globalLookupTypes(sources);
   const ids = [], words = [];
@@ -136,41 +141,45 @@ export function structuralScope(oldText, newText, kinds, sources) {
     const lines = linesOf(mask(text, false)), scopes = members(text);
     for (const item of items.filter(i => i.kind === 'structural' || i.kind === 'motion')) {
       const scope = scopes.find(s => s.start <= item.line && item.line <= s.end);
-      let body;
+      let bodies;
       if (item.kind === 'motion') {
         // Motion reaches only the element it animates; an animateTo around unchanged statements names no element.
         const owners = animatedElements(text, item.line);
         if (owners === null || owners.length && !scope) return null;
         if (!owners.length) continue;
-        body = owners.join('\n');
+        bodies = [{ body: owners.join('\n'), struct: scope.struct }];
       } else {
-        if (!scope?.ui) return null;
         const changed = lines[item.line - 1] ?? '';
         if ([...types].some(type => new RegExp(`\\b${type}\\s*\\(`).test(mask(changed)))) return null;
-        body = lines.slice(scope.start - 1, scope.end).join('\n');
+        // A method or field reaches only the UI members that use it (through other methods); lifecycle code reaches all.
+        const reached = scope?.ui ? [scope] : uiUsers(text, scopes, scope, changed);
+        if (reached === null) return null;
+        bodies = reached.map(s => ({ body: lines.slice(s.start - 1, s.end).join('\n'), struct: s.struct }));
       }
-      for (const m of body.matchAll(/\.id\(\s*([^)]*)\)/g)) {
-        const arg = m[1].trim();
-        let literal = /^(['"])([^'"]*)\1$/.exec(arg)?.[2] ?? /^`([^`$]+)/.exec(arg)?.[1];
-        const property = /^(?:`\$\{)?this\.(\w+)\}?/.exec(arg)?.[1];
-        if (literal === undefined && property && !/^this\.\w+\(/.test(arg)) {
-          // Resolve against callers of the struct that owns this member.
-          const prefixes = passedPrefixes(scope.struct, property, sources);
-          if (!prefixes) return null;
-          ids.push(...prefixes);
-          continue;
+      for (const { body, struct } of bodies) {
+        for (const m of body.matchAll(/\.id\(\s*([^)]*)\)/g)) {
+          const arg = m[1].trim();
+          let literal = /^(['"])([^'"]*)\1$/.exec(arg)?.[2] ?? /^`([^`$]+)/.exec(arg)?.[1];
+          const property = /^(?:`\$\{)?this\.(\w+)\}?/.exec(arg)?.[1];
+          if (literal === undefined && property && !/^this\.\w+\(/.test(arg)) {
+            // Resolve against callers of the struct that owns this member.
+            const prefixes = passedPrefixes(struct, property, sources);
+            if (!prefixes) return null;
+            ids.push(...prefixes);
+            continue;
+          }
+          if (literal === undefined) return null;
+          ids.push(literal);
         }
-        if (literal === undefined) return null;
-        ids.push(literal);
+        words.push(...wordsOf(body));
+        ids.push(...templatePrefixes(body));
+        dynamicText ||= shownData(body);
+        const children = childIds(body, sources, new Set([struct]));
+        if (children === null) return null;
+        ids.push(...children.ids);
+        words.push(...children.words);
+        dynamicText ||= children.dynamicText;
       }
-      words.push(...wordsOf(body));
-      ids.push(...templatePrefixes(body));
-      dynamicText ||= shownData(body);
-      const children = childIds(body, sources, new Set([scope.struct]));
-      if (children === null) return null;
-      ids.push(...children.ids);
-      words.push(...children.words);
-      dynamicText ||= children.dynamicText;
     }
   }
   return { ids: [...new Set(ids)], words: [...new Set(words)], dynamicText };

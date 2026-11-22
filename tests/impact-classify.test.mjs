@@ -151,3 +151,55 @@ test('paint-only params are read from component sources, and the real empty-stat
   const label = select({ path: stats, oldText: text, newText: text.replace("markSize: 72, label: '', brandSeam: true", "markSize: 72, label: '莲花', brandSeam: true") });
   assert.notEqual(label.files[0].kind, 'style');
 });
+
+// 默认收窄（2026-11-22 用户要求）：界面描述里的改动，只要不碰事件、状态、条件、循环、查找用的 id 与显示数据，
+// 就只截图或只按改到的文字找用例；碰到这些才是结构改动。build() 以外的方法、字段仍按结构改动。
+test('edits inside build that touch no logic are style or text; logic, ids and shown data stay structural', () => {
+  const ui = body => `@ComponentV2\nexport struct P {\n  @Local v: number = 0;\n  build() {\n    Column() {\n${body}\n    }\n  }\n  private go(): void {\n    this.v = 1;\n  }\n}\n`;
+  const base = "      Text('标题').fontSize(FS_BODY)";
+  // 新增一行纯文字说明、一张图、一个包裹容器：不选功能用例。
+  assert.equal(classifyPage(ui(base), ui(`${base}\n      Text('一行新的说明').fontColor($r('app.color.muted'))`)), 'text');
+  assert.equal(classifyPage(ui(base), ui(`${base}\n      Image($r('app.media.lotus')).width(72)`)), 'style');
+  assert.equal(classifyPage(ui(base), ui(`      Row() {\n${base}\n      }.width('100%')`)), 'layout');
+  assert.equal(classifyPage(ui(base), ui(`${base}\n      Divider().color($r('app.color.rule'))`)), 'style');
+  // 碰逻辑的仍是结构改动。
+  assert.equal(classifyPage(ui(base), ui(`${base}.onClick((): void => this.go())`)), 'structural');
+  assert.equal(classifyPage(ui(base), ui(`      if (this.v > 0) {\n${base}\n      }`)), 'structural');
+  assert.equal(classifyPage(ui(base), ui(`${base}\n      Text(this.v.toString())`)), 'structural');
+  assert.equal(classifyPage(ui(base), ui(`${base}.enabled(this.v > 0)`)), 'structural');
+  assert.equal(classifyPage(ui(base), ui(base).replace('this.v = 1;', 'this.v = 2;')), 'structural');
+});
+
+test('a presentation edit adding on-screen hints with enum codes selects no functional cases', () => {
+  // daf1555 给 TaskForm 加了 kindHint：中文提示没有测试引用；'SEQUENTIAL' 这类代号不是界面文字，不能撞上测试数据。
+  const r = select(fromCommit('daf1555', 'entry/src/main/ets/presentation/TaskForm.ts'));
+  assert.deepEqual(ids(r), []);
+  assert.ok(r.screenshots.includes('task-form'), r.screenshots.join());
+});
+
+// 结构改动也定向（2026-11-22 用户要求）：改在方法或字段里，顺着调用找到用到它的界面块，只选经过那几块的用例；
+// 只有页面一打开就会运行的生命周期代码仍要整屏。
+test('a method or field edit narrows to the builders that use it; lifecycle code stays whole-screen', () => {
+  const path = page('today/TaskRow');
+  const view = (method, setup = 'this.ready = true;') => ['@ComponentV2', 'export struct TaskRow {', '  @Local zzCount: number = 0;',
+    '  aboutToAppear(): void {', `    ${setup}`, '  }',
+    '  private zzBump(): void {', `    ${method}`, '  }',
+    '  @Builder', '  head(): void {', '    Row() {', "      Button() { Icon({ path: ICON_SETTINGS }) }.id('today-settings').onClick((): void => this.zzBump())", '    }', '  }',
+    '  @Builder', '  foot(): void {', '    Row() {', "      Row() {}.id('zz-unseen')", '    }', '  }',
+    '  build() {', '    Column() {', '      this.head()', '      this.foot()', '    }', '  }', '}', ''].join('\n');
+  const all = CASES.filter(c => c.check === 'functional' && c.screens.includes('today')).map(c => c.id);
+  const method = select({ path, oldText: view('this.zzCount++;'), newText: view('this.zzCount += 2;') });
+  assert.equal(method.files[0].kind, 'structural');
+  const functional = ids(method).filter(id => CASES.find(c => c.id === id).check === 'functional');
+  assert.ok(functional.includes('SettingsUi#settingsIsOnlyReachedFromTodayTab'), functional.join());
+  assert.ok(functional.length < all.length, `${functional.length} of ${all.length}`);
+  const lifecycle = select({ path, oldText: view('this.zzCount++;'), newText: view('this.zzCount++;', 'this.ready = false;') });
+  assert.deepEqual(ids(lifecycle).filter(id => CASES.find(c => c.id === id).check === 'functional').sort(), [...all].sort());
+});
+
+test('sheet and keyboard options are logic even though they only look like settings', () => {
+  // 9e0bca5：记录面板改了 keyboardAvoidMode，决定键盘弹起时保存按钮还点不点得到，不能只截图。
+  const r = select(fromCommit('9e0bca5', page('today/TodayPage')));
+  assert.notEqual(r.files[0].kind, 'style');
+  assert.ok(ids(r).some(id => CASES.find(c => c.id === id).check === 'functional'), ids(r).join());
+});

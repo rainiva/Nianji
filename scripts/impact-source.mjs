@@ -325,6 +325,19 @@ export function lineKinds(oldText, newText, diff = changedLines(oldText, newText
   const context = Array.isArray(names) ? { layout: names } : names;
   const layoutNames = context.layout ?? [], lookupTypes = context.lookupTypes ?? [];
   const texts = [oldText, newText], raw = texts.map(text => linesOf(mask(text, false)));
+  // Default for an edit no rule above recognized: inside build()/@Builder and touching no logic, it can only change
+  // what the screen looks like or says (2026-11-22, user: narrow by default). Elsewhere, or touching logic, structural.
+  const ui = texts.map(text => structMembers(text).filter(m => m.ui));
+  const quiet = (n, side, base = '') => {
+    const line = raw[side][n - 1] ?? '';
+    if (!ui[side].some(m => m.start < n && n <= m.end)) return 'structural';
+    if (LOGIC.test(line) || /\bthis\./.test(base ?? '')) return 'structural';
+    // Shown data (Text(this.x), Text(name)) is what tests read values from.
+    if (/\b(?:Text|Span|TextInput|TextArea|Search)\s*\(\s*(?![)'"`])/.test(line)) return 'structural';
+    const type = /^\s*([A-Z]\w*)\s*\(/.exec(line)?.[1];
+    if (type && lookupTypes.includes(type)) return 'structural';
+    return wordsOf(line).length ? 'text' : 'style';
+  };
   const imports = texts.map(importsLines), layouts = texts.map(layoutLines);
   const modifiers = texts.map(text => modifierKinds(text, context.modifiers ?? new Map()));
   const stripped = containerPairs(oldText, newText, diff, layoutNames);
@@ -402,9 +415,35 @@ export function lineKinds(oldText, newText, diff = changedLines(oldText, newText
     const small = counterpart.map(k => side ? smallEdit(raw[0][k - 1].trim(), line, context.paintParams, paintResources)
       : smallEdit(line, raw[1][k - 1].trim(), context.paintParams, paintResources)).filter(Boolean);
     if (small.length) return ['style', 'text', 'structural'].find(kind => small.includes(kind));
-    return 'structural';
+    return quiet(n, side, description.base);
   };
   return { removed: diff.removed.map(n => ({ line: n, kind: classify(n, 0) })), added: diff.added.map(n => ({ line: n, kind: classify(n, 1) })) };
+}
+
+/** Struct members with their line ranges and whether they build UI (build() or @Builder). */
+export function structMembers(text) {
+  const clean = mask(text), result = [];
+  let depth = 0, structDepth = -1, headerStart = 0, struct;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (ch === '{') {
+      const opened = structDepth < 0 ? /\bstruct\s+(\w+)\s*$/.exec(clean.slice(Math.max(0, i - 80), i)) : null;
+      if (opened) { structDepth = depth; headerStart = i + 1; struct = opened[1]; }
+      else if (structDepth >= 0 && depth === structDepth + 1) {
+        const header = text.slice(headerStart, i);
+        const name = [...header.matchAll(/(\w+)\s*\(/g)].at(-1)?.[1];
+        const ui = /@Builder\b/.test(header) || name === 'build';
+        result.push({ start: lineAt(text, headerStart + header.search(/\S/)), open: i, ui, name, struct });
+      }
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (structDepth >= 0 && depth === structDepth + 1 && result.length && result.at(-1).end === undefined) {
+        result.at(-1).end = lineAt(text, i); headerStart = i + 1;
+      } else if (structDepth >= 0 && depth === structDepth) structDepth = -1;
+    } else if (ch === ';' && structDepth >= 0 && depth === structDepth + 1) headerStart = i + 1;
+  }
+  return result.filter(m => m.end !== undefined);
 }
 
 /**
@@ -420,6 +459,16 @@ const LITERAL = /'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)"/g;
 export const wordsOf = line => [...line.matchAll(LITERAL)].map(m => m[1] ?? m[2]).filter(s => s.length >= 2 && !/^app\./.test(s));
 
 const PAINT_RESOURCE = /^['"]app\.(?:color|media|float)\./;
+
+/** What a device test can act on or depend on: handlers, gestures, bindings, enablement, branches, loops, state writes, navigation, ids. */
+const LOGIC = new RegExp([
+  String.raw`\.on[A-Z]\w*\s*\(`, String.raw`\.gesture\s*\(`, String.raw`\.(?:bind\w+|enabled|visibility|focusable|hitTestBehavior|responseRegion|swipeAction|draggable|defaultFocus|id|key)\s*\(`,
+  String.raw`\bif\s*\(`, String.raw`\belse\b`, String.raw`\b(?:Lazy)?ForEach\s*\(`, String.raw`\bRepeat\s*\(`, '=>', String.raw`\bawait\b`, String.raw`\basync\b`,
+  String.raw`\breturn\b`, String.raw`\+\+|--`, String.raw`\banimateTo\b`, String.raw`\$\$`, String.raw`\.(?:push\w*|pop|replace\w*|clear)\s*\(`,
+  String.raw`\bthis\.\w+(?:\.\w+)*\s*[-+*/]?=(?!=)`,
+  // Sheet, dialog and keyboard options decide whether controls stay reachable (e.g. the save button above the keyboard).
+  String.raw`\b(?:keyboardAvoid\w*|expandSafeArea|avoidance|detents|preferType|enableOutsideInteractive|autoCancel|maskColor|showClose|dragBar)\b`,
+].join('|'));
 
 /** Top-level comma split of an argument object body, ignoring commas inside brackets and strings. */
 function topLevelEntries(body) {
