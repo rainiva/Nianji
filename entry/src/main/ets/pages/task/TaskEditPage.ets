@@ -14,7 +14,7 @@ import { errorMessage, retryable } from '../../presentation/Errors';
 import { localDate, monthDay } from '../../presentation/Format';
 import { baselineImpactView, IMPACT_CONFIRM_FULL, impactConfirmLabel, ImpactView } from '../../presentation/SequencePanel';
 import {
-  afterBaselineSaved, archiveConfirm, archivedSummary, baselineChanged, buildTaskEdit, deleteConfirm, deleteNote, EditDraft, EditInitial,
+  afterBaselineSaved, ARCHIVE_NOTE, archiveConfirm, archivedSummary, baselineChanged, buildTaskEdit, deleteConfirm, deleteNote, EditDraft, EditInitial,
   EditResult, editActions, editInitial, isArchivedEdit, startDateNote
 } from '../../presentation/TaskEditForm';
 import {
@@ -421,7 +421,7 @@ export struct TaskEditPage {
       // The form owns no outer rules; separators belong only between these rows.
       Divider().strokeWidth(1).color($r('app.color.rule'))
       if (editActions(this.view as TaskView, this.today).archive) {
-        LinkRow({ rowId: 'task-edit-archive', title: '归档这项日课', note: '今后不再出现在今日，历史保留',
+        LinkRow({ rowId: 'task-edit-archive', title: '归档这项日课', note: ARCHIVE_NOTE,
           onOpen: (): void => this.prepareAction('ARCHIVE') })
       } else {
         LinkRow({ rowId: 'task-edit-unarchive', title: '取消归档',
@@ -430,7 +430,7 @@ export struct TaskEditPage {
       }
       if (editActions(this.view as TaskView, this.today).delete) {
         Divider().strokeWidth(1).color($r('app.color.rule'))
-        LinkRow({ rowId: 'task-edit-delete', title: '删除', danger: true, note: deleteNote((this.view as TaskView).recordCount),
+        LinkRow({ rowId: 'task-edit-delete', title: '删除这项日课', danger: true, note: deleteNote((this.view as TaskView).recordCount),
           onOpen: (): void => this.prepareAction('DELETE') })
       }
       if (this.confirmLine !== null) {
@@ -505,10 +505,10 @@ export struct TaskEditPage {
                 Flex({ direction: this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row,
                   alignItems: ItemAlign.Center }) {
                 Button() {
-                  Text(impactConfirmLabel(stackedAt(textScaleSignal.fontScale))).fontSize(FS_BODY).fontColor($r('app.color.on_ink')).textAlign(TextAlign.Center)
+                  Text(this.impact.needsReaffirmation ? impactConfirmLabel(stackedAt(textScaleSignal.fontScale)) : '保存').fontSize(FS_BODY).fontColor($r('app.color.on_ink')).textAlign(TextAlign.Center)
                     .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
                     .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-                }.id('impact-confirm').accessibilityText(IMPACT_CONFIRM_FULL).constraintSize({ minHeight: WIDE_BUTTON_HEIGHT }).layoutWeight(1)
+                }.id('impact-confirm').accessibilityText(this.impact.needsReaffirmation ? IMPACT_CONFIRM_FULL : '保存').constraintSize({ minHeight: WIDE_BUTTON_HEIGHT }).layoutWeight(1)
                   .padding({ left: 12, right: 12, top: 8, bottom: 8 })
                   .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink_fill'))
                   .onClick((): void => { this.confirmBaseline(); })

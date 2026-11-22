@@ -9,7 +9,7 @@ import { errorMessage } from '../../presentation/Errors';
 import { BuiltinScripture, BUILTIN_SCRIPTURES } from '../../domain/BuiltinScriptures';
 import {
   buildScriptureSpec, builtinFilledHint, builtinForm, builtinRowLabel, builtinSize, ChapterDraft, lockHint,
-  pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteBlocked, scriptureDeleteConfirm, ScriptureField, ScriptureFieldError,
+  pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteBlocked, scriptureDeleteConfirm, scriptureDeleteNote, shownUnit, ScriptureField, ScriptureFieldError,
   ScriptureFormFill, SEGMENT_UNITS
 } from '../../presentation/ScriptureForm';
 import { pressFeedback } from '../PressFeedback';
@@ -314,8 +314,8 @@ export struct ScriptureEditPage {
             .alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_M }).enabled(!this.locked).opacity(this.locked ? 0.7 : 1)
 
             Row() {
-              Text(`各${this.unit}名称，可逐个修改`).fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
-              Button('粘贴品名').id('scripture-paste').height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
+              Text(`各${shownUnit(this.unit)}名称，可逐个修改`).fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
+              Button(`粘贴${shownUnit(this.unit)}名`).id('scripture-paste').height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
                 .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT })
                 .fontSize(FS_BODY).padding({ left: SPACE_S, right: 0 })
                 .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
@@ -328,7 +328,7 @@ export struct ScriptureEditPage {
             }.width('100%').margin({ bottom: SPACE_XS })
             if (this.pasteShown) {
               Column() {
-                TextArea({ text: this.pasteText, placeholder: '一行一个品名，空行会忽略' })
+                TextArea({ text: this.pasteText, placeholder: `一行一个${shownUnit(this.unit)}名，空行会忽略` })
                   .id('scripture-paste-input').width('100%').height(160).margin({ bottom: SPACE_S })
                   .barState(BarState.Off)
                   .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor(Color.Transparent)
@@ -352,7 +352,7 @@ export struct ScriptureEditPage {
               Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
                 alignItems: stackedAt(textScaleSignal.fontScale) ? ItemAlign.Start : ItemAlign.Center,
                 space: { main: LengthMetrics.vp(SPACE_S) } }) {
-                Text(`第${index + 1}${this.unit}`).width(stackedAt(textScaleSignal.fontScale) ? '100%' : 56).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                Text(`第${index + 1}${shownUnit(this.unit)}`).width(stackedAt(textScaleSignal.fontScale) ? '100%' : 56).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                 FormField({ fieldId: `chapter-title-${index}`, text: this.draft.titles[index], onInput: (value: string): void => {
                   this.dismissDelete();
                   this.rename(index, value);
@@ -365,7 +365,7 @@ export struct ScriptureEditPage {
               Column() {
                 if (this.deleteBlocked === null) {
                   LinkRow({ rowId: 'scripture-delete', danger: true, title: '删除这部经典',
-                    note: '只有没有日课引用的经典可以删除',
+                    note: scriptureDeleteNote(this.freeDays),
                     onOpen: (): void => {
                       this.getUIContext().animateTo(expandAnimation(), (): void => { this.deleteShown = true; });
                     } })

@@ -44,7 +44,7 @@ test('confirmation contains local export time, grouped counts and replacement ex
 
 test('backup refusals identify the reason and say original data is unchanged', () => {
   for (const [code, reason] of [
-    ['BACKUP_NOT_JSON', '不是有效的 JSON'],
+    ['BACKUP_NOT_JSON', '文件格式不对'],
     ['BACKUP_NOT_NIANJI', '不是念迹备份'],
     ['BACKUP_TOO_NEW', '由更新的念迹导出'],
     ['BACKUP_DAMAGED', '校验不一致'],
@@ -62,7 +62,7 @@ test('backup refusals identify the reason and say original data is unchanged', (
 test('backup interruption and postcommit failures never claim original data is unchanged', () => {
   const cases = [
     ['BACKUP_ROLLBACK_FAILED', '恢复中断，数据可能不完整；恢复前的数据已另存，可在设置里还原'],
-    ['BACKUP_APPLY_SETTINGS_FAILED', '数据已恢复，外观或握姿设置暂未生效，请重新打开念迹'],
+    ['BACKUP_APPLY_SETTINGS_FAILED', '数据已恢复，部分显示或操作设置暂未生效，请重新打开念迹'],
     ['BACKUP_PROMOTE_FAILED', '数据已恢复，恢复前备份尚未整理完成，请重新打开念迹后核对'],
     ['BACKUP_EXPORT_FAILED', '导出没有完成，这个文件可能不完整，请重新导出'],
   ];
@@ -82,4 +82,20 @@ test('rollback plus recovery write failure never claims a recovery snapshot was 
     '恢复中断，数据可能不完整；恢复前的数据也未能另存，请保留已有备份并核对数据');
   assert.equal(errorMessage(new BackupRollbackError(cause, true), 'BACKUP'),
     '恢复中断，数据可能不完整；恢复前的数据已另存，可在设置里还原');
+});
+
+test('restore notes never promise a saved pre-restore copy that is still unsorted, and never repeat themselves', async () => {
+  const view = await import('../entry/src/main/ets/presentation/BackupView.ts');
+  const promote = new RuleViolation('BACKUP_PROMOTE_FAILED', '');
+  assert.equal(view.systemRestoreNoticeText('SUCCESS', promote), '已从系统备份恢复念迹数据，但恢复前的备份尚未整理完成，请重新打开念迹后核对。');
+  assert.equal(view.systemRestoreNoticeText('SUCCESS', null), '已从系统备份恢复念迹数据。恢复前的数据已另存，可在设置里还原。');
+  assert.equal(view.restoreResultNote(false, false), '已恢复');
+  assert.equal(view.restoreResultNote(false, false, true), '已还原');
+  assert.equal(view.restoreResultNote(true, false), '数据已恢复，恢复前备份尚未整理完成，请重新打开念迹后核对');
+  assert.equal(view.restoreResultNote(false, true), '数据已恢复，部分显示或操作设置暂未生效，请重新打开念迹');
+  const both = view.restoreResultNote(true, true);
+  assert.equal(both.split('数据已恢复').length, 2);
+  assert.equal(both.split('请重新打开念迹').length, 2);
+  assert.deepEqual([view.restoreButtonLabel(true, false), view.restoreButtonLabel(true, true), view.restoreButtonLabel(false, false)], ['还原', '正在还原…', '恢复']);
+  assert.deepEqual(['已导出', '已恢复', '已还原', both].map(view.backupNoteIsError), [false, false, false, true]);
 });

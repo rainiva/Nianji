@@ -7,7 +7,7 @@ import { appServices, appSignals, AppSignals } from '../../infrastructure/AppSer
 import { applyColorMode } from '../../infrastructure/Appearance';
 import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage } from '../../presentation/Errors';
-import { backupFileName, backupTimestamp, beforeRestoreLine, lastExportLine } from '../../presentation/BackupView';
+import { backupFileName, backupNoteIsError, backupTimestamp, beforeRestoreLine, lastExportLine } from '../../presentation/BackupView';
 import { manageModel } from '../../presentation/TaskManage';
 import { fontSummary } from '../../presentation/FontPrefs';
 import { AppearanceSwitch, appearanceSwitches, nextColorMode, dayStartExample, dayStartLabel,
@@ -117,7 +117,7 @@ export struct SettingsPage {
         applyColorMode(context, next);
       } catch (error) {
         // 持久化已成功，平台套用失败不能再声称设置未改动；下次启动会重试套用。
-        this.appearanceFailure = '外观已保存，暂未套用。请重新打开念迹。';
+        this.appearanceFailure = '外观已保存，暂未生效，请重新打开念迹';
       }
     } catch (error) {
       this.appearanceFailure = errorMessage(error as Error, 'SETTINGS');
@@ -292,7 +292,7 @@ export struct SettingsPage {
                   onOpen: (): void => { this.restoreBackup(true); } })
               }
               if (this.backupNote !== '') {
-                Text(this.backupNote).fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
+                Text(this.backupNote).fontSize(FS_BODY).fontColor(backupNoteIsError(this.backupNote) ? $r('app.color.danger') : $r('app.color.muted')).width('100%')
                   .transition(appearEffect())
               }
               if (this.backupReadFailure !== null) {

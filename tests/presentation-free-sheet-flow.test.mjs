@@ -126,7 +126,7 @@ test('clearing requires inline deletion confirmation and cancellation preserves 
 test('read and write failures expose retry only for operational errors and retry the failed operation', async () => {
   const s = sheet({ listScriptures: async () => { throw new Error('disk'); } });
   await s.flow.start(); assert.equal(s.flow.state.canRetry, true);
-  assert.equal(s.flow.state.failure, '没有保存成功，原记录未改动');
+  assert.equal(s.flow.state.failure, '没有保存成功，原记录没有改动');
   s.services.listScriptures = async () => [book('a')]; await s.flow.retry();
   s.services.getFreeChapterDay = async () => { throw new Error('read'); };
   await s.flow.selectScripture('a'); assert.equal(s.flow.state.canRetry, true);
@@ -137,7 +137,7 @@ test('read and write failures expose retry only for operational errors and retry
   await s.flow.retry(); assert.deepEqual(s.done, [[true, 7]]);
   s.services.replaceFreeChapterDay = async () => { throw new RuleViolation('FUTURE_DATE', 'future'); };
   await s.flow.primary(); assert.equal(s.flow.state.canRetry, false);
-  assert.equal(s.flow.state.failure, '不能记录未来的日期，原记录未改动');
+  assert.equal(s.flow.state.failure, '不能记录未来的日期，原记录没有改动');
 });
 
 for (const deletion of [false, true]) test(`stale ${deletion ? 'delete' : 'save'} rereads the version and clears unsaved choices`, async () => {
@@ -194,4 +194,19 @@ for (const deletion of [false, true]) test(`closing during ${deletion ? 'delete'
   for (const [saved, session] of s.done) { if (saved) refreshes++; if (session === activeSession) activeSession = null; }
   assert.deepEqual(s.done, [[false, 7], [true, 7]]); assert.equal(refreshes, 1); assert.equal(activeSession, 8);
   assert.equal(s.states.length, published);
+});
+
+test('busy text says reading, saving or deleting by the running operation', async () => {
+  const s = sheet();
+  const starting = s.flow.start();
+  assert.equal(s.flow.state.busyText, '正在读取…');
+  await starting;
+  let release;
+  s.services.deleteFreeChapterDay = () => new Promise(resolve => { release = resolve; });
+  s.flow.toggle('a2');
+  assert.equal(s.flow.state.action.danger, true);
+  await s.flow.primary();
+  const removing = s.flow.confirmDelete();
+  assert.equal(s.flow.state.busyText, '正在删除…');
+  release(); await removing;
 });

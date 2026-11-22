@@ -4,6 +4,7 @@ import type { TaskRowModel } from '../../presentation/TodayView';
 import { gripSideAdapter, GripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { textScaleSignal, TextScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
+import { ARCHIVE_NOTE } from '../../presentation/TaskEditForm';
 import { Icon, ICON_CHEVRON } from '../Icon';
 import {
   BUTTON_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, MIN_TOUCH, RADIUS_PILL, ROW_PAD_BOTTOM, ROW_PAD_BOTTOM_DONE,
@@ -42,7 +43,7 @@ export struct TaskRow {
         .onClick((): void => { this.accessibleMenu = false; this.onEdit(); })
       Column({ space: SPACE_XS }) {
         Text('归档').fontSize(FS_BODY).fontColor($r('app.color.text'))
-        Text('今后不再出现，历史保留').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+        Text(ARCHIVE_NOTE).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       }.id('today-menu-archive').width('100%').constraintSize({ minHeight: 56 })
         .alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.Center)
         .padding({ left: 16, right: 16, top: 8, bottom: 8 })

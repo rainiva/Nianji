@@ -67,7 +67,8 @@ export function sequencePicker(start: SequenceStart, quantity: number, titles: s
     ? `${start.chapter === reach.endChapter ? `第${start.chapter}` : `第${start.chapter}～${reach.endChapter}`}${unit}`
     : `第${start.chapter}${unit}～${endPrefix}第${reach.endChapter}${unit}`);
   return {
-    books, range, titles: reach === null ? '' : `${titles[start.chapter - 1]} → ${titles[reach.endChapter - 1]}`,
+    books, range, titles: reach === null ? '' : (endPrefix === '' && start.chapter === reach.endChapter
+      ? titles[start.chapter - 1] : `${titles[start.chapter - 1]} → ${titles[reach.endChapter - 1]}`),
     after: reach === null ? '' : reachAfter(reach, count, unit),
     next: reach === null ? '' : `下次${chapterText(reach.nextChapterAfterDay, titles, unit)}`,
     finished: reach === null ? null : reachFinished(reach),
@@ -75,7 +76,7 @@ export function sequencePicker(start: SequenceStart, quantity: number, titles: s
 }
 
 function reachAfter(day: SequentialReach | DayProjection, count: number, unit: string): string {
-  return `读完后 第 ${day.booksAfterDay + 1} 部 · ${day.progressAfterDay}/${count} ${unit}`;
+  return `读完后 第 ${day.booksAfterDay + 1} 部 · ${day.progressAfterDay} / ${count} ${unit}`;
 }
 
 function reachFinished(day: SequentialReach | DayProjection): string | null {
@@ -114,7 +115,6 @@ export interface ImpactView {
   needsReaffirmation: boolean; // 之后的起始品会变，须用户确认；为 false 时只展示部数变化，按普通保存处理
 }
 
-const WAITING_LABEL: string = '填写品数后保存';
 export const CONFLICT_READ_FAILURE: string = '没有读出是哪几天';
 
 function chapterText(ordinal: number, titles: string[], unit: string): string {
@@ -152,7 +152,7 @@ export function stepChapters(current: number, delta: number): number {
 }
 
 export function sequenceSaveAction(date: LocalDate, today: LocalDate, value: number | null, unit: string, hasRecord: boolean): SaveAction {
-  let action: SaveAction = { label: WAITING_LABEL, enabled: false, danger: false };
+  let action: SaveAction = { label: `填写${unit}数后保存`, enabled: false, danger: false };
   if (value !== null && value > 0) {
     action = { label: `将${dayName(date, today)}设为 ${amount(value, unit)}`, enabled: true, danger: false };
   } else if (value === 0 && hasRecord) {
@@ -241,7 +241,7 @@ export function impactView(preview: SequencePreview, scriptureTitle: string, tit
   const oldQuantity = quantityOn(impact.before, date);
   const newQuantity = preview.edit.quantity;
   const change = newQuantity === 0 ? '删除这天的记录'
-    : (oldQuantity === 0 ? `新增 ${amount(newQuantity, unit)}` : `从 ${amount(oldQuantity, unit)}改为 ${amount(newQuantity, unit)}`);
+    : (oldQuantity === 0 ? `新增 ${amount(newQuantity, unit)}` : `从 ${amount(oldQuantity, unit)} 改为 ${amount(newQuantity, unit)}`);
   return impactDetails(preview, `${monthDay(date)} · ${scriptureTitle} · ${change}`, titles, unit, date);
 }
 
@@ -256,8 +256,8 @@ export function impactConfirmLabel(stacked: boolean): string {
 export function baselineImpactView(
   preview: SequencePreview, scriptureTitle: string, titles: string[], unit: string, before: Baseline, after: Baseline
 ): ImpactView {
-  const heading = `使用前进度 · ${scriptureTitle} · 已完成 ${before.completedBooks} 部、读到第 ${before.progressChapters + 1} ${unit}`
-    + ` → 已完成 ${after.completedBooks} 部、读到第 ${after.progressChapters + 1} ${unit}`;
+  const heading = `使用前进度 · ${scriptureTitle} · 已完成 ${before.completedBooks} 部、这一轮已读 ${before.progressChapters} ${unit}`
+    + ` → 已完成 ${after.completedBooks} 部、这一轮已读 ${after.progressChapters} ${unit}`;
   return impactDetails(preview, heading, titles, unit, null);
 }
 
@@ -270,7 +270,7 @@ function impactDetails(preview: SequencePreview, heading: string, titles: string
     : `完整部数 ${impact.before.totalBooks} 部 → ${impact.after.totalBooks} 部`;
   const view: ImpactView = {
     heading: heading,
-    count: moved === 0 ? null : (moved > 10 ? `共影响 ${moved} 天` : `之后 ${moved} 天推定读到的品目会变`),
+    count: moved === 0 ? null : (moved > 10 ? `共影响 ${moved} 天` : `之后 ${moved} 天推定读到的${unit === '品' ? '品目' : unit}会变`),
     rows: impact.changedDays.map((day: ChangedDay): ImpactRow => {
       const row: ImpactRow = {
         date: monthDay(day.date), quantity: String(quantityOn(impact.after, day.date)),
@@ -281,7 +281,7 @@ function impactDetails(preview: SequencePreview, heading: string, titles: string
     books: books,
     completions: completionLines(impact.before, impact.after),
     needsReaffirmation: impact.requiresReaffirmation,
-    progress: `当前进度 ${impact.before.progressChapters}/${count} ${unit} → ${impact.after.progressChapters}/${count} ${unit}，`
+    progress: `当前进度 ${impact.before.progressChapters} / ${count} ${unit} → ${impact.after.progressChapters} / ${count} ${unit}，`
       + `下次${chapterText(impact.after.nextChapter, titles, unit)}`,
   };
   return view;

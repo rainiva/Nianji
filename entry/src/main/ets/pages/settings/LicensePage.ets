@@ -1,7 +1,7 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { common } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
-import { errorMessage } from '../../presentation/Errors';
+import { LICENSE_READ_FAILED } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK } from '../Icon';
 import {
@@ -21,7 +21,7 @@ export struct LicensePage {
       const context = this.getUIContext().getHostContext() as common.Context;
       const bytes = context.resourceManager.getRawFileContentSync('fonts/OFL.txt');
       this.license = new util.TextDecoder('utf-8').decodeToString(bytes);
-    } catch (error) { this.failure = errorMessage(error as Error, 'LOAD'); }
+    } catch (_) { this.failure = LICENSE_READ_FAILED; }
   }
 
   build() {

@@ -132,12 +132,22 @@ export function buildScriptureSpec(title: string, unit: string, countText: strin
 }
 
 export function lockHint(locked: boolean): string | null {
-  return locked ? '已有记录引用：段数与顺序已锁定，只能改名称' : null;
+  return locked ? '已有日课或记录引用：分段单位与段数已锁定，只能改名称' : null;
 }
 
 export function scriptureDeleteConfirm(title: string, freeDays: number): string {
   if (freeDays === 0) return `删除「${title}」？没有日课或记录引用它，删除后不能恢复。`;
   return `删除「${title}」和它 ${grouped(freeDays)} 天的自由选品记录？删除后不能恢复。`;
+}
+
+/** 删除行说明直接写这次删除带走什么，与日课的删除行一致。 */
+export function scriptureDeleteNote(freeDays: number): string {
+  return freeDays === 0 ? '没有日课或记录引用' : `连同 ${grouped(freeDays)} 天的自由选品记录一起删除`;
+}
+
+/** 自填单位清空的片刻，序号与说明按“段”显示，不出现“第1”“各名称”。 */
+export function shownUnit(unit: string): string {
+  return unit.trim() === '' ? '段' : unit.trim();
 }
 
 /** 被日课引用时不能删除，说明是哪几项；没有日课引用时为 null。“已归档”按 isArchivedBy。 */

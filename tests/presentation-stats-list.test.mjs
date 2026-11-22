@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { statsPage } from '../entry/src/main/ets/presentation/StatsSections.ts';
-import { statsListRows } from '../entry/src/main/ets/presentation/StatsListRows.ts';
+import { statsListRows, tableSourceNote } from '../entry/src/main/ets/presentation/StatsListRows.ts';
 
 const task = (changes = {}) => ({ taskId: 't', name: '念佛', kind: 'COUNT', unit: '声', archived: false,
   archivedFrom: null, scriptureId: null, baseline: 0, total: 0, longGoal: null, sequence: null,
@@ -43,8 +43,8 @@ test('fixed chapter context is exact; standalone tables then archive summary fol
     task({ taskId: 'old', archived: true, archivedFrom: '2026-11-01' })], [scripture]);
   const before = JSON.stringify(model);
   assert.deepEqual(statsListRows(model).map(r => [r.kind, r.key, r.title, r.value, r.note]), [
-    ['TASK', 'task:fixed', '念佛', '0 声', '法华经 第 25 品'],
-    ['TABLE', 'table:s', '法华经各品次数', '', '只有固定品与自由选品'],
+    ['TASK', 'task:fixed', '念佛', '0 声', '法华经 第25品'],
+    ['TABLE', 'table:s', '法华经各品次数', '', '固定品或自由选品'],
     ['ARCHIVED', 'archived', '已归档', '1 项', ''],
   ]);
   assert.equal(JSON.stringify(model), before);
@@ -63,7 +63,7 @@ test('goal boundaries, over-goal totals and custom units retain one source of pr
   assert.deepEqual(rows.map(r => [r.value, r.note, r.noteGold]), [
     ['31 圈', '已达长期目标，继续累计', true],
     ['1 拜', '长期目标 31 拜 · 已完成 3%', false],
-    ['12 遍', '华严经 第 4 卷 · 已完成 12 / 30 遍', false],
+    ['12 遍', '华严经 第4卷 · 已完成 12 / 30 遍', false],
   ]);
 });
 
@@ -99,4 +99,13 @@ test('task rows carry their pagoda or sand heap; table and archive rows carry no
     ['task:goal', 'PAGODA'], ['task:heap', 'HEAP'], ['table:s', null], ['archived', null],
   ]);
   assert.equal(rows[0].pagoda.fill, 0.5);
+});
+
+test('standalone table note names only the sources actually recorded', () => {
+  const table = rows => ({ scriptureId: 's', title: '法华经', unit: '品', note: '', rows });
+  const row = (fixed, free) => ({ ordinal: '', title: '序品', sequential: 0, fixed, free, total: fixed + free });
+  assert.equal(tableSourceNote(table([row(2, 0)])), '只有固定品');
+  assert.equal(tableSourceNote(table([row(0, 3)])), '只有自由选品');
+  assert.equal(tableSourceNote(table([row(2, 0), row(0, 1)])), '固定品与自由选品');
+  assert.equal(tableSourceNote(table([row(0, 0)])), '固定品或自由选品');
 });

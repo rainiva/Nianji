@@ -5,8 +5,8 @@ import * as format from '../entry/src/main/ets/presentation/Format.ts';
 
 test('dot segments keep separators on the preceding segment and round trip', () => {
   assert.equal(typeof format.dotSegments, 'function');
-  const text = '第 1 部 · 2/3 品 · 第1～2品 · 下次第3品 丙品';
-  assert.deepEqual(format.dotSegments(text), ['第 1 部 ·', '2/3 品 ·', '第1～2品 ·', '下次第3品 丙品']);
+  const text = '第 1 部 · 2 / 3 品 · 第1～2品 · 下次第3品 丙品';
+  assert.deepEqual(format.dotSegments(text), ['第 1 部 ·', '2 / 3 品 ·', '第1～2品 ·', '下次第3品 丙品']);
   for (const value of [text, '当天累计总量', '']) {
     const segments = format.dotSegments(value);
     assert.equal(segments.join(' '), value);

@@ -6,7 +6,7 @@ import {
   type ChapterChoice, type ScriptureChoice, FREE_STALE_RECORD, FREE_FUTURE_MISSING, freeItems, freeSaveAction,
   freeTotalText, orderScriptures, prefillCounts, stepCount, toggleChapter
 } from './FreePanel';
-import type { SaveAction } from './RecordPanel';
+import { busyText, type SaveAction } from './RecordPanel';
 
 export type FreeSheetView = 'EDIT' | 'CONFIRM_DELETE';
 type Operation = 'START' | 'READ' | 'SAVE' | 'DELETE';
@@ -43,6 +43,7 @@ export interface FreeSheetState {
   totalText: string;
   action: SaveAction;
   busy: boolean;
+  busyText: string;
   failure: string | null;
   canRetry: boolean;
   empty: boolean;
@@ -88,6 +89,7 @@ export class FreeSheetFlow {
       // ArkUI 接收替换对象；旧发布状态的 Map 不随后续编辑改变。
       counts: new Map<string, number>(this.counts), existing: this.existing,
       totalText: freeTotalText(this.counts), action: action, busy: this.busy,
+      busyText: busyText(this.operation === 'DELETE' ? 'DELETE' : (this.operation === 'SAVE' ? 'SAVE' : 'READ')),
       failure: this.failure, canRetry: this.canRetry, empty: this.loaded && this.all.length === 0,
     };
     return state;

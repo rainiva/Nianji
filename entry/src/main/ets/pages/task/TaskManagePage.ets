@@ -40,6 +40,8 @@ struct ManageTaskRow {
           }
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           .constraintSize({ minHeight: MIN_TOUCH }).justifyContent(FlexAlign.Center)
+          // 名称与说明读作一句；“取消归档”按钮留在组外，仍可单独聚焦。
+          .accessibilityGroup(true).accessibilityText(this.row.note === '' ? this.row.name : `${this.row.name}，${this.row.note}`)
         if (this.row.canUnarchive) {
           Button('取消归档').id(`task-manage-unarchive-${this.row.taskId}`)
             .height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH }).padding({ left: 4, right: 4 }).fontSize(FS_BODY)
@@ -72,6 +74,7 @@ export struct TaskManagePage {
   // 长按拿起后原地松手不会触发 onDragStart／onDrop／onMove（2026-11-16 真机实测），由抬手收回拿起状态。
   private dragStarted: boolean = false;
   @Local failure: string | null = null;
+  @Local loaded: boolean = false;
   private tasks: TaskRecord[] = [];
   private today: string = '';
 
@@ -104,6 +107,7 @@ export struct TaskManagePage {
         model.active.map((row: ManageRow): string => row.taskId));
       const apply = (): void => {
         this.activeRows = model.active;
+        this.loaded = true;
         this.archivedRows = model.archived;
       };
       if (moved && this.listShown && !motionReduced()) this.getUIContext().animateTo({ duration: ROW_ENTER_EXIT_MS, curve: Curve.EaseOut }, apply);
@@ -180,6 +184,10 @@ export struct TaskManagePage {
           LoadFailure({ message: this.failure, canRetry: !this.busy,
             onRetry: (): void => { this.failure = null; this.reload(); } })
             .padding({ left: GUTTER, right: GUTTER })
+        }
+        if (this.loaded && this.failure === null && this.activeRows.length === 0 && this.archivedRows.length === 0) {
+          Text('还没有日课').id('task-manage-empty').fontSize(FS_BODY).fontColor($r('app.color.muted'))
+            .width('100%').padding({ left: GUTTER, right: GUTTER, top: 24 })
         }
         List() {
           ForEach(this.activeRows, (row: ManageRow): void => {

@@ -42,6 +42,7 @@ export struct FreeSheet {
   @Local totalText: string = '共 0 品次';
   @Local action: SaveAction = { label: '选择品目后保存', enabled: false, danger: false };
   @Local busy: boolean = true;
+  @Local busyLabel: string = '正在读取…';
   @Local failure: string | null = null;
   @Local canRetry: boolean = false;
   @Local empty: boolean = false;
@@ -82,6 +83,7 @@ export struct FreeSheet {
     this.totalText = state.totalText;
     this.action = state.action;
     this.busy = state.busy;
+    this.busyLabel = state.busyText;
     this.failure = state.failure;
     this.canRetry = state.canRetry;
     this.empty = state.empty;
@@ -115,7 +117,7 @@ export struct FreeSheet {
         Icon({ fixed: true, path: ICON_CLOSE, color: $r('app.color.text') })
       }
       .id('record-close').width(MIN_TOUCH).height(MIN_TOUCH).margin({ top: -12, right: -12 })
-      .backgroundColor(Color.Transparent).accessibilityText('关闭面板')
+      .backgroundColor(Color.Transparent).accessibilityText('关闭')
       .onClick((): void => { this.releaseSheet(); this.flow?.close(); })
     }.width('100%').alignItems(VerticalAlign.Top)
     Text('临时诵读的品目，各填次数').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
@@ -262,7 +264,7 @@ export struct FreeSheet {
   @Builder
   body(): void {
       if (this.busy) {
-        Text('正在读取…').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_S })
+        Text(this.busyLabel).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_S })
       }
       if (this.empty) {
         Text(FREE_EMPTY_LIBRARY)

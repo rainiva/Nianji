@@ -9,7 +9,8 @@ import {
   draftProblem, feedbackBody, feedbackMessage, FEEDBACK_LIMITS, FeedbackDraft, FeedbackShot, hasUnsent, problemField,
   sendOutcome
 } from '../../presentation/Feedback';
-import { errorMessage } from '../../presentation/Errors';
+import { VERSION_READ_FAILED, PHOTO_PICK_FAILED } from '../../presentation/Errors';
+import { grouped } from '../../presentation/Format';
 import { compressShot } from '../../infrastructure/ShotCompressor';
 import { sendFeedback } from '../../infrastructure/FeedbackSender';
 import {
@@ -72,8 +73,8 @@ export struct FeedbackPage {
   aboutToAppear(): void {
     try {
       this.version = bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT).versionName;
-    } catch (error) {
-      this.failure = errorMessage(error as Error, 'LOAD');
+    } catch (_) {
+      this.failure = VERSION_READ_FAILED;
     }
   }
 
@@ -145,12 +146,12 @@ export struct FeedbackPage {
           } else {
             this.shots = this.shots.concat([{ uri, shot }]);
           }
-        } catch (error) {
+        } catch (_) {
           this.shotNote = feedbackMessage('SHOT_TOO_LARGE');
         }
       }
-    } catch (error) {
-      this.shotNote = errorMessage(error as Error, 'LOAD');
+    } catch (_) {
+      this.shotNote = PHOTO_PICK_FAILED;
     } finally {
       this.picking = false;
     }
@@ -238,7 +239,7 @@ export struct FeedbackPage {
             }
 
             FieldLabel({ title: '反馈内容', count:
-              this.text.length > 0 ? `${this.text.trim().length} / ${FEEDBACK_LIMITS.maxTextChars}` : '' })
+              this.text.length > 0 ? `${grouped(this.text.trim().length)} / ${grouped(FEEDBACK_LIMITS.maxTextChars)}` : '' })
             TextArea({ text: this.text, placeholder: '写下问题或建议；出错的话，说说在哪一页、做了什么' })
               .id('feedback-text').width('100%').constraintSize({ minHeight: 132 })
               .barState(BarState.Off)
@@ -317,7 +318,7 @@ export struct FeedbackPage {
               danger: true, onConfirm: (): void => { this.stack.pop('back'); },
               onCancel: (): void => { this.confirmingLeave = false; } })
           } else {
-            Text(`发送时仅附上版本号 ${this.version}`).id('feedback-version')
+            Text(this.version === '' ? '发送时仅附上版本号' : `发送时仅附上版本号 ${this.version}`).id('feedback-version')
               .fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%').textAlign(TextAlign.Center)
               .margin({ bottom: SPACE_M })
             Button(this.sending ? '正在发送…' : '发送').id('feedback-send').width('100%')

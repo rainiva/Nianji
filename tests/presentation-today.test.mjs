@@ -207,9 +207,9 @@ test('sequential next-chapter notes do not repeat default chapter titles', () =>
 test('a sequential row shows where the reading stands and opens the panel', () => {
   const row = taskRow(reading());
   assert.deepEqual([row.nameNote, row.valueText, row.note, row.primaryLabel, row.primaryAction],
-    ['第 6 部 · 7/28 品', '未记录', '下次第8品 五百弟子受记品', '记录品数', 'OPEN_PANEL']);
+    ['第 6 部 · 7 / 28 品', '未记录', '下次第8品 五百弟子受记品', '记录品数', 'OPEN_PANEL']);
   assert.equal(row.circles.segments[0].fills.length, 2);
-  assert.equal(row.accessibilityText, '法华经，第 6 部 · 7/28 品，进度 0 圈，共 2 圈，未记录，目标 2 品');
+  assert.equal(row.accessibilityText, '法华经，第 6 部 · 7 / 28 品，进度 0 圈，共 2 圈，未记录，目标 2 品');
 });
 
 test('a recorded sequential row names the chapters read and any finished book', () => {
@@ -217,7 +217,7 @@ test('a recorded sequential row names the chapters read and any finished book', 
   const row = taskRow(reading({ actual: 3, status: 'REACHED', mode: 'SEQUENTIAL',
     sequence: sequenceState({ progressChapters: 10, nextChapter: 11, nextChapterTitle: '法师品', day }) }));
   assert.deepEqual([row.nameNote, row.valueText, row.note, row.primaryLabel],
-    ['第 6 部 · 10/28 品', '3 品', '第8～10品 · 下次第11品 法师品', null]);
+    ['第 6 部 · 10 / 28 品', '3 品', '第8～10品 · 下次第11品 法师品', null]);
   const crossing = taskRow(reading({ actual: 4, status: 'REACHED', mode: 'SEQUENTIAL', sequence: sequenceState({
     totalBooks: 6, progressChapters: 2, nextChapter: 3, nextChapterTitle: '譬喻品',
     day: { quantity: 4, startChapter: 27, chapterTitles: [], booksCompletedOnDay: 1 } }) }));

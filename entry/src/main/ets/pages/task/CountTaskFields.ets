@@ -99,7 +99,7 @@ export struct CountTaskFields {
       alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_M) } }) {
       Column() {
         this.label('长期目标（选填）')
-        FormField({ fieldId: 'task-long-goal', text: this.form.longGoal, placeholder: '如 10,000', numeric: true, suffix: this.form.unit, onInput: (value: string): void => {
+        FormField({ fieldId: 'task-long-goal', text: this.form.longGoal, placeholder: '如 10000', numeric: true, suffix: this.form.unit, onInput: (value: string): void => {
           this.onInput('longGoal', value);
         } })
         FieldNote({ text: this.errorFor('longGoal'), tone: 'ERROR' })
@@ -145,7 +145,7 @@ export struct CountTaskFields {
     Column() {
       Column() {
         this.label('名称')
-        FormField({ fieldId: 'task-name', text: this.form.name, placeholder: '如：念佛', numeric: false, suffix: '', onInput: (value: string): void => {
+        FormField({ fieldId: 'task-name', text: this.form.name, placeholder: this.fixed ? '选品后自动填入，可修改' : '如：念佛', numeric: false, suffix: '', onInput: (value: string): void => {
           this.onInput('name', value);
         } })
         FieldNote({ text: this.errorFor('name'), tone: 'ERROR' })

@@ -4,7 +4,7 @@ import type { SequencePreview } from '../application/SequenceService';
 import { RuleViolation } from '../domain/DailyRecord';
 import type { DayProjection, SequenceStart } from '../domain/Sequential';
 import { errorMessage, retryable } from './Errors';
-import type { SaveAction } from './RecordPanel';
+import { busyText, type BusyKind, type SaveAction } from './RecordPanel';
 import {
   CONFLICT_READ_FAILURE, conflictLines, impactView, type ImpactView, parseChapters, previewFits,
   sequencePrefill, sequenceSaveAction, showsBookChange, sequencePicker, type SequencePicker, type SequenceChapterChip
@@ -35,6 +35,7 @@ export interface SequenceSheetState {
   snapshot: SequencePreview | null;
   conflicts: string[];
   busy: boolean;
+  busyText: string;
   failure: string | null;
   canRetry: boolean;
   value: number | null;
@@ -50,6 +51,7 @@ export class SequenceSheetFlow {
   snapshot: SequencePreview | null = null;
   conflicts: string[] = [];
   busy: boolean = false;
+  private busyKind: BusyKind = 'SAVE';
   failure: string | null = null;
   canRetry: boolean = false;
   private alive: boolean = true;
@@ -80,7 +82,7 @@ export class SequenceSheetFlow {
   get state(): SequenceSheetState {
     return {
       view: this.view, quantityText: this.quantityText, preview: this.preview, snapshot: this.snapshot,
-      conflicts: this.conflicts, busy: this.busy, failure: this.failure, canRetry: this.canRetry,
+      conflicts: this.conflicts, busy: this.busy, busyText: busyText(this.busyKind), failure: this.failure, canRetry: this.canRetry,
       value: this.value(), action: this.saveAction(), impact: this.impact(),
       picker: this.picker(),
     };
@@ -209,6 +211,7 @@ export class SequenceSheetFlow {
     if (!this.alive || this.busy || this.view !== 'CONFLICT') return;
     const request = this.invalidate();
     this.busy = true;
+    this.busyKind = 'READ';
     this.failure = null;
     this.changed();
     await this.readConflict(request);
@@ -262,6 +265,8 @@ export class SequenceSheetFlow {
     const cached = this.preview;
     const request = this.invalidate();
     this.busy = true;
+    this.busyKind = operation === 'DELETE' || (operation === 'CONFIRM' && this.snapshot?.edit.quantity === 0) ? 'DELETE'
+      : (operation === 'REFRESH' ? 'READ' : 'SAVE');
     this.failure = null;
     this.lastOperation = operation;
     this.changed();

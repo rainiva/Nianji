@@ -58,7 +58,7 @@ test('baseline impact has a baseline heading and shares day rows without an edit
     changedDays: [{ date: D, oldStart: 3, newStart: 6, startChanged: true, oldDailyBooks: 0, newDailyBooks: 0, oldBooksAfter: 5, newBooksAfter: 5 }],
   } };
   const result = baselineImpactView(preview, '法华经', titles, '品', before, after);
-  assert.equal(result.heading, '使用前进度 · 法华经 · 已完成 3 部、读到第 7 品 → 已完成 4 部、读到第 2 品');
+  assert.equal(result.heading, '使用前进度 · 法华经 · 已完成 3 部、这一轮已读 6 品 → 已完成 4 部、这一轮已读 1 品');
   assert.equal(result.count, '之后 1 天推定读到的品目会变');
   assert.deepEqual(result.rows, [{ date: '11月7日', quantity: '2', start: '第3品 譬喻品 → 第6品 授记品', books: '—', edited: false }]);
   preview.impact.changedDays = []; preview.impact.before = projection([]); preview.impact.after = projection([]);
@@ -112,7 +112,7 @@ test('the save button sets the day, or deletes it when cleared', () => {
 test('the reading lines name each chapter and where the reading will stand', () => {
   assert.deepEqual(readingLines(day(), titles, 8, '品'), {
     chapters: ['第3品 譬喻品', '第4品 信解品'],
-    after: '读完后 第 6 部 · 4/8 品', next: '下次第5品 药草喻品', finished: null,
+    after: '读完后 第 6 部 · 4 / 8 品', next: '下次第5品 药草喻品', finished: null,
   });
   const projected = projectSequential(8, { completedBooks: 5, progressChapters: 4 }, [{ date: D, quantity: 20 }]);
   const long = readingLines(projected.days[0], titles, 8, '品');
@@ -121,7 +121,7 @@ test('the reading lines name each chapter and where the reading will stand', () 
   assert.equal('more' in long, false);
   assert.equal(long.finished, '这天读完 3 部');
   assert.equal(readingLines(day({ booksCompletedOnDay: 1 }), titles, 8, '品').finished, '这天读完一部');
-  assert.equal(long.after, '读完后 第 9 部 · 0/8 品');
+  assert.equal(long.after, '读完后 第 9 部 · 0 / 8 品');
 });
 
 test('sequence picker replaces the chapter list with a fixed scroll grid and range', () => {
@@ -146,7 +146,7 @@ test('the impact view lists later days whose start moves and the progress change
       { date: '2026-11-05', oldStart: 5, newStart: 4, startChanged: true, oldBooksAfter: 5, newBooksAfter: 5, oldDailyBooks: 0, newDailyBooks: 0 },
     ] } };
   assert.deepEqual(impactView(preview, '法华经', titles, '品'), {
-    heading: '11月4日 · 法华经 · 从 4 品改为 3 品',
+    heading: '11月4日 · 法华经 · 从 4 品 改为 3 品',
     count: '之后 1 天推定读到的品目会变',
     rows: [
       { date: '11月4日', quantity: '3', start: '第1品 序品（不变）', books: '—', edited: true },
@@ -154,7 +154,7 @@ test('the impact view lists later days whose start moves and the progress change
     ],
     books: '完整部数不变，共 5 部',
     completions: [],
-    progress: '当前进度 7/8 品 → 6/8 品，下次第7品 化城喻品',
+    progress: '当前进度 7 / 8 品 → 6 / 8 品，下次第7品 化城喻品',
     needsReaffirmation: true,
   });
 });
@@ -223,4 +223,12 @@ test('conflicts list the days whose saved start no longer matches', () => {
 
 test('the count field reads the number with its unit', () => {
   assert.equal(chapterCountText(3, '品'), '3 品');
+});
+
+test('a one-chapter reach names the chapter once, without an arrow', () => {
+  assert.equal(sequencePanel.sequencePicker({ book: 6, chapter: 3 }, 1, titles, '品').titles, '譬喻品');
+});
+
+test('waiting label and moved-days note follow the scripture unit', () => {
+  assert.equal(sequencePanel.sequenceSaveAction(D, D, null, '卷', false).label, '填写卷数后保存');
 });

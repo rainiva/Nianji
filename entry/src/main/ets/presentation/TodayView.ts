@@ -229,7 +229,7 @@ function sequenceNote(task: DayTask, sequence: SequenceStateView): string {
 }
 
 function sequenceNameNote(task: DayTask, sequence: SequenceStateView): string {
-  return `第 ${sequence.totalBooks + 1} 部 · ${sequence.progressChapters}/${sequence.chapterCount} ${task.unit}`;
+  return `第 ${sequence.totalBooks + 1} 部 · ${sequence.progressChapters} / ${sequence.chapterCount} ${task.unit}`;
 }
 
 function fixedPrefix(task: DayTask): string | null {

@@ -94,7 +94,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await type(await formField(driver, 'task-target'), '2');
       await closeKeyboard(driver, 'task-save');
       await saveTask(driver);
-      expect(await shows(driver, '第 1 部 · 0/3 品')).assertTrue();
+      expect(await shows(driver, '第 1 部 · 0 / 3 品')).assertTrue();
       expect(await shows(driver, '下次第1品 甲品')).assertTrue();
       await tapText(driver, '记录品数');
       await settled(driver, ON.id('sequence-count'), 4500);
@@ -112,7 +112,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('3');
       await tapText(driver, '将今日设为 3 品');
       expect(await shows(driver, '第1～3品 · 下次第1品 甲品 · 读完一部')).assertTrue();
-      expect(await shows(driver, '第 2 部 · 0/3 品')).assertTrue();
+      expect(await shows(driver, '第 2 部 · 0 / 3 品')).assertTrue();
     });
 
     it('fixedChapterTaskDefaultsToItsChapterAndRecordsTheGoal', 0, async (): Promise<void> => {

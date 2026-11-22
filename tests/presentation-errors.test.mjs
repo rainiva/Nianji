@@ -33,33 +33,33 @@ test('baseline editing preserves the sequence preview guidance in the edit conte
 
 test('editing has its own unchanged-data fallback and specific rule messages', () => {
   for (const error of [new Error('disk'), rule('UNKNOWN_CODE')]) {
-    assert.equal(errorMessage(error, 'TASK_EDIT'), '没有保存成功，日课未改动');
+    assert.equal(errorMessage(error, 'TASK_EDIT'), '没有保存成功，日课没有改动');
     assert.equal(retryable(error, 'TASK_EDIT'), true);
   }
   const cases = [
-    ['HAS_RECORDS', '这项日课已有记录，归档后才能删除，原记录未改动'],
-    ['RECORDS_INCOMPATIBLE', '新目标生效那天已有的分项记录对不上新的子任务，原记录未改动。请先改那天的记录，或换一个生效日'],
-    ['AFTER_ARCHIVED', '开始日期不能晚于归档日，原记录未改动'],
-    ['RECORDS_AFTER_ARCHIVE', '归档日须晚于最后一条记录，原记录未改动'],
-    ['RECORDS_BEFORE_ACTIVE', '开始日期不能晚于第一条记录，原记录未改动'],
-    ['TASK_LIST_CHANGED', '日课列表刚在别处改过，已重新载入，原记录未改动。请再调整一次'],
+    ['HAS_RECORDS', '这项日课已有记录，归档后才能删除，原记录没有改动'],
+    ['RECORDS_INCOMPATIBLE', '新目标生效那天已有的分项记录对不上新的子任务，原记录没有改动。请先改那天的记录，或换一个生效日'],
+    ['AFTER_ARCHIVED', '开始日期不能晚于归档日，原记录没有改动'],
+    ['RECORDS_AFTER_ARCHIVE', '归档日须晚于最后一条记录，原记录没有改动'],
+    ['RECORDS_BEFORE_ACTIVE', '开始日期不能晚于第一条记录，原记录没有改动'],
+    ['TASK_LIST_CHANGED', '日课列表刚在别处改过，已重新载入，原记录没有改动。请再调整一次'],
   ];
   for (const [code, text] of cases) {
     assert.equal(errorMessage(rule(code), 'TASK_EDIT'), text);
     assert.equal(retryable(rule(code), 'TASK_EDIT'), false);
   }
-  assert.equal(errorMessage(rule('EMPTY_NAME'), 'TASK_EDIT'), '请填写名称，原记录未改动');
+  assert.equal(errorMessage(rule('EMPTY_NAME'), 'TASK_EDIT'), '请填写名称，原记录没有改动');
 });
 
 test('quantity and goal errors explain the single-day limit', () => {
-  assert.equal(errorMessage(rule('INVALID_QUANTITY'), 'RECORD'), '数量须是 1 到 1,000,000 之间的整数，原记录未改动');
+  assert.equal(errorMessage(rule('INVALID_QUANTITY'), 'RECORD'), '数量须是 1 到 1,000,000 之间的整数，原记录没有改动');
   assert.equal(errorMessage(rule('INVALID_GOAL'), 'TASK'), '每日目标须是不超过 1,000,000 的正整数；设了子任务时，各子项须有名称、目标是正整数，且合计等于每日目标');
 });
 
 test('record errors say what went wrong, that the record is unchanged, and what to do', () => {
-  assert.equal(errorMessage(rule('STALE_RECORD'), 'RECORD'), '这条记录刚在别处更新过，原记录未改动。请关闭面板重新打开核对');
-  assert.equal(errorMessage(rule('FUTURE_DATE'), 'RECORD'), '不能记录未来的日期，原记录未改动');
-  assert.equal(errorMessage(rule('UNKNOWN_SUBTASK'), 'RECORD'), '这天的子任务设置已经变了，原记录未改动。请关闭面板重新打开');
+  assert.equal(errorMessage(rule('STALE_RECORD'), 'RECORD'), '这条记录刚在别处更新过，原记录没有改动。请关闭面板重新打开核对');
+  assert.equal(errorMessage(rule('FUTURE_DATE'), 'RECORD'), '不能记录未来的日期，原记录没有改动');
+  assert.equal(errorMessage(rule('UNKNOWN_SUBTASK'), 'RECORD'), '这天的子任务设置已经变了，原记录没有改动。请关闭面板重新打开');
 });
 
 test('task errors name the field problem, including a start date in the future', () => {
@@ -73,7 +73,7 @@ test('only failures that are not a rule refusal offer a retry', () => {
 });
 
 test('unexpected failures fall back to a safe general message', () => {
-  assert.equal(errorMessage(rule('SOMETHING_NEW'), 'RECORD'), '没有保存成功，原记录未改动');
+  assert.equal(errorMessage(rule('SOMETHING_NEW'), 'RECORD'), '没有保存成功，原记录没有改动');
   assert.equal(errorMessage(new Error('disk I/O error'), 'TASK'), '没有保存成功，日课没有建立。请重试');
   assert.equal(errorMessage(new Error('disk I/O error'), 'LOAD'), '没有读取成功，记录没有改动。请重试');
   assert.equal(errorMessage(rule('STALE_RECORD'), 'LOAD'), '没有读取成功，记录没有改动。请重试');
@@ -83,7 +83,7 @@ test('scripture and sequence errors say what to do', () => {
   const v = code => new RuleViolation(code, code);
   assert.equal(errorMessage(v('STALE_PREVIEW'), 'RECORD'), '这条记录刚在别处更新过，请重新查看影响');
   assert.equal(errorMessage(v('ANCHOR_CONFLICT'), 'RECORD'), '这部经的顺序记录前后对不上，暂时不能修改');
-  assert.equal(errorMessage(v('SCRIPTURE_LOCKED'), 'SCRIPTURE'), '这部经已有记录引用，段数与分段单位不能再改，只能改名称');
+  assert.equal(errorMessage(v('SCRIPTURE_LOCKED'), 'SCRIPTURE'), '这部经已有日课或记录引用，分段单位与段数不能再改，只能改名称');
   assert.equal(errorMessage(v('EMPTY_TITLE'), 'SCRIPTURE'), '请填写名称');
   assert.equal(errorMessage(v('MISSING_SCRIPTURE'), 'TASK'), '请选择经典');
 });

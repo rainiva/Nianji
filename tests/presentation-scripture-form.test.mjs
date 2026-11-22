@@ -114,11 +114,18 @@ test('the form becomes a scripture spec or points at the field to fix', () => {
 });
 
 test('a referenced scripture explains what is locked', () => {
-  assert.equal(lockHint(true), '已有记录引用：段数与顺序已锁定，只能改名称');
+  assert.equal(lockHint(true), '已有日课或记录引用：分段单位与段数已锁定，只能改名称');
   assert.equal(lockHint(false), null);
 });
 
 test('a paste into a locked structure names the required line count', () => {
   assert.equal(pasteMismatch(28), '粘贴的行数须等于 28');
   assert.equal(pasteMismatch(1000), '粘贴的行数须等于 1000');
+});
+
+test('scripture delete note says what goes with it; an emptied custom unit reads as 段', async () => {
+  const form = await import('../entry/src/main/ets/presentation/ScriptureForm.ts');
+  assert.equal(form.scriptureDeleteNote(0), '没有日课或记录引用');
+  assert.equal(form.scriptureDeleteNote(1200), '连同 1,200 天的自由选品记录一起删除');
+  assert.deepEqual([form.shownUnit(''), form.shownUnit('  '), form.shownUnit('卷')], ['段', '段', '卷']);
 });

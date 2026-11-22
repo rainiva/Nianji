@@ -128,9 +128,9 @@ test('edit parsing uses the existing numeric field error messages', () => {
 
 test('archive and delete confirmations state the exact consequence', () => {
   assert.equal(archiveConfirm('拜佛', '2026-11-07', '2026-11-07', null), '归档「拜佛」？今天起不再出现，历史与统计保留。');
-  assert.equal(archiveConfirm('拜佛', '2026-11-08', '2026-11-07', '2026-11-07'), '今天已有记录，明天起不再出现，历史与统计保留。');
-  assert.equal(archiveConfirm('拜佛', '2026-11-08', '2026-11-07', null), '明天起不再出现，历史与统计保留。');
-  assert.equal(archiveConfirm('拜佛', '2026-11-09', '2026-11-07', '2026-11-08'), '11月9日起不再出现，历史与统计保留。');
+  assert.equal(archiveConfirm('拜佛', '2026-11-08', '2026-11-07', '2026-11-07'), '归档「拜佛」？今天已有记录，明天起不再出现，历史与统计保留。');
+  assert.equal(archiveConfirm('拜佛', '2026-11-08', '2026-11-07', null), '归档「拜佛」？明天起不再出现，历史与统计保留。');
+  assert.equal(archiveConfirm('拜佛', '2026-11-09', '2026-11-07', '2026-11-08'), '归档「拜佛」？11月9日起不再出现，历史与统计保留。');
   assert.equal(deleteConfirm('拜佛', 0), '删除「拜佛」？这项日课没有记录，删除后不能恢复。');
   assert.equal(deleteConfirm('早课大悲咒', 1826), '删除「早课大悲咒」和它 1,826 天的记录？删除后不能恢复。');
 });

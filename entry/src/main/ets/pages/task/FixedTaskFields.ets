@@ -1,4 +1,5 @@
 import { FieldError, TaskField } from '../../presentation/TaskForm';
+import { chapterLabel } from '../../presentation/Format';
 import { FieldNote } from '../form/FormParts';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
 import {
@@ -35,7 +36,7 @@ export struct FixedTaskFields {
         Text('经与品').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
         Row() {
           Text(this.selection === null ? '选择经典与品' :
-            `${this.selection.title} · 第${this.selection.chapterOrdinal}${this.selection.segmentUnit} ${this.selection.chapterTitle}`)
+            `${this.selection.title} · ${chapterLabel(this.selection.chapterOrdinal, this.selection.chapterTitle, this.selection.segmentUnit)}`)
             .fontSize(FS_VALUE).fontColor($r('app.color.text')).layoutWeight(1)
         }
         .id('task-scripture').width('100%').constraintSize({ minHeight: FIELD_HEIGHT })

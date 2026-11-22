@@ -208,7 +208,7 @@ export struct HistoryPage {
         Text(daySummary(this.view).line ?? '').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ bottom: SPACE_M })
       }
       if (this.tasks.length === 0) {
-        Text('这一天还没有日课。').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ top: SPACE_M, bottom: SPACE_M })
+        Text('这一天还没有日课').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ top: SPACE_M, bottom: SPACE_M })
       } else {
         Column() {
           ForEach(this.rows, (row: HistoryRowModel, index: number): void => {
@@ -219,7 +219,8 @@ export struct HistoryPage {
           }, (row: HistoryRowModel): string => row.taskId)
         }.width('100%').border({ width: { top: 1 }, color: $r('app.color.rule') })
       }
-      // 自由选品不依赖日课列表，只有自由选品的旧日子仍能查看与更正。
+      // 自由选品不依赖日课列表，只有自由选品的旧日子仍能查看与更正；未来日既无记录也不能补记时不留空标题。
+      if (this.view.freeDays.length > 0 || this.view.date <= this.today) {
       Column({ space: SPACE_S }) {
         Text('这一天的自由选品').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         ForEach(this.view.freeDays, (line: FreeDayLine, index: number): void => {
@@ -236,6 +237,7 @@ export struct HistoryPage {
           })
         }
       }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: SPACE_L })
+      }
     }
   }
 

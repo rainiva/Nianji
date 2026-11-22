@@ -87,6 +87,18 @@ export function deleteWarning(date: LocalDate, today: LocalDate, actual: number,
   return `${clearLabel(date, today)}？累计减少 ${amount(actual, unit)}`;
 }
 
+/** 顺序通读删除会重排之后的进度；具体影响天数要预览后才知道，有变化时进入影响预览。 */
+export function sequenceDeleteWarning(date: LocalDate, today: LocalDate): string {
+  return `${clearLabel(date, today)}？之后的进度会重算，有变化时先列出影响再确认`;
+}
+
+export type BusyKind = 'READ' | 'SAVE' | 'DELETE';
+
+/** 面板进行中提示按操作区分，删除时不显示“正在保存”。 */
+export function busyText(kind: BusyKind): string {
+  return kind === 'DELETE' ? '正在删除…' : (kind === 'SAVE' ? '正在保存…' : '正在读取…');
+}
+
 export function targetShortcut(target: number): string {
   return `按目标 ${grouped(target)}`;
 }

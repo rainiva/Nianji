@@ -1,6 +1,6 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { bundleManager } from '@kit.AbilityKit';
-import { errorMessage } from '../../presentation/Errors';
+import { VERSION_READ_FAILED } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK, ICON_CHEVRON } from '../Icon';
 import { LotusMark } from '../today/LotusMark';
@@ -21,7 +21,7 @@ export struct AboutPage {
     this.failure = null;
     try {
       this.version = bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT).versionName;
-    } catch (error) { this.failure = errorMessage(error as Error, 'LOAD'); }
+    } catch (_) { this.failure = VERSION_READ_FAILED; }
   }
 
   build() {
@@ -46,7 +46,7 @@ export struct AboutPage {
                 .margin({ top: SPACE_M })
             }
             .id('about-brand').width('100%').alignItems(HorizontalAlign.Center).padding({ top: SPACE_M, bottom: SPACE_M })
-            .accessibilityGroup(true).accessibilityText(`念迹，念念有迹，久久成章，版本 ${this.version}`)
+            .accessibilityGroup(true).accessibilityText(this.version === '' ? '念迹，念念有迹，久久成章' : `念迹，念念有迹，久久成章，版本 ${this.version}`)
             Divider().strokeWidth(1).color($r('app.color.rule'))
             if (this.failure !== null) {
               LoadFailure({ message: this.failure, onRetry: (): void => this.load() })

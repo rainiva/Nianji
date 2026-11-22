@@ -79,7 +79,7 @@ test('a sequential detail shows books, current progress and every completion new
   assert.deepEqual([s.sequence.firstOrdinal, s.sequence.circles, s.sequence.filled, s.sequence.windowText], [1, 28, 7, '']);
   assert.equal(s.sequence.detailHeading, '第 6 部 · 本轮进度');
   assert.equal(s.sequence.detailProgressText, '7 / 28 品 · 下次第8品 五百弟子受记品');
-  assert.equal(s.sequence.accessibility, '第 6 部读到 7/28 品，下次第8品 五百弟子受记品');
+  assert.equal(s.sequence.accessibility, '第 6 部读到 7 / 28 品，下次第8品 五百弟子受记品');
   assert.deepEqual(s.sequence.completions, [
     { book: '第 5 部', date: '11月3日 完成' }, { book: '第 4 部', date: '10月9日 完成' }, { book: '第 3 部', date: '9月1日 完成' },
   ]);
@@ -94,7 +94,7 @@ test('an 80-volume scripture shows the current ten volumes and uses its segment 
   assert.deepEqual([s.sequence.firstOrdinal, s.sequence.circles, s.sequence.filled, s.sequence.windowText], [31, 10, 7, '这一段：第31～40卷']);
   assert.equal(s.headNote, '顺序通读 · 80 卷');
   assert.equal(s.sequence.detailProgressText, '37 / 80 卷 · 下次第38卷');
-  assert.equal(s.sequence.accessibility, '第 1 部读到 37/80 卷，下次第38卷');
+  assert.equal(s.sequence.accessibility, '第 1 部读到 37 / 80 卷，下次第38卷');
 });
 
 test('zero baseline and no long goal omit their extra labels', () => {
@@ -170,9 +170,9 @@ test('archived rows show quantity or books and the exact archive and goal notes'
   ] }));
   assert.deepEqual(page.sections.map(s => s.taskId), ['active']);
   assert.deepEqual(page.archived, [
-    { taskId: 'walk', name: '经行', value: '3,120 圈', note: '11月5日起已归档 · 未设长期目标' },
-    { taskId: 'books', name: '法华经', value: '5 部', note: '11月5日起已归档 · 长期目标 10 部' },
-    { taskId: 'fixed', name: '普门品', value: '500 遍', note: '11月5日起已归档 · 长期目标 10,000 遍' },
+    { taskId: 'walk', name: '经行', value: '3,120 圈', note: '11月5日起归档 · 未设长期目标' },
+    { taskId: 'books', name: '法华经', value: '5 部', note: '11月5日起归档 · 长期目标 10 部' },
+    { taskId: 'fixed', name: '普门品', value: '500 遍', note: '11月5日起归档 · 长期目标 10,000 遍' },
   ]);
 });
 

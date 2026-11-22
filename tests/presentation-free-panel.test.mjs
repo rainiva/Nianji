@@ -15,8 +15,8 @@ test('empty library gives the direct create-and-return instruction', () => {
 
 test('free deletion names today or the original calendar date', () => {
   assert.equal(typeof panel.freeDeleteWarning, 'function');
-  assert.equal(panel.freeDeleteWarning('2026-11-07', '2026-11-07'), '删除今天的自由记录？');
-  assert.equal(panel.freeDeleteWarning('2026-11-06', '2026-11-07'), '删除11月6日的自由记录？');
+  assert.equal(panel.freeDeleteWarning('2026-11-07', '2026-11-07'), '删除今日的自由选品？');
+  assert.equal(panel.freeDeleteWarning('2026-11-06', '2026-11-07'), '删除11月6日的自由选品？');
 });
 
 test('scriptures of the day come first, then recently used, then the rest in creation order', () => {
@@ -46,7 +46,7 @@ test('an existing day prefills its counts', () => {
 
 test('the button saves the day, deletes it when everything is cleared, or waits for a choice', () => {
   assert.deepEqual(freeSaveAction(D, D, 3, false), { label: '保存这天的自由选品', enabled: true, danger: false });
-  assert.deepEqual(freeSaveAction(D, D, 0, true), { label: '删除这天的自由记录', enabled: true, danger: true });
+  assert.deepEqual(freeSaveAction(D, D, 0, true), { label: '删除这天的自由选品', enabled: true, danger: true });
   assert.deepEqual(freeSaveAction(D, D, 0, false), { label: '选择品目后保存', enabled: false, danger: false });
 });
 

@@ -6,7 +6,7 @@ import { appServices } from '../../infrastructure/AppServices';
 import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
-import { deleteWarning, SaveAction } from '../../presentation/RecordPanel';
+import { sequenceDeleteWarning, SaveAction } from '../../presentation/RecordPanel';
 import {
   IMPACT_CONFIRM_FULL, ImpactView, impactConfirmLabel, parseChapters, sequenceTitleSegments, SequencePicker, SequencePickerBook, SequenceChapterChip
 } from '../../presentation/SequencePanel';
@@ -41,6 +41,7 @@ export struct SequenceSheet {
   @Local inputFocused: boolean = false;
   @Local conflicts: string[] = [];
   @Local busy: boolean = false;
+  @Local busyLabel: string = '';
   @Local failure: string | null = null;
   @Local canRetry: boolean = false;
   @Local renderedValue: number | null = null;
@@ -88,6 +89,7 @@ export struct SequenceSheet {
       this.quantityText = state.quantityText;
       this.conflicts = state.conflicts;
       this.busy = state.busy;
+      this.busyLabel = state.busyText;
       this.failure = state.failure;
       this.canRetry = state.canRetry;
       this.renderedValue = state.value;
@@ -147,7 +149,8 @@ export struct SequenceSheet {
       .fontSize(FS_BODY).fontWeight(FontWeight.Medium).textAlign(TextAlign.Center)
       .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
       .height(MIN_TOUCH).width(112).padding({ left: 8, right: 8 })
-      .accessibilityText(`共${this.quantityText}${this.task.unit}，点此输入当天总数`)
+      .accessibilityText(this.quantityText === '' ? '未填数量，点此输入当天总数'
+        : `共${this.quantityText}${this.task.unit}，点此输入当天总数`)
       .attributeModifier(this.inputFocused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
       .onFocus((): void => this.focusInput())
       .onBlur((): void => this.releaseInput())
@@ -180,8 +183,13 @@ export struct SequenceSheet {
           Text(sequenceTitleSegments(this.date, this.today, this.task.unit).join(' '))
             .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         }
-        Text(this.scriptureTitle).fontFamily(this.fonts.name).fontSize(FS_SECTION)
-          .fontColor($r('app.color.text')).margin({ top: SPACE_XS, bottom: SPACE_M })
+        // 同一部经可建多项顺序通读，标题用日课名；经名不同时在下方注明。
+        Text(this.task.name).fontFamily(this.fonts.name).fontSize(FS_SECTION)
+          .fontColor($r('app.color.text')).margin({ top: SPACE_XS, bottom: this.task.name === this.scriptureTitle ? SPACE_M : 0 })
+        if (this.task.name !== this.scriptureTitle) {
+          Text(this.scriptureTitle).fontFamily(this.fonts.name).fontSize(FS_NOTE)
+            .fontColor($r('app.color.muted')).margin({ top: SPACE_XS, bottom: SPACE_M })
+        }
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
       Button({ type: ButtonType.Circle }) {
         Icon({ fixed: true, path: ICON_CLOSE, color: $r('app.color.text') })
@@ -272,7 +280,7 @@ export struct SequenceSheet {
       Text(this.renderedPicker?.next ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         .height(stackedAt(textScaleSignal.fontScale) ? undefined : 18).margin({ top: SPACE_XS })
     }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: SPACE_M })
-    Button(this.busy ? '正在保存…' : this.saveAction().label).id('sequence-save')
+    Button(this.busy ? this.busyLabel : this.saveAction().label).id('sequence-save')
       .width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
       .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
       .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE })
@@ -287,7 +295,7 @@ export struct SequenceSheet {
     if (this.view === 'CONFIRM_DELETE') {
       Row({ space: SPACE_S }) {
         Column({ space: SPACE_S }) {
-          Text(deleteWarning(this.date, this.today, this.task.actual ?? 0, this.task.unit))
+          Text(sequenceDeleteWarning(this.date, this.today))
             .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
           ConfirmActions({ confirmLabel: '删除', cancelId: 'record-delete-cancel', confirmId: 'record-delete-confirm',
             danger: true, canAct: !this.busy,
@@ -379,6 +387,8 @@ export struct SequenceSheet {
           Text('这部经的顺序记录前后对不上，暂时不能修改').fontFamily(this.fonts.title)
             .fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ bottom: SPACE_M })
           Text('其他日课照常记录，已有记录都没有改动。').fontSize(FS_BODY).fontColor($r('app.color.text'))
+          Text('可在设置里从备份恢复，或在问题反馈里告诉开发者。').fontSize(FS_BODY).fontColor($r('app.color.muted'))
+            .margin({ top: SPACE_S })
           ForEach(this.conflicts, (text: string): void => {
             Text(text).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ top: SPACE_M })
           }, (text: string): string => text)

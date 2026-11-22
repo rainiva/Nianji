@@ -124,7 +124,7 @@ test('real malformed and inconsistent incoming are quarantined without changing 
     await h.system.importIncoming(); assert.equal(await h.s.backups.exportBackup(at), before);
     assert.equal(h.files.failed, text); assert.equal((await h.s.backups.readSystemRestoreNotice()).kind, 'CONTENT');
     assert.equal((await h.s.backups.readSystemRestoreNotice()).text, text === '{'
-      ? '系统备份中的念迹数据没能恢复：文件不是有效的 JSON。原数据没有改动。'
+      ? '系统备份中的念迹数据没能恢复：文件格式不对。原数据没有改动。'
       : '系统备份中的念迹数据没能恢复：备份数据不一致。原数据没有改动。');
   }
 });

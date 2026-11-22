@@ -7,6 +7,7 @@ export interface RestoreConfirmParam {
   text: string;
   summary: BackupSummary;
   title: string;
+  revert: boolean;
 }
 
 /** 仅设置页与今日空态调用；进入确认页前完成读取校验，取消选择不导航。 */
@@ -30,7 +31,7 @@ export async function openBackupRestore(context: common.Context, stack: NavPathS
   // 校验会让出执行权；离开入口或已打开编辑页后，不能把确认页盖在旧表单上。
   if (!isCurrent() || stack.getAllPathName().join('\n') !== origin) return;
   const param: RestoreConfirmParam = {
-    text: text, summary: summary, title: beforeRestore ? '还原到恢复前' : '从备份恢复'
+    text: text, summary: summary, title: beforeRestore ? '还原到恢复前' : '从备份恢复', revert: beforeRestore
   };
   stack.pushPathByName('restore-confirm', param, (info: PopInfo): void => {
     if (typeof info.result === 'string' && info.result !== '') onRestored(info.result);

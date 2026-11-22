@@ -85,7 +85,7 @@ export function freeSaveAction(date: LocalDate, today: LocalDate, selected: numb
   if (date > today && !hasRecord) return { label: '仅可修改已有记录', enabled: false, danger: false };
   let action: SaveAction = { label: '选择品目后保存', enabled: false, danger: false };
   if (selected > 0) action = { label: '保存这天的自由选品', enabled: true, danger: false };
-  else if (hasRecord) action = { label: '删除这天的自由记录', enabled: true, danger: true };
+  else if (hasRecord) action = { label: '删除这天的自由选品', enabled: true, danger: true };
   return action;
 }
 
@@ -106,5 +106,5 @@ export function freeSummaryLine(line: FreeDayLine): string {
 }
 
 export function freeDeleteWarning(date: LocalDate, today: LocalDate): string {
-  return `删除${date === today ? '今天' : monthDay(date)}的自由记录？`;
+  return `删除${date === today ? '今日' : monthDay(date)}的自由选品？`;
 }

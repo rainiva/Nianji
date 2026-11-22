@@ -115,7 +115,7 @@ test('today row primary button is a hollow capsule', () => {
   assert.doesNotMatch(button, /ink_fill|on_ink/);
   // 字体页的静态预览照今日行画，同为空心
   const preview = read('entry/src/main/ets/pages/settings/FontPage.ets');
-  const sample = preview.slice(preview.indexOf("Text('记 20,000 声')"), preview.indexOf(".id('font-preview')"));
+  const sample = preview.slice(preview.indexOf("Text('记 50,000 声')"), preview.indexOf(".id('font-preview')"));
   assert.match(sample, /\.border\(\{ width: 1, color: \$r\('app\.color\.ink'\)/);
   assert.doesNotMatch(sample, /ink_fill|on_ink/);
 });

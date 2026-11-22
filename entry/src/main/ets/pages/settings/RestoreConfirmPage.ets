@@ -7,7 +7,7 @@ import { appServices, appSignals } from '../../infrastructure/AppServices';
 import { applyColorMode } from '../../infrastructure/Appearance';
 import { applyFontScale } from '../../infrastructure/FontScaleAdapter';
 import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
-import { restoreSummary } from '../../presentation/BackupView';
+import { restoreButtonLabel, restoreResultNote, restoreSummary } from '../../presentation/BackupView';
 import { errorMessage } from '../../presentation/Errors';
 import { Icon, ICON_BACK } from '../Icon';
 import {
@@ -20,6 +20,7 @@ export struct RestoreConfirmPage {
   @Local fonts: FontSignal = fontSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local title: string = '从备份恢复';
+  @Local revert: boolean = false;
   @Local lines: string[] = [];
   @Local busy: boolean = false;
   @Local failure: string | null = null;
@@ -33,7 +34,7 @@ export struct RestoreConfirmPage {
     if (this.busy || this.text === '') return;
     this.busy = true;
     this.failure = null;
-    let note: string = '已恢复';
+    let promoteFailed: boolean = false;
     try {
       const services = await appServices();
       try {
@@ -41,7 +42,7 @@ export struct RestoreConfirmPage {
       } catch (error) {
         // 整理暂存失败发生在提交之后；仍须刷新并套用设置，不能再次执行恢复。
         if (!(error instanceof RuleViolation) || error.code !== 'BACKUP_PROMOTE_FAILED') throw error as Error;
-        note = errorMessage(error as Error, 'BACKUP');
+        promoteFailed = true;
       }
       appSignals.dataVersion++;
       let applyFailed: boolean = false;
@@ -56,11 +57,7 @@ export struct RestoreConfirmPage {
       // 外观失败仍尝试握姿，让互不依赖的设置各自有机会生效。
       try { if (!(await gripSideAdapter.sync())) applyFailed = true; }
       catch (_) { applyFailed = true; }
-      if (applyFailed) {
-        const partial = errorMessage(new RuleViolation('BACKUP_APPLY_SETTINGS_FAILED', ''), 'BACKUP');
-        note = note === '已恢复' ? partial : `${note}；${partial}`;
-      }
-      this.stack.pop(note);
+      this.stack.pop(restoreResultNote(promoteFailed, applyFailed, this.revert));
     } catch (error) {
       this.failure = errorMessage(error as Error, 'BACKUP');
     } finally { this.busy = false; }
@@ -83,7 +80,7 @@ export struct RestoreConfirmPage {
             if (this.failure !== null) {
               Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
             }
-            Button(this.busy ? '正在恢复…' : '恢复').id('restore-confirm')
+            Button(restoreButtonLabel(this.revert, this.busy)).id('restore-confirm')
               .width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
               .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT }).borderRadius(RADIUS_PILL).fontSize(FS_BODY)
               .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
@@ -101,6 +98,7 @@ export struct RestoreConfirmPage {
       .onReady((context: NavDestinationContext): void => {
         const param = context.pathInfo.param as RestoreConfirmParam;
         this.title = param.title;
+        this.revert = param.revert;
         this.text = param.text;
         this.lines = restoreSummary(param.summary);
       })

@@ -199,7 +199,7 @@ function sequencePart(task: TaskStats, sequence: SequenceStats): SequencePart {
   const split: string = task.baseline > 0
     ? `使用前 ${amount(task.baseline, '部')} + 本应用 ${amount(sequence.newBooks, '部')}`
     : `本应用 ${amount(sequence.newBooks, '部')}`;
-  const round: string = `第 ${grouped(task.total + 1)} 部读到 ${sequence.progressChapters}/${sequence.chapterCount} ${task.unit}`;
+  const round: string = `第 ${grouped(task.total + 1)} 部读到 ${sequence.progressChapters} / ${sequence.chapterCount} ${task.unit}`;
   const next: string = `下次${chapterLabel(sequence.nextChapter, sequence.nextChapterTitle, task.unit)}`;
   // 服务已按部序排列，倒序生成显示行；不更改原记录，部序继续沿用含使用前的编号。
   const completions: CompletionLine[] = [];
@@ -257,7 +257,9 @@ function taskSection(task: TaskStats, year: number): TaskSection {
 function chapterTable(scripture: ScriptureStats): ChapterTable {
   const rows: ChapterRow[] = scripture.chapters.map((chapter: ChapterSources): ChapterRow => {
     const row: ChapterRow = {
-      ordinal: `第${chapter.ordinal}${scripture.segmentUnit}`, title: chapter.title,
+      // 默认段名本身就是“第N品”时不再叠一行同样的序号。
+      ordinal: chapter.title === `第${chapter.ordinal}${scripture.segmentUnit}` ? '' : `第${chapter.ordinal}${scripture.segmentUnit}`,
+      title: chapter.title,
       sequential: chapter.sequential, fixed: chapter.fixed, free: chapter.free, total: chapter.total,
     };
     return row;
@@ -275,7 +277,7 @@ function archivedLine(task: TaskStats): ArchivedLine {
   // archived 为真时，服务保证归档日非空；未来归档日仍属于正常日课节。
   const line: ArchivedLine = {
     taskId: task.taskId, name: task.name, value: amount(task.total, unit),
-    note: `${monthDay(task.archivedFrom as string)}起已归档 · ${goal}`,
+    note: `${monthDay(task.archivedFrom as string)}起归档 · ${goal}`,
   };
   return line;
 }

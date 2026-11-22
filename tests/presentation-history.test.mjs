@@ -179,8 +179,8 @@ test('sequential history rows start the note with book progress before reading d
   const row = historyRow(task({ kind: 'SEQUENTIAL', unit: '品', actual: 1, target: 1, status: 'REACHED', sequence }));
   assert.deepEqual([row.valueText, row.valueTag], ['1 品', '· 已达标']);
   assert.equal(Object.hasOwn(row, 'nameNote'), false);
-  assert.equal(row.note, '第 2 部 · 0/3 品 · 第3品 · 下次第1品 甲品 · 读完一部');
-  assert.equal(historyRow(task({ kind: 'SEQUENTIAL', unit: '品', sequence: { ...sequence, day: null } })).note, '第 2 部 · 0/3 品 · 下次第1品 甲品');
+  assert.equal(row.note, '第 2 部 · 0 / 3 品 · 第3品 · 下次第1品 甲品 · 读完一部');
+  assert.equal(historyRow(task({ kind: 'SEQUENTIAL', unit: '品', sequence: { ...sequence, day: null } })).note, '第 2 部 · 0 / 3 品 · 下次第1品 甲品');
 });
 
 test('history accessibility keeps progress and target information and appends archived state', () => {

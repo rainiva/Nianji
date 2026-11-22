@@ -32,7 +32,7 @@ export function dayStartExample(hour: number): string {
 }
 
 export function dayStartExplanation(hour: number): string {
-  const introduction = hour === 0 ? '一天从午夜开始算，' : `一天从凌晨 ${hour} 点开始算。`;
+  const introduction = hour === 0 ? '一天从午夜开始算。' : `一天从凌晨 ${hour} 点开始算。`;
   return introduction + dayStartExample(hour);
 }
 

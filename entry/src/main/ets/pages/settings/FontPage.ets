@@ -65,7 +65,7 @@ export struct FontPage {
         applyFontScale(this.getUIContext().getHostContext() as common.UIAbilityContext, scale);
       } catch (_) {
         // A platform failure follows a successful commit: keep the saved choice visible.
-        this.saveFailure = '字号已保存，暂未套用。请重新打开念迹。';
+        this.saveFailure = '字号已保存，暂未生效，请重新打开念迹';
       }
       this.followPaused = systemFollowPaused();
     } catch (error) { this.saveFailure = errorMessage(error as Error, 'SETTINGS'); }
@@ -104,7 +104,7 @@ export struct FontPage {
       if (system === (this.chosenScale === 'SYSTEM')) { Icon({ path: ICON_CHECK, color: $r('app.color.ink') }) }
     }.id(system ? 'font-scale-system' : 'font-scale-custom').width('100%')
       .constraintSize({ minHeight: MIN_TOUCH }).padding({ top: 12, bottom: 12 }).enabled(!this.busy)
-      .accessibilityGroup(true).accessibilityText(title + '，' + note +
+      .accessibilityGroup(true).accessibilityText(title + (note === '' ? '' : '，' + note) +
         (system === (this.chosenScale === 'SYSTEM') ? '，已选中' : ''))
       .onClick((): void => {
         if (system !== (this.chosenScale === 'SYSTEM')) this.selectScale(system ? 'SYSTEM' : 'STANDARD');
@@ -130,17 +130,17 @@ export struct FontPage {
               // Static preview is one reading focus and never opens or writes a practice record.
               Column({ space: SPACE_S }) {
                 Text('念佛').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
-                Text('今日 30,000 / 50,000 声').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                Text('未记录').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                 // 与今日页台账行主按钮同为空心胶囊
-                Text('记 20,000 声').fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+                Text('记 50,000 声').fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
                   .padding({ left: 14, right: 14, top: 8, bottom: 8 })
                   .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
               }.id('font-preview').width('100%').alignItems(HorizontalAlign.Start)
                 .padding({ top: 16, bottom: 20 })
-                .accessibilityGroup(true).accessibilityText('预览，念佛，今日 30,000 / 50,000 声，记 20,000 声')
+                .accessibilityGroup(true).accessibilityText('预览，念佛，未记录，记 50,000 声')
               Text('字体样式').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
                 .margin({ top: SPACE_M, bottom: SPACE_XS })
-              this.styleRow('STANDARD', fontStyleLabel('STANDARD'), '页面标题用楷体，如“今日”“设置”；日课名、经名和各项设置用鸿蒙黑体。')
+              this.styleRow('STANDARD', fontStyleLabel('STANDARD'), '页面标题用楷体，如“今日日课”“设置”；日课名、经名和各项设置用鸿蒙黑体。')
               Divider().strokeWidth(1).color($r('app.color.rule'))
               this.styleRow('KAI', fontStyleLabel('KAI'), '页面标题，以及日课名、经名和各项设置的名称都用楷体。')
               Divider().strokeWidth(1).color($r('app.color.rule'))

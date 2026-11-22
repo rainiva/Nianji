@@ -77,14 +77,17 @@ export struct StatsDetailPage {
   @Builder
   content(): void {
     if (this.model !== null) {
-      if (this.kind === 'ARCHIVED') {
+      if (this.kind === 'ARCHIVED' && this.model.archived.length === 0) {
+        Text('没有已归档的日课').id('stats-detail-archived-empty').fontSize(FS_BODY)
+          .fontColor($r('app.color.muted')).margin({ top: SPACE_L })
+      } else if (this.kind === 'ARCHIVED') {
         StatsArchivedLines({ lines: this.model.archived })
       } else if (this.kind === 'TASK' && this.section !== null) {
         StatsTaskSection({ section: this.section, onNewGoal: (): void => this.newGoal() })
       } else if (this.kind === 'TABLE' && this.table !== null) {
         StatsChapterTable({ table: this.table, showTitle: false })
       } else {
-        Text('这项日课已不存在').id('stats-detail-missing').fontSize(FS_BODY)
+        Text(this.kind === 'TABLE' ? '这部经典已不存在' : '这项日课已不存在').id('stats-detail-missing').fontSize(FS_BODY)
           .fontColor($r('app.color.muted')).margin({ top: SPACE_L })
       }
     }

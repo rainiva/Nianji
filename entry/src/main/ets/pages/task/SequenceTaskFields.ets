@@ -68,7 +68,7 @@ export struct SequenceTaskFields {
         .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
         .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
         Column() {
-          this.label('这一轮读到第')
+          this.label('这一轮已读')
           FormField({ fieldId: 'task-baseline-progress', text: this.form.baselineProgress, placeholder: '0', numeric: true, suffix: this.form.segmentUnit, onInput: (value: string): void => {
             this.onInput('baselineProgress', value);
           } })
@@ -77,7 +77,7 @@ export struct SequenceTaskFields {
         .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
         .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
       }.width('100%')
-      FieldNote({ text: `这一轮已读几${this.form.segmentUnit}，0 表示从第1${this.form.segmentUnit}开始`, tone: 'HELP' })
+      FieldNote({ text: `还没开始这一轮填 0（从第1${this.form.segmentUnit}起）`, tone: 'HELP' })
       FieldNote({ text: this.errorFor('baseline'), tone: 'ERROR' })
       if (this.editMode && this.baselineDirty) {
         OutlineWideButton({ label: '预览影响', buttonId: 'task-baseline-preview',

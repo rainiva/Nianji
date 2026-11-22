@@ -4,6 +4,7 @@ import type { BackupSummary } from '../application/BackupFormat';
 import { grouped } from './Format';
 import type { SystemRestoreNoticeKind } from '../application/BackupService';
 import { backupContentReason, errorMessage } from './Errors';
+import { RuleViolation } from '../domain/DailyRecord';
 export { backupTimestamp } from '../application/BackupTime';
 
 function monthDay(date: Date): string {
@@ -22,8 +23,27 @@ export function backupFileName(date: LocalDate): string {
 export function systemRestoreNoticeText(kind: SystemRestoreNoticeKind, error: Error | null): string {
   if (kind === 'ROLLBACK') return errorMessage(error as Error, 'BACKUP');
   if (kind === 'CONTENT') return `系统备份中的念迹数据没能恢复：${backupContentReason(error as Error)}。原数据没有改动。`;
-  const success = '已从系统备份恢复念迹数据。恢复前的数据已另存，可在设置里还原。';
-  return error === null ? success : `${success}${errorMessage(error, 'BACKUP')}`;
+  // 恢复前备份未整理完时不能再承诺“已另存，可还原”，只给一句连贯提示。
+  return error === null ? '已从系统备份恢复念迹数据。恢复前的数据已另存，可在设置里还原。'
+    : '已从系统备份恢复念迹数据，但恢复前的备份尚未整理完成，请重新打开念迹后核对。';
+}
+
+/** 手动恢复的结果提示：整理暂存与套用设置可能同时失败，合成一句，不重复“数据已恢复”。 */
+export function restoreResultNote(promoteFailed: boolean, applyFailed: boolean, revert: boolean = false): string {
+  if (promoteFailed && applyFailed) return '数据已恢复，但恢复前的备份尚未整理完成，部分显示或操作设置也暂未生效，请重新打开念迹后核对';
+  if (promoteFailed) return errorMessage(new RuleViolation('BACKUP_PROMOTE_FAILED', ''), 'BACKUP');
+  if (applyFailed) return errorMessage(new RuleViolation('BACKUP_APPLY_SETTINGS_FAILED', ''), 'BACKUP');
+  return revert ? '已还原' : '已恢复';
+}
+
+/** 设置页数据组的结果提示：只有这三句是完成，其余都要用醒目色提示核对。 */
+export function backupNoteIsError(note: string): boolean {
+  return note !== '已导出' && note !== '已恢复' && note !== '已还原';
+}
+
+/** 还原到恢复前与从备份恢复共用确认页，按钮按场景用“还原”或“恢复”。 */
+export function restoreButtonLabel(revert: boolean, busy: boolean): string {
+  return revert ? (busy ? '正在还原…' : '还原') : (busy ? '正在恢复…' : '恢复');
 }
 
 export function lastExportLine(iso: string | null, today: LocalDate): string {

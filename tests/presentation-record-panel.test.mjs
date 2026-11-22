@@ -139,3 +139,13 @@ test('subtask lines show each part\'s goal and the running total with the number
     { text: '合计 ', strong: false }, { text: '21', strong: true }, { text: ' 遍', strong: false },
   ]);
 });
+
+test('sequence deletion warns that later progress is recomputed, not that a total drops', () => {
+  const today = '2026-11-07';
+  assert.equal(recordPanel.sequenceDeleteWarning(today, today), '删除今日记录？之后的进度会重算，有变化时先列出影响再确认');
+  assert.equal(recordPanel.sequenceDeleteWarning('2026-11-02', today), '删除11月2日的记录？之后的进度会重算，有变化时先列出影响再确认');
+});
+
+test('busy text names the running operation', () => {
+  assert.deepEqual(['READ', 'SAVE', 'DELETE'].map(recordPanel.busyText), ['正在读取…', '正在保存…', '正在删除…']);
+});

@@ -35,7 +35,7 @@ test('day start hours read as clock times with an example of what they mean', ()
   assert.equal(dayStartLabel(3), '凌晨 3 点');
   assert.equal(dayStartExplanation(3), '一天从凌晨 3 点开始算。凌晨 2:30 做完的晚课记在前一天。');
   assert.equal(dayStartExplanation(1), '一天从凌晨 1 点开始算。凌晨 0:30 做完的晚课记在前一天。');
-  assert.equal(dayStartExplanation(0), '一天从午夜开始算，过了 0 点就是新的一天。');
+  assert.equal(dayStartExplanation(0), '一天从午夜开始算。过了 0 点就是新的一天。');
   assert.equal(DAY_START_NOTE, '只影响之后的新记录，已有记录的日期不变。');
 });
 
@@ -44,7 +44,7 @@ test('day start examples are available without splitting the full explanation', 
   for (let hour = 0; hour <= 6; hour++) {
     const example = hour === 0 ? '过了 0 点就是新的一天。' : `凌晨 ${hour - 1}:30 做完的晚课记在前一天。`;
     assert.equal(settingsView.dayStartExample(hour), example);
-    const introduction = hour === 0 ? '一天从午夜开始算，' : `一天从凌晨 ${hour} 点开始算。`;
+    const introduction = hour === 0 ? '一天从午夜开始算。' : `一天从凌晨 ${hour} 点开始算。`;
     assert.equal(dayStartExplanation(hour), introduction + example);
   }
 });

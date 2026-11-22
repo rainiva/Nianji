@@ -1,5 +1,5 @@
 /** 统计列表的纯显示投影；详情继续使用同一 StatsPageModel，不保存第二份统计状态。 */
-import type { PagodaFigure, StatsPageModel, TaskSection } from './StatsSections';
+import type { ChapterRow, ChapterTable, PagodaFigure, StatsPageModel, TaskSection } from './StatsSections';
 import { grouped } from './Format';
 
 export type StatsListRowKind = 'TASK' | 'TABLE' | 'ARCHIVED';
@@ -29,7 +29,7 @@ function taskRow(section: TaskSection): StatsListRow {
   } else note = '未设长期目标';
   if (section.fixedChapter !== null) {
     const chapter = section.fixedChapter;
-    const context: string = `${chapter.scriptureTitle} 第 ${grouped(chapter.ordinal)} ${chapter.unit}`;
+    const context: string = `${chapter.scriptureTitle} 第${grouped(chapter.ordinal)}${chapter.unit}`;
     note = section.longGoalText === '' ? context : `${context} · ${note}`;
   }
   return {
@@ -39,12 +39,21 @@ function taskRow(section: TaskSection): StatsListRow {
   };
 }
 
+/** 独立各品表没有顺序通读，说明按实际记过的来源写，不说两者都有。 */
+export function tableSourceNote(table: ChapterTable): string {
+  const fixed = table.rows.some((row: ChapterRow): boolean => row.fixed > 0);
+  const free = table.rows.some((row: ChapterRow): boolean => row.free > 0);
+  if (fixed && free) return '固定品与自由选品';
+  if (fixed) return '只有固定品';
+  return free ? '只有自由选品' : '固定品或自由选品';
+}
+
 /** 保留服务的日课顺序；独立各品表随后，非空归档入口始终在最后。 */
 export function statsListRows(model: StatsPageModel): StatsListRow[] {
   const rows: StatsListRow[] = model.sections.map(taskRow);
   for (const table of model.tables) {
     rows.push({ kind: 'TABLE', key: `table:${table.scriptureId}`, taskId: '', scriptureId: table.scriptureId,
-      title: table.title, value: '', note: '只有固定品与自由选品', noteGold: false, pagoda: null });
+      title: table.title, value: '', note: tableSourceNote(table), noteGold: false, pagoda: null });
   }
   if (model.archived.length > 0) {
     rows.push({ kind: 'ARCHIVED', key: 'archived', taskId: '', scriptureId: '', title: '已归档',

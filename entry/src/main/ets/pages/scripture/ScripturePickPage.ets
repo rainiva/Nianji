@@ -5,6 +5,7 @@ import type { ChapterRecord, ScriptureRecord } from '../../application/Scripture
 import type { ScriptureView } from '../../application/ScriptureService';
 import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
+import { chapterLabel } from '../../presentation/Format';
 import { LoadFailure, OutlineWideButton } from '../form/FormParts';
 import { pressFeedback } from '../PressFeedback';
 import { Icon, ICON_BACK, ICON_PLUS } from '../Icon';
@@ -117,7 +118,7 @@ export struct ScripturePickPage {
             }
           } else if (this.loaded && this.scriptures.length === 0) {
             ListItem() {
-              Text('还没有经典。新建一部，填名称、分段单位和段数，品名可以整段粘贴。')
+              Text('还没有经典。可从常用经典直接填入，也可自己填名称、分段单位和段数，品名可以整段粘贴。')
                 .fontSize(FS_BODY).fontColor($r('app.color.muted')).padding({ left: 10, right: 10, top: 16, bottom: 16 })
             }
           }
@@ -142,7 +143,7 @@ export struct ScripturePickPage {
                 if (this.expandedId === view.scripture.id) {
                   Column() {
                     ForEach(view.scripture.chapters, (chapter: ChapterRecord): void => {
-                      Text(`第${chapter.ordinal}${view.scripture.segmentUnit} ${chapter.title}`)
+                      Text(chapterLabel(chapter.ordinal, chapter.title, view.scripture.segmentUnit))
                         .id(`chapter-${chapter.ordinal}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
                         .width('100%').constraintSize({ minHeight: MIN_TOUCH })
                         .padding({ left: 10, right: 26, top: 12, bottom: 12 })

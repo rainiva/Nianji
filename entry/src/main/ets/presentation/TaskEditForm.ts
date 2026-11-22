@@ -91,7 +91,7 @@ export function buildTaskEdit(draft: EditDraft, today: LocalDate): EditResult {
   result.showGoalStart = !sameGoal(parsed.task.goal, original.task.goal);
   if (draft.count !== null && draft.initial.count !== null && draft.initial.recordCount > 0
     && draft.count.unit.trim() !== draft.initial.count.unit.trim() && !draft.unitConfirmed) {
-    result.unitConfirmLine = `已有 ${draft.initial.recordCount} 天记录，单位从「${draft.initial.count.unit}」改为「${draft.count.unit}」只改显示，不换算数量`;
+    result.unitConfirmLine = `已有 ${grouped(draft.initial.recordCount)} 天记录，单位从「${draft.initial.count.unit}」改为「${draft.count.unit}」只改显示，不换算数量`;
     return result;
   }
   const definition = parsed.task.definition;
@@ -114,12 +114,16 @@ export function baselineChanged(draft: EditDraft): boolean {
     || Number(draft.sequence.baselineProgress) !== Number(draft.initial.sequence.baselineProgress);
 }
 
+/** 今日页菜单与编辑页归档行共用的说明。 */
+export const ARCHIVE_NOTE: string = '今后不再出现在今日，历史与统计保留';
+
 export function archiveConfirm(name: string, archivedFrom: LocalDate, today: LocalDate, lastRecordDate: LocalDate | null): string {
   if (archivedFrom === today) return `归档「${name}」？今天起不再出现，历史与统计保留。`;
   if (archivedFrom === addDays(today, 1)) {
-    return lastRecordDate === today ? '今天已有记录，明天起不再出现，历史与统计保留。' : '明天起不再出现，历史与统计保留。';
+    return lastRecordDate === today ? `归档「${name}」？今天已有记录，明天起不再出现，历史与统计保留。`
+      : `归档「${name}」？明天起不再出现，历史与统计保留。`;
   }
-  return `${monthDay(archivedFrom)}起不再出现，历史与统计保留。`;
+  return `归档「${name}」？${monthDay(archivedFrom)}起不再出现，历史与统计保留。`;
 }
 
 export function deleteConfirm(name: string, recordCount: number): string {

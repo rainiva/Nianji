@@ -330,7 +330,7 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await (await pageScroll(driver)).scrollToBottom(FAST_SCROLL);
       const title = await byText(driver, name);
       const bounds = await title.getBounds();
-      const noteText = `${monthDay(day.today)}起已归档 · 未设长期目标`;
+      const noteText = `${monthDay(day.today)}起归档 · 未设长期目标`;
       const notes = await driver.findComponents(ON.type('Text').text(noteText));
       let matched: boolean = false;
       for (const note of notes) {

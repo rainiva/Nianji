@@ -294,7 +294,7 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       expect(await (await byId(driver, 'free-count-3')).getText()).assertEqual('2');
       await (await byId(driver, 'free-chapter-1')).click();
       await (await byId(driver, 'free-chapter-3')).click();
-      expect(await (await byId(driver, 'free-save')).getText()).assertEqual('删除这天的自由记录');
+      expect(await (await byId(driver, 'free-save')).getText()).assertEqual('删除这天的自由选品');
       await (await byId(driver, 'free-save')).click();
       await saveSheet(driver, 'record-delete-confirm');
       await scrolledTo(driver, 'history-free-add');
@@ -379,7 +379,9 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       await openTask(driver, name);
       expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('1');
       expect(await shows(driver, '第2品')).assertTrue();
-      expect(await shows(driver, `${name}乙品 → ${name}乙品`)).assertTrue();
+      // 只读一品时品名只写一次，不写“乙品 → 乙品”。
+      expect(await shows(driver, `${name}乙品`)).assertTrue();
+      expect(await shows(driver, `${name}乙品 → ${name}乙品`)).assertFalse();
       await (await byId(driver, 'record-close')).click();
       await gone(driver, ON.id('record-close'));
     });

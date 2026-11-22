@@ -223,7 +223,7 @@ export async function backToToday(driver: Driver): Promise<void> {
         ON.id('stats-days'),
         ON.id('stats-empty'),
         ON.id('stats-section-', MatchPattern.STARTS_WITH),
-        ON.text('起已归档', MatchPattern.CONTAINS)
+        ON.text('起归档 ·', MatchPattern.CONTAINS)
       ];
       for (const selector of destinations) {
         const found = await driver.findComponent(selector);

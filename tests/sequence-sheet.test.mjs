@@ -71,6 +71,7 @@ test('publishes replacement states for input, pending saves and asynchronous res
   assert.equal(s.states.at(-1).action.enabled, true);
   const saving = s.instance.save();
   assert.equal(s.states.at(-1).busy, true);
+  assert.equal(s.states.at(-1).busyText, '正在保存…');
   pending.resolve(preview(3, true)); await saving;
   assert.equal(s.states.at(-1).view, 'IMPACT');
   assert.equal(s.states.at(-1).busy, false);
@@ -292,7 +293,7 @@ test('a matching preview is reused and failed confirmation can retry the same sn
   retry.instance.quantityText = '3';
   await retry.instance.save();
   assert.equal(retry.instance.canRetry, true);
-  assert.equal(retry.instance.failure, '没有保存成功，原记录未改动');
+  assert.equal(retry.instance.failure, '没有保存成功，原记录没有改动');
   retry.instance.retry(); await tick();
   assert.equal(attempts, 2);
   assert.deepEqual(retry.done, [[true, 7, 't']]);
@@ -310,4 +311,15 @@ test('closing ignores late preview errors but reports an already successful writ
   saving.instance.quantityText = '3'; const result = saving.instance.save(); await tick();
   saving.instance.close(); write.resolve(); await result;
   assert.deepEqual(saving.done, [[false, 7, 't'], [true, 7, 't']]);
+});
+
+test('a pending delete reads as deleting, not saving', async () => {
+  const pending = deferred();
+  const s = sheet({ previewDay: () => pending.promise });
+  s.instance.changeQuantity('0');
+  await s.instance.save();
+  assert.equal(s.states.at(-1).view, 'CONFIRM_DELETE');
+  const removing = s.instance.remove();
+  assert.equal(s.states.at(-1).busyText, '正在删除…');
+  pending.resolve(preview(0)); await removing;
 });

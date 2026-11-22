@@ -118,7 +118,7 @@ struct Index {
   build() {
     if (this.failed) {
       Column({ space: SPACE_M }) {
-        Text('念迹没有打开数据').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
+        Text('念迹没能打开数据').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
         Text('已有记录没有改动。请关闭念迹后重新打开；仍打不开时请勿清除应用数据，先联系开发者。')
           .fontSize(FS_BODY).fontColor($r('app.color.muted'))
       }

@@ -22,7 +22,9 @@ struct StatsChapterRow {
   build() {
     Row() {
       Column({ space: SPACE_XS }) {
-        Text(this.row.ordinal).fontSize(FS_META).fontColor($r('app.color.muted'))
+        if (this.row.ordinal !== '') {
+          Text(this.row.ordinal).fontSize(FS_META).fontColor($r('app.color.muted'))
+        }
         Text(this.row.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
       }.alignItems(HorizontalAlign.Start).width('48%').padding({ right: 8 })
       Text(grouped(this.row.sequential)).width('13%').textAlign(TextAlign.End)
