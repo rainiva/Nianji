@@ -21,11 +21,11 @@
 5. 文本文件 UTF-8 无 BOM；`scripts/*.ps1` 只写 ASCII；不写 `_archive/`；工作区可能有其他会话的改动，提交前看 `git status`，只提交本批文件。
 6. 每批按 AGENTS“文档跟随改动同步”表判断要不要改文档；本计划在每批末尾已列出。
 7. 标 **【先复现】** 的任务是审查里读代码推断、尚未实际证实的：先写测试或实测证明问题存在；证明不了就不改，在报告里写“未复现”。
-8. 标 **【待用户决定 Dn】** 的步骤，开工前向用户确认；用户未答复时跳过该步，其余照做。
+8. 标 **【已定 Dn】** 的步骤按下表的决定做，不再另行确认。
 
-## 待用户决定
+## 已定的取舍（2026-11-22 用户决定，全部按推荐）
 
-| 编号 | 问题 | 推荐 | 备选 |
+| 编号 | 问题 | 决定 | 没选 |
 |---|---|---|---|
 | D1 | 恢复前暂存文件读不出来时怎么办 | 改名挪开保留（`before-restore.unreadable.json`），不再拦恢复 | 直接删除 |
 | D2 | 写备份文件后是否强制落盘（`fileIo.fsyncSync`） | 做：触发条件是改名后立即断电，后果是快照变空文件，成本每次写多一次落盘 | 不做，只靠 D1 的自愈 |
@@ -37,7 +37,7 @@
 
 ## 第一批：备份坏文件自愈（数据安全）
 
-### 任务 1.1 恢复前暂存读不出来时不再拦恢复　【待用户决定 D1、D2】
+### 任务 1.1 恢复前暂存读不出来时不再拦恢复　【已定 D1、D2】
 
 **问题（已用探针证实）：** `before-restore.pending.json` 为空或残缺时，`BackupService.settleIn` 里 `parseBackup` 抛 `BACKUP_NOT_JSON`。于是：手动恢复、“还原到恢复前”每次都失败，提示把错推给用户选的文件；启动时 `SystemBackup.importIncoming` 第一步就抛错，系统恢复与手机克隆每次启动都重试、都失败、没有提示。
 
@@ -51,15 +51,15 @@
 - [ ] **写失败测试**（`backup-service.test.mjs`）：`backupStore.pending` 设为 `''` 与 `text.slice(0, 100)` 两种，分别断言 `restore(text)` 成功、`settlePendingSnapshot()` 不抛错、坏内容已挪到 `quarantined`、`before` 不变。
 - [ ] **写失败测试**（`system-backup.test.mjs`）：暂存为空时 `importIncoming()` 照常导入 incoming 并写成功提示。
 - [ ] 跑测试，确认失败（当前报 `BACKUP_NOT_JSON`）。
-- [ ] **实现**：`settleIn` 里只对暂存的 `parseBackup` 捕获 `RuleViolation`，捕获到就 `quarantinePending()` 后返回；当前数据的快照解析失败仍照常抛出。`FileBackupStore.quarantinePending` 用 `renameSync(pending, unreadable)`（D1 选删除时改为 `unlinkSync`）。
-- [ ] D2 获准时：`FileBackupStore.writeComplete` 在 `closeSync` 前 `fsyncSync`。
+- [ ] **实现**：`settleIn` 里只对暂存的 `parseBackup` 捕获 `RuleViolation`，捕获到就 `quarantinePending()` 后返回；当前数据的快照解析失败仍照常抛出。`FileBackupStore.quarantinePending` 用 `renameSync(pending, unreadable)`。
+- [ ] D2：`FileBackupStore.writeComplete` 在 `closeSync` 前 `fsyncSync`。
 - [ ] 跑测试，确认通过。
 
 ### 任务 1.2 系统备份的旧导出坏了也要能被覆盖
 
 **问题（读代码确认）：** `SystemBackup.refreshExport` 对旧的 `system-backup/nianji-backup.json` 先 `inspect(old)`，旧文件损坏时直接抛错返回，之后永远不再发布新快照。
 
-**文件：** 改 `entry/src/main/ets/application/SystemBackup.ts`；D2 获准时改 `entry/src/main/ets/infrastructure/SystemBackupDir.ets`（写临时文件后 `fsyncSync`）；测 `tests/system-backup.test.mjs`。
+**文件：** 改 `entry/src/main/ets/application/SystemBackup.ts`；按 D2 改 `entry/src/main/ets/infrastructure/SystemBackupDir.ets`（写临时文件后 `fsyncSync`）；测 `tests/system-backup.test.mjs`。
 
 - [ ] **写失败测试**：假文件端口的旧导出设为 `''`，断言 `refreshExport()` 不抛错并写入新导出。
 - [ ] **实现**：`inspect(old)` 或解析头部失败时视为“与当前不同”，照常 `writeExport(text)`。
@@ -179,7 +179,7 @@
 
 ## 第四批：正式包入口与反馈服务端
 
-### 任务 4.1 测试库参数只在调试构建接受　【待用户决定 D5】
+### 任务 4.1 测试库参数只在调试构建接受　【已定 D5】
 
 **问题（读代码确认）：** `EntryAbility` 是 `exported: true`，`onCreate` 无条件读 `nianji.uitestDatabase`；同机其他应用带这个参数启动念迹，就能让念迹打开一个空白测试库（原数据不丢，但用户以为记录没了，新记的也不进系统备份）。
 
@@ -190,7 +190,7 @@
 - [ ] 设备：`TodayUi` 的第一条用例即可，证明调试包下测试库参数仍生效、界面测试不会写到正式库。
 - [ ] 文档：技术设计“事实目录”或平台说明里写一句“只有调试构建接受测试库参数”。
 
-### 任务 4.2 反馈服务端：邮件超时、202、限频　【待用户决定 D3、D4】
+### 任务 4.2 反馈服务端：邮件超时、202、限频　【已定 D3、D4】
 
 **文件：** 改 `server/feedback/aliyun.mjs`、`server/feedback/handler.mjs`、`entry/src/main/ets/presentation/Feedback.ts`；测 `tests/feedback-server.test.mjs`、`tests/presentation-feedback.test.mjs`、`tests/feedback-limits.test.mjs`。
 
