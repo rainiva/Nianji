@@ -6,7 +6,9 @@ import { participatesInSystemBackup, prepareDatabase } from '../application/Data
 import { SystemBackup } from '../application/SystemBackup';
 import { systemRestoreNoticeText } from '../presentation/BackupView';
 import { SystemBackupDir } from './SystemBackupDir';
-import { DayQueryService } from '../application/DayQueryService';
+import { DayQueryService, type DayTask } from '../application/DayQueryService';
+import type { RecordTarget } from '../application/DailyRecordService';
+import { targetRecord, taskRow } from '../presentation/TodayView';
 import { FreeChapterService } from '../application/FreeChapterService';
 import { ScriptureService } from '../application/ScriptureService';
 import { SequenceService } from '../application/SequenceService';
@@ -21,6 +23,7 @@ import { SystemClock } from './SystemClock';
 import { UuidGenerator } from './UuidGenerator';
 import { DeviceDigest } from './DeviceDigest';
 import { FileBackupStore } from './FileBackupStore';
+import { WidgetPublisher } from './WidgetPublisher';
 
 /** 应用内唯一一套服务；全部经同一个排队的数据库（ADR-024）。 */
 export class AppServices {
@@ -34,10 +37,12 @@ export class AppServices {
   readonly stats: StatsService;
   readonly backups: BackupService;
   readonly backupStore: FileBackupStore;
+  /** 桌面卡片推送；只在真实数据库上启用，测试库为 null。 */
+  readonly widgets: WidgetPublisher | null;
   private readonly systemBackup: SystemBackup | null;
   private exportTimer: number | null = null;
 
-  constructor(db: SqlDatabase, filesDir: string, systemFilesDir: string | null = null) {
+  constructor(db: SqlDatabase, filesDir: string, systemFilesDir: string | null = null, publishWidgets: boolean = false) {
     const ids = new UuidGenerator();
     const clock = new SystemClock();
     this.settings = new SettingsService(db, clock, applyFontStyle);
@@ -50,6 +55,7 @@ export class AppServices {
     this.stats = new StatsService(db, this.settings);
     this.backupStore = new FileBackupStore(filesDir);
     this.backups = new BackupService(db, new DeviceDigest(), this.backupStore);
+    this.widgets = publishWidgets ? new WidgetPublisher(db) : null;
     // 直接构造的测试服务默认不接触正式系统目录；只有正式启动路径显式启用。
     this.systemBackup = systemFilesDir === null ? null : new SystemBackup(this.backups,
       new SystemBackupDir(systemFilesDir), clock, systemRestoreNoticeText, logSystemBackupError);
@@ -61,6 +67,33 @@ export class AppServices {
       else await this.systemBackup.importIncoming();
     } catch (error) { logSystemBackupError(error as Error); }
     await this.refreshSystemExport();
+  }
+
+  /** 行上的“按目标记录”：今日页的按钮与桌面卡片的确认共用这一处，都走记录服务的规范用例。 */
+  async recordTarget(task: DayTask, date: string): Promise<void> {
+    const target: RecordTarget = { taskId: task.taskId, date: date, expected: task.version };
+    const record = targetRecord(task);
+    if (record.mode === 'SUBTASK') await this.records.replaceDailySubtasks(target, record.values);
+    else await this.records.setDailyQuantity(target, record.quantity);
+  }
+
+  /**
+   * 桌面卡片上点两下记目标（产品规划“桌面卡片”）。只在卡片显示的仍是今天、那项今天仍是“按目标记录”时写入；
+   * 否则（刚过日界、已被记过、已归档）不写，只把最新内容推回卡片。写入后由写入通知推送卡片。
+   */
+  async recordTargetFromCard(taskId: string, date: string): Promise<void> {
+    const today = await this.settings.today();
+    const view = today === date ? await this.days.dayView(today) : null;
+    const task = view === null ? undefined : view.tasks.find((item: DayTask): boolean => item.taskId === taskId);
+    if (task === undefined || taskRow(task).primaryAction !== 'RECORD_TARGET') {
+      hilog.info(0x0000, 'Nianji', 'card record skipped: today=%{public}s card=%{public}s found=%{public}s',
+        today, date, task === undefined ? 'no' : 'not by goal');
+      if (this.widgets !== null) await this.widgets.pushNow();
+      return;
+    }
+    await this.recordTarget(task, today);
+    // 写完立即推一次，不等合并的定时推送：卡片上点完马上看到当天数值。
+    if (this.widgets !== null) await this.widgets.pushNow();
   }
 
   /** 写通知只重排计时器，避免在数据库排队回调中重新进入数据库。 */
@@ -91,11 +124,16 @@ let started: Promise<AppServices> | null = null;
 async function open(context: common.Context, databaseName: string): Promise<AppServices> {
   const db = new SerialDatabase(await RdbDatabase.open(context, databaseName));
   await prepareDatabase(db, new UuidGenerator());
-  const services = new AppServices(db, context.filesDir, participatesInSystemBackup(databaseName)
-    ? context.getApplicationContext().filesDir : null);
+  const real = participatesInSystemBackup(databaseName);
+  const services = new AppServices(db, context.filesDir, real ? context.getApplicationContext().filesDir : null, real);
   // 启动导入和发布结束后才交给页面；监听也在此之后安装，不让恢复元数据写入触发自身发布。
   await services.initializeBackup();
-  db.onWriteCompleted = (): void => services.scheduleSystemExport();
+  db.addWriteListener((): void => services.scheduleSystemExport());
+  const widgets = services.widgets;
+  if (widgets !== null) {
+    db.addWriteListener((): void => widgets.schedule());
+    widgets.pushNow();
+  }
   return services;
 }
 
@@ -115,6 +153,9 @@ export function appServices(): Promise<AppServices> {
 export class AppSignals {
   @Trace foregrounds: number = 0;
   @Trace dataVersion: number = 0;
+  /** 点桌面卡片打开念迹的次数；每次先切到今日页，widgetTaskId 不为 null 时再弹出那项的记录面板。 */
+  @Trace widgetLaunches: number = 0;
+  widgetTaskId: string | null = null;
 }
 
 export const appSignals: AppSignals = new AppSignals();

@@ -1,0 +1,160 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  WIDGET_RECORD_METHOD, WIDGET_ROWS, widgetCard, widgetConfirmParams, widgetConfirmRequest, widgetLaunch, widgetParams,
+  widgetRecordParams, widgetRecordRequest, withConfirm
+} from '../entry/src/main/ets/presentation/WidgetView.ts';
+import { taskRow } from '../entry/src/main/ets/presentation/TodayView.ts';
+
+const task = (id, changes = {}) => ({
+  taskId: id, name: `日课${id}`, kind: 'COUNT', unit: '声', archived: false, target: 3000, subtasks: [],
+  mode: null, actual: null, status: 'NOT_RECORDED', version: null, scriptureId: null, fixedChapter: null, sequence: null, ...changes,
+});
+const recorded = (id, actual, changes = {}) =>
+  task(id, { mode: 'DIRECT', actual, status: actual >= (changes.target ?? 3000) ? 'REACHED' : 'RECORDED', ...changes });
+const view = (tasks, summary) => ({ date: '2026-11-22', tasks, freeDays: [], summary });
+
+test('the card shows only two rows on the medium card', () => {
+  assert.equal(WIDGET_ROWS, 2);
+});
+
+test('an unreadable database gives a card that only opens Nianji', () => {
+  const card = widgetCard(null);
+  assert.equal(card.unavailable, true);
+  assert.equal(card.emptyText, '打开念迹');
+  assert.deepEqual(card.rows, []);
+  assert.equal(card.lotus, null);
+});
+
+test('a day without tasks invites the first one', () => {
+  const card = widgetCard(view([], { recorded: 0, total: 0, reached: 0, targeted: 0 }));
+  assert.equal(card.unavailable, false);
+  assert.equal(card.empty, true);
+  assert.equal(card.emptyText, '从一项日课开始');
+  assert.equal(card.title, '今日日课');
+  assert.equal(card.dateText, '11月22日');
+  assert.equal(card.lotus, null);
+  assert.deepEqual(card.rows, []);
+});
+
+test('a partly recorded day shows counts, the small and medium summaries, and the first two rows as on the today page', () => {
+  const tasks = [recorded('a', 1800), task('b'), recorded('c', 3000), task('d'), task('e'), recorded('f', 5, { target: null, status: 'RECORDED' })];
+  const card = widgetCard(view(tasks, { recorded: 3, total: 6, reached: 1, targeted: 5 }));
+  assert.equal(card.empty, false);
+  assert.equal(card.countText, '3/6');
+  assert.deepEqual([card.recorded, card.total], [3, 6]);
+  assert.equal(card.smallSummary, '已记录 · 达标 1/5');
+  assert.equal(card.mediumSummary, '3/6 · 达标 1/5');
+  assert.equal(card.lotus, 'PARTIAL');
+  assert.equal(card.allReached, false);
+  assert.deepEqual(card.rows.map(row => row.taskId), ['a', 'b']);
+  for (const row of card.rows) {
+    const today = taskRow(tasks.find(item => item.taskId === row.taskId));
+    assert.deepEqual([row.name, row.valueText, row.valueSuffix, row.tone, row.accessibilityText],
+      [today.name, today.valueText, today.valueSuffix, today.valueTone, today.accessibilityText]);
+  }
+  assert.equal(card.overflowText, '另 4 项 · 2 项未记录');
+  assert.equal(card.accessibilityText, '今日日课，已记录 3 项，共 6 项，达标 1 项，共 5 项，11月22日');
+});
+
+test('when every targeted task is reached the lotus turns gold and the small card says so', () => {
+  const tasks = [recorded('a', 3000), recorded('b', 3000)];
+  const card = widgetCard(view(tasks, { recorded: 2, total: 2, reached: 2, targeted: 2 }));
+  assert.equal(card.lotus, 'FULL');
+  assert.equal(card.allReached, true);
+  assert.equal(card.smallSummary, '全部达标');
+  assert.equal(card.mediumSummary, '2/2 · 达标 2/2');
+  assert.equal(card.overflowText, null);
+  assert.equal(card.accessibilityText, '今日日课，全部达标，11月22日');
+});
+
+test('a day with no targets leaves out the reached count', () => {
+  const tasks = [recorded('a', 5, { target: null, status: 'RECORDED' }), task('b', { target: null })];
+  const card = widgetCard(view(tasks, { recorded: 1, total: 2, reached: 0, targeted: 0 }));
+  assert.equal(card.smallSummary, '已记录');
+  assert.equal(card.mediumSummary, '1/2');
+  assert.equal(card.accessibilityText, '今日日课，已记录 1 项，共 2 项，11月22日');
+});
+
+test('hidden rows are summarised, mentioning unrecorded ones only when there are some', () => {
+  const allRecorded = [recorded('a', 1), recorded('b', 1), recorded('c', 1)];
+  assert.equal(widgetCard(view(allRecorded, { recorded: 3, total: 3, reached: 0, targeted: 3 })).overflowText, '另 1 项');
+  const twoOnly = [task('a'), task('b')];
+  assert.equal(widgetCard(view(twoOnly, { recorded: 0, total: 2, reached: 0, targeted: 2 })).overflowText, null);
+});
+
+test('free-chapter records never reach the card', () => {
+  const day = view([task('a')], { recorded: 0, total: 1, reached: 0, targeted: 1 });
+  day.freeDays = [{ scriptureId: 's', title: '金刚经', segmentUnit: '分', version: { id: 'f', revision: 1 }, items: [], instances: 3 }];
+  assert.deepEqual(widgetCard(day).rows.map(row => row.taskId), ['a']);
+  assert.equal(widgetCard(day).countText, '0/1');
+});
+
+test('a card tap carries its target as the JSON string the system hands to EntryAbility', () => {
+  assert.deepEqual(widgetLaunch(JSON.stringify(widgetParams('t1'))), { taskId: 't1' });
+  assert.deepEqual(widgetLaunch(JSON.stringify(widgetParams(null))), { taskId: null });
+  for (const bad of [undefined, '', 'not json', '[]', '{}', JSON.stringify({ nianji: 'stats' }), JSON.stringify({ nianji: 'today', task: 3 })]) {
+    assert.equal(widgetLaunch(bad), null, String(bad));
+  }
+});
+
+test('app and card read the same card through the today query, and a just-committed record shows at once', async () => {
+  const { openServices } = await import('./support/fixture.mjs');
+  const { loadWidget } = await import('../entry/src/main/ets/presentation/WidgetView.ts');
+  const services = await openServices();
+  const chant = await services.tasks.createTask({
+    definition: { kind: 'COUNT', name: '念佛', unit: '声', scriptureId: null, fixedChapterId: null,
+      baselineQuantity: 0, baselineBooks: 0, baselineProgress: 0, longGoal: null },
+    activeFrom: '2026-11-01', goal: { dailyTarget: 3000, subtasks: [] }, newScripture: null });
+  const now = { year: 2026, month: 11, day: 5, hour: 22, minute: 15 };
+  const before = await loadWidget(services.db, now);
+  assert.deepEqual([before.card.rows[0].valueText, before.card.countText], ['未记录', '0/1']);
+  assert.equal(before.refreshMinutes, 285 + 1, 'refresh one minute after the 3 a.m. day start');
+  await services.records.setDailyQuantity({ taskId: chant, date: '2026-11-05', expected: null }, 1800);
+  const after = await loadWidget(services.db, now);
+  assert.deepEqual([after.card.rows[0].valueText, after.card.rows[0].valueSuffix, after.card.countText], ['1,800', '/ 3,000 声', '1/1']);
+  const early = await loadWidget(services.db, { year: 2026, month: 11, day: 6, hour: 2, minute: 58 });
+  assert.equal(early.card.dateText, '11月5日', 'before the day start the card still shows the previous practice day');
+  assert.equal(early.refreshMinutes, 5, 'never asks the system for less than five minutes');
+});
+
+test('only rows the today page records by goal get a record button on the card, with the same label', () => {
+  const tasks = [task('a'), recorded('b', 10), task('c', { target: null })];
+  const card = widgetCard(view(tasks, { recorded: 1, total: 3, reached: 0, targeted: 2 }));
+  assert.deepEqual(card.rows.map(row => row.recordLabel), [taskRow(tasks[0]).primaryLabel, null]);
+  assert.equal(card.rows[0].recordLabel, '记 3,000 声');
+  assert.equal(card.date, '2026-11-22');
+  assert.equal(card.confirmTaskId, null);
+  assert.equal(widgetCard(null).date, '');
+});
+
+test('a card waits for a second tap: confirm marks one row, record carries the shown day', () => {
+  const card = widgetCard(view([task('a')], { recorded: 0, total: 1, reached: 0, targeted: 1 }));
+  assert.equal(withConfirm(card, 'a').confirmTaskId, 'a');
+  assert.deepEqual({ ...withConfirm(card, 'a'), confirmTaskId: null }, card);
+  assert.equal(widgetConfirmRequest(JSON.stringify(widgetConfirmParams('a'))), 'a');
+  const params = widgetRecordParams('a', '2026-11-22');
+  assert.equal(params.method, WIDGET_RECORD_METHOD);
+  assert.deepEqual(widgetRecordRequest(JSON.stringify(params)), { taskId: 'a', date: '2026-11-22' });
+  assert.deepEqual(widgetRecordRequest(JSON.stringify({ params })), { taskId: 'a', date: '2026-11-22' });
+  assert.deepEqual(widgetRecordRequest(JSON.stringify({ params: JSON.stringify(params) })), { taskId: 'a', date: '2026-11-22' });
+  for (const bad of [undefined, '', 'x', JSON.stringify(widgetParams('a')), JSON.stringify({ nianji: 'record', task: 'a' })]) {
+    assert.equal(widgetRecordRequest(bad), null, String(bad));
+  }
+  assert.equal(widgetConfirmRequest(JSON.stringify(widgetRecordParams('a', '2026-11-22'))), null);
+  assert.equal(widgetLaunch(JSON.stringify(widgetConfirmParams('a'))), null);
+});
+
+test('the small card offers the first task the today page records by goal, then what is left', () => {
+  const tasks = [recorded('a', 10), task('b', { kind: 'SEQUENTIAL', target: 2, unit: '品', sequence: { totalBooks: 0, progressChapters: 0, chapterCount: 3, nextChapter: 1, nextChapterTitle: '甲', conflicts: [], day: null, baselineBooks: 0 } }), task('c', { unit: '遍', target: 21 })];
+  const card = widgetCard(view(tasks, { recorded: 1, total: 3, reached: 0, targeted: 3 }));
+  assert.equal(card.next.taskId, 'c');
+  assert.equal(card.next.recordLabel, '记 21 遍');
+  assert.equal(card.nextNote, '未记录 · 目标 21 遍');
+  assert.equal(card.remainingText, null);
+  const onlySequential = widgetCard(view(tasks.slice(0, 2), { recorded: 1, total: 2, reached: 0, targeted: 2 }));
+  assert.equal(onlySequential.next, null);
+  assert.equal(onlySequential.remainingText, '还有 1 项未记录');
+  const done = widgetCard(view([recorded('a', 3000)], { recorded: 1, total: 1, reached: 1, targeted: 1 }));
+  assert.deepEqual([done.next, done.remainingText], [null, null]);
+});

@@ -1,0 +1,239 @@
+/**
+ * 桌面卡片的显示模型（产品规划“桌面卡片”，ADR-032）：由今日页同一份当天视图算出，行尾写法取自今日页的行。
+ * 小卡与中卡共用；只含日课，不含自由选品。点卡片的参数也在这里编码与解析，卡片与应用两边共用。
+ */
+import { DayQueryService, type DayTask, type DayView } from '../application/DayQueryService';
+import { readSettings } from '../application/SettingsService';
+import type { SqlReadDatabase } from '../application/SqlPort';
+import { minutesUntilNextDayStart, practiceDate, type LocalDate } from '../domain/LocalDate';
+import { amount, monthDay } from './Format';
+import { dayLotus, taskRow, type ClockReading, type LotusState, type TaskRowModel, type ValueTone } from './TodayView';
+
+/** 中卡最多列几项：行要高、点得准（2026-11-22 用户选定）。 */
+export const WIDGET_ROWS: number = 2;
+
+export interface WidgetRow {
+  taskId: string;
+  name: string;
+  valueText: string;
+  valueSuffix: string | null;
+  tone: ValueTone;
+  accessibilityText: string;
+  recordLabel: string | null;  // 能在卡片上直接按目标记录时为“记 450 声”，与今日页行尾按钮同一判断；否则 null
+}
+
+export interface WidgetCard {
+  unavailable: boolean;        // 读不到数据（库不存在、版本不符、打开失败）：只显示“打开念迹”
+  date: LocalDate | '';        // 卡片显示的修习日；占位为空。卡片上记录时带回，应用据此拒绝写进已过去的一天
+  confirmTaskId: string | null; // 点过第一下、等待确认的那一项
+  empty: boolean;              // 今天没有日课
+  emptyText: string | null;
+  title: string;
+  dateText: string;
+  lotus: LotusState | null;
+  allReached: boolean;
+  countText: string;           // “4/6”
+  recorded: number;            // 小卡大字“4”
+  total: number;               // 小卡小字“/6”
+  smallSummary: string;        // 小卡：“已记录 · 达标 1/5”或“全部达标”
+  mediumSummary: string;       // 中卡页头：“4/6 · 达标 1/5”
+  rows: WidgetRow[];
+  overflowText: string | null; // “另 3 项 · 1 项未记录”
+  next: WidgetRow | null;      // 小卡：按今日页顺序第一项能按目标记录的；没有为 null
+  nextNote: string | null;     // 小卡：“未记录 · 目标 21 遍”
+  remainingText: string | null; // 小卡：没有能直接记的、但还有未记录的时为“还有 2 项未记录”
+  accessibilityText: string;
+}
+
+const TITLE: string = '今日日课';
+
+function placeholder(unavailable: boolean, emptyText: string, date: LocalDate | '', dateText: string, spoken: string): WidgetCard {
+  const card: WidgetCard = {
+    date: date, confirmTaskId: null,
+    unavailable: unavailable, empty: true, emptyText: emptyText, title: TITLE, dateText: dateText, lotus: null,
+    allReached: false, countText: '', recorded: 0, total: 0, smallSummary: '', mediumSummary: '', rows: [], overflowText: null,
+    next: null, nextNote: null, remainingText: null,
+    accessibilityText: spoken,
+  };
+  return card;
+}
+
+function rowOf(task: DayTask): WidgetRow {
+  const today: TaskRowModel = taskRow(task);
+  const row: WidgetRow = {
+    taskId: today.taskId, name: today.name, valueText: today.valueText, valueSuffix: today.valueSuffix,
+    tone: today.valueTone, accessibilityText: today.accessibilityText,
+    recordLabel: today.primaryAction === 'RECORD_TARGET' ? today.primaryLabel : null,
+  };
+  return row;
+}
+
+function overflowOf(hidden: DayTask[]): string | null {
+  if (hidden.length === 0) return null;
+  const unrecorded = hidden.filter((task: DayTask): boolean => task.actual === null).length;
+  return unrecorded === 0 ? `另 ${hidden.length} 项` : `另 ${hidden.length} 项 · ${unrecorded} 项未记录`;
+}
+
+export function widgetCard(view: DayView | null): WidgetCard {
+  if (view === null) return placeholder(true, '打开念迹', '', '', '念迹，打开念迹');
+  const dateText = monthDay(view.date);
+  if (view.tasks.length === 0) return placeholder(false, '从一项日课开始', view.date, dateText, `${TITLE}，从一项日课开始`);
+  const summary = view.summary;
+  const lotus = dayLotus(view);
+  const allReached = lotus === 'FULL';
+  const countText = `${summary.recorded}/${summary.total}`;
+  const reachedText = summary.targeted > 0 ? `达标 ${summary.reached}/${summary.targeted}` : null;
+  let spoken = `${TITLE}，全部达标，${dateText}`;
+  if (!allReached) {
+    const reachedSpoken = reachedText === null ? '' : `，达标 ${summary.reached} 项，共 ${summary.targeted} 项`;
+    spoken = `${TITLE}，已记录 ${summary.recorded} 项，共 ${summary.total} 项${reachedSpoken}，${dateText}`;
+  }
+  // 小卡的“下一项”与行尾“记 N”同一判断（今日页的按目标记录）。
+  const nextTask = view.tasks.find((task: DayTask): boolean => taskRow(task).primaryAction === 'RECORD_TARGET');
+  const unrecorded = view.tasks.filter((task: DayTask): boolean => task.actual === null).length;
+  const card: WidgetCard = {
+    date: view.date, confirmTaskId: null,
+    unavailable: false, empty: false, emptyText: null, title: TITLE, dateText: dateText, lotus: lotus,
+    allReached: allReached, countText: countText, recorded: summary.recorded, total: summary.total,
+    smallSummary: allReached ? '全部达标' : reachedText === null ? '已记录' : `已记录 · ${reachedText}`,
+    mediumSummary: reachedText === null ? countText : `${countText} · ${reachedText}`,
+    rows: view.tasks.slice(0, WIDGET_ROWS).map(rowOf),
+    overflowText: overflowOf(view.tasks.slice(WIDGET_ROWS)),
+    next: nextTask === undefined ? null : rowOf(nextTask),
+    nextNote: nextTask === undefined ? null : `未记录 · 目标 ${amount(nextTask.target as number, nextTask.unit)}`,
+    remainingText: nextTask === undefined && unrecorded > 0 ? `还有 ${unrecorded} 项未记录` : null,
+    accessibilityText: spoken,
+  };
+  return card;
+}
+
+/** 点卡片后要打开什么：taskId 为 null 只打开今日页，否则再弹出那项的记录面板。 */
+export interface WidgetLaunch {
+  taskId: string | null;
+}
+
+const LAUNCH_KEY: string = 'nianji';
+const LAUNCH_TODAY: string = 'today';
+const TASK_KEY: string = 'task';
+
+/** 卡片 postCardAction 的 router 参数；系统把它序列化成 JSON 字符串放进 want.parameters.params。 */
+export function widgetParams(taskId: string | null): Record<string, string> {
+  const params: Record<string, string> = {};
+  params[LAUNCH_KEY] = LAUNCH_TODAY;
+  if (taskId !== null) params[TASK_KEY] = taskId;
+  return params;
+}
+
+/** 解析 want.parameters.params；不是念迹卡片发来的一律返回 null。 */
+export function widgetLaunch(paramsJson: string | undefined): WidgetLaunch | null {
+  const record = parseRecord(paramsJson);
+  if (record === null || record[LAUNCH_KEY] !== LAUNCH_TODAY) return null;
+  const task = record[TASK_KEY];
+  if (task !== undefined && typeof task !== 'string') return null;
+  const launch: WidgetLaunch = { taskId: task === undefined ? null : task as string };
+  return launch;
+}
+
+/** 卡片的定时刷新最短 5 分钟（formProvider.setFormNextRefreshTime）；过日界后多等 1 分钟再刷，免得刷早了还是前一天。 */
+export const WIDGET_MIN_REFRESH_MINUTES: number = 5;
+
+export interface WidgetSnapshot {
+  card: WidgetCard;
+  refreshMinutes: number; // 到下一次换天刷新的分钟数
+}
+
+/**
+ * 读一次卡片内容：应用用自己的排队连接、卡片扩展用只读连接，走同一个今日查询。
+ * 修习日由设置里的日界时间与本机时刻算出，与今日页同一规则。
+ */
+export async function loadWidget(db: SqlReadDatabase, now: ClockReading): Promise<WidgetSnapshot> {
+  const settings = await readSettings(db);
+  const today: LocalDate = practiceDate({ year: now.year, month: now.month, day: now.day, hour: now.hour }, settings.dayStartHour);
+  const days = new DayQueryService(db, { today: (): Promise<LocalDate> => Promise.resolve(today) });
+  const snapshot: WidgetSnapshot = {
+    card: widgetCard(await days.dayView(today)),
+    refreshMinutes: Math.max(WIDGET_MIN_REFRESH_MINUTES, minutesUntilNextDayStart(now.hour, now.minute, settings.dayStartHour) + 1),
+  };
+  return snapshot;
+}
+
+/** 卡片上按目标记录：点第一下进入确认，这段时间内再点一下才写入（产品规划“桌面卡片”）。 */
+export const WIDGET_CONFIRM_LABEL: string = '再点一下确认';
+export const WIDGET_CONFIRM_MS: number = 3000;
+/** 第二下经卡片 call 事件在后台拉起 EntryAbility，由它注册的这个方法写入。 */
+export const WIDGET_RECORD_METHOD: string = 'nianjiRecordTarget';
+const CONFIRM: string = 'confirm';
+const RECORD: string = 'record';
+const DATE_KEY: string = 'date';
+
+/** 同一份卡片内容，标出等待确认的那一项；null 为清除。 */
+export function withConfirm(card: WidgetCard, taskId: string | null): WidgetCard {
+  const marked: WidgetCard = {
+    unavailable: card.unavailable, date: card.date, confirmTaskId: taskId, empty: card.empty, emptyText: card.emptyText,
+    title: card.title, dateText: card.dateText, lotus: card.lotus, allReached: card.allReached, countText: card.countText,
+    recorded: card.recorded, total: card.total, smallSummary: card.smallSummary, mediumSummary: card.mediumSummary,
+    rows: card.rows, overflowText: card.overflowText, accessibilityText: card.accessibilityText,
+    next: card.next, nextNote: card.nextNote, remainingText: card.remainingText,
+  };
+  return marked;
+}
+
+function parseRecord(json: string | undefined): Record<string, Object> | null {
+  if (json === undefined || json === '') return null;
+  let parsed: Object | null = null;
+  try {
+    parsed = JSON.parse(json) as Object | null;
+  } catch (error) {
+    return null;
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  return parsed as Record<string, Object>;
+}
+
+/** 第一下：卡片 message 事件的参数，卡片扩展在 onFormEvent 收到。 */
+export function widgetConfirmParams(taskId: string): Record<string, string> {
+  const params: Record<string, string> = {};
+  params[LAUNCH_KEY] = CONFIRM;
+  params[TASK_KEY] = taskId;
+  return params;
+}
+
+/** 解析第一下的参数，得到要确认的那一项；不是念迹卡片发来的返回 null。 */
+export function widgetConfirmRequest(message: string | undefined): string | null {
+  const record = parseRecord(message);
+  if (record === null || record[LAUNCH_KEY] !== CONFIRM) return null;
+  const task = record[TASK_KEY];
+  return typeof task === 'string' && task !== '' ? task as string : null;
+}
+
+export interface WidgetRecordRequest {
+  taskId: string;
+  date: LocalDate;
+}
+
+/** 第二下：卡片 call 事件的参数（method 必填）。带上卡片显示的修习日。 */
+export function widgetRecordParams(taskId: string, date: LocalDate): Record<string, string> {
+  const params: Record<string, string> = {};
+  params['method'] = WIDGET_RECORD_METHOD;
+  params[LAUNCH_KEY] = RECORD;
+  params[TASK_KEY] = taskId;
+  params[DATE_KEY] = date;
+  return params;
+}
+
+/** 解析 call 事件读到的参数串；格式不对一律返回 null，不写入。 */
+export function widgetRecordRequest(json: string | undefined): WidgetRecordRequest | null {
+  let record = parseRecord(json);
+  // 系统转交的参数串格式官方文档未写明：也接受包在 params 里一层的写法。
+  const nested = record === null ? undefined : record['params'];
+  if (record !== null && record[LAUNCH_KEY] === undefined && nested !== undefined) {
+    record = typeof nested === 'string' ? parseRecord(nested as string)
+      : typeof nested === 'object' && nested !== null ? nested as Record<string, Object> : null;
+  }
+  if (record === null || record[LAUNCH_KEY] !== RECORD) return null;
+  const task = record[TASK_KEY];
+  const date = record[DATE_KEY];
+  if (typeof task !== 'string' || task === '' || typeof date !== 'string' || date === '') return null;
+  const request: WidgetRecordRequest = { taskId: task as string, date: date as string };
+  return request;
+}

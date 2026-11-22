@@ -17,8 +17,21 @@ async function open(local) {
 
 test('settings use their defaults until the user sets them', async () => {
   const { settings } = await open();
-  assert.deepEqual(await settings.getSettings(), { dayStartHour: DEFAULT_DAY_START_HOUR, oneHandMode: DEFAULT_ONE_HAND_MODE, colorMode: DEFAULT_COLOR_MODE, fontStyle: 'STANDARD', fontScale: 'SYSTEM' });
+  assert.deepEqual(await settings.getSettings(), { dayStartHour: DEFAULT_DAY_START_HOUR, oneHandMode: DEFAULT_ONE_HAND_MODE, colorMode: DEFAULT_COLOR_MODE, fontStyle: 'STANDARD', fontScale: 'SYSTEM', lunarMarks: true });
   assert.equal(DEFAULT_COLOR_MODE, 'SYSTEM');
+});
+
+test('the lunar switch is on by default, saved both ways, and a corrupt value is reported', async () => {
+  const { db, settings } = await open();
+  assert.equal((await settings.getSettings()).lunarMarks, true);
+  await settings.setLunarMarks(false);
+  assert.equal((await settings.getSettings()).lunarMarks, false);
+  await settings.setLunarMarks(true);
+  assert.equal((await settings.getSettings()).lunarMarks, true);
+  assert.equal(parseSettings({ lunar_marks: 'off' }).lunarMarks, false);
+  assert.throws(() => parseSettings({ lunar_marks: 'x' }), /lunar_marks/);
+  await db.run("UPDATE app_meta SET value = 'maybe' WHERE key = 'lunar_marks'");
+  await assert.rejects(settings.getSettings(), /lunar_marks/);
 });
 
 test('settings are saved, overwritten and kept after reopening the database', async () => {
@@ -34,7 +47,7 @@ test('settings are saved, overwritten and kept after reopening the database', as
     await settings.setFontScale('MAXIMUM');
     first.close();
     const reopened = await openPreparedDatabase(path);
-    assert.deepEqual(await new SettingsService(reopened, fixedClock()).getSettings(), { dayStartHour: 4, oneHandMode: 'FOLLOW_GRIP', colorMode: DEFAULT_COLOR_MODE, fontStyle: 'SANS', fontScale: 'MAXIMUM' });
+    assert.deepEqual(await new SettingsService(reopened, fixedClock()).getSettings(), { dayStartHour: 4, oneHandMode: 'FOLLOW_GRIP', colorMode: DEFAULT_COLOR_MODE, fontStyle: 'SANS', fontScale: 'MAXIMUM', lunarMarks: true });
     assert.deepEqual(
       await reopened.query("SELECT COUNT(*) AS n FROM app_meta WHERE key IN ('day_start_hour', 'one_hand_mode')"), [{ n: 2 }]);
     reopened.close();

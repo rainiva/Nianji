@@ -2,7 +2,7 @@ import { relationalStore } from '@kit.ArkData';
 import type { common } from '@kit.AbilityKit';
 import type { BusinessError } from '@kit.BasicServicesKit';
 import { SqlConstraintError, SqlRollbackError, assertUpdateStatement } from '../application/SqlPort';
-import type { SqlDatabase, SqlExecutor, SqlRow, SqlValue } from '../application/SqlPort';
+import type { SqlDatabase, SqlExecutor, SqlQuery, SqlRow, SqlValue } from '../application/SqlPort';
 import { DATABASE_NAME } from '../application/DatabaseSetup';
 // relationalStore: "SQLite: Abort due to constraint violation."
 const CONSTRAINT_VIOLATION: number = 14800032;
@@ -16,7 +16,8 @@ function translate(error: Object): Error {
   return error as Error;
 }
 
-function readRows(resultSet: relationalStore.ResultSet): SqlRow[] {
+/** 把 ArkData 结果集读成行；应用连接与卡片的只读连接共用。 */
+export function readRows(resultSet: relationalStore.ResultSet): SqlRow[] {
   const rows: SqlRow[] = [];
   try {
     while (resultSet.goToNextRow()) {
@@ -128,6 +129,11 @@ export class RdbDatabase implements SqlDatabase {
       }
       throw error as Error;
     }
+  }
+
+  // 应用内与写入共用这一条排队的事务，行为不变；卡片的只读连接另有实现。
+  read<T>(work: (q: SqlQuery) => Promise<T>): Promise<T> {
+    return this.transaction(work);
   }
 
   close(): Promise<void> {

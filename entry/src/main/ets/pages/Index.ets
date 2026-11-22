@@ -2,7 +2,7 @@ import { FontSignal, fontSignal } from '../infrastructure/FontSignal';
 import { TextScaleSignal, textScaleSignal } from '../infrastructure/TextScaleSignal';
 import { CHROME_MAX_FONT_SCALE, tabBarHeight } from '../presentation/TextScale';
 import { KeyboardAvoidMode } from '@kit.ArkUI';
-import { appServices } from '../infrastructure/AppServices';
+import { appServices, appSignals, AppSignals } from '../infrastructure/AppServices';
 import { motionReduced } from '../infrastructure/Feedback';
 import { Icon, ICON_HISTORY, ICON_HISTORY_SELECTED, ICON_STATS, ICON_STATS_SELECTED, ICON_TODAY, ICON_TODAY_SELECTED, TabGlyph } from './Icon';
 import {
@@ -26,6 +26,7 @@ import { FontPage } from './settings/FontPage';
 import { AboutPage } from './settings/AboutPage';
 import { FeedbackPage } from './settings/FeedbackPage';
 import { LicensePage } from './settings/LicensePage';
+import { MemorialPage } from './today/MemorialPage';
 
 const TASK_CREATE: string = 'task-create';
 
@@ -37,7 +38,15 @@ struct Index {
   @Local ready: boolean = false;
   @Local failed: boolean = false;
   @Local tab: number = 0;
+  @Local signals: AppSignals = appSignals;
   private stack: NavPathStack = new NavPathStack();
+
+  // 点桌面卡片：回到今日页（关掉叠在上面的页面），由今日页弹出那项的记录面板。
+  @Monitor('signals.widgetLaunches')
+  onWidgetLaunch(): void {
+    this.stack.clear(false);
+    this.tab = 0;
+  }
 
   aboutToAppear(): void {
     this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
@@ -81,6 +90,8 @@ struct Index {
       AboutPage({ stack: this.stack })
     } else if (name === 'license') {
       LicensePage({ stack: this.stack })
+    } else if (name === 'memorials') {
+      MemorialPage({ stack: this.stack })
     }
   }
 

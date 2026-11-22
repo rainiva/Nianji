@@ -7,7 +7,7 @@ import type { GoalVersion, SubtaskPlan } from '../domain/Goals';
 import type { LocalDate } from '../domain/LocalDate';
 import type { Baseline } from '../domain/Sequential';
 import type { TaskDefinition } from '../domain/TaskRules';
-import type { SqlExecutor, SqlRow, SqlValue } from './SqlPort';
+import type { SqlExecutor, SqlQuery, SqlRow, SqlValue } from './SqlPort';
 
 export interface TaskRecord {
   id: string;
@@ -53,7 +53,7 @@ export async function findTask(sql: SqlExecutor, id: string): Promise<TaskRecord
 }
 
 /** 全部任务（含已归档），按用户排定的顺序；同序号按创建先后。 */
-export async function allTasks(sql: SqlExecutor): Promise<TaskRecord[]> {
+export async function allTasks(sql: SqlQuery): Promise<TaskRecord[]> {
   const rows = await sql.query(`SELECT ${TASK_COLUMNS} FROM task ORDER BY sort_order, rowid`);
   return rows.map(toTask);
 }
@@ -121,7 +121,7 @@ function subtaskJson(subtasks: SubtaskPlan[]): string {
 }
 
 /** 按生效日升序。 */
-export async function goalVersions(sql: SqlExecutor, taskId: string): Promise<GoalVersion[]> {
+export async function goalVersions(sql: SqlQuery, taskId: string): Promise<GoalVersion[]> {
   const rows = await sql.query(
     'SELECT effective_from, daily_target, subtask_plan_json FROM task_goal_version WHERE task_id = ? ORDER BY effective_from',
     [taskId]);

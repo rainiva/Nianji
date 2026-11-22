@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  isValidLocalDate, addDays, practiceDate, isValidDayStartHour, DEFAULT_DAY_START_HOUR, DAY_START_HOUR_MAX
+  isValidLocalDate, addDays, practiceDate, isValidDayStartHour, DEFAULT_DAY_START_HOUR, DAY_START_HOUR_MAX,
+  minutesUntilNextDayStart
 } from '../entry/src/main/ets/domain/LocalDate.ts';
 
 test('only real calendar dates in YYYY-MM-DD are valid', () => {
@@ -34,4 +35,14 @@ test('day start hour is bounded and has one default', () => {
 test('a day start hour is a whole hour from 0 to the maximum', () => {
   for (const hour of [0, DEFAULT_DAY_START_HOUR, DAY_START_HOUR_MAX]) assert.equal(isValidDayStartHour(hour), true, String(hour));
   for (const hour of [-1, DAY_START_HOUR_MAX + 1, 2.5, Number.NaN]) assert.equal(isValidDayStartHour(hour), false, String(hour));
+});
+
+test('the desktop card knows how many minutes remain until the next day start', () => {
+  assert.equal(minutesUntilNextDayStart(2, 30, 3), 30, 'before the day start, the same night');
+  assert.equal(minutesUntilNextDayStart(22, 15, 3), 285, 'after the day start, the next night');
+  assert.equal(minutesUntilNextDayStart(3, 0, 3), 1440, 'exactly at the day start waits a full day');
+  assert.equal(minutesUntilNextDayStart(23, 59, 0), 1, 'day start at midnight');
+  assert.throws(() => minutesUntilNextDayStart(24, 0, 3));
+  assert.throws(() => minutesUntilNextDayStart(10, 60, 3));
+  assert.throws(() => minutesUntilNextDayStart(10, 0, 7));
 });

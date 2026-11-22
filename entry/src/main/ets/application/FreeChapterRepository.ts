@@ -3,7 +3,7 @@
  * 例外是删除经典时，ScriptureService 经 deleteScriptureFreeDays 一并删除这部经的自由选品。
  */
 import type { LocalDate } from '../domain/LocalDate';
-import type { SqlExecutor, SqlRow } from './SqlPort';
+import type { SqlExecutor, SqlQuery, SqlRow } from './SqlPort';
 
 export interface StoredFreeItem {
   chapterId: string;
@@ -17,7 +17,7 @@ export interface StoredFreeDay {
   items: StoredFreeItem[]; // 按段序
 }
 
-export async function findFreeDay(sql: SqlExecutor, scriptureId: string, date: LocalDate): Promise<StoredFreeDay | null> {
+export async function findFreeDay(sql: SqlQuery, scriptureId: string, date: LocalDate): Promise<StoredFreeDay | null> {
   const rows = await sql.query(
     'SELECT id, row_revision FROM free_chapter_day WHERE scripture_id = ? AND local_date = ?', [scriptureId, date]);
   if (rows.length === 0) return null;
@@ -85,7 +85,7 @@ export async function deleteScriptureFreeDays(sql: SqlExecutor, scriptureId: str
 }
 
 /** 某天有自由选品的经，按经典的列表顺序（插入先后）。 */
-export async function freeDayScripturesOn(sql: SqlExecutor, date: LocalDate): Promise<string[]> {
+export async function freeDayScripturesOn(sql: SqlQuery, date: LocalDate): Promise<string[]> {
   const rows = await sql.query(
     'SELECT d.scripture_id FROM free_chapter_day d JOIN scripture s ON s.id = d.scripture_id WHERE d.local_date = ? ORDER BY s.rowid',
     [date]);
@@ -93,7 +93,7 @@ export async function freeDayScripturesOn(sql: SqlExecutor, date: LocalDate): Pr
 }
 
 /** from 到 to（含）之间有自由选品的日期，升序、不重复。 */
-export async function freeDayDatesBetween(sql: SqlExecutor, from: LocalDate, to: LocalDate): Promise<LocalDate[]> {
+export async function freeDayDatesBetween(sql: SqlQuery, from: LocalDate, to: LocalDate): Promise<LocalDate[]> {
   const rows = await sql.query(
     'SELECT DISTINCT local_date FROM free_chapter_day WHERE local_date BETWEEN ? AND ? ORDER BY local_date', [from, to]);
   return rows.map((row: SqlRow): LocalDate => String(row['local_date']));

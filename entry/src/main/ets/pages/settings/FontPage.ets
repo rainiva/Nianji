@@ -8,7 +8,7 @@ import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { Icon, ICON_BACK, ICON_CHECK } from '../Icon';
 import {
-  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
+  FS_BODY, FS_META, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
 import { appearEffect, expandAnimation, expandEffect } from '../Motion';
 
@@ -127,7 +127,9 @@ export struct FontPage {
         if (this.loaded) {
           Scroll() {
             Column() {
-              // Static preview is one reading focus and never opens or writes a practice record.
+              // 上方小字“预览”，示例放进浅底圆角块，和下面的设置行分开（2026-11-22 用户选定）；只是示例，不读写修习记录。
+              Text('预览').fontSize(FS_META).fontColor($r('app.color.muted')).width('100%')
+                .margin({ top: SPACE_M, bottom: SPACE_XS }).accessibilityLevel('no')
               Column({ space: SPACE_S }) {
                 Text('念佛').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
                 Text('未记录').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
@@ -136,7 +138,8 @@ export struct FontPage {
                   .padding({ left: 14, right: 14, top: 8, bottom: 8 })
                   .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
               }.id('font-preview').width('100%').alignItems(HorizontalAlign.Start)
-                .padding({ top: 16, bottom: 20 })
+                .padding({ left: 14, right: 14, top: 14, bottom: 16 })
+                .backgroundColor($r('app.color.surface')).borderRadius(RADIUS_FIELD).margin({ bottom: SPACE_S })
                 .accessibilityGroup(true).accessibilityText('预览，念佛，未记录，记 50,000 声')
               Text('字体样式').fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
                 .margin({ top: SPACE_M, bottom: SPACE_XS })

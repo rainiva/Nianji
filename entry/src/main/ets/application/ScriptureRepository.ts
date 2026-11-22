@@ -3,7 +3,7 @@
  */
 import type { TaskKind, TaskWindow } from '../domain/DailyRecord';
 import type { ScriptureSpec } from '../domain/Scripture';
-import type { SqlExecutor, SqlRow } from './SqlPort';
+import type { SqlExecutor, SqlQuery, SqlRow } from './SqlPort';
 
 export interface ChapterRecord {
   id: string;
@@ -33,7 +33,7 @@ function toChapter(row: SqlRow): ChapterRecord {
   return chapter;
 }
 
-export async function findScripture(sql: SqlExecutor, id: string): Promise<ScriptureRecord | null> {
+export async function findScripture(sql: SqlQuery, id: string): Promise<ScriptureRecord | null> {
   const rows = await sql.query('SELECT id, title, segment_unit, structure_version FROM scripture WHERE id = ?', [id]);
   if (rows.length === 0) return null;
   const chapters = await sql.query('SELECT id, ordinal, title FROM scripture_chapter WHERE scripture_id = ? ORDER BY ordinal', [id]);

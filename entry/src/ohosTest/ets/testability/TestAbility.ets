@@ -4,6 +4,7 @@ import { abilityDelegatorRegistry } from '@kit.TestKit';
 import { Hypium } from '@ohos/hypium';
 import databaseTests from '../test/Database.test';
 import servicesTests from '../test/Services.test';
+import lunarTests from '../test/Lunar.test';
 import todayUiTests from '../test/TodayUi.test';
 import historyUiTests from '../test/HistoryUi.test';
 import statsUiTests from '../test/StatsUi.test';
@@ -23,6 +24,7 @@ export default class TestAbility extends UIAbility {
       Hypium.hypiumTest(delegator, abilityDelegatorRegistry.getArguments(), (): void => {
         databaseTests(this.context);
         servicesTests(this.context);
+        lunarTests();
         todayUiTests(this.context);
         historyUiTests(this.context);
         statsUiTests(this.context);

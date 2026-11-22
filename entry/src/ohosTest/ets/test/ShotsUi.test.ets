@@ -378,5 +378,12 @@ export default function shotsUiTests(context: common.UIAbilityContext): void {
       await byId(driver, 'tab-bar-item-1');
       await capturePair(context, driver, 'tabs', 'tab-label-1');
     });
+    it('memorials', 0, async (): Promise<void> => {
+      const driver: Driver = Driver.create();
+      await backToToday(driver);
+      // 农历与斋日开关默认打开，日期行可点；名单 25 行，截第一屏。
+      await (await byId(driver, 'today-lunar')).click();
+      await capturePair(context, driver, 'memorials', 'memorial-0');
+    });
   });
 }

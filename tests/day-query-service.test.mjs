@@ -182,3 +182,16 @@ test('a day names the scripture of sequential and fixed-chapter tasks', async ()
     [lotus.id, { scriptureTitle: '法华经', segmentUnit: '品', ordinal: 3, title: '譬喻品' }]);
   assert.deepEqual([byId.get(chant).scriptureId, byId.get(chant).fixedChapter], [null, null]);
 });
+
+test('the desktop card computes the same day from a connection that can only read', async () => {
+  const services = await openServices();
+  const chant = await create(services, countDef(), '2026-11-01', goal(500));
+  await services.records.setDailyQuantity(at(chant), 300);
+  const { DayQueryService } = await import('../entry/src/main/ets/application/DayQueryService.ts');
+  const { practiceToday } = await import('../entry/src/main/ets/application/SettingsService.ts');
+  // 只有 query 与 read，没有 run、update、transaction：卡片的只读连接就是这样。
+  const readOnly = { query: services.db.query, read: services.db.read };
+  const card = new DayQueryService(readOnly, { today: () => practiceToday(readOnly, services.clock) });
+  assert.deepEqual(await card.dayView(D), await services.days.dayView(D));
+  assert.equal(await practiceToday(readOnly, services.clock), await services.settings.today());
+});

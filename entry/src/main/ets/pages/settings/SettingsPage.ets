@@ -14,7 +14,7 @@ import { AppearanceSwitch, appearanceSwitches, nextColorMode, dayStartExample, d
   taskSummary, scriptureSummary } from '../../presentation/SettingsView';
 import { Icon, ICON_BACK } from '../Icon';
 import {
-  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_S, SPACE_XS
+  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, GUTTER, MIN_TOUCH, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
 import { ScripturePickParam } from '../scripture/ScripturePickPage';
 import { openBackupRestore } from './BackupFlow';
@@ -50,6 +50,8 @@ export struct SettingsPage {
   @Local loadFailure: string | null = null;
   @Local appearanceFailure: string | null = null;
   @Local gripFailure: string | null = null;
+  @Local lunarMarks: boolean = true;
+  @Local lunarFailure: string | null = null;
   @Local switchRevision: number = 0;
   @Local exportLine: string = '';
   @Local undoLine: string | null = null;
@@ -77,6 +79,7 @@ export struct SettingsPage {
       this.mode = settings.colorMode;
       this.fontDetail = fontSummary(settings);
       this.oneHandMode = settings.oneHandMode;
+      this.lunarMarks = settings.lunarMarks;
       this.grip.probe();
       this.dayStartHour = settings.dayStartHour;
       this.tasks = taskSummary(model.active.length, model.archived.length);
@@ -144,6 +147,26 @@ export struct SettingsPage {
     } catch (error) {
       this.gripFailure = errorMessage(error as Error, 'SETTINGS');
       // 保存失败后仍以持久化前的值重建，避免开关显示未保存的状态。
+      this.switchRevision++;
+    } finally { this.busy = false; }
+  }
+
+  private async changeLunar(on: boolean): Promise<void> {
+    if (on === this.lunarMarks) return;
+    if (this.busy || this.backupBusy) {
+      this.switchRevision++;
+      return;
+    }
+    this.busy = true;
+    this.lunarFailure = null;
+    try {
+      const services = await appServices();
+      await services.settings.setLunarMarks(on);
+      this.lunarMarks = on;
+      // 今日页与历史页按开关重读页头。
+      appSignals.dataVersion++;
+    } catch (error) {
+      this.lunarFailure = errorMessage(error as Error, 'SETTINGS');
       this.switchRevision++;
     } finally { this.busy = false; }
   }
@@ -249,6 +272,23 @@ export struct SettingsPage {
               Divider().strokeWidth(1).color($r('app.color.rule'))
               LinkRow({ rowId: 'settings-font', title: '字体', detail: this.fontDetail,
                 onOpen: (): void => this.open('font') })
+              Divider().strokeWidth(1).color($r('app.color.rule'))
+              ForEach([this.switchRevision], (revision: number): void => {
+                Row({ space: SPACE_S }) {
+                  Column({ space: SPACE_XS }) {
+                    Text('农历与斋日').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
+                    Text('在日期旁显示农历、十斋日和佛菩萨纪念日').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                  }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+                  Toggle({ type: ToggleType.Switch, isOn: this.lunarMarks })
+                    .accessibilityText('农历与斋日').selectedColor($r('app.color.ink_fill'))
+                    .onChange((on: boolean): void => { this.changeLunar(on); })
+                }.id('settings-lunar').width('100%').constraintSize({ minHeight: MIN_TOUCH })
+                  .padding({ top: 8, bottom: 8 })
+              }, (revision: number): string => String(revision))
+              if (this.lunarFailure !== null) {
+                Text(this.lunarFailure).fontSize(FS_BODY).fontColor($r('app.color.danger')).width('100%')
+                  .transition(appearEffect())
+              }
               if (this.grip.supported !== false) {
                 Divider().strokeWidth(1).color($r('app.color.rule'))
                 ForEach([this.switchRevision], (revision: number): void => {
@@ -281,7 +321,7 @@ export struct SettingsPage {
                     onConfirm: (): void => { this.exportBackup(); }, onCancel: (): void => {
                       this.getUIContext().animateTo(expandAnimation(), (): void => { this.exportConfirm = false; });
                     } })
-                }.alignItems(HorizontalAlign.Start).width('100%').transition(expandEffect())
+                }.alignItems(HorizontalAlign.Start).width('100%').padding({ bottom: SPACE_M }).transition(expandEffect())
               }
               Divider().strokeWidth(1).color($r('app.color.rule'))
               LinkRow({ rowId: 'settings-restore', title: '从备份恢复', note: '恢复前会自动保存当前数据',

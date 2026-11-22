@@ -3,18 +3,20 @@ import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScale
 import { CHROME_MAX_FONT_SCALE, stackedAt } from '../../presentation/TextScale';
 import type { common } from '@kit.AbilityKit';
 import type { DayTask, DayView, FreeDayLine } from '../../application/DayQueryService';
-import type { RecordTarget } from '../../application/DailyRecordService';
 import { defaultArchiveDate } from '../../domain/TaskRules';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { motionReduced, saveVibration } from '../../infrastructure/Feedback';
 import { clockReading } from '../../infrastructure/SystemClock';
+import { lunarDayOf } from '../../infrastructure/LunarCalendar';
+import { withLunar } from '../../presentation/LunarText';
+import type { LunarLines } from '../../presentation/LunarText';
 import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage } from '../../presentation/Errors';
 import { freeSummaryLine, freeSummaryRows } from '../../presentation/FreePanel';
 import { archiveConfirm } from '../../presentation/TaskEditForm';
 import { rowSetChanged } from '../../presentation/RowSetChanged';
 import { moveItem, todayReorder } from '../../presentation/TaskManage';
-import { targetRecord, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader, TodayRead, TodayReadPort } from '../../presentation/TodayView';
+import { taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader, TodayRead, TodayReadPort } from '../../presentation/TodayView';
 import { Icon, ICON_CHEVRON, ICON_PLUS, ICON_SETTINGS } from '../Icon';
 import {
   FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, ROW_ENTER_EXIT_MS,
@@ -75,8 +77,10 @@ export struct TodayPage {
   @Param createRoute: string = '';
   @Param active: boolean = true;
   @Local signals: AppSignals = appSignals;
+  private widgetLaunchesHandled: number = 0;
   @Local view: DayView | null = null;
   @Local header: TodayHeader | null = null;
+  @Local dateLines: LunarLines | null = null; // 农历与斋日开关关掉时为 null
   @Local rows: TaskRowModel[] = [];
   @Local loadError: string | null = null;
   @Local busy: boolean = false;
@@ -176,9 +180,18 @@ export struct TodayPage {
     this.reload();
   }
 
-  @Monitor('signals.foregrounds', 'signals.dataVersion')
+  @Monitor('signals.foregrounds', 'signals.dataVersion', 'signals.widgetLaunches')
   onForeground(): void {
     this.reload();
+  }
+
+  // 点中卡的某一行：今日页读完当天后弹出那项的记录面板；那项今天已不在（归档、换天）时只停在今日页。
+  private openWidgetTask(): void {
+    const launches = this.signals.widgetLaunches;
+    if (launches === this.widgetLaunchesHandled) return;
+    this.widgetLaunchesHandled = launches;
+    const taskId = this.signals.widgetTaskId;
+    if (taskId !== null) this.open(taskId);
   }
 
   @Monitor('active')
@@ -199,6 +212,7 @@ export struct TodayPage {
         return port;
       });
       if (view === null) return;
+      const lunarShown = (await (await appServices()).settings.getSettings()).lunarMarks;
       // 空态与列表互换、自由选品小结出现或消失时，整段淡入淡出并补位，与行增减同一参数。
       const sectionsChanged = this.view !== null && !motionReduced()
         && ((this.view.tasks.length === 0) !== (view.tasks.length === 0)
@@ -209,6 +223,7 @@ export struct TodayPage {
         this.view = view;
       }
       this.header = todayHeader(view, clockReading());
+      this.dateLines = lunarShown ? withLunar([this.header.dateText], lunarDayOf(view.date)) : null;
       const rows = view.tasks.map((task: DayTask): TaskRowModel => taskRow(task));
       const membershipChanged = rowSetChanged(this.rows.map((row: TaskRowModel): string => row.taskId),
         rows.map((row: TaskRowModel): string => row.taskId));
@@ -227,6 +242,7 @@ export struct TodayPage {
         this.rows = rows;
       }
       this.loadError = null;
+      this.openWidgetTask();
     } catch (error) {
       this.loadError = errorMessage(error as Error, 'LOAD');
     }
@@ -268,11 +284,7 @@ export struct TodayPage {
   private async recordTarget(task: DayTask, date: string): Promise<void> {
     this.busy = true;
     try {
-      const services = await appServices();
-      const target: RecordTarget = { taskId: task.taskId, date: date, expected: task.version };
-      const record = targetRecord(task);
-      if (record.mode === 'SUBTASK') await services.records.replaceDailySubtasks(target, record.values);
-      else await services.records.setDailyQuantity(target, record.quantity);
+      await (await appServices()).recordTarget(task, date);
       await this.saved(task.taskId);
     } catch (error) {
       this.toast(errorMessage(error as Error, 'RECORD'));
@@ -366,6 +378,11 @@ export struct TodayPage {
     });
   }
 
+  private openMemorials(): void {
+    if (this.view === null) return;
+    this.stack.pushPathByName('memorials', this.view.date);
+  }
+
   private manageTasks(): void {
     this.listScroller.closeAllSwipeActions();
     this.stack.pushPathByName('task-manage', '', (info: PopInfo): void => {
@@ -447,7 +464,37 @@ export struct TodayPage {
           .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TITLE)
           .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
         if (this.header !== null) {
-          Text(this.header.dateText).fontSize(FS_BODY).fontColor($r('app.color.muted'))
+          if (this.dateLines !== null) {
+            // 农历一段用主色，提示可点进纪念日列表（2026-11-22 用户选定，不用箭头：大字号下箭头会挤断日期）
+            Column() {
+              if (stackedAt(textScaleSignal.fontScale)) {
+                SegmentLine({ segments: this.dateLines.segments, fontSize: FS_BODY, fontColor: $r('app.color.muted'),
+                  lastColor: $r('app.color.ink') })
+              } else {
+                Text() {
+                  Span(this.dateLines.line.slice(0, this.dateLines.line.length - this.dateLines.lunar.length))
+                  Span(this.dateLines.lunar).fontColor($r('app.color.ink'))
+                }.fontSize(FS_BODY).fontColor($r('app.color.muted'))
+              }
+              if (this.dateLines.marks !== null) {
+                Text(this.dateLines.marks).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+              }
+            }
+            .id('today-lunar')
+            .width(stackedAt(textScaleSignal.fontScale) ? 'calc(100% + 20vp)' : 'auto')
+            .alignItems(HorizontalAlign.Start)
+            // 按压底色四周留白，再用负外边距抵消，字的位置不动（同设置页链接行的 10vp 外扩）
+            .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+            .margin({ left: -10, right: -10, top: -4, bottom: -4 })
+            // 日期行只有一两行字高，上下外扩到最小可点高度，不改排版
+            .responseRegion([{ x: 0, y: -14, width: '100%', height: MIN_TOUCH }, { x: 0, y: 0, width: '100%', height: '100%' }])
+            .attributeModifier(pressFeedback)
+            .accessibilityGroup(true).accessibilityText(this.dateLines.spoken)
+            .accessibilityDescription('打开佛菩萨纪念日')
+            .onClick((): void => { this.openMemorials(); })
+          } else {
+            Text(this.header.dateText).fontSize(FS_BODY).fontColor($r('app.color.muted'))
+          }
           if (this.header.hint !== null) {
             Text(this.header.hint).fontSize(FS_NOTE).fontColor($r('app.color.muted')).transition(appearEffect())
           }

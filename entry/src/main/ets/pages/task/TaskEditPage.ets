@@ -25,7 +25,7 @@ import { Icon, ICON_BACK } from '../Icon';
 import { ImpactPreview } from '../record/ImpactPreview';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
 import {
-  FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_M, SPACE_XS, WIDE_BUTTON_HEIGHT
+  FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_M, SPACE_S, SPACE_XS, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import { CountFieldsForm, CountFormRow, CountTaskFields } from './CountTaskFields';
 import { FixedTaskFields } from './FixedTaskFields';
@@ -434,12 +434,12 @@ export struct TaskEditPage {
           onOpen: (): void => this.prepareAction('DELETE') })
       }
       if (this.confirmLine !== null) {
-        Column() {
+        Column({ space: SPACE_S }) {
           Text(this.confirmLine).fontSize(FS_BODY).fontColor($r('app.color.text')).margin({ top: SPACE_M })
           ConfirmActions({ confirmLabel: '确认', confirmId: 'task-edit-confirm', danger: this.action === 'DELETE', hold: this.action === 'DELETE',
             onCancel: (): void => this.dismissAction(),
             onConfirm: (): void => { this.confirmAction(); } })
-        }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
+        }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: SPACE_M }).transition(expandEffect())
       }
     }
   }

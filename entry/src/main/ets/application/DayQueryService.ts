@@ -16,8 +16,7 @@ import type { RowVersion } from './RowVersion';
 import type { ChapterRecord } from './ScriptureRepository';
 import { requireScripture } from './ScriptureService';
 import { readSequence, type SequenceSnapshot } from './SequenceService';
-import type { SettingsService } from './SettingsService';
-import type { SqlDatabase, SqlExecutor } from './SqlPort';
+import type { SqlQuery, SqlReadDatabase } from './SqlPort';
 import { allTasks, goalVersions, type TaskRecord } from './TaskRepository';
 import { windowOf } from './TaskService';
 
@@ -142,7 +141,7 @@ function sequenceView(sequence: SequenceSnapshot, date: LocalDate): SequenceStat
   return state;
 }
 
-async function dayTask(sql: SqlExecutor, task: TaskRecord, date: LocalDate, today: LocalDate): Promise<DayTask> {
+async function dayTask(sql: SqlQuery, task: TaskRecord, date: LocalDate, today: LocalDate): Promise<DayTask> {
   const goal = goalOn(await goalVersions(sql, task.id), date);
   const target = goal === null ? null : goal.dailyTarget;
   const record = await findRecord(sql, task.id, date);
@@ -191,7 +190,7 @@ async function dayTask(sql: SqlExecutor, task: TaskRecord, date: LocalDate, toda
   return view;
 }
 
-async function freeDayLines(sql: SqlExecutor, date: LocalDate): Promise<FreeDayLine[]> {
+async function freeDayLines(sql: SqlQuery, date: LocalDate): Promise<FreeDayLine[]> {
   const lines: FreeDayLine[] = [];
   for (const scriptureId of await freeDayScripturesOn(sql, date)) {
     const scripture = await requireScripture(sql, scriptureId);
@@ -221,24 +220,29 @@ async function freeDayLines(sql: SqlExecutor, date: LocalDate): Promise<FreeDayL
   return lines;
 }
 
-// 数据库同一时刻只允许一个事务（见 SqlPort）；页面须串行发出 dayView、recordedDates 与顺序预览等调用。
-export class DayQueryService {
-  private readonly db: SqlDatabase;
-  private readonly settings: SettingsService;
+/** 今天是哪个修习日；应用传 SettingsService，桌面卡片传只读连接上的同一算法（practiceToday）。 */
+export interface TodayPort {
+  today(): Promise<LocalDate>;
+}
 
-  constructor(db: SqlDatabase, settings: SettingsService) {
+// 只经只读端口读取：应用的排队连接与桌面卡片的只读连接共用这一份查询（ADR-032）。
+export class DayQueryService {
+  private readonly db: SqlReadDatabase;
+  private readonly settings: TodayPort;
+
+  constructor(db: SqlReadDatabase, settings: TodayPort) {
     this.db = db;
     this.settings = settings;
   }
 
   /**
    * 某修习日的视图；今日页传今天（SettingsService.today）。
-   * 整份视图在一个短事务里读完，读到一半时别处的写入（例如刚删除一条自由选品）不会让视图前后不一致。
+   * 整份视图在一次一致读取里读完，读到一半时别处的写入（例如刚删除一条自由选品）不会让视图前后不一致。
    */
   async dayView(date: LocalDate): Promise<DayView> {
     if (!isValidLocalDate(date)) throw new RuleViolation('INVALID_DATE', `Invalid date: ${date}`);
     const today = await this.settings.today();
-    return this.db.transaction(async (tx): Promise<DayView> => {
+    return this.db.read(async (tx): Promise<DayView> => {
       const tasks: DayTask[] = [];
       for (const task of await allTasks(tx)) {
         if (isEffectiveOn(windowOf(task), date)) tasks.push(await dayTask(tx, task, date, today));
@@ -252,11 +256,11 @@ export class DayQueryService {
     });
   }
 
-  /** from 到 to（含）之间有任何日课记录或自由选品的日期，升序、不重复；历史页的日期条用。两处来源在同一短事务里读。 */
+  /** from 到 to（含）之间有任何日课记录或自由选品的日期，升序、不重复；历史页的日期条用。两处来源在同一次一致读取里读。 */
   async recordedDates(from: LocalDate, to: LocalDate): Promise<LocalDate[]> {
     if (!isValidLocalDate(from) || !isValidLocalDate(to)) throw new RuleViolation('INVALID_DATE', `Invalid date range: ${from}..${to}`);
     if (from > to) throw new RuleViolation('INVALID_RANGE', 'The range must not end before it starts');
-    return this.db.transaction(async (tx): Promise<LocalDate[]> => {
+    return this.db.read(async (tx): Promise<LocalDate[]> => {
       const dates = new Set<string>();
       for (const date of await recordDatesBetween(tx, from, to)) dates.add(date);
       for (const date of await freeDayDatesBetween(tx, from, to)) dates.add(date);

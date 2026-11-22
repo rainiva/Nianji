@@ -4,6 +4,9 @@ import { CHROME_MAX_FONT_SCALE, stackedAt } from '../../presentation/TextScale';
 import { DayTask, DayView, FreeDayLine } from '../../application/DayQueryService';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { saveVibration } from '../../infrastructure/Feedback';
+import { lunarDayOf } from '../../infrastructure/LunarCalendar';
+import { withLunar } from '../../presentation/LunarText';
+import type { LunarLines } from '../../presentation/LunarText';
 import { errorMessage } from '../../presentation/Errors';
 import { freeSummaryLine } from '../../presentation/FreePanel';
 import {
@@ -36,6 +39,7 @@ export struct HistoryPage {
   @Local expanded: boolean = false;
   @Local recordedDates: string[] = [];
   @Local view: DayView | null = null;
+  @Local dateLines: LunarLines | null = null; // 农历与斋日开关关掉时为 null
   @Local tasks: DayTask[] = [];
   @Local rows: HistoryRowModel[] = [];
   @Local loading: boolean = true;
@@ -75,11 +79,16 @@ export struct HistoryPage {
       });
       // 编号挡住同日旧刷新，日期核对挡住选日后仍在队列里的旧结果。
       if (result === null || selected !== this.selected) return;
+      const lunarShown = (await (await appServices()).settings.getSettings()).lunarMarks;
+      if (selected !== this.selected) return;
+      const dateLines = lunarShown
+        ? withLunar(dayTitleSegments(result.view.date, result.today), lunarDayOf(result.view.date)) : null;
       const apply = (): void => {
         this.selected = result.date;
         this.today = result.today;
         this.recordedDates = result.recordedDates;
         this.view = result.view;
+        this.dateLines = dateLines;
         this.tasks = historyTasks(result.view, result.today);
         this.rows = this.tasks.map((task: DayTask): HistoryRowModel => historyRow(task));
         this.loading = false;
@@ -196,13 +205,21 @@ export struct HistoryPage {
   @Builder
   dayContent(): void {
     if (this.view !== null) {
-      if (stackedAt(this.textScale.fontScale)) {
-        SegmentLine({ segments: dayTitleSegments(this.view.date, this.today), fontSize: FS_SECTION,
-          fontColor: $r('app.color.text'), fontFamily: this.fonts.title, firstSegmentId: 'history-day-title' })
-          .margin({ top: SPACE_M, bottom: SPACE_S })
+      // 开关打开时标题接农历；设备用例按编号与“以月日开头”的文字找标题，所以不并成读屏组，整句读在标题上。
+      // 接了农历后默认字号也放不下一行，同样按段换行，免得把“十月十四”拆开（2026-11-22 真机截图）。
+      if (stackedAt(this.textScale.fontScale) || this.dateLines !== null) {
+        SegmentLine({ segments: dayTitleSegments(this.view.date, this.today, this.dateLines),
+          fontSize: FS_SECTION, fontColor: $r('app.color.text'), fontFamily: this.fonts.title, firstSegmentId: 'history-day-title' })
+          .margin({ top: SPACE_M, bottom: this.dateLines !== null && this.dateLines.marks !== null ? SPACE_XS : SPACE_S })
+          .accessibilityText(this.dateLines !== null ? this.dateLines.spoken : '')
       } else {
-        Text(dayTitle(this.view.date, this.today)).fontFamily(this.fonts.title).fontSize(FS_SECTION)
-          .id('history-day-title').fontColor($r('app.color.text')).margin({ top: SPACE_M, bottom: SPACE_S })
+        Text(dayTitle(this.view.date, this.today, this.dateLines))
+          .fontFamily(this.fonts.title).fontSize(FS_SECTION).id('history-day-title').fontColor($r('app.color.text'))
+          .margin({ top: SPACE_M, bottom: SPACE_S }) // 这一支只在开关关掉时出现
+      }
+      if (this.dateLines !== null && this.dateLines.marks !== null) {
+        Text(this.dateLines.marks).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+          .margin({ bottom: SPACE_S }).accessibilityLevel('no')
       }
       if (daySummary(this.view).line !== null) {
         Text(daySummary(this.view).line ?? '').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ bottom: SPACE_M })

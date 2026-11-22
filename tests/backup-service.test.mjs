@@ -32,6 +32,20 @@ test('font preferences roundtrip through backup and older backups restore font d
   assert.equal((await target.settings.getSettings()).fontStyle, 'STANDARD');
   assert.equal((await target.settings.getSettings()).fontScale, 'SYSTEM');
 });
+test('the lunar switch roundtrips through backup and older backups restore it as on', async () => {
+  const source = await openServices();
+  await source.settings.setLunarMarks(false);
+  const text = await source.backups.exportBackup(at);
+  assert.deepEqual(JSON.parse(text).payload.settings, { lunar_marks: 'off' });
+  const target = await openServices();
+  await target.backups.restore(text);
+  assert.equal((await target.settings.getSettings()).lunarMarks, false);
+  const bad = altered(text, b => { b.payload.settings.lunar_marks = 'x'; });
+  await assert.rejects(target.backups.inspect(bad), code('BACKUP_INVALID'));
+  const old = altered(text, b => { delete b.payload.settings.lunar_marks; });
+  await target.backups.restore(old);
+  assert.equal((await target.settings.getSettings()).lunarMarks, true);
+});
 // Invalid fixtures only alter exported JSON; digest recomputation deliberately reaches the semantic validation layer.
 export function altered(text, change) {
   const backup = JSON.parse(text); change(backup);

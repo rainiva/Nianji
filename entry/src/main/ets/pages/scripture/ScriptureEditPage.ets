@@ -370,11 +370,11 @@ export struct ScriptureEditPage {
                       this.getUIContext().animateTo(expandAnimation(), (): void => { this.deleteShown = true; });
                     } })
                   if (this.deleteShown) {
-                    Column() {
+                    Column({ space: SPACE_S }) {
                       Text(scriptureDeleteConfirm(this.title, this.freeDays)).fontSize(FS_BODY).fontColor($r('app.color.text'))
                       ConfirmActions({ confirmLabel: '确认', confirmId: 'scripture-delete-confirm', danger: true, hold: true, canAct: !this.busy,
                         onCancel: (): void => this.dismissDelete(), onConfirm: (): void => { this.deleteScripture(); } })
-                    }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
+                    }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: SPACE_M }).transition(expandEffect())
                   }
                 } else {
                   Text(this.deleteBlocked as string).id('scripture-delete-blocked')

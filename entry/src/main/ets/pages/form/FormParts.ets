@@ -24,6 +24,7 @@ export struct SegmentLine {
   @Require @Param fontColor: ResourceColor;
   @Param fontFamily: string | Resource | undefined = undefined;
   @Param firstSegmentId: string | undefined = undefined;
+  @Param lastColor: ResourceColor | undefined = undefined; // 末段另用此色，如今日页可点的农历
 
   build() {
     Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(SPACE_XS) } }) {
@@ -42,7 +43,8 @@ export struct SegmentLine {
       } else {
         ForEach(this.segments, (segment: string, index: number): void => {
           Text(segment).id(index === 0 ? this.firstSegmentId : undefined)
-            .fontSize(this.fontSize).fontColor(this.fontColor).fontFamily(this.fontFamily)
+            .fontSize(this.fontSize)
+            .fontColor(this.lastColor !== undefined && index === this.segments.length - 1 ? this.lastColor : this.fontColor).fontFamily(this.fontFamily)
             .constraintSize({ maxWidth: '100%' }).flexShrink(0)
         }, (segment: string, index: number): string => `${index}-${segment}`)
       }

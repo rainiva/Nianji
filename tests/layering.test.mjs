@@ -16,6 +16,8 @@ const ALLOWED = {
 };
 const PURE = new Set(['domain', 'application', 'presentation']);
 const MAY_IMPORT_PAGES = new Set(['pages', 'entryability']);
+// 桌面卡片在桌面进程里渲染，只取共用的字号与尺寸，不引用应用页面与组件。
+const WIDGET_MAY_IMPORT = new Set(['pages/Theme']);
 
 function sourceFiles(dir) {
   const out = [];
@@ -51,9 +53,11 @@ export function layerViolations(root) {
         if (PURE.has(layer)) problems.push(`${name}: ${layer} imports platform module ${spec}`);
         continue;
       }
-      const target = relative(root, resolve(dirname(file), spec)).split(sep)[0];
+      const path = relative(root, resolve(dirname(file), spec)).split(sep).join('/');
+      const target = path.split('/')[0];
       if (ALLOWED[layer] && !ALLOWED[layer].includes(target)) problems.push(`${name}: ${layer} imports ${target}`);
-      if (target === 'pages' && !MAY_IMPORT_PAGES.has(layer)) problems.push(`${name}: ${layer} imports pages`);
+      const widgetShared = layer === 'widget' && WIDGET_MAY_IMPORT.has(path);
+      if (target === 'pages' && !MAY_IMPORT_PAGES.has(layer) && !widgetShared) problems.push(`${name}: ${layer} imports pages`);
     }
   }
   return problems;
@@ -66,7 +70,9 @@ test('layers import only inward and pure layers stay platform-free', () => {
 test('the checker reports each kind of violation', () => {
   const root = mkdtempSync(join(tmpdir(), 'layering-'));
   try {
-    for (const dir of ['domain', 'application', 'presentation', 'infrastructure', 'pages']) mkdirSync(join(root, dir));
+    for (const dir of ['domain', 'application', 'presentation', 'infrastructure', 'pages', 'widget', 'formability']) mkdirSync(join(root, dir));
+    writeFileSync(join(root, 'widget', 'W.ets'), "import { FS } from '../pages/Theme';\nimport { L } from '../pages/today/LotusMark';\n");
+    writeFileSync(join(root, 'formability', 'F.ets'), "import { P } from '../pages/P';\n");
     writeFileSync(join(root, 'presentation', 'V.ts'), "import { c } from '../infrastructure/C';\nimport { y } from '@kit.ArkUI';\n");
     writeFileSync(join(root, 'domain', 'A.ts'), "import { b } from '../application/B';\nimport { x } from '@kit.ArkUI';\n");
     writeFileSync(join(root, 'application', 'B.ts'), "import { c } from '../infrastructure/C';\nexport const b = 1;\n");
@@ -76,9 +82,11 @@ test('the checker reports each kind of violation', () => {
       'application/B.ts: application imports infrastructure',
       'domain/A.ts: domain imports application',
       'domain/A.ts: domain imports platform module @kit.ArkUI',
+      'formability/F.ets: formability imports pages',
       'infrastructure/C.ets: infrastructure imports pages',
       'presentation/V.ts: presentation imports infrastructure',
       'presentation/V.ts: presentation imports platform module @kit.ArkUI',
+      'widget/W.ets: widget imports pages',
     ]);
   } finally {
     rmSync(root, { recursive: true, force: true });

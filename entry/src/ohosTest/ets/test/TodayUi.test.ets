@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from '@ohos/hypium';
-import { Driver, ON } from '@kit.TestKit';
-import { common } from '@kit.AbilityKit';
+import { abilityDelegatorRegistry, Driver, ON } from '@kit.TestKit';
+import { common, Want } from '@kit.AbilityKit';
+import { widgetParams } from '../../../main/ets/presentation/WidgetView';
+import { seedCountTask } from './Seed';
 import {
   backToToday, byId, closeKeyboard, createUiScripture, formField, initializeUiDatabase,
   gone, openPanel, requireTestDatabase, saveTask, settled, shows, tapText, type
@@ -132,6 +134,30 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await tapText(driver, '记 1 遍');
       expect(await shows(driver, '1 遍')).assertTrue();
       expect(await shows(driver, '· 已达标')).assertTrue();
+    });
+
+    // 与桌面卡片点一行、点页头发出的参数同形：JSON 字符串放在 want 的 params 里（卡片 router 事件）。
+    it('cardTapOpensTheTaskPanelAndHeaderTapReturnsToToday', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      await backToToday(driver);
+      const taskId = await seedCountTask('卡片测试念佛', 300);
+      const launch = async (target: string | null): Promise<void> => {
+        const parameters: Record<string, Object> = {};
+        parameters['params'] = JSON.stringify(widgetParams(target));
+        const want: Want = { bundleName: 'com.app.nianji', moduleName: 'entry', abilityName: 'EntryAbility', parameters: parameters };
+        await abilityDelegatorRegistry.getAbilityDelegator().startAbility(want);
+      };
+      await launch(taskId);
+      await byId(driver, 'record-input');
+      expect(await shows(driver, '卡片测试念佛')).assertTrue();
+      await (await byId(driver, 'record-close')).click();
+      await gone(driver, ON.id('record-input'));
+      await (await byId(driver, 'tab-bar-item-1')).click();
+      await gone(driver, ON.id('today-add'));
+      await launch(null);
+      await byId(driver, 'today-add');
+      expect(await driver.findComponent(ON.id('record-input'))).assertNull();
     });
   });
 }

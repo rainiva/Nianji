@@ -11,7 +11,8 @@
     "requestPermissions": [
       { "name": "ohos.permission.INTERNET" },
       { "name": "ohos.permission.VIBRATE" },
-      { "name": "ohos.permission.DETECT_GESTURE" }
+      { "name": "ohos.permission.DETECT_GESTURE" },
+      { "name": "ohos.permission.KEEP_BACKGROUND_RUNNING" }
     ],
     "extensionAbilities": [{
       "name": "EntryBackupAbility",
@@ -19,6 +20,14 @@
       "type": "backup",
       "exported": false,
       "metadata": [{ "name": "ohos.extension.backup", "resource": "$profile:backup_config" }]
+    }, {
+      "name": "TodayFormAbility",
+      "srcEntry": "./ets/formability/TodayFormAbility.ets",
+      "label": "$string:widget_ability_label",
+      "description": "$string:widget_small_desc",
+      "type": "form",
+      "exported": true,
+      "metadata": [{ "name": "ohos.extension.form", "resource": "$profile:form_config" }]
     }],
     "abilities": [{
       "name": "EntryAbility",

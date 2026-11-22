@@ -144,11 +144,16 @@ export function daySummary(view: DayView): DaySummaryText {
   return result;
 }
 
+/** 三档莲花；没有日课时不画。今日页与桌面卡片共用。 */
+export function dayLotus(view: DayView): LotusState | null {
+  return view.tasks.length === 0 ? null : lotusOf(view.summary.recorded, view.summary.reached, view.summary.targeted);
+}
+
 export function todayHeader(view: DayView, now: ClockReading): TodayHeader {
   const calendar = practiceDate({ year: now.year, month: now.month, day: now.day, hour: now.hour }, 0);
   const hint = calendar === view.date ? null : `凌晨 ${now.hour}:${pad2(now.minute)} · 仍记为 ${monthDay(view.date)}`;
   const summary = daySummary(view);
-  const lotus = view.tasks.length === 0 ? null : lotusOf(view.summary.recorded, view.summary.reached, view.summary.targeted);
+  const lotus = dayLotus(view);
   const header: TodayHeader = {
     title: '今日日课', dateText: `${monthDay(view.date)} ${weekday(view.date)}`, hint: hint,
     summaryLine: summary.line,

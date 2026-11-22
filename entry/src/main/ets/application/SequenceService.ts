@@ -20,7 +20,7 @@ import type { IdGenerator } from './Ids';
 import type { ScriptureRecord } from './ScriptureRepository';
 import { requireScripture } from './ScriptureService';
 import type { SettingsService } from './SettingsService';
-import type { SqlDatabase, SqlExecutor } from './SqlPort';
+import type { SqlDatabase, SqlExecutor, SqlQuery } from './SqlPort';
 import { requireTask, windowOf } from './TaskService';
 import { bumpRecordRevision, recordRevision, setSequentialBaseline, type TaskRecord } from './TaskRepository';
 
@@ -49,7 +49,7 @@ export interface SequenceSnapshot {
 }
 
 /** 读取顺序任务的顺序历史；锚点冲突只列出，不报错，由调用方决定如何处理。 */
-export async function readSequence(sql: SqlExecutor, task: TaskRecord): Promise<SequenceSnapshot> {
+export async function readSequence(sql: SqlQuery, task: TaskRecord): Promise<SequenceSnapshot> {
   const scripture = await requireScripture(sql, task.definition.scriptureId as string);
   const stored = await sequentialDays(sql, task.id);
   const baseline: Baseline = { completedBooks: task.definition.baselineBooks, progressChapters: task.definition.baselineProgress };

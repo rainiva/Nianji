@@ -28,7 +28,7 @@ export function openNodeDatabase(path = ':memory:') {
       return guarded(() => db.prepare(sql).all(...args).map(row => ({ ...row })));
     },
   };
-  return {
+  const port = {
     ...executor,
     async transaction(work) {
       if (inTransaction) throw new Error('Nested transactions are not supported');
@@ -51,8 +51,13 @@ export function openNodeDatabase(path = ':memory:') {
         inTransaction = false;
       }
     },
+    // 与设备上的应用连接一致：读也走一个短事务；不依赖 this，被测试替身展开复制后仍可用。
+    read(work) {
+      return port.transaction(work);
+    },
     close() {
       db.close();
     },
   };
+  return port;
 }

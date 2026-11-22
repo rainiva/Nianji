@@ -4,6 +4,7 @@ import { addDays, type LocalDate } from '../domain/LocalDate';
 import { amount, monthDay, weekday } from './Format';
 import { taskRow, type ValueTone } from './TodayView';
 import { LatestRead } from './LatestRead';
+import type { LunarLines } from './LunarText';
 
 export type DayState = 'RECORDED' | 'EMPTY' | 'FUTURE' | 'FUTURE_RECORDED';
 
@@ -164,12 +165,13 @@ export function historyBody(loadError: string | null, view: DayView | null): His
   return view === null ? 'LOADING' : 'DAY';
 }
 
-export function dayTitle(date: LocalDate, today: LocalDate): string {
-  return dayTitleSegments(date, today).join(' ');
+export function dayTitle(date: LocalDate, today: LocalDate, lunar: LunarLines | null = null): string {
+  return dayTitleSegments(date, today, lunar).join(' ');
 }
 
 /** 日期、星期与“今天”分别换行，分隔点留在星期末尾。 */
-export function dayTitleSegments(date: LocalDate, today: LocalDate): string[] {
+export function dayTitleSegments(date: LocalDate, today: LocalDate, lunar: LunarLines | null = null): string[] {
+  if (lunar !== null) return lunar.segments; // 农历与斋日开关打开时，标题已由 withLunar 接上农历
   return date === today ? [monthDay(date), `${weekday(date)} ·`, '今天'] : [monthDay(date), weekday(date)];
 }
 

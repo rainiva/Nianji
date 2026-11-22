@@ -64,7 +64,7 @@ export async function openServices(local, datasetPrefix = 'dataset') {
   const serial = new SerialDatabase(raw);
   // Keep own methods so existing fault wrappers can copy this test port safely.
   const db = { query: serial.query.bind(serial), run: serial.run.bind(serial), update: serial.update.bind(serial),
-    transaction: serial.transaction.bind(serial), close: () => raw.close() };
+    transaction: serial.transaction.bind(serial), read: serial.read.bind(serial), close: () => raw.close() };
   const ids = sequenceIds();
   const clock = fixedClock(local);
   const settings = new SettingsService(db, clock);

@@ -87,9 +87,10 @@ test('page calls made at the same time all succeed through SerialDatabase', asyn
 test('write completion reports committed writes once, excluding reads and rollback', async () => {
   const db = new SerialDatabase(await openPreparedDatabase());
   let writes = 0;
-  db.onWriteCompleted = () => { writes++; };
+  db.addWriteListener(() => { writes++; });
   await db.query('SELECT * FROM app_meta');
   await db.transaction(tx => tx.query('SELECT * FROM app_meta'));
+  await db.read(q => q.query('SELECT * FROM app_meta'));
   assert.equal(writes, 0);
   await db.transaction(async tx => {
     await tx.run("INSERT INTO app_meta(key, value) VALUES ('hook', '1')");
@@ -107,4 +108,32 @@ test('write completion reports committed writes once, excluding reads and rollba
   assert.equal(writes, 3);
   await assert.rejects(db.run("INSERT INTO nonexistent VALUES ('x')"));
   assert.equal(writes, 3);
+});
+
+test('every write listener hears each committed write, so backup export and card push do not displace each other', async () => {
+  const db = new SerialDatabase(await openPreparedDatabase());
+  const heard = [];
+  db.addWriteListener(() => { heard.push('backup'); });
+  db.addWriteListener(() => { heard.push('widget'); });
+  await db.run("INSERT INTO app_meta(key, value) VALUES ('two-listeners', '1')");
+  assert.deepEqual(heard, ['backup', 'widget']);
+});
+
+test('read waits its turn behind a running transaction and sees the committed result', async () => {
+  const db = new SerialDatabase(await openPreparedDatabase());
+  const held = gate();
+  const order = [];
+  const writing = db.transaction(async tx => {
+    await held.opened;
+    await tx.run("INSERT INTO app_meta(key, value) VALUES ('queued-read', '1')");
+    order.push('write');
+  });
+  const reading = db.read(async q => {
+    order.push('read');
+    return q.query("SELECT value FROM app_meta WHERE key = 'queued-read'");
+  });
+  held.open();
+  await writing;
+  assert.deepEqual((await reading).map(row => row.value), ['1']);
+  assert.deepEqual(order, ['write', 'read']);
 });

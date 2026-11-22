@@ -7,6 +7,10 @@ import { prepareDatabase } from '../../../main/ets/application/DatabaseSetup';
 import { SqlConstraintError } from '../../../main/ets/application/SqlPort';
 import type { SqlExecutor } from '../../../main/ets/application/SqlPort';
 import { SCHEMA_VERSION } from '../../../main/ets/domain/Schema';
+import { practiceToday } from '../../../main/ets/application/SettingsService';
+import { ReadOnlyRdbDatabase } from '../../../main/ets/infrastructure/ReadOnlyRdbDatabase';
+import { clockReading, SystemClock } from '../../../main/ets/infrastructure/SystemClock';
+import { loadWidget, type WidgetSnapshot } from '../../../main/ets/presentation/WidgetView';
 
 const TEST_DB: string = 'nianji-test.db';
 const INSERT_RECORD: string =
@@ -54,6 +58,32 @@ export default function databaseTests(context: common.UIAbilityContext): void {
       if (db !== undefined) await db.close();
       db = undefined;
       await relationalStore.deleteRdbStore(context, TEST_DB);
+    });
+
+    // 桌面卡片的只读连接（ADR-032）：与应用连接同时开着时读到刚写入的记录；两张卡同时刷新不互相冲突；版本不符或没有库时不读。
+    it('readOnlyConnectionReadsTheCardAndRefusesAnotherSchema', 0, async (): Promise<void> => {
+      const writer = await open();
+      await seed(writer);
+      const today = await practiceToday(writer, new SystemClock());
+      await writer.run(INSERT_RECORD, ['R1', today, 5]);
+      const reader = await ReadOnlyRdbDatabase.open(context, TEST_DB);
+      expect(reader === null).assertFalse();
+      const cards: WidgetSnapshot[] = await Promise.all([
+        loadWidget(reader as ReadOnlyRdbDatabase, clockReading()), loadWidget(reader as ReadOnlyRdbDatabase, clockReading())]);
+      for (const snapshot of cards) {
+        expect(snapshot.card.countText).assertEqual('1/1');
+        expect(snapshot.card.rows[0].name).assertEqual('念佛');
+        expect(snapshot.card.rows[0].valueText).assertEqual('5');
+      }
+      await writer.run(INSERT_RECORD, ['R2', '2026-11-02', 6]);
+      expect((await loadWidget(reader as ReadOnlyRdbDatabase, clockReading())).card.countText).assertEqual('1/1');
+      await (reader as ReadOnlyRdbDatabase).close();
+      await writer.run("UPDATE app_meta SET value = '999' WHERE key = 'schema_version'");
+      expect(await ReadOnlyRdbDatabase.open(context, TEST_DB) === null).assertTrue();
+      const missing = 'nianji-test-missing.db';
+      await relationalStore.deleteRdbStore(context, missing);
+      expect(await ReadOnlyRdbDatabase.open(context, missing) === null).assertTrue();
+      await relationalStore.deleteRdbStore(context, missing);
     });
 
     it('prepareCreatesSchemaAndEnablesForeignKeys', 0, async (): Promise<void> => {

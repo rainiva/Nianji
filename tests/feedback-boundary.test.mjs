@@ -11,7 +11,9 @@ const WEB_VIEW = /@kit\.ArkWeb|@ohos\.web\.webview|\bWeb\s*\(/;
 
 function permissionViolations(names) {
   // Fail closed: any new permission needs review, including new network permission names.
-  const allowed = new Set(['ohos.permission.INTERNET', 'ohos.permission.VIBRATE', 'ohos.permission.DETECT_GESTURE']);
+  // KEEP_BACKGROUND_RUNNING：桌面中卡上点两下记目标，卡片 call 事件在后台拉起 EntryAbility 写入，平台要求声明（ADR-032，2026-11-22 用户选定）；不涉及联网。
+  const allowed = new Set(['ohos.permission.INTERNET', 'ohos.permission.VIBRATE', 'ohos.permission.DETECT_GESTURE',
+    'ohos.permission.KEEP_BACKGROUND_RUNNING']);
   return names.filter(name => !allowed.has(name));
 }
 

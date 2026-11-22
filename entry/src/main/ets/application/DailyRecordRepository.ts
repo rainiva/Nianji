@@ -5,7 +5,7 @@
  */
 import type { DailyEntry } from '../domain/DailyRecord';
 import type { LocalDate } from '../domain/LocalDate';
-import type { SqlExecutor, SqlRow } from './SqlPort';
+import type { SqlExecutor, SqlQuery, SqlRow } from './SqlPort';
 
 /** 某任务已有日记录的条数与最早、最晚日期；没有记录时日期为 null。 */
 export interface RecordSpan {
@@ -54,7 +54,7 @@ function detailValues(details: SqlRow[]): SubtaskValues {
 }
 
 // 单条记录（findRecord）仍按记录 id 读明细。
-async function entryOf(sql: SqlExecutor, row: SqlRow): Promise<DailyEntry> {
+async function entryOf(sql: SqlQuery, row: SqlRow): Promise<DailyEntry> {
   if (String(row['mode']) !== 'SUBTASK') return entryWith(row, []);
   const details = await sql.query(
     'SELECT subtask_key, actual_quantity FROM daily_subtask_detail WHERE record_id = ? ORDER BY subtask_key',
@@ -97,7 +97,7 @@ export interface StoredRecord {
   entry: DailyEntry;
 }
 
-export async function findRecord(sql: SqlExecutor, taskId: string, date: LocalDate): Promise<StoredRecord | null> {
+export async function findRecord(sql: SqlQuery, taskId: string, date: LocalDate): Promise<StoredRecord | null> {
   const rows = await sql.query(
     'SELECT id, mode, actual_quantity, row_revision FROM daily_record WHERE task_id = ? AND local_date = ?', [taskId, date]);
   if (rows.length === 0) return null;
@@ -172,7 +172,7 @@ export interface StoredSequentialDay {
 }
 
 /** 某顺序任务的全部日记录，按日期升序。 */
-export async function sequentialDays(sql: SqlExecutor, taskId: string): Promise<StoredSequentialDay[]> {
+export async function sequentialDays(sql: SqlQuery, taskId: string): Promise<StoredSequentialDay[]> {
   const rows = await sql.query(
     "SELECT id, local_date, actual_quantity, seq_confirmed_start_ordinal FROM daily_record WHERE task_id = ? AND mode = 'SEQUENTIAL' " +
     'ORDER BY local_date', [taskId]);
@@ -212,7 +212,7 @@ export async function deleteSequentialRecord(sql: SqlExecutor, id: string): Prom
 }
 
 /** 某条分项记录的各子项：键、保存时的名称快照、数量。 */
-export async function subtaskDetails(sql: SqlExecutor, recordId: string): Promise<SubtaskDetail[]> {
+export async function subtaskDetails(sql: SqlQuery, recordId: string): Promise<SubtaskDetail[]> {
   const rows = await sql.query(
     'SELECT subtask_key, title_snapshot, actual_quantity FROM daily_subtask_detail WHERE record_id = ? ORDER BY subtask_key', [recordId]);
   return rows.map((row: SqlRow): SubtaskDetail => {
@@ -226,7 +226,7 @@ export async function subtaskDetails(sql: SqlExecutor, recordId: string): Promis
 }
 
 /** from 到 to（含）之间有日记录的日期，升序、不重复。 */
-export async function recordDatesBetween(sql: SqlExecutor, from: LocalDate, to: LocalDate): Promise<LocalDate[]> {
+export async function recordDatesBetween(sql: SqlQuery, from: LocalDate, to: LocalDate): Promise<LocalDate[]> {
   const rows = await sql.query(
     'SELECT DISTINCT local_date FROM daily_record WHERE local_date BETWEEN ? AND ? ORDER BY local_date', [from, to]);
   return rows.map((row: SqlRow): LocalDate => String(row['local_date']));

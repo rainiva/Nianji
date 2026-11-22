@@ -3,35 +3,43 @@
  * 包在数据库端口外面，页面因而不必自己安排先后。服务不得在事务回调里再经本对象调用数据库，否则互相等待；
  * 事务内一律用回调收到的 tx。
  */
-import type { SqlDatabase, SqlExecutor, SqlRow, SqlValue } from './SqlPort';
+import type { SqlDatabase, SqlExecutor, SqlQuery, SqlRow, SqlValue } from './SqlPort';
 
 export class SerialDatabase implements SqlDatabase {
-  /** 提交后的轻量通知；订阅方只安排后续工作，不在此回调中执行数据库操作或抛错。 */
-  onWriteCompleted: (() => void) | null = null;
   private readonly inner: SqlDatabase;
+  private readonly listeners: Array<() => void> = [];
   private tail: Promise<void> = Promise.resolve();
 
   constructor(inner: SqlDatabase) {
     this.inner = inner;
   }
 
+  /** 提交后的轻量通知（系统备份导出、桌面卡片推送各挂一个）；订阅方只安排后续工作，不在回调中执行数据库操作或抛错。 */
+  addWriteListener(listener: () => void): void {
+    this.listeners.push(listener);
+  }
+
   run(sql: string, args: SqlValue[] = []): Promise<void> {
     return this.enqueue(async (): Promise<void> => {
       await this.inner.run(sql, args);
-      this.onWriteCompleted?.();
+      this.writeCompleted();
     });
   }
 
   update(sql: string, args: SqlValue[] = []): Promise<number> {
     return this.enqueue(async (): Promise<number> => {
       const count = await this.inner.update(sql, args);
-      this.onWriteCompleted?.();
+      this.writeCompleted();
       return count;
     });
   }
 
   query(sql: string, args: SqlValue[] = []): Promise<SqlRow[]> {
     return this.enqueue((): Promise<SqlRow[]> => this.inner.query(sql, args));
+  }
+
+  read<T>(work: (q: SqlQuery) => Promise<T>): Promise<T> {
+    return this.enqueue((): Promise<T> => this.inner.read(work));
   }
 
   transaction<T>(work: (tx: SqlExecutor) => Promise<T>): Promise<T> {
@@ -53,9 +61,13 @@ export class SerialDatabase implements SqlDatabase {
         };
         return work(observed);
       });
-      if (written) this.onWriteCompleted?.();
+      if (written) this.writeCompleted();
       return result;
     });
+  }
+
+  private writeCompleted(): void {
+    for (const listener of this.listeners) listener();
   }
 
   // 前一个调用结束（成功或失败）后才开始下一个；失败只交给发起它的调用方。

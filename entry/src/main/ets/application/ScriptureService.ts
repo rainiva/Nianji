@@ -13,7 +13,7 @@ import {
   deleteChapter, deleteScriptureRows, findScripture, insertChapter, insertScripture, isScriptureReferenced, listScriptureIds, renameChapter,
   scriptureTaskUses, specOf, updateScriptureRow, type ChapterRecord, type ScriptureRecord, type TaskUse
 } from './ScriptureRepository';
-import type { SqlDatabase, SqlExecutor } from './SqlPort';
+import type { SqlDatabase, SqlExecutor, SqlQuery } from './SqlPort';
 
 export interface ScriptureView {
   scripture: ScriptureRecord;
@@ -26,7 +26,7 @@ export interface ScriptureUsage {
   freeDays: number;
 }
 
-export async function requireScripture(sql: SqlExecutor, id: string): Promise<ScriptureRecord> {
+export async function requireScripture(sql: SqlQuery, id: string): Promise<ScriptureRecord> {
   const scripture = await findScripture(sql, id);
   if (scripture === null) throw new RuleViolation('SCRIPTURE_NOT_FOUND', `Scripture ${id} does not exist`);
   return scripture;

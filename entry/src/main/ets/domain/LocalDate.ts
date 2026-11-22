@@ -48,3 +48,13 @@ export function practiceDate(clock: LocalClock, dayStartHour: number): LocalDate
   if (!isValidLocalDate(calendar)) throw new Error(`Invalid clock date: ${calendar}`);
   return clock.hour < dayStartHour ? addDays(calendar, -1) : calendar;
 }
+
+/** 从本机时刻到下一个日界整点还有几分钟；正好在日界上时为一整天。桌面卡片据此安排换天刷新。 */
+export function minutesUntilNextDayStart(hour: number, minute: number, dayStartHour: number): number {
+  if (!isValidDayStartHour(dayStartHour)) throw new Error('Invalid day start hour');
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) throw new Error('Invalid clock hour');
+  if (!Number.isInteger(minute) || minute < 0 || minute > 59) throw new Error('Invalid clock minute');
+  const now = hour * 60 + minute;
+  const start = dayStartHour * 60;
+  return now < start ? start - now : 24 * 60 - now + start;
+}
