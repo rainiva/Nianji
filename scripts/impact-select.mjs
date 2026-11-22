@@ -285,19 +285,25 @@ export function selectAffected(changes, sourceTexts) {
       const screens = [...new Set([...pages].flatMap(screensOf))];
       for (const screen of screens) screenshot(screen, reason);
       // Changed words (plain and the fixed parts of templates) select the cases that look them up on those screens.
-      const words = [[oldText, diff.removed], [newText, diff.added]].flatMap(([text, lines]) => {
+      // Template fixed parts are pieces of a composed sentence ('设为' in '将今日设为 700 声'): they match inside test strings.
+      const collect = pick => [[oldText, diff.removed], [newText, diff.added]].flatMap(([text, lines]) => {
         const raw = linesOf(mask(text, false));
-        return lines.flatMap(n => {
-          const line = raw[n - 1] ?? '';
-          const pieces = [...line.matchAll(/`((?:\\.|[^`\\])*)`/g)].flatMap(m => m[1].split(/\$\{[^}]*\}/));
-          return [...wordsOf(line), ...pieces].map(w => w.trim()).filter(w => w.length >= 2);
-        });
+        return lines.flatMap(n => pick(raw[n - 1] ?? '')).map(w => w.trim()).filter(w => w.length >= 2);
       });
+      const words = collect(line => wordsOf(line));
+      const fragments = collect(line => [...line.matchAll(/`((?:\\.|[^`\\])*)`/g)].flatMap(m => m[1].split(/\$\{[^}]*\}/)))
+        .filter(f => /[㐀-鿿]/.test(f));
       const through = new Set(CASES.filter(c => c.screens.some(s => screens.includes(s))).map(c => c.id));
-      for (const id of casesReferencing({ words }, sources)) if (through.has(id)) add(id, `${reason} 改到的文字被测试引用`);
+      for (const id of casesReferencing({ words, fragments }, sources)) if (through.has(id)) add(id, `${reason} 改到的文字被测试引用`);
     }
     if (category === 'shared-page' || LAYOUT_MODULES.includes(path)) {
       const usedKinds = [], followed = new Set();
+      // A shared component narrows like a page (2026-11-22): changed words, and ids and words inside the changed builder,
+      // pick the cases on the screens that use it; only an edit that cannot be narrowed reaches every case there.
+      const fileKind = category === 'shared-page' ? classifyPage(oldText, newText, diff, context) : null;
+      const sharedWords = category === 'shared-page' ? textWords(oldText, newText, diff, context) : [];
+      const sharedScope = category === 'shared-page'
+        ? structuralScope(oldText, newText, lineKinds(oldText, newText, diff, false, context), sources) : null;
       // A shared file that uses the symbol passes the change on through its own declarations (e.g. Theme → Motion → pages).
       const propagate = (file, symbol, symbolKind) => {
         if (followed.has(`${file}#${symbol}`)) return;
@@ -314,7 +320,14 @@ export function selectAffected(changes, sourceTexts) {
             continue;
           }
           usedKinds.push(symbolKind);
-          screenImpact(screensOf(dependent), LAYOUT_MODULES.includes(path) ? 'layout' : symbolKind, `${path}#${symbol} (${symbolKind})`);
+          const narrowed = category === 'shared-page' && ['structural', 'motion'].includes(symbolKind) && sharedScope !== null;
+          const screens = screensOf(dependent), why = `${path}#${symbol} (${symbolKind})`;
+          screenImpact(screens, LAYOUT_MODULES.includes(path) ? 'layout' : narrowed ? (fileKind === 'text' ? 'style' : 'layout') : symbolKind, why);
+          if (narrowed) {
+            const through = new Set(CASES.filter(c => c.screens.some(s => screens.includes(s))).map(c => c.id));
+            const reach = { ids: sharedScope.ids, words: [...sharedScope.words, ...sharedWords], variableText: sharedScope.dynamicText };
+            for (const id of casesReferencing(reach, sources)) if (through.has(id)) add(id, `${why} 改到的文字或控件被测试引用`);
+          }
         }
         if (category === 'shared-page' && !['style', 'neutral'].includes(symbolKind)) {
           referenceImpact(file, [symbol], `${file}#${symbol} 被设备测试引用`);

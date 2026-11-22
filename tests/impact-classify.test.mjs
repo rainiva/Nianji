@@ -203,3 +203,38 @@ test('sheet and keyboard options are logic even though they only look like setti
   assert.notEqual(r.files[0].kind, 'style');
   assert.ok(ids(r).some(id => CASES.find(c => c.id === id).check === 'functional'), ids(r).join());
 });
+
+// 测试里带文字或 id 条件的按类型查找（ON.type('Text').text('已归档')）只找那一个元素，新加一行别的文字碰不到它；
+// 只按类型或位置找的（Scroll、DatePicker）才算整屏查找（2026-11-22）。
+test('adding a plain text line or a divider to a page selects no functional cases', () => {
+  const today = page('today/TodayPage'), text = sources[today];
+  const anchor = "Text('今天的自由选品')";
+  assert.ok(text.includes(anchor));
+  const r = select({ path: today, oldText: text, newText: text.replace(anchor, `${anchor}\n              Text('一行新说明').fontSize(FS_NOTE)`) });
+  assert.deepEqual(ids(r).filter(id => CASES.find(c => c.id === id).check === 'functional'), []);
+  const scroll = select({ path: today, oldText: text, newText: text.replace(anchor, `${anchor}\n              Scroll() {}`) });
+  assert.ok(ids(scroll).length > 3, 'a new Scroll can shift the tests that take the first Scroll');
+});
+
+// 共享组件也按改到的文字与组件收窄（2026-11-22）：改今日行里的一句话或加一行说明，不再扩到所有用到它的页面。
+test('a text edit or a new line in a shared component no longer reaches every case on its screens', () => {
+  const row = page('today/TaskRow'), text = sources[row];
+  const lit = /Text\('([^'\n]{2,})'\)/.exec(text);
+  const functional = r => ids(r).filter(id => CASES.find(c => c.id === id).check === 'functional');
+  const all = CASES.filter(c => c.check === 'functional' && c.screens.includes('today')).length;
+  if (lit) {
+    const r = select({ path: row, oldText: text, newText: text.replace(lit[0], `Text('${lit[1]}改')`) });
+    assert.ok(functional(r).length < all / 2, functional(r).join());
+  }
+  const parts = page('form/FormParts'), form = sources[parts];
+  const anchor = /\n(\s*)Text\(this\.note\)/.exec(form);
+  assert.ok(anchor, 'FormParts has a note line');
+  const added = select({ path: parts, oldText: form, newText: form.replace(anchor[0], `\n${anchor[1]}Divider()${anchor[0]}`) });
+  assert.deepEqual(functional(added), []);
+});
+
+test('template pieces of a composed sentence still find the cases that tap the whole sentence', () => {
+  // 6e762a3 改了按钮文字模板“将{哪天}设为 {数量}”；测试点的是整句“将今日设为 700 声”，两个字的片段“设为”也要算引用。
+  const r = select(fromCommit('6e762a3', 'entry/src/main/ets/presentation/RecordPanel.ts'));
+  assert.ok(ids(r).some(id => id.startsWith('TodayUi#')), ids(r).join());
+});

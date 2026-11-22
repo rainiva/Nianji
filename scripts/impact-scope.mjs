@@ -15,7 +15,9 @@ export function globalLookupTypes(sources) {
     const clean = mask(sources[path], false);
     for (const m of clean.matchAll(/ON\.type\(\s*'(\w+)'\s*\)/g)) {
       const chain = clean.slice(m.index + m[0].length).split(/[;\n]/)[0];
-      if (!chain.includes('.within(')) types.add(m[1]);
+      // A lookup narrowed by text, id, or position next to an id only finds that element or its neighbours; a new element
+      // elsewhere cannot shift it (2026-11-22).
+      if (!/\.(?:within|text|id)\(|\.is(?:Before|After)\(\s*ON\.id\(/.test(chain)) types.add(m[1]);
     }
   }
   return types;
@@ -25,16 +27,20 @@ export function globalLookupTypes(sources) {
  * Device cases whose code (directly or through helper functions, transitively) contains one of the words
  * or id prefixes. Words match either way round as substrings, so a lookup of part of a sentence still counts.
  */
-export function casesReferencing({ ids = [], words = [], variableText = false }, sources) {
+export function casesReferencing({ ids = [], words = [], fragments = [], variableText = false }, sources) {
   const cjk = text => /[㐀-鿿]/.test(text);
   const idNeedles = [...new Set(ids.filter(n => n.length >= 2))];
   // Chinese words also match a test fragment inside them (tests look up part of a sentence), but only fragments of
   // three or more characters: two-character labels like the 今日 tab are tapped by every case and are not sentence parts.
   // ASCII values match only a whole test string; all-caps codes ('SEQUENTIAL') are never on-screen text (2026-11-22).
   const wordNeedles = [...new Set(words.filter(w => cjk(w) || (w.length >= 3 && !/^[A-Z][A-Z0-9_]*$/.test(w))))];
-  if (!idNeedles.length && !wordNeedles.length && !variableText) return [];
-  const matches = piece => idNeedles.some(id => piece.includes(id)) ||
-    wordNeedles.some(word => cjk(word) ? piece.includes(word) || (cjk(piece) && piece.length >= 3 && word.includes(piece)) : piece === word);
+  // Fixed parts of a template are pieces of a sentence: matched inside test strings whatever their length.
+  const fragmentNeedles = [...new Set(fragments.filter(f => f.length >= 2))];
+  if (!idNeedles.length && !wordNeedles.length && !fragmentNeedles.length && !variableText) return [];
+  const matches = piece => idNeedles.some(id => piece.includes(id)) || fragmentNeedles.some(f => piece.includes(f)) ||
+    // A two-character word ('编辑') sits inside many unrelated test strings ('编辑日课'): it matches only a whole string.
+    wordNeedles.some(word => !cjk(word) || word.length <= 2 ? piece === word
+      : piece.includes(word) || (cjk(piece) && piece.length >= 3 && word.includes(piece)));
   const files = testFiles(sources);
   const cleanOf = Object.fromEntries(files.map(p => [p, stripImports(mask(sources[p], false))]));
   const selected = new Set(), visited = new Set();
@@ -103,6 +109,36 @@ function passedPrefixes(struct, property, sources) {
  * { ids, words, dynamicText }: ids, id prefixes and words inside the UI members touched by structural lines; null means the edit can reach
  * any case on the screen (logic member, unresolvable id, or a component type tests find screen-wide).
  */
+/**
+ * Source of the innermost element block ({…} of a component, if or ForEach) around a line inside a UI member, with the
+ * call that opens it; the whole member when the line sits directly in it.
+ */
+function enclosingBlock(text, line, member) {
+  const clean = mask(text), source = linesOf(mask(text, false));
+  const lineStart = linesOf(text).slice(0, line - 1).reduce((sum, l) => sum + l.length + 1, 0);
+  const memberLines = source.slice(member.start - 1, member.end).join('\n');
+  let depth = 0, open = -1;
+  for (let i = lineStart - 1; i > member.open; i--) {
+    if (clean[i] === '}') depth++;
+    else if (clean[i] === '{') {
+      if (depth > 0) { depth--; continue; }
+      // An element block follows `X(…)`, `if (…)`, `else` or an arrow; an object literal ({ key: … }) is not one.
+      const before = clean.slice(Math.max(member.open, i - 8), i).trimEnd();
+      if (/(?:\)|\belse|=>)$/.test(before)) { open = i; break; }
+    }
+  }
+  if (open < 0) return memberLines;
+  let close = open, level = 0;
+  for (; close < clean.length; close++) {
+    if (clean[close] === '{') level++;
+    else if (clean[close] === '}' && --level === 0) break;
+  }
+  // Start at the line that opens the block (the component call or if/ForEach), end after the closing chain.
+  const first = lineAt(text, open), last = lineAt(text, close);
+  if (first <= member.start) return memberLines;
+  return source.slice(first - 1, Math.min(last + 1, member.end)).join('\n');
+}
+
 // Code that runs whenever the page opens or leaves: every case through the screen passes it.
 const LIFECYCLE = /^(?:aboutToAppear|aboutToDisappear|aboutToReuse|aboutToRecycle|onPageShow|onPageHide|onBackPress|onDidBuild|build)$/;
 
@@ -152,11 +188,16 @@ export function structuralScope(oldText, newText, kinds, sources) {
         const changed = lines[item.line - 1] ?? '';
         if ([...types].some(type => new RegExp(`\\b${type}\\s*\\(`).test(mask(changed)))) return null;
         // A method or field reaches only the UI members that use it (through other methods); lifecycle code reaches all.
-        const reached = scope?.ui ? [scope] : uiUsers(text, scopes, scope, changed);
-        if (reached === null) return null;
-        bodies = reached.map(s => ({ body: lines.slice(s.start - 1, s.end).join('\n'), struct: s.struct }));
+        // Inside UI: only the element block around the edit (2026-11-22, "a component's interaction runs only its cases").
+        // Shown data counts only when the edited line shows it; a new button beside a name does not change the name.
+        if (scope?.ui) bodies = [{ body: enclosingBlock(text, item.line, scope), struct: scope.struct, data: changed }];
+        else {
+          const reached = uiUsers(text, scopes, scope, changed);
+          if (reached === null) return null;
+          bodies = reached.map(s => ({ body: lines.slice(s.start - 1, s.end).join('\n'), struct: s.struct }));
+        }
       }
-      for (const { body, struct } of bodies) {
+      for (const { body, struct, data } of bodies) {
         for (const m of body.matchAll(/\.id\(\s*([^)]*)\)/g)) {
           const arg = m[1].trim();
           let literal = /^(['"])([^'"]*)\1$/.exec(arg)?.[2] ?? /^`([^`$]+)/.exec(arg)?.[1];
@@ -173,7 +214,7 @@ export function structuralScope(oldText, newText, kinds, sources) {
         }
         words.push(...wordsOf(body));
         ids.push(...templatePrefixes(body));
-        dynamicText ||= shownData(body);
+        dynamicText ||= shownData(data ?? body);
         const children = childIds(body, sources, new Set([struct]));
         if (children === null) return null;
         ids.push(...children.ids);

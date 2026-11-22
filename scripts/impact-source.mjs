@@ -332,6 +332,8 @@ export function lineKinds(oldText, newText, diff = changedLines(oldText, newText
     const line = raw[side][n - 1] ?? '';
     if (!ui[side].some(m => m.start < n && n <= m.end)) return 'structural';
     if (LOGIC.test(line) || /\bthis\./.test(base ?? '')) return 'structural';
+    // A template string mixes fixed words with data; tests look up its fixed parts, so it stays structural (and narrows).
+    if (/`[^`]*\$\{/.test(line)) return 'structural';
     // Shown data (Text(this.x), Text(name)) is what tests read values from.
     if (/\b(?:Text|Span|TextInput|TextArea|Search)\s*\(\s*(?![)'"`])/.test(line)) return 'structural';
     const type = /^\s*([A-Z]\w*)\s*\(/.exec(line)?.[1];
@@ -521,7 +523,9 @@ export function paintOnlyParams(texts, layoutNames = []) {
  * an ICON_ constant, or animation timing (duration/delay numbers, Curve.X); null when the edit is anything else.
  */
 export function smallEdit(before, after, paintParams, paintResources = false) {
-  if (before === after || /\.id\s*\(/.test(before + after)) return null;
+  // A line that keeps its ids unchanged is judged by its other edits; a changed id is never small.
+  const idsOf = line => [...line.matchAll(/\.id\s*\(([^)]*)\)/g)].map(m => m[1].trim()).join('\0');
+  if (before === after || idsOf(before) !== idsOf(after)) return null;
   // Arguments a component only paints with are dropped first; what remains is judged as usual.
   const [plainBefore, plainAfter] = [withoutPaintArgs(before, paintParams), withoutPaintArgs(after, paintParams)];
   if (plainBefore !== before || plainAfter !== after) {
@@ -554,8 +558,10 @@ export const maxKind = kinds => ['structural', 'motion', 'layout', 'text', 'styl
 /** Words on lines classified 'text', for finding the device cases that look them up. */
 export function textWords(oldText, newText, diff = changedLines(oldText, newText), layoutNames = []) {
   const kinds = lineKinds(oldText, newText, diff, false, layoutNames), raw = [oldText, newText].map(text => linesOf(mask(text, false)));
-  return [...new Set([kinds.removed, kinds.added].flatMap((items, side) =>
-    items.filter(item => item.kind === 'text').flatMap(item => wordsOf(raw[side][item.line - 1] ?? ''))))];
+  const [before, after] = [kinds.removed, kinds.added].map((items, side) =>
+    new Set(items.filter(item => item.kind === 'text').flatMap(item => wordsOf(raw[side][item.line - 1] ?? ''))));
+  // Only the words that changed: an id or a width on the same line is not what the edit touched.
+  return [...new Set([...before, ...after])].filter(word => !(before.has(word) && after.has(word)));
 }
 
 export function classifyPage(oldText, newText, diff, layoutNames) {
