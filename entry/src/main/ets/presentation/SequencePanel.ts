@@ -246,6 +246,13 @@ export function impactView(preview: SequencePreview, scriptureTitle: string, tit
 }
 
 /** 基线没有所改当天；与日记录预览共用各日行、部数及进度的绘制数据。 */
+/** 影响预览的确认按钮与“返回修改”并排，大字号下各约半屏宽，全称放不下，改为四个字；读屏始终读全称。 */
+export const IMPACT_CONFIRM_FULL: string = '确认调整记录';
+
+export function impactConfirmLabel(stacked: boolean): string {
+  return stacked ? '确认调整' : IMPACT_CONFIRM_FULL;
+}
+
 export function baselineImpactView(
   preview: SequencePreview, scriptureTitle: string, titles: string[], unit: string, before: Baseline, after: Baseline
 ): ImpactView {

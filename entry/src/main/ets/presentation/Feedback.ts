@@ -49,6 +49,15 @@ export function draftProblem(draft: FeedbackDraft): DraftProblem | null {
     ? 'SHOT_TOO_LARGE' : null;
 }
 
+export type FeedbackField = 'TEXT' | 'CONTACT' | 'SHOTS';
+
+/** 校验提示显示在出问题的那一栏下方。 */
+export function problemField(problem: DraftProblem): FeedbackField {
+  if (problem === 'TEXT_EMPTY' || problem === 'TEXT_TOO_LONG') return 'TEXT';
+  if (problem === 'CONTACT_TOO_LONG') return 'CONTACT';
+  return 'SHOTS';
+}
+
 interface FeedbackPayload {
   version: string;
   text: string;

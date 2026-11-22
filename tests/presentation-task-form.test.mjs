@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  FIXED_DEFAULTS, UNIT_CHOICES, buildFixedTask, buildNewTask, buildSequenceTask, duplicateNameHint, startDateText, subtaskSumHint, targetHint, taskErrorField
+  FIXED_DEFAULTS, UNIT_CHOICES, buildFixedTask, kindHint, buildNewTask, buildSequenceTask, duplicateNameHint, startDateText, subtaskSumHint, targetHint, taskErrorField
 } from '../entry/src/main/ets/presentation/TaskForm.ts';
 import { RuleViolation } from '../entry/src/main/ets/domain/DailyRecord.ts';
 import { errorMessage } from '../entry/src/main/ets/presentation/Errors.ts';
@@ -171,4 +171,11 @@ test('scripture and sequence service errors land on the associated field', () =>
     assert.equal(taskErrorField(new RuleViolation(code, code), true), 'scripture', code);
   }
   assert.equal(taskErrorField(new RuleViolation('BASELINE_PROGRESS_OUT_OF_RANGE', 'range'), false), 'baseline');
+});
+
+// 新建日课切到顺序通读或固定品时，切换下方一行说明；普通日课不加（2026-11-22 用户选定）。
+test('the kind switch explains sequential reading and fixed chapters, not plain tasks', () => {
+  assert.equal(kindHint('COUNT'), null);
+  assert.equal(kindHint('SEQUENTIAL'), '按顺序往下读，自动累计部数');
+  assert.equal(kindHint('FIXED'), '只记某一品的次数，不推进通读');
 });

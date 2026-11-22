@@ -194,6 +194,7 @@ if __name__ == "__main__" and "--lotus" in sys.argv:
     print(f"export const LOTUS_BOX_HEIGHT: number = {height};")
     print(f"export const LOTUS_STROKE: number = {LOTUS_STROKE};")
     print(f"export const LOTUS_SEAM: number = {seam:.1f};")
+    print(f"export const LOTUS_CENTER_SEAM: number = {seam * CENTER_SEAM / SEAM:.1f};")
     print(f"export const LOTUS_CENTER: number = {CENTER};")
     print("export const PETALS: string[] = [")
     for path in paths:

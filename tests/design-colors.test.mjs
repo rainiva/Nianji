@@ -63,6 +63,8 @@ test('solid fills use ink_fill, and text on a fill appears only beside ink_fill'
   for (const file of etsFiles(pages)) {
     const source = readFileSync(file, 'utf8');
     for (const arg of callArguments(source, '.backgroundColor')) {
+      // 唯一例外：今日页填满的记数圈为 ink 实心（2026-11-22 用户选定），圈里不写字。
+      if (file.endsWith('CountCirclesView.ets') && arg === "dot.fill >= 1 ? $r('app.color.ink') : $r('app.color.ink_fill')") continue;
       assert.doesNotMatch(arg, /app\.color\.ink'/, `${file}: backgroundColor(${arg})`);
     }
     // 莲座塔详情图不写字：设计规范指定暗沙粒用 on_ink 加透明度，与“填充上的字”无关。
@@ -132,4 +134,13 @@ test('record sheet previous amount centres beside the target chip and mirrors fo
   const line = sheet.slice(sheet.indexOf("this.grip.side === 'RIGHT' ? FlexDirection.RowReverse"), sheet.indexOf('subtaskInputs(): void'));
   assert.match(line, /alignItems: stackedAt\(textScaleSignal\.fontScale\) \? ItemAlign\.Start : ItemAlign\.Center/);
   assert.match(line, /\.textAlign\(this\.grip\.side === 'LEFT' && this\.task\.target !== null && !stackedAt\(textScaleSignal\.fontScale\) \? TextAlign\.End : TextAlign\.Start\)/);
+});
+
+// 今日页记数圈不用金色：填满的圈为 ink 实心，只填一部分仍为 ink_fill；有填充时圈线 0.75，空圈 1.5（2026-11-22 用户选定）。
+test('today count circles never turn gold: full ones are solid ink and filled ones get a thin ring', () => {
+  const view = read('entry/src/main/ets/pages/today/CountCirclesView.ets');
+  assert.doesNotMatch(view, /gold_fill|gold_text|\.gold\b/);
+  assert.match(view, /dot\.fill >= 1 \? \$r\('app\.color\.ink'\) : \$r\('app\.color\.ink_fill'\)/);
+  assert.match(view, /width: dot\.fill > 0 \? 0\.75 : 1\.5, color: \$r\('app\.color\.ink'\)/);
+  assert.match(view, /Text\(this\.circles\.overflowText\)[^\n]*fontColor\(\$r\('app\.color\.ink'\)\)/);
 });

@@ -62,7 +62,6 @@ export interface CircleRow {
 export interface RowCircles {
   segments: CircleRow[];
   overflowText: string | null; // “+400 声”
-  gold: boolean;               // 已达标时已填的圈用金色
 }
 
 /** 无子项分段时只在第六圈前分组，避免与子项目标的分段含义混淆。 */
@@ -284,7 +283,7 @@ export function taskRow(task: DayTask): TaskRowModel {
   let rowCircles: RowCircles | null = null;
   if (circles !== null) {
     const built: RowCircles = {
-      segments: rowsOf(circles), overflowText: circles.overflow > 0 ? `+${amount(circles.overflow, task.unit)}` : null, gold: reached,
+      segments: rowsOf(circles), overflowText: circles.overflow > 0 ? `+${amount(circles.overflow, task.unit)}` : null,
     };
     rowCircles = built;
   }

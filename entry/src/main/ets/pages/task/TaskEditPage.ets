@@ -12,7 +12,7 @@ import { appServices } from '../../infrastructure/AppServices';
 import { gripSideAdapter, GripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage, retryable } from '../../presentation/Errors';
 import { localDate, monthDay } from '../../presentation/Format';
-import { baselineImpactView, ImpactView } from '../../presentation/SequencePanel';
+import { baselineImpactView, IMPACT_CONFIRM_FULL, impactConfirmLabel, ImpactView } from '../../presentation/SequencePanel';
 import {
   afterBaselineSaved, archiveConfirm, archivedSummary, baselineChanged, buildTaskEdit, deleteConfirm, deleteNote, EditDraft, EditInitial,
   EditResult, editActions, editInitial, isArchivedEdit, startDateNote
@@ -444,6 +444,12 @@ export struct TaskEditPage {
     }
   }
 
+  /** 保存按钮上方有生效日、单位或失败提示时，与按钮之间留一组间距。 */
+  private saveHasNotes(): boolean {
+    const notes = this.view !== null && this.initial !== null && (this.result().showGoalStart || this.unitLine !== null);
+    return notes || this.failure !== null;
+  }
+
   @Builder
   footer(): void {
     if (this.view !== null && this.initial !== null) {
@@ -472,6 +478,7 @@ export struct TaskEditPage {
       .fontSize(FS_VALUE)
       .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE }).fontWeight(FontWeight.Medium).borderRadius(RADIUS_PILL)
       .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink_fill'))
+      .margin({ top: this.saveHasNotes() ? SPACE_M : 0 })
       .enabled(this.view !== null && !this.busy).onClick((): void => { this.save(); })
   }
 
@@ -498,10 +505,10 @@ export struct TaskEditPage {
                 Flex({ direction: this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row,
                   alignItems: ItemAlign.Center }) {
                 Button() {
-                  Text('确认调整记录').fontSize(FS_BODY).fontColor($r('app.color.on_ink')).textAlign(TextAlign.Center)
+                  Text(impactConfirmLabel(stackedAt(textScaleSignal.fontScale))).fontSize(FS_BODY).fontColor($r('app.color.on_ink')).textAlign(TextAlign.Center)
                     .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
                     .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-                }.id('impact-confirm').constraintSize({ minHeight: WIDE_BUTTON_HEIGHT }).layoutWeight(1)
+                }.id('impact-confirm').accessibilityText(IMPACT_CONFIRM_FULL).constraintSize({ minHeight: WIDE_BUTTON_HEIGHT }).layoutWeight(1)
                   .padding({ left: 12, right: 12, top: 8, bottom: 8 })
                   .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink_fill'))
                   .onClick((): void => { this.confirmBaseline(); })

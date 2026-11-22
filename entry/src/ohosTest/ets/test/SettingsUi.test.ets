@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
 import { bundleManager, common } from '@kit.AbilityKit';
 import { KeyCode } from '@kit.InputKit';
 import { Component, Driver, MatchPattern, ON, On, Rect } from '@kit.TestKit';
+import { answerFeedbackLocally } from '../../../main/ets/infrastructure/FeedbackSender';
 import { refresh, seedFreeDay, seedScripture, seedSequenceTask, seedToday } from './Seed';
 import { DEFAULT_DAY_START_HOUR } from '../../../main/ets/domain/LocalDate';
 import { dayStartExplanation, dayStartLabel } from '../../../main/ets/presentation/SettingsView';
@@ -410,6 +411,28 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await (await byId(driver, 'feedback-leave-confirm')).click();
       await gone(driver, ON.id('feedback-title'));
       await settingsField(driver, 'settings-feedback');
+    });
+
+    // 发送不联网：测试与应用同进程，直接让发送器答 201。核对清空后成功提示仍在，且在屏幕上。
+    it('feedbackSuccessShowsThanksAfterClearing', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      answerFeedbackLocally(201);
+      const driver = Driver.create();
+      await openSettings(driver);
+      await (await settingsField(driver, 'settings-feedback')).click();
+      await (await byId(driver, 'feedback-text')).inputText('测试');
+      await (await byId(driver, 'feedback-send')).click();
+      expect(await (await byId(driver, 'feedback-done')).getText()).assertEqual('反馈已收到，谢谢');
+      expect(await (await byId(driver, 'feedback-text')).getText()).assertEqual('');
+      // 清空引起的重排之后提示仍在，并且整条在屏幕内。
+      await settled(driver, ON.id('feedback-done'));
+      const rect: Rect = await (await byId(driver, 'feedback-done')).getBounds();
+      const size = await driver.getDisplaySize();
+      expect(rect.top >= 0 && rect.bottom <= size.y && rect.bottom > rect.top).assertTrue();
+      // 已清空，返回不再确认放弃（键盘若还在，第一次返回只收起键盘）。
+      await backUntilShown(driver, 'settings-feedback');
+      await gone(driver, ON.id('feedback-title'));
+      answerFeedbackLocally(null);
     });
 
     it('aboutShowsVersionAndLicense', 0, async (): Promise<void> => {

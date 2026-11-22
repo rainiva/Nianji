@@ -224,3 +224,18 @@ test('the more-settings row keeps its chevron inside the gutter at every scale',
     assert.doesNotMatch(source, /ExpandChevron/, name);
   }
 });
+
+// 并排的两个按钮在大字号下各约半屏宽，最大字号时放不下五个字：影响预览的确认按钮改短（大字号规则 3，2026-11-22 用户发现）。
+test('side-by-side impact buttons keep their labels to four characters at large scale', async () => {
+  const { impactConfirmLabel } = await import('../entry/src/main/ets/presentation/SequencePanel.ts');
+  assert.equal(impactConfirmLabel(false), '确认调整记录');
+  assert.ok(impactConfirmLabel(true).length <= 4);
+  assert.ok('返回修改'.length <= 4);
+  for (const name of ['task/TaskEditPage', 'today/SequenceSheet']) {
+    const source = read(name);
+    assert.match(source, /impactConfirmLabel\(stackedAt\(textScaleSignal\.fontScale\)\)/, name);
+    // 全称只留给读屏。
+    assert.doesNotMatch(source, /'确认调整记录'/, name);
+    assert.match(source, /\.accessibilityText\([^\n]*IMPACT_CONFIRM_FULL/, name);
+  }
+});

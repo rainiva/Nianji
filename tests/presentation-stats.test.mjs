@@ -187,8 +187,14 @@ test('empty means neither tasks nor scripture counts exist', () => {
   assert.equal(statsPage(view({ tasks: [taskStats({ archived: true, archivedFrom: '2026-11-05' })] })).empty, false);
 });
 
-test('the day explanation uses the agreed wording exactly', () => {
-  assert.equal(statsPage(view()).explanation, '记录天：这一天记了任一项日课或自由选品。达标天：这一天设了目标的日课全部达标；没有设目标的日子不计入。不计连续天数。');
+// ⓘ 气泡在口径之后另写塔与沙堆的含义（2026-11-22 用户选定）。
+test('the explanation gives the day wording, then what the pagoda and the sand heap mean', () => {
+  assert.equal(statsPage(view()).explanation, [
+    '记录天：这一天记了任一项日课或自由选品。达标天：这一天设了目标的日课全部达标；没有设目标的日子不计入。不计连续天数。',
+    '塔：设了长期目标的日课，沙按完成的比例往上填，填满即圆满，整座转金。',
+    '沙堆：没设长期目标的日课，只按记过的天数长，与每天记多少无关，记满三年到最高；各项之间不比大小。',
+    '图只表示大概，准确数字看文字。',
+  ].join('\n'));
 });
 
 test('a quantity baseline without a long goal remains visible without a figure', () => {
@@ -269,4 +275,15 @@ test('quantity details show this year and this month; sequential details and lis
   assert.equal(page.sections[1].goal.periodText, '本年 0 声 · 本月 0 声');
   assert.equal(page.sections[2].goal, null);
   assert.ok(!page.sections[0].goal.facts.some(fact => fact.includes('本年')));
+});
+
+// 详情页沙堆下面一行小字；塔没有（2026-11-22 用户选定）。
+test('only a sand heap carries the note under it in the detail page', () => {
+  const page = statsPage(view({ tasks: [taskStats({ taskId: 'heap', total: 6840, recordedDays: 400 }),
+    taskStats({ taskId: 'goal', total: 12000, longGoal: 100000, yearAmounts: [{ year: 2026, amount: 12000 }] })] }));
+  const [heap, goal] = page.sections;
+  assert.equal(heap.pagoda.kind, 'HEAP');
+  assert.equal(heap.heapNote, '沙堆按记过的天数长，与每天记多少无关。设了长期目标后改画塔。');
+  assert.equal(goal.pagoda.kind, 'PAGODA');
+  assert.equal(goal.heapNote, null);
 });

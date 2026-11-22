@@ -8,7 +8,7 @@ import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { deleteWarning, SaveAction } from '../../presentation/RecordPanel';
 import {
-  ImpactView, parseChapters, sequenceTitleSegments, SequencePicker, SequencePickerBook, SequenceChapterChip
+  IMPACT_CONFIRM_FULL, ImpactView, impactConfirmLabel, parseChapters, sequenceTitleSegments, SequencePicker, SequencePickerBook, SequenceChapterChip
 } from '../../presentation/SequencePanel';
 import { SequenceSheetFlow, SequenceSheetState, SheetView } from '../../presentation/SequenceSheetFlow';
 import { Icon, ICON_ALERT, ICON_CLOSE } from '../Icon';
@@ -316,7 +316,8 @@ export struct SequenceSheet {
       ImpactPreview({ impact: this.renderedImpact as ImpactView, unit: this.task.unit, dimmed: this.view === 'STALE' })
       Flex({ direction: gripSideAdapter.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row }) {
         // 保留按钮自身标签供无障碍与 UI 测试读取；单行标签在空间不足时缩小。
-        Button(this.impact()?.needsReaffirmation ? '确认调整记录' : '保存').id('impact-confirm')
+        Button(this.impact()?.needsReaffirmation ? impactConfirmLabel(stackedAt(textScaleSignal.fontScale)) : '保存')
+          .id('impact-confirm').accessibilityText(this.impact()?.needsReaffirmation ? IMPACT_CONFIRM_FULL : '保存')
           .layoutWeight(1).height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
           .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
           .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })

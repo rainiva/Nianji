@@ -405,6 +405,7 @@ export struct ScriptureEditPage {
             .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE }).fontWeight(FontWeight.Medium)
             .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink_fill'))
             .enabled(this.ready && !this.busy)
+            .margin({ top: this.failure !== null ? SPACE_M : 0 })
             .onClick((): void => { this.save(); })
         }
         .width('100%').alignItems(HorizontalAlign.Start)

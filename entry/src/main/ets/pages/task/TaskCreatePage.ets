@@ -6,7 +6,7 @@ import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
 import { localDate } from '../../presentation/Format';
 import {
-  buildNewTask, buildSequenceTask, buildFixedTask, FIXED_DEFAULTS, FieldError, SequenceForm,
+  buildNewTask, buildSequenceTask, buildFixedTask, FIXED_DEFAULTS, FieldError, kindHint, SequenceForm,
   TaskField, taskErrorField
 } from '../../presentation/TaskForm';
 import { Icon, ICON_BACK } from '../Icon';
@@ -16,7 +16,7 @@ import { FixedTaskFields } from './FixedTaskFields';
 import { SAVE_BAR_FLAT, SAVE_BAR_RAISED, SegmentSwitch } from '../form/FormParts';
 import type { ScripturePickParam, ScripturePickResult } from '../scripture/ScripturePickPage';
 import {
-  FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_L, SPACE_S, SPACE_XS,
+  FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS,
   WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import { appearEffect, expandAnimation, expandEffect } from '../Motion';
@@ -195,6 +195,12 @@ export struct TaskCreatePage {
     } finally { this.busy = false; }
   }
 
+  @Builder
+  kindHintLine(): void {
+    Text(kindHint(this.kind) ?? '').id('task-kind-hint').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+      .width('100%').margin({ bottom: SPACE_L }).transition(expandEffect())
+  }
+
   build() {
     NavDestination() {
       Column() {
@@ -218,7 +224,13 @@ export struct TaskCreatePage {
                   this.kind = value as CreateKind; this.errors = []; this.failure = null;
                 });
               }
-            }).margin({ bottom: SPACE_L })
+            }).margin({ bottom: kindHint(this.kind) === null ? SPACE_L : SPACE_S })
+            // 顺序通读与固定品的一行说明，分两个分支：换类型时随下方表单在同一个动画里淡出旧的、淡入新的。
+            if (this.kind === 'SEQUENTIAL') {
+              this.kindHintLine()
+            } else if (this.kind === 'FIXED') {
+              this.kindHintLine()
+            }
             if (this.kind === 'COUNT') {
               Column() {
               CountTaskFields({ form: this.count, today: this.today, names: this.names, errors: this.errors,
@@ -262,7 +274,7 @@ export struct TaskCreatePage {
           .onDidScroll((): void => this.raiseBar()).onAreaChange((): void => this.raiseBar())
         Column() {
           if (this.failure !== null) {
-            Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).margin({ bottom: SPACE_S })
+            Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).margin({ bottom: SPACE_M })
               .transition(appearEffect())
           }
           Button('保存').id('task-save').width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)

@@ -72,7 +72,7 @@ export function humanSummary(result) {
   out.push(`  ${deviceCommand(result)}`);
   out.push('', `全量（存储底座）: ${result.full || '否'}`);
   if (result.nearFull) out.push(`提示: 已选择至少 ${NEAR_FULL_RATIO * 100}% 的设备用例，接近全量。`);
-  if (result.files.some(f => f.category === 'brand')) out.push('品牌源稿无自动检查；应用输出按页面/资源规则检查，字体清单按 font-coverage 检查。');
+  if (result.files.some(f => f.category === 'brand')) out.push('品牌源稿只有 gen_logo.py 的缝宽由 presentation-lotus 核对；应用输出按页面/资源规则检查，字体清单按 font-coverage 检查。');
   return out.join('\n');
 }
 

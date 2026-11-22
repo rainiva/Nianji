@@ -1,8 +1,9 @@
-/** 路径来自 python 品牌/gen_logo.py --lotus：五瓣由后往前排，LOTUS_CENTER 为中瓣；保留描边留白供不同尺寸共用，LOTUS_SEAM 为花瓣间缝宽。 */
+/** 路径来自 python 品牌/gen_logo.py --lotus：五瓣由后往前排，LOTUS_CENTER 为中瓣；保留描边留白供不同尺寸共用，LOTUS_SEAM 为花瓣间缝宽，LOTUS_CENTER_SEAM 为品牌标志中瓣四周加宽的缝。 */
 export const LOTUS_BOX_WIDTH: number = 456;
 export const LOTUS_BOX_HEIGHT: number = 389;
 export const LOTUS_STROKE: number = 22;
 export const LOTUS_SEAM: number = 20.2;
+export const LOTUS_CENTER_SEAM: number = 42.7;
 export const LOTUS_CENTER: number = 4;
 export const PETALS: string[] = [
   'M228.0 352.3 C159.1 410.6 30.2 367.4 11.0 237.0 C129.9 180.0 237.7 262.6 228.0 352.3 Z',

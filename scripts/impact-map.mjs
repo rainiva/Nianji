@@ -132,6 +132,7 @@ export const CASES = [
   { id: 'SettingsUi#scriptureDeleteConfirmFoldsWhenEditingStarts', screens: ['today', 'settings', 'scripture'], check: 'functional' },
   { id: 'SettingsUi#newScriptureIsFilledFromTheBuiltinList', screens: ['today', 'settings', 'scripture'], check: 'functional' },
   { id: 'SettingsUi#feedbackFormChecksTextAndAsksBeforeLeaving', screens: ['today', 'settings', 'feedback'], check: 'functional' },
+  { id: 'SettingsUi#feedbackSuccessShowsThanksAfterClearing', screens: ['today', 'settings', 'feedback'], check: 'functional' },
   { id: 'SettingsUi#aboutShowsVersionAndLicense', screens: ['today', 'settings', 'about'], check: 'functional' },
   { id: 'AccessUi#largeTextKeepsActionsReachable', screens: ['today', 'history', 'task-form', 'scripture', 'record-sheet', 'sequence-sheet', 'free-sheet', 'settings', 'tabs'], check: 'layout' },
   { id: 'AccessUi#largeTextKeepsListAndChromeBounds', screens: ['today', 'history', 'task-form', 'record-sheet', 'stats-list', 'stats-detail', 'tabs'], check: 'layout' },
@@ -147,7 +148,8 @@ export const INFRA = {
   // Feedback.ets 实为振动与减少动效适配，并非联网反馈表单；选择实际保存路径。
   'entry/src/main/ets/infrastructure/Feedback.ets': ['TodayUi#quantityTaskIsCreatedRecordedChangedAndCleared', 'TodayUi#subtaskTaskRecordsOnePartThenEveryPartByItsGoal', 'TodayUi#sequentialTaskIsCreatedFromANewScriptureAndRecorded', 'HistoryUi#freeChaptersAreSavedFromTodayAndClearedFromHistory'],
   'entry/src/main/ets/infrastructure/ShotCompressor.ets': ['SettingsUi#feedbackFormChecksTextAndAsksBeforeLeaving'],
-  'entry/src/main/ets/infrastructure/FeedbackSender.ets': ['SettingsUi#feedbackFormChecksTextAndAsksBeforeLeaving'],
+  'entry/src/main/ets/infrastructure/FeedbackSender.ets': ['SettingsUi#feedbackFormChecksTextAndAsksBeforeLeaving',
+    'SettingsUi#feedbackSuccessShowsThanksAfterClearing'],
   'entry/src/main/ets/infrastructure/FileBackupStore.ets': ['ServicesOnArkData#backupFileRoundTripRestoresOverviewIntoFreshDatabase', 'ServicesOnArkData#systemBackupPublishesAndRestoresIntoFreshDatabase', 'ServicesOnArkData#backupInspectRejectsOneChangedByteWithoutChangingAnyDatabaseRow'],
   'entry/src/main/ets/infrastructure/DeviceDigest.ets': ['ServicesOnArkData#backupFileRoundTripRestoresOverviewIntoFreshDatabase', 'ServicesOnArkData#systemBackupPublishesAndRestoresIntoFreshDatabase', 'ServicesOnArkData#backupInspectRejectsOneChangedByteWithoutChangingAnyDatabaseRow'],
   'entry/src/main/ets/infrastructure/SystemBackupDir.ets': ['ServicesOnArkData#systemBackupPublishesAndRestoresIntoFreshDatabase'],
@@ -184,7 +186,7 @@ export const RULES = [
   { pattern: '^entry/src/ohosTest/ets/test/(?:UiHelpers\\.ets|Seed\\.ets|HistoryDates\\.ts|SchemaV1\\.ts)$', category: 'device-helper' },
   { pattern: '^tests/(?:[^/]+\\.test\\.mjs|register-ets\\.mjs|(?:support|fixtures)/.+)$', category: 'node-test' },
   { pattern: '^scripts/(?:hooks/)?[^/]+\\.(?:mjs|ps1)$|^\\.githooks/', category: 'script' },
-  // 品牌源稿无自动检查；Lotus.ts 输出走 presentation-lotus 导入图，字库清单走 font-coverage。
+  // 品牌源稿只有 gen_logo.py 的缝宽由 presentation-lotus 核对；Lotus.ts 输出走它的导入图，字库清单走 font-coverage。
   { pattern: '^品牌/', category: 'brand' },
   // 反馈服务端（ADR-031）：按导入图挑选电脑端测试；package.json 只在部署时用。
   { pattern: '^server/feedback/[^/]+\\.(?:mjs|json)$', category: 'server' },
@@ -203,6 +205,8 @@ export const NODE_TEXT_SCANS = {
   'tests/docs-maintenance.test.mjs': ['*.md', 'docs/**'],
   'tests/scrollbars.test.mjs': ['entry/src/main/ets/pages/**'],
   'tests/large-font-rules.test.mjs': ['entry/src/main/ets/pages/**', 'entry/src/main/ets/presentation/**'],
+  'tests/save-bar-spacing.test.mjs': ['entry/src/main/ets/pages/**'],
+  'tests/presentation-lotus.test.mjs': ['品牌/gen_logo.py', 'entry/src/main/ets/pages/**'],
   'tests/page-builders.test.mjs': ['entry/src/main/ets/pages/**'],
   'tests/design-colors.test.mjs': ['docs/design/design.css', 'entry/src/main/resources/*/element/color.json', 'entry/src/main/ets/pages/**'],
   'tests/motion.test.mjs': ['entry/src/main/ets/pages/Motion.ets', 'entry/src/main/ets/pages/Icon.ets', 'entry/src/main/ets/pages/Theme.ets',

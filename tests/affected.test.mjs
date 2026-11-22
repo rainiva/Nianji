@@ -21,7 +21,7 @@ const parsed = Object.entries(sources).filter(([p]) => /\/test\/.*\.test\.ets$/.
 test('map covers tracked paths, exact device cases, screens and existing service/infra paths', () => {
   const tracked = git(['ls-files', '-z']).split('\0').filter(Boolean);
   for (const path of tracked) assert.ok(categoryOf(path), path);
-  assert.equal(parsed.length, 54 + Object.keys(SCREENS).length);
+  assert.equal(parsed.length, 55 + Object.keys(SCREENS).length);
   assert.deepEqual(CASES.map(c => c.id).sort(), parsed.map(c => c.id).sort());
   for (const c of CASES) {
     assert.equal(c.check, c.id.startsWith('ShotsUi#') ? 'shot' : c.id.startsWith('AccessUi#') ? 'layout' : /^(ArkDataVerification|ServicesOnArkData)#/.test(c.id) ? 'storage' : 'functional');
@@ -659,10 +659,11 @@ test('all selected service entries cover the repository modules actually exercis
   assert.ok(!concurrent.services.includes(`${main}application/SequenceService.ts`), 'the COUNT-only case does not traverse sequential branches');
 });
 
-test('brand originals have no automated checks; generated Lotus and font manifest have consumers', () => {
+test('brand originals only reach the lotus seam check; generated Lotus and font manifest have consumers', () => {
   const brand = select(change('品牌/gen_logo.py', 'old', 'new'));
-  assert.deepEqual(brand.nodeTests, []);
+  assert.deepEqual(brand.nodeTests, ['tests/presentation-lotus.test.mjs']);
   assert.deepEqual(ids(brand), []);
+  assert.deepEqual(select(change('品牌/念迹-logo.svg', 'old', 'new')).nodeTests, []);
   const lotus = select(change(`${main}presentation/Lotus.ts`, 'old', 'new'));
   assert.ok(lotus.nodeTests.includes('tests/presentation-lotus.test.mjs'));
   const font = select(change('品牌/字体子集.txt', 'old', 'new'));

@@ -177,6 +177,11 @@ export struct StatsTaskSection {
         PagodaCanvas({ figure: this.section.pagoda, seed: this.section.taskId })
       }.id(`stats-pagoda-${this.section.taskId}`).width('100%').justifyContent(FlexAlign.Center)
         .margin({ top: SPACE_S })
+      if (this.section.heapNote !== null) {
+        Text(this.section.heapNote).id(`stats-heap-note-${this.section.taskId}`)
+          .fontSize(FS_NOTE).fontColor($r('app.color.muted')).textAlign(TextAlign.Center)
+          .width('100%').margin({ top: SPACE_S })
+      }
       this.quantity()
       this.sequence()
       if (this.section.chapters !== null) {

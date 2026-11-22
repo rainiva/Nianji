@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  FEEDBACK_LIMITS, draftProblem, feedbackBody, sendOutcome, feedbackMessage, hasUnsent, fitWithin
+  FEEDBACK_LIMITS, draftProblem, feedbackBody, sendOutcome, feedbackMessage, hasUnsent, fitWithin, problemField
 } from '../entry/src/main/ets/presentation/Feedback.ts';
 
 const shot = (bytes) => ({ bytes, base64: 'QUJD' });
@@ -53,4 +53,13 @@ test('scaling keeps the aspect ratio and never enlarges', () => {
   assert.deepEqual(fitWithin(1260, 2800, 2000), { width: 900, height: 2000 });
   assert.deepEqual(fitWithin(2800, 1260, 2000), { width: 2000, height: 900 });
   assert.deepEqual(fitWithin(800, 600, 2000), { width: 800, height: 600 });
+});
+
+// 校验提示就近显示在出问题的那一栏下方（2026-11-22 用户选定“先写下反馈内容”挪到输入框下方）。
+test('each draft problem is shown under the field it is about', () => {
+  assert.equal(problemField('TEXT_EMPTY'), 'TEXT');
+  assert.equal(problemField('TEXT_TOO_LONG'), 'TEXT');
+  assert.equal(problemField('CONTACT_TOO_LONG'), 'CONTACT');
+  assert.equal(problemField('TOO_MANY_SHOTS'), 'SHOTS');
+  assert.equal(problemField('SHOT_TOO_LARGE'), 'SHOTS');
 });

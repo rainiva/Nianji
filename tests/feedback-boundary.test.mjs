@@ -63,3 +63,12 @@ test('network guard rejects permissions, network use, web views and URLs elsewhe
   assert.deepEqual(networkViolations([[sender, 'Web ({ src: url })']]), [`${sender}: Web component`]);
   assert.deepEqual(networkViolations([['presentation/X.ts', "const u = 'https://a.cn';"]]), ['presentation/X.ts: URL literal']);
 });
+
+// 不联网的应答只给设备界面测试用：应用代码里没有任何地方打开它，正式使用时反馈一定真的发出。
+test('only device tests make the sender answer locally', () => {
+  const files = sources(fileURLToPath(new URL('ets/', root)));
+  const callers = files.filter(([name, source]) => name !== sender && /answerFeedbackLocally/.test(source)).map(([name]) => name);
+  assert.deepEqual(callers, []);
+  const own = files.find(([name]) => name === sender)[1];
+  assert.match(own, /if \(localStatus !== null\) return localStatus;\n  const request = http\.createHttp\(\);/);
+});

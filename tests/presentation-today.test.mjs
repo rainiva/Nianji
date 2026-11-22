@@ -84,7 +84,7 @@ test('before the day start the header says the time still counts for the previou
 test('an unrecorded row with a goal offers recording the goal', () => {
   assert.deepEqual(taskRow(task()), {
     taskId: 't1', name: '念佛', nameNote: null, valueText: '未记录', valueSuffix: null, valueTone: 'MUTED',
-    circles: { segments: [{ startIndex: 0, fills: fills(10, 0) }], overflowText: null, gold: false },
+    circles: { segments: [{ startIndex: 0, fills: fills(10, 0) }], overflowText: null },
     note: '每圈 300 声', primaryLabel: '记 3,000 声', primaryAction: 'RECORD_TARGET',
     accessibilityText: '念佛，进度 0 圈，共 10 圈，未记录，目标 3,000 声',
     recorded: false,
@@ -115,16 +115,16 @@ test('a recorded row has no button and reads its progress as one sentence', () =
   assert.equal(small.accessibilityText, '念佛，进度不到 1 圈，共 10 圈，10 声，目标 500 声');
 });
 
-test('reaching the goal turns the circles and the reached tag gold, not the amount', () => {
+test('reaching the goal turns only the reached tag gold, not the circles or the amount', () => {
   const row = taskRow(task({ name: '往生咒', unit: '遍', target: 108, mode: 'DIRECT', actual: 108, status: 'REACHED' }));
-  assert.deepEqual(row.circles, { segments: [{ startIndex: 0, fills: fills(9, 9) }], overflowText: null, gold: true });
+  assert.deepEqual(row.circles, { segments: [{ startIndex: 0, fills: fills(9, 9) }], overflowText: null });
   assert.deepEqual([row.valueText, row.valueSuffix, row.valueTone, row.note], ['108 遍', '· 已达标', 'GOLD', '每圈 12 遍']);
   assert.equal(row.accessibilityText, '往生咒，进度 9 圈，共 9 圈，108 遍，已达标');
 });
 
 test('going over the goal marks the excess without adding circles', () => {
   const row = taskRow(task({ mode: 'DIRECT', actual: 3400, status: 'REACHED' }));
-  assert.deepEqual(row.circles, { segments: [{ startIndex: 0, fills: fills(10, 10) }], overflowText: '+400 声', gold: true });
+  assert.deepEqual(row.circles, { segments: [{ startIndex: 0, fills: fills(10, 10) }], overflowText: '+400 声' });
   assert.deepEqual([row.valueText, row.valueSuffix, row.note], ['3,400 声', '· 已达标', '每圈 300 声']);
   assert.equal(row.accessibilityText, '念佛，进度 10 圈，共 10 圈，3,400 声，目标 3,000 声，超 400 声');
 });

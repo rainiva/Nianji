@@ -84,6 +84,7 @@ export interface TaskSection {
   sequence: SequencePart | null;
   chapters: ChapterTable | null;
   pagoda: PagodaFigure;
+  heapNote: string | null;   // 详情页沙堆下面一行小字；塔为 null
 }
 
 export interface ArchivedLine {
@@ -104,7 +105,14 @@ export interface StatsPageModel {
 }
 
 const REACHED_TEXT: string = '已达长期目标，继续累计';
-const DAY_EXPLANATION: string = '记录天：这一天记了任一项日课或自由选品。达标天：这一天设了目标的日课全部达标；没有设目标的日子不计入。不计连续天数。';
+// ⓘ 气泡：口径之后另写塔与沙堆的含义，每段一行。
+const DAY_EXPLANATION: string = [
+  '记录天：这一天记了任一项日课或自由选品。达标天：这一天设了目标的日课全部达标；没有设目标的日子不计入。不计连续天数。',
+  '塔：设了长期目标的日课，沙按完成的比例往上填，填满即圆满，整座转金。',
+  '沙堆：没设长期目标的日课，只按记过的天数长，与每天记多少无关，记满三年到最高；各项之间不比大小。',
+  '图只表示大概，准确数字看文字。',
+].join('\n');
+const HEAP_NOTE: string = '沙堆按记过的天数长，与每天记多少无关。设了长期目标后改画塔。';
 const CHAPTER_NOTE: string = '三种来源分开统计，仅作参考，不能折算成完整部数；不含使用前的部数。';
 
 /** 完成比例的文字：取整到百分之一，往下取；不足 1% 但已有进展的写“已完成不到 1%”。 */
@@ -228,12 +236,13 @@ function taskSection(task: TaskStats, year: number): TaskSection {
     reached = goal.reached;
     if (task.longGoal !== null) headNote = `长期目标 ${amount(task.longGoal, unit)}`;
   }
+  const pagoda: PagodaFigure = pagodaFigure(task, year);
   const section: TaskSection = {
     scriptureId: task.scriptureId,
     longGoalText: task.longGoal === null ? '' : amount(task.longGoal, unit), fixedChapter: task.fixedChapter ?? null,
     taskId: task.taskId, name: task.name, headNote: headNote, value: grouped(task.total), unit: unit,
     reachedText: reached ? REACHED_TEXT : '', newGoalAction: reached, goal: goal, sequence: sequence, chapters: null,
-    pagoda: pagodaFigure(task, year),
+    pagoda: pagoda, heapNote: pagoda.kind === 'HEAP' ? HEAP_NOTE : null,
   };
   return section;
 }

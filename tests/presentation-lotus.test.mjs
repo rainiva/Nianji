@@ -24,3 +24,22 @@ test('logo lotus is five petals drawn back to front with the center petal last',
   assert.equal(LOTUS_BOX_WIDTH, 456);
   assert.ok(Number.isInteger(LOTUS_BOX_HEIGHT) && LOTUS_BOX_HEIGHT < LOTUS_BOX_WIDTH);
 });
+
+// 关于页扉页的莲花与品牌标志同缝：中瓣四周的缝按 gen_logo.py 的 CENTER_SEAM 加宽；今日页仍统一缝宽（2026-11-22 用户提出）。
+test('the about page lotus widens the center seam like the brand mark, the today lotus does not', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const { LOTUS_SEAM, LOTUS_CENTER_SEAM } = await import('../entry/src/main/ets/presentation/Lotus.ts');
+  const py = read('品牌/gen_logo.py');
+  const seam = Number(py.match(/^SEAM = ([\d.]+)/m)[1]);
+  const center = Number(py.match(/^CENTER_SEAM = ([\d.]+)/m)[1]);
+  assert.ok(Math.abs(LOTUS_CENTER_SEAM - LOTUS_SEAM * center / seam) < 0.1);
+  assert.ok(LOTUS_CENTER_SEAM > LOTUS_SEAM);
+  const mark = read('entry/src/main/ets/pages/today/LotusMark.ets');
+  assert.match(mark, /@Param brandSeam: boolean = false;/);
+  assert.match(mark, /this\.brandSeam && index === LOTUS_CENTER \? LOTUS_CENTER_SEAM : LOTUS_SEAM/);
+  assert.match(read('entry/src/main/ets/pages/settings/AboutPage.ets'), /LotusMark\(\{[^}]*brandSeam: true/);
+  for (const page of ['entry/src/main/ets/pages/today/TodayPage.ets', 'entry/src/main/ets/pages/stats/StatsPage.ets']) {
+    assert.doesNotMatch(read(page), /brandSeam/);
+  }
+});

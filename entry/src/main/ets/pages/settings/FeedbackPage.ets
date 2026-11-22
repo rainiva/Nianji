@@ -6,7 +6,8 @@ import { LengthMetrics } from '@kit.ArkUI';
 import { bundleManager } from '@kit.AbilityKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import {
-  draftProblem, feedbackBody, feedbackMessage, FEEDBACK_LIMITS, FeedbackDraft, FeedbackShot, hasUnsent, sendOutcome
+  draftProblem, feedbackBody, feedbackMessage, FEEDBACK_LIMITS, FeedbackDraft, FeedbackShot, hasUnsent, problemField,
+  sendOutcome
 } from '../../presentation/Feedback';
 import { errorMessage } from '../../presentation/Errors';
 import { compressShot } from '../../infrastructure/ShotCompressor';
@@ -56,7 +57,9 @@ export struct FeedbackPage {
   @Local version: string = '';
   @Local sending: boolean = false;
   @Local picking: boolean = false;
-  @Local note: string | null = null;      // 校验与选图提示
+  @Local textNote: string | null = null;     // 校验提示按栏显示在出问题的那一栏下方
+  @Local contactNote: string | null = null;
+  @Local shotNote: string | null = null;     // 截图过大、读取失败
   @Local failure: string | null = null;   // 发送失败，可重试
   @Local done: string | null = null;      // 发送成功的提示
   @Local confirmingLeave: boolean = false;
@@ -97,11 +100,26 @@ export struct FeedbackPage {
     this.confirmingLeave = false;
   }
 
+  /** 输入框的 onChange 在程序改值（发送成功后清空）时也可能触发；值没变就不算编辑，免得刚出现的成功提示被清掉。 */
+  private editText(value: string): void {
+    if (value === this.text) return;
+    this.edited();
+    this.textNote = null;
+    this.text = value;
+  }
+
+  private editContact(value: string): void {
+    if (value === this.contact) return;
+    this.edited();
+    this.contactNote = null;
+    this.contact = value;
+  }
+
   private async pickShots(): Promise<void> {
     const room = FEEDBACK_LIMITS.maxShots - this.shots.length;
     if (room <= 0 || this.picking) return;
     this.edited();
-    this.note = null;
+    this.shotNote = null;
     this.picking = true;
     try {
       const options = new photoAccessHelper.PhotoSelectOptions();
@@ -112,16 +130,16 @@ export struct FeedbackPage {
         try {
           const shot = await compressShot(uri);
           if (shot.bytes > FEEDBACK_LIMITS.maxShotBytes) {
-            this.note = feedbackMessage('SHOT_TOO_LARGE');
+            this.shotNote = feedbackMessage('SHOT_TOO_LARGE');
           } else {
             this.shots = this.shots.concat([{ uri, shot }]);
           }
         } catch (error) {
-          this.note = feedbackMessage('SHOT_TOO_LARGE');
+          this.shotNote = feedbackMessage('SHOT_TOO_LARGE');
         }
       }
     } catch (error) {
-      this.note = errorMessage(error as Error, 'LOAD');
+      this.shotNote = errorMessage(error as Error, 'LOAD');
     } finally {
       this.picking = false;
     }
@@ -129,6 +147,7 @@ export struct FeedbackPage {
 
   private removeShot(index: number): void {
     this.edited();
+    this.shotNote = null;
     this.shots = this.shots.filter((_: ShownShot, i: number): boolean => i !== index);
   }
 
@@ -136,11 +155,16 @@ export struct FeedbackPage {
     if (this.sending || this.version === '') return;
     this.confirmingLeave = false;
     const problem = draftProblem(this.draft());
+    this.textNote = null;
+    this.contactNote = null;
+    this.shotNote = null;
     if (problem !== null) {
-      this.note = feedbackMessage(problem);
+      const field = problemField(problem);
+      if (field === 'TEXT') this.textNote = feedbackMessage(problem);
+      else if (field === 'CONTACT') this.contactNote = feedbackMessage(problem);
+      else this.shotNote = feedbackMessage(problem);
       return;
     }
-    this.note = null;
     this.failure = null;
     this.done = null;
     this.sending = true;
@@ -151,6 +175,8 @@ export struct FeedbackPage {
       this.contact = '';
       this.shots = [];
       this.done = feedbackMessage('OK');
+      // 成功提示在表单顶部；带截图时点发送的人多半已滚到下方。
+      this.formScroller.scrollEdge(Edge.Top);
     } else {
       this.failure = feedbackMessage(outcome);
     }
@@ -207,13 +233,15 @@ export struct FeedbackPage {
                 if (this.gripToken === null) this.gripToken = gripSideAdapter.hold();
               })
               .onBlur((): void => this.releaseGrip())
-              .onChange((value: string): void => { this.edited(); this.text = value; })
+              .onChange((value: string): void => this.editText(value))
+            FieldNote({ text: this.textNote, tone: 'ERROR' }).width('100%')
 
             Column() {
               FieldLabel({ title: '联系方式（选填）' })
               FormField({ fieldId: 'feedback-contact', text: this.contact, placeholder: '想收到回复可留邮箱或微信号',
-                onInput: (value: string): void => { this.edited(); this.contact = value; } })
+                onInput: (value: string): void => this.editContact(value) })
                 .width('100%')
+              FieldNote({ text: this.contactNote, tone: 'ERROR' }).width('100%')
             }.width('100%').margin({ top: SPACE_L })
 
             Column() {
@@ -251,6 +279,7 @@ export struct FeedbackPage {
                   .onClick((): void => { this.pickShots(); })
                 }
               }.width('100%')
+              FieldNote({ text: this.shotNote, tone: 'ERROR' }).width('100%')
               Text('截图会原样发送，可能含你的修习记录')
                 .fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%')
                 .padding({ left: SPACE_S }).margin({ top: SPACE_S })
@@ -265,7 +294,6 @@ export struct FeedbackPage {
         .onDidScroll((): void => this.raiseBar()).onAreaChange((): void => this.raiseBar())
 
         Column() {
-          FieldNote({ text: this.note, tone: 'ERROR' }).width('100%').margin({ bottom: this.note === null ? 0 : SPACE_S })
           if (this.confirmingLeave) {
             Text('放弃这条反馈？').id('feedback-leave-title').fontSize(FS_BODY).fontColor($r('app.color.text'))
               .width('100%').textAlign(TextAlign.Center).margin({ bottom: SPACE_S })
@@ -275,7 +303,7 @@ export struct FeedbackPage {
           } else {
             Text(`发送时仅附上版本号 ${this.version}`).id('feedback-version')
               .fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%').textAlign(TextAlign.Center)
-              .margin({ bottom: SPACE_S })
+              .margin({ bottom: SPACE_M })
             Button(this.sending ? '正在发送…' : '发送').id('feedback-send').width('100%')
               .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
               .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })

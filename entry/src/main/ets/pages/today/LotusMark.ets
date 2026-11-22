@@ -1,5 +1,5 @@
 import type { LotusState } from '../../presentation/TodayView';
-import { LOTUS_BOX_HEIGHT, LOTUS_BOX_WIDTH, LOTUS_CENTER, LOTUS_SEAM, LOTUS_STROKE, PETALS, scalePathCommands } from '../../presentation/Lotus';
+import { LOTUS_BOX_HEIGHT, LOTUS_BOX_WIDTH, LOTUS_CENTER, LOTUS_CENTER_SEAM, LOTUS_SEAM, LOTUS_STROKE, PETALS, scalePathCommands } from '../../presentation/Lotus';
 
 // 设备上 C 命令不随 Shape.viewPort 缩放（2026-11-07 实测），须将零原点路径预缩放为实际 px，视口保持 1:1。
 
@@ -12,6 +12,8 @@ export struct LotusMark {
   @Param state: LotusState = 'EMPTY';
   @Param label: string = '';
   @Param markSize: number = 26;
+  /** 关于页扉页用品牌标志的缝：中瓣四周加宽；今日页保持五瓣统一缝宽。 */
+  @Param brandSeam: boolean = false;
 
   private pixelSize(): number {
     return this.getUIContext().vp2px(this.markSize);
@@ -30,7 +32,7 @@ export struct LotusMark {
           .commands(scalePathCommands(petal, this.pathScale()))
           .fill($r('app.color.paper'))
           .stroke($r('app.color.paper'))
-          .strokeWidth(`${LOTUS_SEAM * this.pathScale()}px`)
+          .strokeWidth(`${(this.brandSeam && index === LOTUS_CENTER ? LOTUS_CENTER_SEAM : LOTUS_SEAM) * this.pathScale()}px`)
           .strokeLineJoin(LineJoinStyle.Round)
         Path()
           .commands(scalePathCommands(petal, this.pathScale()))
