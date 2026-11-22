@@ -322,6 +322,7 @@ test('PowerShell entry points preserve runner filters, count override and shared
 
   const check = readFileSync('scripts/check.ps1', 'utf8');
   assert.equal([...check.matchAll(/& \$node \$tsc --noEmit/g)].length, 1);
+  assert.match(check, /\$nodeTests\s*=\s*@\(if \(\$Affected\)/);
   assert.match(check, /\$nodeTests\.Count -gt 0/);
   const hook = readFileSync('.githooks/pre-commit', 'utf8');
   assert.match(hook, /check\.ps1 -Commit/);

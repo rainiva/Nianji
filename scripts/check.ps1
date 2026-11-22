@@ -24,9 +24,10 @@ try {
     $plan = ($json -join "`n") | ConvertFrom-Json
   }
 
-  $nodeTests = if ($Affected) { @($plan.nodeTests) } else {
-    @(Get-ChildItem -Path (Join-Path $root 'tests') -Filter '*.test.mjs' -Name | ForEach-Object { "tests/$_" })
-  }
+  # Keep @(...) outside if so PowerShell 5.1 does not unwrap a single-item array into a string.
+  $nodeTests = @(if ($Affected) { $plan.nodeTests } else {
+    Get-ChildItem -Path (Join-Path $root 'tests') -Filter '*.test.mjs' -Name | ForEach-Object { "tests/$_" }
+  })
   $typeCheck = -not $Affected -or $plan.tsc
   $compileMain = if ($Affected -or $Commit) { $plan.compile.main } else { -not $Quick }
   $compileTest = if ($Affected -or $Commit) { $plan.compile.test } else { -not $Quick }
