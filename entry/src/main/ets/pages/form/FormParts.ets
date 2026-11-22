@@ -23,6 +23,7 @@ export struct SegmentLine {
   @Require @Param fontSize: number;
   @Require @Param fontColor: ResourceColor;
   @Param fontFamily: string | Resource | undefined = undefined;
+  @Param containerId: string | undefined = undefined;
   @Param firstSegmentId: string | undefined = undefined;
   @Param lastColor: ResourceColor | undefined = undefined; // 末段另用此色，如今日页可点的农历
 
@@ -48,7 +49,7 @@ export struct SegmentLine {
             .constraintSize({ maxWidth: '100%' }).flexShrink(0)
         }, (segment: string, index: number): string => `${index}-${segment}`)
       }
-    }.width('100%').accessibilityGroup(true).accessibilityText(this.styledSegments.length > 0
+    }.id(this.containerId).width('100%').accessibilityGroup(true).accessibilityText(this.styledSegments.length > 0
       ? this.styledSegments.map((segment: TextPart[]): string => segment.map((part: TextPart): string => part.text).join('')).join(' ')
       : this.segments.join(' '))
   }

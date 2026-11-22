@@ -289,3 +289,17 @@ export async function createUiScripture(driver: Driver, title: string = '界面�
   expect(await (await formField(driver, 'chapter-title-1', 'scripture-form')).getText()).assertEqual(`${chapterPrefix}乙品`);
   await (await byId(driver, 'scripture-save')).click();
 }
+
+/** 读取历史页日期标题全文：带农历或大字号时由多段 Text 组成，按顺序拼回。 */
+export async function historyDayTitle(driver: Driver): Promise<string> {
+  const header = await driver.findComponent(ON.id('history-day-header'));
+  if (header !== null && header !== undefined) {
+    const parts = await driver.findComponents(ON.type('Text').within(ON.id('history-day-header')));
+    if (parts !== null && parts !== undefined && parts.length > 0) {
+      const texts: string[] = [];
+      for (const part of parts) texts.push(await part.getText());
+      return texts.join(' ');
+    }
+  }
+  return (await byId(driver, 'history-day-title')).getText();
+}

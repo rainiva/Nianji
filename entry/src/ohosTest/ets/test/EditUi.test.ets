@@ -7,8 +7,8 @@ import { startDateText } from '../../../main/ets/presentation/TaskForm';
 import { historyDates, HistoryDates } from './HistoryDates';
 import { refresh, seedArchive, seedArchivedRecordedTask, seedCountTask, seedQuantity, seedToday } from './Seed';
 import {
-  backToToday, byId, closeKeyboard, FAST_SCROLL, formField, gone, goneFromForm, initializeUiDatabase, openPanel,
-  holdToDelete, requireTestDatabase, saveTask, settled, shows, tapText, type
+  backToToday, byId, closeKeyboard, FAST_SCROLL, formField, gone, goneFromForm, historyDayTitle, initializeUiDatabase,
+  openPanel, holdToDelete, requireTestDatabase, saveTask, settled, shows, tapText, type
 } from './UiHelpers';
 
 async function pageScroll(driver: Driver): Promise<Component> {
@@ -117,8 +117,8 @@ async function stats(driver: Driver): Promise<void> {
 async function practiceDates(driver: Driver): Promise<HistoryDates> {
   await backToToday(driver);
   await tapText(driver, '历史');
-  const title = await scrollTo(driver, ON.id('history-day-title'));
-  return historyDates(await (await byId(driver, 'history-month-title')).getText(), await title.getText());
+  await scrollTo(driver, ON.id('history-day-title'));
+  return historyDates(await (await byId(driver, 'history-month-title')).getText(), await historyDayTitle(driver));
 }
 
 async function pickYesterday(driver: Driver, day: HistoryDates): Promise<void> {
@@ -479,8 +479,8 @@ export default function editUiTests(context: common.UIAbilityContext): void {
         await (await byId(driver, 'history-next-week')).click();
       }
       await (await byId(driver, `history-day-${day.today}`)).click();
-      const title = await scrollTo(driver, ON.id('history-day-title'));
-      historyDates(await (await byId(driver, 'history-month-title')).getText(), await title.getText(), day.today);
+      await scrollTo(driver, ON.id('history-day-title'));
+      historyDates(await (await byId(driver, 'history-month-title')).getText(), await historyDayTitle(driver), day.today);
     });
   });
 }

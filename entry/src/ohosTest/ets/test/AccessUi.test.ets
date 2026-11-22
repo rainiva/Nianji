@@ -9,7 +9,7 @@ import { monthDay } from '../../../main/ets/presentation/Format';
 import { refresh, seedCountTask, seedFreeDay, seedQuantity, seedScripture, seedSequenceDay, seedSequenceTask, seedToday } from './Seed';
 import { historyDates, HistoryDates } from './HistoryDates';
 import {
-  backToToday, byId, closeKeyboard, FAST_SCROLL, gone, initializeUiDatabase,
+  backToToday, byId, closeKeyboard, FAST_SCROLL, gone, historyDayTitle, initializeUiDatabase,
   openPanel, requireTestDatabase, settled, tapText, type
 } from './UiHelpers';
 
@@ -250,7 +250,7 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         await history(driver);
         await reachable(driver, ON.id('history-day-title'));
         const day = historyDates(await textOf(driver, ON.id('history-month-title')),
-          await textOf(driver, ON.id('history-day-title')));
+          await historyDayTitle(driver));
         const suffix = Date.now() % 100000;
         const count = `字号数量${suffix}`;
         const sequence = `字号顺序${suffix}`;

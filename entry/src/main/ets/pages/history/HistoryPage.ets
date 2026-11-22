@@ -209,7 +209,8 @@ export struct HistoryPage {
       // 接了农历后默认字号也放不下一行，同样按段换行，免得把“十月十四”拆开（2026-11-22 真机截图）。
       if (stackedAt(this.textScale.fontScale) || this.dateLines !== null) {
         SegmentLine({ segments: dayTitleSegments(this.view.date, this.today, this.dateLines),
-          fontSize: FS_SECTION, fontColor: $r('app.color.text'), fontFamily: this.fonts.title, firstSegmentId: 'history-day-title' })
+          fontSize: FS_SECTION, fontColor: $r('app.color.text'), fontFamily: this.fonts.title,
+          containerId: 'history-day-header', firstSegmentId: 'history-day-title' })
           .margin({ top: SPACE_M, bottom: this.dateLines !== null && this.dateLines.marks !== null ? SPACE_XS : SPACE_S })
           .accessibilityText(this.dateLines !== null ? this.dateLines.spoken : '')
       } else {

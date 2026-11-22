@@ -7,15 +7,15 @@ import { weekRange } from '../../../main/ets/presentation/HistoryView';
 import { refresh, seedScripture, seedSequenceDay, seedSequenceTask } from './Seed';
 import { historyDates, HistoryDates } from './HistoryDates';
 import {
-  backToToday, byId, closeKeyboard, gone, initializeUiDatabase,
+  backToToday, byId, closeKeyboard, gone, historyDayTitle, initializeUiDatabase,
   openPanel, requireTestDatabase, shows, tapText, type
 } from './UiHelpers';
 
 let practiceToday: string = '';
 
 async function readPracticeDates(driver: Driver, expected: string = ''): Promise<HistoryDates> {
-  const title = await scrolledTo(driver, 'history-day-title');
-  return historyDates(await (await byId(driver, 'history-month-title')).getText(), await title.getText(), expected);
+  await scrolledTo(driver, 'history-day-title');
+  return historyDates(await (await byId(driver, 'history-month-title')).getText(), await historyDayTitle(driver), expected);
 }
 
 async function dates(driver: Driver): Promise<HistoryDates> {
