@@ -29,7 +29,7 @@ class Dot {
 
 /**
  * 一组记数圈：每圈按填充比例自下而上填实（硬边，不是渐变）；填满的圈为 ink 实心，只填一部分为 ink_fill，
- * 有填充时圈线 0.75、空圈 1.5，达标也不转金；段与段之间多留空隙；超出目标在末尾标“+N 声”。
+ * 圈线一律 1、不随填充变粗细，达标也不转金；段与段之间多留空隙；超出目标在末尾标“+N 声”。
  * 圈的分段不变时保留节点、只改各圈的 fill，高度变化带动画（animate 为真时依次填实，约 0.3 秒）；
  * 分段变了（如子任务改为直接填总量）整组重建：animate 为真时新圈从空出现，出现后（onAppear）再填到应有的值，同样依次填实。
  * 读屏不逐圈朗读，整句由外层的台账行给出。
@@ -97,7 +97,7 @@ export struct CountCirclesView {
         .height(CIRCLE)
         .borderRadius(CIRCLE / 2)
         .clip(true)
-        .border({ width: dot.fill > 0 ? 0.75 : 1.5, color: $r('app.color.ink') })
+        .border({ width: 1, color: $r('app.color.ink') })
         .margin({ left: dot.gapBefore ? CIRCLE_GAP * 2 : (dot.groupBefore ? CIRCLE_GAP : 0) })
         .onAppear((): void => {
           dot.fill = dot.target;

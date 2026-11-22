@@ -124,14 +124,13 @@ svg.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-w
 .row.archived .name { color: var(--muted); }
 .tag { font: var(--fs-meta) var(--sans); color: var(--muted); border: 1px solid var(--control); border-radius: var(--r-pill); padding: 0 7px; margin-left: 6px; vertical-align: 2px; }
 
-/* 记数圈：--p 为填充比例（0%～100%），自下而上；今日页填满的圈为深灰绿，有填充时圈线 0.75，达标不转金 */
+/* 记数圈：--p 为填充比例（0%～100%），自下而上；今日页填满的圈为深灰绿，圈线一律 1，达标不转金 */
 .circles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 9px; }
-.c { --p: 0%; --tone: var(--ink); --fill: var(--ink-fill); width: var(--circle); height: var(--circle); border-radius: 50%; border: 1.5px solid var(--tone);
+.c { --p: 0%; --tone: var(--ink); --fill: var(--ink-fill); width: var(--circle); height: var(--circle); border-radius: 50%; border: 1px solid var(--tone);
      background: linear-gradient(to top, var(--fill) var(--p), transparent var(--p)); flex: none; } /* taste-skill-ignore：硬边填充表示不满的一圈，不是渐变 */
 .c.f { --p: 100%; }
 .c.sm { width: var(--circle-sm); height: var(--circle-sm); border-width: 1.2px; }
-.circles .c.f { --fill: var(--ink); border-width: .75px; }
-.circles .c[style*="--p"] { border-width: .75px; }
+.circles .c.f { --fill: var(--ink); }
 .circles .seg-gap { width: 6px; }
 .circles .grp-gap { width: 0; }
 .over { color: var(--ink); font-size: var(--fs-note); margin-left: 4px; }

@@ -136,11 +136,12 @@ test('record sheet previous amount centres beside the target chip and mirrors fo
   assert.match(line, /\.textAlign\(this\.grip\.side === 'LEFT' && this\.task\.target !== null && !stackedAt\(textScaleSignal\.fontScale\) \? TextAlign\.End : TextAlign\.Start\)/);
 });
 
-// 今日页记数圈不用金色：填满的圈为 ink 实心，只填一部分仍为 ink_fill；有填充时圈线 0.75，空圈 1.5（2026-11-22 用户选定）。
-test('today count circles never turn gold: full ones are solid ink and filled ones get a thin ring', () => {
+// 今日页记数圈不用金色：填满的圈为 ink 实心，只填一部分仍为 ink_fill；圈线一律 1，不随填充变粗细（2026-11-22 用户选定）。
+test('today count circles never turn gold: full ones are solid ink and every ring is 1 wide', () => {
   const view = read('entry/src/main/ets/pages/today/CountCirclesView.ets');
   assert.doesNotMatch(view, /gold_fill|gold_text|\.gold\b/);
   assert.match(view, /dot\.fill >= 1 \? \$r\('app\.color\.ink'\) : \$r\('app\.color\.ink_fill'\)/);
-  assert.match(view, /width: dot\.fill > 0 \? 0\.75 : 1\.5, color: \$r\('app\.color\.ink'\)/);
+  assert.match(view, /\.border\(\{ width: 1, color: \$r\('app\.color\.ink'\) \}\)/);
+  assert.doesNotMatch(view, /dot\.fill > 0 \?/);
   assert.match(view, /Text\(this\.circles\.overflowText\)[^\n]*fontColor\(\$r\('app\.color\.ink'\)\)/);
 });
