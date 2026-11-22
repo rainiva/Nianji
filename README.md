@@ -79,6 +79,8 @@ tar -a -c -f ..\feedback.zip aliyun.mjs handler.mjs limits.mjs package.json node
 
 不要用 `Compress-Archive` 打包：它写出的条目路径带反斜杠，函数计算解压后 `node_modules` 目录名连成一串，运行时报 `Cannot find package`。
 
+`tar` 必须是 Windows 自带的 `C:\Windows\System32\tar.exe`（bsdtar）。PATH 里 Git 自带的 GNU tar 排在前面时，`tar -a -c -f ..\feedback.zip` 只会生成普通 tar 文件（文件头 `61 6C 69`），函数计算无法使用。打包后确认文件头是 `50 4B 03 04`，或用 `Expand-Archive` 解出 `handler.mjs` 与源文件比对哈希。
+
 服务端只接受 `Content-Type: application/json`（可带 `charset`）的合法 UTF-8 请求体，否则回 415/400：别的网页用 `text/plain` 发简单请求不触发预检，靠这一层挡住借访客浏览器提交；Windows 命令行里的中文会按控制台代码页（GBK）发出，必须放进 UTF-8 文件：`curl -H "Content-Type: application/json" --data-binary "@body.json" ...`。
 
 在函数计算控制台建函数：运行环境 Node.js 20，请求处理程序 `aliyun.handler`，上传 `feedback.zip`，超时 60 秒；在“弹性配置 → 函数配额”把弹性实例上限设为 2（费用封顶）；HTTP 触发器只允许 POST、认证方式“无需认证”；在“配置 → 高级配置 → 权限 → 函数角色”绑定带 OSS 权限的服务角色（不绑则运行时拿不到临时凭证，所有请求 502）；再绑定自定义域名并开启 HTTPS。
