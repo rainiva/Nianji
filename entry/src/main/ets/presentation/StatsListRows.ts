@@ -12,7 +12,6 @@ export interface StatsListRow {
   title: string;
   value: string;
   note: string;
-  valueGold: boolean;
   noteGold: boolean;
   pagoda: PagodaFigure | null;    // 行尾的小莲座塔或沙堆；各品次数与归档行没有
 }
@@ -36,7 +35,7 @@ function taskRow(section: TaskSection): StatsListRow {
   return {
     kind: 'TASK', key: `task:${section.taskId}`, taskId: section.taskId, scriptureId: '',
     title: section.name, value: `${section.value} ${section.unit}`, note: note,
-    valueGold: section.newGoalAction, noteGold: section.newGoalAction, pagoda: section.pagoda,
+    noteGold: section.newGoalAction, pagoda: section.pagoda,
   };
 }
 
@@ -45,11 +44,11 @@ export function statsListRows(model: StatsPageModel): StatsListRow[] {
   const rows: StatsListRow[] = model.sections.map(taskRow);
   for (const table of model.tables) {
     rows.push({ kind: 'TABLE', key: `table:${table.scriptureId}`, taskId: '', scriptureId: table.scriptureId,
-      title: table.title, value: '', note: '只有固定品与自由选品', valueGold: false, noteGold: false, pagoda: null });
+      title: table.title, value: '', note: '只有固定品与自由选品', noteGold: false, pagoda: null });
   }
   if (model.archived.length > 0) {
     rows.push({ kind: 'ARCHIVED', key: 'archived', taskId: '', scriptureId: '', title: '已归档',
-      value: `${grouped(model.archived.length)} 项`, note: '', valueGold: false, noteGold: false, pagoda: null });
+      value: `${grouped(model.archived.length)} 项`, note: '', noteGold: false, pagoda: null });
   }
   return rows;
 }

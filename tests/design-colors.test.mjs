@@ -126,6 +126,9 @@ test('stats explanation entry is a muted info icon read as 口径说明', () => 
   assert.match(stats, /Icon\(\{ path: ICON_INFO, iconSize: 18, color: \$r\('app\.color\.muted'\) \}\)/);
   assert.match(stats, /\.accessibilityText\('口径说明'\)/);
   assert.doesNotMatch(stats, /Button\('口径说明'/);
+  // 气泡分条排版：自定义内容，不再是一整段 message。
+  assert.match(stats, /\.bindPopup\(this\.showExplanation, \{ builder: this\.explanationPopup,/);
+  assert.doesNotMatch(stats, /message: this\.model\.explanation/);
 });
 
 // 记录面板“原为 N”与“按目标”同行时垂直居中；左手时靠右，与按钮镜像。
@@ -144,4 +147,23 @@ test('today count circles never turn gold: full ones are solid ink and every rin
   assert.match(view, /\.border\(\{ width: 1, color: \$r\('app\.color\.ink'\) \}\)/);
   assert.doesNotMatch(view, /dot\.fill > 0 \?/);
   assert.match(view, /Text\(this\.circles\.overflowText\)[^\n]*fontColor\(\$r\('app\.color\.ink'\)\)/);
+});
+
+// 今日页的按下底色左右各外扩 10vp，文字与底色边缘留白；自由选品小结行与日课行一致（2026-11-22 用户发现自由选品行贴边）。
+test('today free-chapter rows press with the same outward wash as task rows', () => {
+  const page = read('entry/src/main/ets/pages/today/TodayPage.ets');
+  const row = page.slice(page.indexOf(".id(`today-free-${index}`)"), page.indexOf('.attributeModifier(pressFeedback)', page.indexOf(".id(`today-free-${index}`)")));
+  assert.match(row, /\.width\('calc\(100% \+ 20vp\)'\)\.margin\(\{ left: -10, right: -10 \}\)/);
+  assert.match(row, /\.padding\(\{ left: 10, right: 10, top: 12, bottom: 12 \}\)/);
+  const task = read('entry/src/main/ets/pages/today/TaskRow.ets');
+  assert.match(task, /\.width\('calc\(100% \+ 20vp\)'\)\.margin\(\{ left: -10, right: -10 \}\)/);
+});
+
+// 统计页的累计数值达标后不转金：金色只给塔与“已达长期目标”说明（2026-11-22 用户选定：金色太多）。
+test('stats values stay in text color when a goal is reached', () => {
+  const list = read('entry/src/main/ets/pages/stats/StatsPage.ets');
+  assert.doesNotMatch(list, /valueGold/);
+  const detail = read('entry/src/main/ets/pages/stats/StatsDetailParts.ets');
+  const value = detail.slice(detail.indexOf(".id(`stats-value-${this.section.taskId}`)"), detail.indexOf(".id(`stats-unit-${this.section.taskId}`)"));
+  assert.doesNotMatch(value, /gold_text/);
 });

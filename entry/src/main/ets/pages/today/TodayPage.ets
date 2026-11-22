@@ -636,8 +636,10 @@ export struct TodayPage {
                       Text(freeSummaryRows(line).detail).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                     }.layoutWeight(1).alignItems(HorizontalAlign.Start)
                     Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') }).flexShrink(0)
-                  }.id(`today-free-${index}`).width('100%').constraintSize({ minHeight: MIN_TOUCH })
-                    .padding({ top: 12, bottom: 12 })
+                  }.id(`today-free-${index}`)
+                    // 与日课行相同：按下底色左右各外扩 10vp，文字不贴底色边缘；分隔线仍在 GUTTER。
+                    .width('calc(100% + 20vp)').margin({ left: -10, right: -10 }).constraintSize({ minHeight: MIN_TOUCH })
+                    .padding({ left: 10, right: 10, top: 12, bottom: 12 })
                     .accessibilityGroup(true).accessibilityText(freeSummaryLine(line))
                     .onClick((): void => { this.openFree(line.scriptureId); })
                     .attributeModifier(pressFeedback)

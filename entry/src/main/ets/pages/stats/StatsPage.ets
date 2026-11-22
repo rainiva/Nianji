@@ -6,7 +6,7 @@ import { appServices, appSignals, AppSignals } from '../../infrastructure/AppSer
 import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { LatestRead } from '../../presentation/LatestRead';
-import { StatsPageModel, statsPage } from '../../presentation/StatsSections';
+import { ExplanationItem, StatsPageModel, statsPage } from '../../presentation/StatsSections';
 import { StatsListRow, statsListRows } from '../../presentation/StatsListRows';
 import { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_CHEVRON, ICON_INFO } from '../Icon';
@@ -14,7 +14,7 @@ import { PressFeedback, pressFeedback } from '../PressFeedback';
 import type { StatsTaskParam } from './StatsTaskPage';
 import type { StatsTableParam } from './StatsTablePage';
 import {
-  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, SPACE_L, SPACE_S, SPACE_XS
+  FS_BODY, FS_NAME, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
 import { LotusMark } from '../today/LotusMark';
 import { PagodaMark } from './PagodaMark';
@@ -47,7 +47,7 @@ struct StatsListItem {
             Text(this.row.value).id(`stats-row-value-${this.row.taskId || this.row.kind}`)
               .fontSize(FS_VALUE).width('100%').maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_VALUE)
               .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-              .fontColor(this.row.valueGold ? $r('app.color.gold_text') : $r('app.color.text'))
+              .fontColor($r('app.color.text'))
           }
           if (this.row.note !== '') {
             Text(this.row.note).fontSize(FS_NOTE).width('100%')
@@ -66,7 +66,7 @@ struct StatsListItem {
       if (this.row.value !== '') {
         Text(this.row.value).id(`stats-row-value-${this.row.taskId || this.row.kind}`)
           .fontSize(FS_VALUE).textAlign(TextAlign.End).constraintSize({ maxWidth: '45%' }).flexShrink(1)
-          .fontColor(this.row.valueGold ? $r('app.color.gold_text') : $r('app.color.text'))
+          .fontColor($r('app.color.text'))
       }
       }
       // 行尾的小莲座塔或沙堆：不算前置图案栏，字号放大时留在行尾。
@@ -180,10 +180,26 @@ export struct StatsPage {
         }.width(MIN_TOUCH).height(MIN_TOUCH).flexShrink(0).stateEffect(false).attributeModifier(circlePressFeedback)
           .accessibilityText('口径说明')
           .onClick((): void => { this.showExplanation = !this.showExplanation; })
-          .bindPopup(this.showExplanation, { message: this.model.explanation,
+          .bindPopup(this.showExplanation, { builder: this.explanationPopup, popupColor: $r('app.color.surface'),
             onStateChange: (event: PopupStateChangeParam): void => { this.showExplanation = event.isVisible; } })
       }.width('100%').alignItems(VerticalAlign.Center)
     }
+  }
+
+  /** 口径说明分条排：名称用主色小字，解释另起一行、行距放宽，末尾提醒与上面隔一条细线。 */
+  @Builder
+  explanationPopup(): void {
+    Column({ space: SPACE_M }) {
+      ForEach(this.model?.explanation ?? [], (item: ExplanationItem): void => {
+        Column({ space: SPACE_XS }) {
+          Text(item.term).fontSize(FS_NOTE).fontColor($r('app.color.ink'))
+          Text(item.text).fontSize(FS_NOTE).fontColor($r('app.color.text')).lineHeight(FS_NOTE * 1.6)
+        }.width('100%').alignItems(HorizontalAlign.Start)
+      }, (item: ExplanationItem): string => item.term)
+      Text(this.model?.explanationNote ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+        .lineHeight(FS_NOTE * 1.6).width('100%').padding({ top: SPACE_S })
+        .border({ width: { top: 0.5 }, color: $r('app.color.control') })
+    }.id('stats-explanation').width(280).padding(16).alignItems(HorizontalAlign.Start)
   }
 
   @Builder

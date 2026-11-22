@@ -23,6 +23,11 @@ export interface GoalPart {
  */
 export type PagodaKind = 'PAGODA' | 'HEAP';
 
+export interface ExplanationItem {
+  term: string;
+  text: string;
+}
+
 export interface PagodaFigure {
   kind: PagodaKind;
   fill: number;
@@ -98,20 +103,22 @@ export interface StatsPageModel {
   empty: boolean;
   daysText: TextPart[];
   daysSegments: TextPart[][];
-  explanation: string;
+  explanation: ExplanationItem[];
+  explanationNote: string;
   sections: TaskSection[];
   tables: ChapterTable[];
   archived: ArchivedLine[];
 }
 
 const REACHED_TEXT: string = '已达长期目标，继续累计';
-// ⓘ 气泡：口径之后另写塔与沙堆的含义，每段一行。
-const DAY_EXPLANATION: string = [
-  '记录天：这一天记了任一项日课或自由选品。达标天：这一天设了目标的日课全部达标；没有设目标的日子不计入。不计连续天数。',
-  '塔：设了长期目标的日课，沙按完成的比例往上填，填满即圆满，整座转金。',
-  '沙堆：没设长期目标的日课，只按记过的天数长，与每天记多少无关，记满三年到最高；各项之间不比大小。',
-  '图只表示大概，准确数字看文字。',
-].join('\n');
+// ⓘ 气泡分条：名称加一句解释，末尾一句提醒（2026-11-22 用户选定精简版，原为四段连排太密）。
+const EXPLANATION: ExplanationItem[] = [
+  { term: '记录天', text: '记了任一项日课或自由选品的一天。' },
+  { term: '达标天', text: '设了目标的日课全部达标的一天。不计连续天数。' },
+  { term: '塔', text: '设了长期目标的日课。按完成比例填沙，填满转金。' },
+  { term: '沙堆', text: '没设长期目标的日课。按记过的天数长高，三年到顶，各项不比大小。' },
+];
+const EXPLANATION_NOTE: string = '图只表示大概，准确数字看文字。';
 const HEAP_NOTE: string = '沙堆按记过的天数长，与每天记多少无关。设了长期目标后改画塔。';
 const CHAPTER_NOTE: string = '三种来源分开统计，仅作参考，不能折算成完整部数；不含使用前的部数。';
 
@@ -306,7 +313,7 @@ export function statsPage(view: StatsView): StatsPageModel {
     empty: view.tasks.length === 0 && view.scriptures.length === 0,
     daysText: daysText,
     daysSegments: daysSegments,
-    explanation: DAY_EXPLANATION, sections: sections, tables: tables, archived: archived,
+    explanation: EXPLANATION, explanationNote: EXPLANATION_NOTE, sections: sections, tables: tables, archived: archived,
   };
   return page;
 }

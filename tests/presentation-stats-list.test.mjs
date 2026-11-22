@@ -16,22 +16,24 @@ test('quantity rows say how much of the long goal is done, in words', () => {
     task({ taskId: 'none', total: 500 }),
     task({ taskId: 'done', total: 100, longGoal: 100 }),
   ]));
-  assert.deepEqual(rows.map(r => [r.key, r.value, r.note, r.valueGold, r.noteGold]), [
-    ['task:lotus', '425,400 声', '长期目标 1,000,000 声 · 已完成 42%', false, false],
-    ['task:row', '18 遍', '已完成 18 / 30 遍', false, false],
-    ['task:none', '500 声', '未设长期目标', false, false],
-    ['task:done', '100 声', '已达长期目标，继续累计', true, true],
+  assert.deepEqual(rows.map(r => [r.key, r.value, r.note, r.noteGold]), [
+    ['task:lotus', '425,400 声', '长期目标 1,000,000 声 · 已完成 42%', false],
+    ['task:row', '18 遍', '已完成 18 / 30 遍', false],
+    ['task:none', '500 声', '未设长期目标', false],
+    ['task:done', '100 声', '已达长期目标，继续累计', true],
   ]);
   assert.ok(rows.every(row => !Object.hasOwn(row, 'lotusFilled')));
+  // 达标只让说明与塔转金，数值仍用正文色（2026-11-22 用户选定：金色太多）。
+  assert.ok(rows.every(row => !Object.hasOwn(row, 'valueGold')));
 });
 
 test('sequence rows retain book totals and progress, goal and reached notes', () => {
   const reading = changes => task({ kind: 'SEQUENTIAL', unit: '品', scriptureId: 's', sequence, total: 5, ...changes });
   const rows = statsListRows(page([reading({}), reading({ taskId: 'goal', longGoal: 10 }), reading({ taskId: 'done', longGoal: 5 })]));
-  assert.deepEqual(rows.map(r => [r.value, r.note, r.valueGold, r.noteGold]), [
-    ['5 部', '第 6 部 · 7 / 28 品', false, false],
-    ['5 部', '已完成 5 / 10 部', false, false],
-    ['5 部', '已完成 5 / 5 部', true, true],
+  assert.deepEqual(rows.map(r => [r.value, r.note, r.noteGold]), [
+    ['5 部', '第 6 部 · 7 / 28 品', false],
+    ['5 部', '已完成 5 / 10 部', false],
+    ['5 部', '已完成 5 / 5 部', true],
   ]);
 });
 
@@ -58,10 +60,10 @@ test('goal boundaries, over-goal totals and custom units retain one source of pr
     task({ taskId: 'fixed-goal', unit: '遍', total: 12, longGoal: 30,
       fixedChapter: { scriptureTitle: '华严经', ordinal: 4, unit: '卷' } }),
   ]));
-  assert.deepEqual(rows.map(r => [r.value, r.note, r.valueGold, r.noteGold]), [
-    ['31 圈', '已达长期目标，继续累计', true, true],
-    ['1 拜', '长期目标 31 拜 · 已完成 3%', false, false],
-    ['12 遍', '华严经 第 4 卷 · 已完成 12 / 30 遍', false, false],
+  assert.deepEqual(rows.map(r => [r.value, r.note, r.noteGold]), [
+    ['31 圈', '已达长期目标，继续累计', true],
+    ['1 拜', '长期目标 31 拜 · 已完成 3%', false],
+    ['12 遍', '华严经 第 4 卷 · 已完成 12 / 30 遍', false],
   ]);
 });
 

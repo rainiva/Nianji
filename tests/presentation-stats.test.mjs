@@ -187,14 +187,16 @@ test('empty means neither tasks nor scripture counts exist', () => {
   assert.equal(statsPage(view({ tasks: [taskStats({ archived: true, archivedFrom: '2026-11-05' })] })).empty, false);
 });
 
-// ⓘ 气泡在口径之后另写塔与沙堆的含义（2026-11-22 用户选定）。
-test('the explanation gives the day wording, then what the pagoda and the sand heap mean', () => {
-  assert.equal(statsPage(view()).explanation, [
-    '记录天：这一天记了任一项日课或自由选品。达标天：这一天设了目标的日课全部达标；没有设目标的日子不计入。不计连续天数。',
-    '塔：设了长期目标的日课，沙按完成的比例往上填，填满即圆满，整座转金。',
-    '沙堆：没设长期目标的日课，只按记过的天数长，与每天记多少无关，记满三年到最高；各项之间不比大小。',
-    '图只表示大概，准确数字看文字。',
-  ].join('\n'));
+// ⓘ 气泡分条：每条一个名称加一句解释，末尾一句提醒；文字精简过（2026-11-22 用户选定，原为四段连排太密）。
+test('the explanation is a short list of terms, then one closing note', () => {
+  const page = statsPage(view());
+  assert.deepEqual(page.explanation.map(item => [item.term, item.text]), [
+    ['记录天', '记了任一项日课或自由选品的一天。'],
+    ['达标天', '设了目标的日课全部达标的一天。不计连续天数。'],
+    ['塔', '设了长期目标的日课。按完成比例填沙，填满转金。'],
+    ['沙堆', '没设长期目标的日课。按记过的天数长高，三年到顶，各项不比大小。'],
+  ]);
+  assert.equal(page.explanationNote, '图只表示大概，准确数字看文字。');
 });
 
 test('a quantity baseline without a long goal remains visible without a figure', () => {

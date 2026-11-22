@@ -91,8 +91,7 @@ export struct StatsTaskSection {
         .minFontSize(stackedAt(this.textScale.fontScale) ? FS_NOTE : undefined)
         .maxFontSize(stackedAt(this.textScale.fontScale) ? FS_INPUT : undefined)
         .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-        .fontColor(this.section.sequence !== null && this.section.sequence.reached
-          ? $r('app.color.gold_text') : $r('app.color.text')).flexShrink(1)
+        .fontColor($r('app.color.text')).flexShrink(1)
       Text(this.section.unit).id(`stats-unit-${this.section.taskId}`).fontSize(FS_BODY).fontColor($r('app.color.muted'))
         .maxLines(stackedAt(this.textScale.fontScale) ? 1 : undefined)
         .flexShrink(0)

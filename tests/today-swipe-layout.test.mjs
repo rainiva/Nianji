@@ -34,6 +34,8 @@ test('free-day straight dividers belong to a wrapper outside rounded press feedb
   const free = list.slice(list.indexOf('ForEach(this.view.freeDays'), list.indexOf('}, (line: FreeDayLine)'));
   assert.match(free, /Column\(\)\s*\{\s*Row\(\{ space: SPACE_S \}\)/);
   assert.match(free, /\.attributeModifier\(pressFeedback\)\s*\}\.width\('100%'\)\s*\.border\(\{ width: \{ top: index === 0 \? 1 : 0, bottom: 1 \}, color: \$r\('app.color.rule'\) \}\)/);
-  assert.doesNotMatch(free, /\.padding\(\{ left: 10, right: 10/,
-    'text stays at the same gutter when dividers move inward');
+  // 按下底色外扩 10vp、内边距补回 10vp：文字仍与分隔线同在 GUTTER，不往里缩（与日课行同一做法）。
+  const inset = (free.match(/\.padding\(\{ left: 10, right: 10/g) ?? []).length;
+  const outset = (free.match(/\.margin\(\{ left: -10, right: -10 \}\)/g) ?? []).length;
+  assert.equal(inset, outset, 'text stays at the same gutter as the dividers');
 });
