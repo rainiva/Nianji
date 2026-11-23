@@ -19,7 +19,7 @@ export const FIXED_DEFAULTS: FixedDefaults = { unit: '遍', dailyTarget: '1' };
 /** 新建日课类型切换下方的一行说明；普通日课不加。 */
 export function kindHint(kind: 'COUNT' | 'SEQUENTIAL' | 'FIXED'): string | null {
   if (kind === 'SEQUENTIAL') return '按顺序往下读，自动累计部数';
-  if (kind === 'FIXED') return '只记某一品的次数，不推进通读';
+  if (kind === 'FIXED') return '固定读某一品，不计入顺序通读';
   return null;
 }
 

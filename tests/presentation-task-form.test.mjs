@@ -177,5 +177,5 @@ test('scripture and sequence service errors land on the associated field', () =>
 test('the kind switch explains sequential reading and fixed chapters, not plain tasks', () => {
   assert.equal(kindHint('COUNT'), null);
   assert.equal(kindHint('SEQUENTIAL'), '按顺序往下读，自动累计部数');
-  assert.equal(kindHint('FIXED'), '只记某一品的次数，不推进通读');
+  assert.equal(kindHint('FIXED'), '固定读某一品，不计入顺序通读');
 });

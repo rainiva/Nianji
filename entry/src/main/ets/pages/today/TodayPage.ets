@@ -551,7 +551,7 @@ export struct TodayPage {
       Text('从一项日课开始')
         .fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
         .margin({ top: SPACE_L, bottom: SPACE_M })
-      Text('把每天要做的功课建成日课，比如念佛三千声、大悲咒七遍。做完回来记下实际数量，念迹替你累计。')
+      Text('建好每日功课，做完回来记一笔。')
         .fontSize(FS_VALUE).lineHeight(FS_VALUE * 1.7).fontColor($r('app.color.text'))
         .margin({ bottom: SPACE_L })
       Button('新建日课')

@@ -8,17 +8,13 @@
 .row .go .icon { width: 20px; height: 20px; }
 .row .name .prog { font: var(--fs-note) var(--sans); color: var(--muted); margin-left: 8px; }
 .sheet.tall { top: 96px; overflow: hidden; }
-.lead { margin-bottom: 12px; } .lead b { font-weight: 600; }
-table { width: 100%; border-collapse: collapse; }
-th { text-align: left; font-weight: 400; color: var(--muted); font-size: var(--fs-meta); padding: 6px 0; border-bottom: 1px solid var(--rule); }
-th.n, td.n { text-align: right; padding-right: 14px; }
-td { padding: 10px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
-td .old { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--control); }
-td .new { color: var(--ink); font-weight: 600; }
-.edited { font-size: var(--fs-meta); color: var(--ink); border: 1px solid var(--ink); border-radius: var(--r-pill); padding: 0 6px; margin-left: 4px; white-space: nowrap; }
-.books { margin-top: 14px; padding: 12px 14px; border-radius: var(--r-field); background: var(--paper); }
-.books b { font-weight: 600; }
-.caution { margin-top: 14px; line-height: 1.6; }
+.chg { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.chg .d { color: var(--muted); flex: none; }
+.chg .old { color: var(--muted); }
+.chg .new { color: var(--ink); font-weight: 600; }
+.sum { margin-top: 12px; padding: 10px 14px; border-radius: var(--r-field); background: var(--paper); display: flex; justify-content: space-between; gap: 12px; }
+.sum .k { color: var(--muted); }
+.sum .new { color: var(--ink); font-weight: 600; }
 .decide { display: flex; gap: 12px; margin-top: 18px; }
 .decide .btn { flex: 1; height: 52px; font-size: var(--fs-value); }
 .stale-dim { opacity: .45; }</style>
@@ -26,6 +22,6 @@ td .new { color: var(--ink); font-weight: 600; }
 <iframe class="bg" src="history.html" tabindex="-1" aria-hidden="true"></iframe>
 <script>document.querySelector('.bg').src = 'history.html' + location.search;</script>
 <div class="scrim"></div>
-<div class="sheet tall" role="dialog" aria-label="法华经修改的影响"><div class="grab"></div><div class="title">11月4日 · 法华经 · 从 4 品改为 3 品</div><h3>这次修改会改变之后的品目</h3><div class="notice" role="alert" style="margin-bottom:14px"><svg class="icon" viewBox="0 0 24 24" style="width:20px;height:20px;flex:none"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span class="grow">这条记录刚在别处更新过，请重新查看影响</span><span class="btn text">重新查看</span></div><div class="stale-dim"><p class="lead">之后 <b>1 天</b>推定读到的品目会变：</p><table><tr><th style="width:104px">日期</th><th class="n" style="width:56px">品数</th><th>起始品</th></tr><tr><td>11月4日<span class="edited">所改</span></td><td class="n">3</td><td>第1品 序品（不变）</td></tr><tr><td>11月5日</td><td class="n">3</td><td><span class="old nowrap">第5品 药草喻品</span><br><span class="new nowrap">→ 第4品 信解品</span></td></tr></table><div class="books">完整部数不变，第 5 部仍于 11月3日 完成；当前进度 <span class="muted">7/28 品</span> → <b>6/28 品</b>，下次第7品 化城喻品</div><p class="caution">只有这些日子确实是按新的顺序读的，才确认。如果并非按顺序读，请返回修改，或改用自由选品记录那天读的品。</p><span class="btn text" style="padding-left:0;margin-top:6px">改用自由选品记录 11月4日</span></div><div class="decide"><span class="btn off">确认调整记录</span><span class="btn solid">返回修改</span></div></div>
+<div class="sheet tall" role="dialog" aria-label="法华经修改的影响"><div class="grab"></div><div class="title">法华经</div><h3>之后 2 天的起始品会变</h3><div class="notice" role="alert" style="margin-bottom:14px"><svg class="icon" viewBox="0 0 24 24" style="width:20px;height:20px;flex:none"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span class="grow">这条记录刚在别处更新过，请重新查看影响</span><span class="btn text">重新查看</span></div><div class="stale-dim"><div class="chg"><span class="d">11月5日</span><span><span class="old">第5品</span> → <span class="new">第4品</span></span></div><div class="chg"><span class="d">11月6日</span><span><span class="old">第8品</span> → <span class="new">第7品</span></span></div><div class="sum"><span class="k">完整部数</span><span><span class="old">5</span> → <span class="new">6 部</span></span></div><span class="btn text" style="padding-left:0;margin-top:10px">改用自由选品记录</span></div><div class="decide"><span class="btn off">确认调整</span><span class="btn solid">返回修改</span></div></div>
 
 </body></html>
