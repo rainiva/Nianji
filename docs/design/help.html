@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=390">
+<title>帮助与反馈</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="design.css">
+<style>
+.list { background: transparent; border-radius: 0; }
+.list .item { min-height: 48px; padding: 8px 0; border-bottom: 0; align-items: center; }
+.list .item + .item, .list .ans + .item { border-top: 1px solid var(--rule); }
+.fold { color: var(--muted); display: grid; place-items: center; }
+.fold .icon { width: 20px; height: 20px; }
+.fold.open .icon { transform: rotate(180deg); }
+.ans { padding: 0 0 12px; font-size: var(--fs-body); color: var(--muted); line-height: 1.6; }
+.after { margin: var(--sp-l) var(--gutter) 0; }
+.after .note { text-align: center; color: var(--muted); font-size: var(--fs-note); margin-top: 8px; }</style>
+</head><body>
+<div class="status"><span>21:52</span><span>5G 86%</span></div>
+<div class="page-head"><span class="icon-btn" aria-label="返回"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></span><h2>帮助与反馈</h2></div>
+<div class="group-title">常见问题</div>
+<div class="list">
+  <div class="item"><span class="grow">有记录的日课，为什么没有“删除”？</span><span class="fold open"><svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></div>
+  <div class="ans">有记录的日课要先归档，归档生效后才能删除。今天已经记过数时，归档从明天起，要到明天才能删。</div>
+  <div class="item"><span class="grow">为什么填 0 保存不了？</span><span class="fold"><svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></div>
+  <div class="item"><span class="grow">改了目标，以前的达标为什么没变？</span><span class="fold"><svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></div>
+  <div class="item"><span class="grow">改了单位，数量为什么没换算？</span><span class="fold"><svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></div>
+  <div class="item"><span class="grow">改了以前的通读记录，后面几天的品目怎么也变了？</span><span class="fold"><svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></div>
+  <div class="item"><span class="grow">凌晨记的数，为什么算在前一天？</span><span class="fold"><svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></div>
+  <div class="item"><span class="grow">经典为什么删不了？</span><span class="fold"><svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></div>
+  <div class="item"><span class="grow">已归档的日课，为什么只能改名称？</span><span class="fold"><svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></div>
+  <div class="item"><span class="grow">归档期间的日子算漏记吗？</span><span class="fold"><svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></div>
+  <div class="item"><span class="grow">莲座塔会变小吗？</span><span class="fold"><svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></div>
+</div>
+<div class="after"><span class="btn line wide">问题反馈</span><p class="note">联网发送给开发者</p></div>
+</body></html>
