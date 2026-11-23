@@ -49,9 +49,9 @@ export struct AboutPage {
             if (this.failure !== null) {
               LoadFailure({ message: this.failure, onRetry: (): void => this.load() })
             }
-            Text('记录只保存在本机，不需要账号，念迹不收集数据。')
+            Text('无需账号，记录只保存在本机，不收集个人信息。')
               .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
-            Text('“问题反馈”会联网，把你填写的内容、所选截图和版本号发到念迹的服务器，再以邮件转给开发者，不附带任何设备标识。')
+            Text('只有提交“问题反馈”时才会联网，把你填写的内容、所选截图与版本号发送给开发者，不附带任何设备标识。')
               .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%').padding({ bottom: 12 })
             Divider().strokeWidth(1).color($r('app.color.rule'))
             LinkRow({ rowId: 'about-license', title: '字体许可', note: '霞鹜文楷 · SIL OFL 1.1',

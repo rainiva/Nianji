@@ -28,12 +28,12 @@ export function dayStartLabel(hour: number): string {
 }
 
 export function dayStartExample(hour: number): string {
-  return hour === 0 ? '过了 0 点就是新的一天。' : `凌晨 ${hour - 1}:30 做完的晚课记在前一天。`;
+  return hour === 0 ? '过了 0 点即算新的一天' : `凌晨 ${hour - 1}:30 记的数仍算在前一天`;
 }
 
 export function dayStartExplanation(hour: number): string {
   const introduction = hour === 0 ? '一天从午夜开始算。' : `一天从凌晨 ${hour} 点开始算。`;
-  return introduction + dayStartExample(hour);
+  return `${introduction}${dayStartExample(hour)}。`;
 }
 
 export const DAY_START_NOTE: string = '只影响之后的新记录，已有记录的日期不变。';

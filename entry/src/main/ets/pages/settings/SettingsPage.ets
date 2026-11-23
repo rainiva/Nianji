@@ -230,7 +230,7 @@ export struct SettingsPage {
           Scroll() {
             Column() {
               SettingsGroupTitle({ title: '日课' })
-              LinkRow({ rowId: 'settings-tasks', title: '日课管理', note: '排序、已归档、取消归档', detail: this.tasks,
+              LinkRow({ rowId: 'settings-tasks', title: '日课管理', note: '排序、编辑与取消归档', detail: this.tasks,
                 onOpen: (): void => this.open('task-manage') })
               Divider().strokeWidth(1).color($r('app.color.rule'))
               LinkRow({ rowId: 'settings-scriptures', title: '经典', detail: this.scriptures,
@@ -293,7 +293,7 @@ export struct SettingsPage {
                   Row({ space: SPACE_S }) {
                     Column({ space: SPACE_XS }) {
                       Text('智感握姿').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
-                      Text('按握持的手换边；关闭时按右手摆放').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                      Text('依左右手握姿调整操作区位置').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
                     }.layoutWeight(1).alignItems(HorizontalAlign.Start)
                     Toggle({ type: ToggleType.Switch, isOn: this.oneHandMode === 'FOLLOW_GRIP' })
                       .accessibilityText('智感握姿').selectedColor($r('app.color.ink_fill'))
