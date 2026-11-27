@@ -1,4 +1,4 @@
-/** 历史页：周日期条、整月网格、选中日期的标题与紧凑日课行。 */
+/** 历史页：周日期条、整月网格、选中日期的方案 A 抬头与已记/未记分组折叠模型。 */
 import type { DayTask, DayView } from '../application/DayQueryService';
 import { addDays, type LocalDate } from '../domain/LocalDate';
 import { amount, monthDay, weekday } from './Format';
@@ -7,6 +7,10 @@ import { LatestRead } from './LatestRead';
 import type { LunarLines } from './LunarText';
 
 export type DayState = 'RECORDED' | 'EMPTY' | 'FUTURE' | 'FUTURE_RECORDED';
+
+/** 已记录组默认展示条数与全展上限（总数 <= 5 全展，>= 6 折叠为前 4 条 + 卡底展开）。 */
+export const HISTORY_RECORDED_LIMIT: number = 4;
+export const HISTORY_RECORDED_NO_COLLAPSE_MAX: number = 5;
 
 export interface DateRange {
   from: LocalDate;
@@ -50,14 +54,31 @@ export interface DateStripModel {
 
 export interface HistoryRowModel {
   taskId: string;
+  taskIndex: number; // 在当天过滤后 tasks 中的原索引，便于打开对应记录面板与生成稳定 ID
   name: string;
   archivedTag: string | null;
   valueText: string;
   valueTag: string | null; // 达标时的“· 已达标”，单独上金色
   valueTone: ValueTone;
-  note: string | null;
-  backfill: boolean; // 当天没有记录：行尾画“补记”胶囊；整行仍是唯一点击区
+  reached: boolean;        // 已达标：左侧 2vp 细竖签着金色，否则深灰绿
+  dropReachedTag: boolean; // 长经名配大数字时将“已达标”下沉到第二行右侧，避免首行截断
+  note: string | null;         // 顺序通读的完整回看短句（兼容旧语义与长经名达标下沉回退）；非顺序日课为 null
+  subNote: string | null;      // 卡片副行左侧 L2 文本：顺序已记为当日区间、顺序未记为部次坐标、固定品为经源出处
+  subHighlight: string | null; // 紧随 subNote 的独立高亮标签（如顺序已记“读完一部”，用 ink 深灰绿点亮）
+  subTrail: string | null;     // 卡片副行右侧 L3 坐标（顺序已记“第 1 部 5/13”，与今日页右下角同位同档）
+  backfill: boolean;           // 当天没有记录：退回纸面平铺，行尾画“＋ 记录／补记”轻入口
   accessibilityText: string;
+}
+
+export interface HistoryDayGroups {
+  recorded: HistoryRowModel[];
+  unrecorded: HistoryRowModel[];
+  recordedCount: number;
+  reachedCount: number;
+  allReached: boolean;
+  collapsible: boolean;
+  hiddenCount: number;
+  defaultUnrecordedOpen: boolean;
 }
 
 const WEEKDAY_NAMES: string[] = ['一', '二', '三', '四', '五', '六', '日'];
@@ -165,6 +186,14 @@ export function historyBody(loadError: string | null, view: DayView | null): His
   return view === null ? 'LOADING' : 'DAY';
 }
 
+export function dayMainTitle(date: LocalDate): string {
+  return monthDay(date);
+}
+
+export function daySubTitle(date: LocalDate, today: LocalDate): string {
+  return date === today ? `${weekday(date)} · 今天` : weekday(date);
+}
+
 export function dayTitle(date: LocalDate, today: LocalDate, lunar: LunarLines | null = null): string {
   return dayTitleSegments(date, today, lunar).join(' ');
 }
@@ -185,7 +214,7 @@ export function dayCellText(day: DayCell): string {
   let state = '没有记录';
   if (day.state === 'RECORDED') state = '已记录';
   if (day.state === 'FUTURE') state = '未来日期，不可选';
-  if (day.state === 'FUTURE_RECORDED') state = '已记录，仅可修改已有记录';
+  if (day.state === 'FUTURE_RECORDED') state = '已记录，只能修改已有记录';
   return `${monthDay(day.date)} 周${day.weekday}，${state}${day.selected ? '，已选中' : ''}`;
 }
 
@@ -248,24 +277,91 @@ export class HistoryRead {
   }
 }
 
-export function historyRow(task: DayTask): HistoryRowModel {
+/** 历史页右上角农历入口文案：农历与斋日/纪念日合为一行短句，点击进佛菩萨纪念日页。 */
+export function historyLunarText(lunar: LunarLines): string {
+  return lunar.marks !== null ? `${lunar.lunar} · ${lunar.marks}` : lunar.lunar;
+}
+
+export function historyRow(task: DayTask, isToday: boolean = false, taskIndex: number = 0): HistoryRowModel {
   const row = taskRow(task);
   const reached = row.valueTone === 'GOLD';
-  const value = task.actual === null ? '补记'
+  const value = task.actual === null ? (isToday ? '记录' : '补记')
     : row.valueSuffix === null || reached ? row.valueText : `${row.valueText} ${row.valueSuffix}`;
   // 达标时今日读屏句可能省略目标；历史仍须交代当日生效的目标。
   const goal = task.target === null ? null : `目标 ${amount(task.target, task.unit)}`;
   const spoken = goal !== null && !row.accessibilityText.includes(goal)
     ? `${row.accessibilityText}，${goal}` : row.accessibilityText;
+  // 顺序通读历史行只回看当日事实与部次坐标，不出现面向此刻的“下次”提示；已记行左右分层（左 L2 品目/读完，右 L3 部次坐标）。
+  let seqNote: string | null = null;
+  let subNote: string | null = row.fixedSource;
+  let subHighlight: string | null = null;
+  let subTrail: string | null = null;
+  if (task.kind === 'SEQUENTIAL' && row.sequenceProgressText !== null) {
+    if (task.actual === null) {
+      seqNote = row.sequenceProgressText;
+      subNote = row.sequenceProgressText;
+    } else {
+      const parts: string[] = [];
+      if (row.note !== null) parts.push(row.note);
+      if (row.sequenceFinishedTag !== null) parts.push(row.sequenceFinishedTag);
+      parts.push(row.sequenceProgressText);
+      seqNote = parts.join(' · ');
+      subNote = row.note;
+      subHighlight = row.sequenceFinishedTag;
+      subTrail = row.sequenceProgressText;
+    }
+  }
+  // 长经名配大数字且已达标时，将“已达标”下沉到第 2 行右侧，防止首行经名被挤断。
+  const dropReachedTag = reached && ((row.name.length >= 8 && value.length >= 5) || row.name.length + value.length >= 15);
   const model: HistoryRowModel = {
-    taskId: row.taskId, name: row.name, valueText: value,
+    taskId: row.taskId,
+    taskIndex: taskIndex,
+    name: row.name,
+    valueText: value,
     valueTag: reached ? row.valueSuffix : null,
     valueTone: row.valueTone,
-    // 部次放到第二行，给名称与当日数量留出首行空间。
-    note: task.kind === 'SEQUENTIAL' ? `${row.nameNote} · ${row.note}` : null,
+    reached: reached,
+    dropReachedTag: dropReachedTag,
+    note: seqNote,
+    subNote: subNote,
+    subHighlight: subHighlight,
+    subTrail: subTrail,
     backfill: task.actual === null,
     accessibilityText: task.archived ? `${spoken}，已归档` : spoken,
     archivedTag: task.archived ? '已归档' : null,
   };
   return model;
+}
+
+/** 按当天是否已记录分组，并给出默认折叠态（前 4 条、总数 <= 5 全展；未记录无论是否空白日统一默认收起）。 */
+export function historyDayGroups(view: DayView, today: LocalDate): HistoryDayGroups {
+  const tasks = historyTasks(view, today);
+  const isToday = view.date === today;
+  const recorded: HistoryRowModel[] = [];
+  const unrecorded: HistoryRowModel[] = [];
+  tasks.forEach((task: DayTask, index: number): void => {
+    const model = historyRow(task, isToday, index);
+    if (model.backfill) unrecorded.push(model);
+    else recorded.push(model);
+  });
+  const collapsible = recorded.length > HISTORY_RECORDED_NO_COLLAPSE_MAX;
+  const reachedCount = view.summary.reached;
+  const allReached = recorded.length > 0 && view.summary.targeted > 0 && reachedCount === view.summary.targeted;
+  const groups: HistoryDayGroups = {
+    recorded: recorded,
+    unrecorded: unrecorded,
+    recordedCount: recorded.length,
+    reachedCount: reachedCount,
+    allReached: allReached,
+    collapsible: collapsible,
+    hiddenCount: collapsible ? recorded.length - HISTORY_RECORDED_LIMIT : 0,
+    defaultUnrecordedOpen: false,
+  };
+  return groups;
+}
+
+/** 已记录组当前可见行：总数不超过 5 条或已展开时全展，否则只展示前 4 条。 */
+export function visibleRecordedRows(recorded: HistoryRowModel[], expanded: boolean): HistoryRowModel[] {
+  if (expanded || recorded.length <= HISTORY_RECORDED_NO_COLLAPSE_MAX) return recorded;
+  return recorded.slice(0, HISTORY_RECORDED_LIMIT);
 }

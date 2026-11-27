@@ -1,6 +1,7 @@
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
+import { SafeAreaSignal, safeAreaSignal } from '../../infrastructure/SafeAreaSignal';
 import type { ChapterRecord, ScriptureRecord } from '../../application/ScriptureRepository';
 import type { ScriptureView } from '../../application/ScriptureService';
 import { appServices } from '../../infrastructure/AppServices';
@@ -8,10 +9,10 @@ import { errorMessage } from '../../presentation/Errors';
 import { chapterLabel } from '../../presentation/Format';
 import { LoadFailure, OutlineWideButton } from '../form/FormParts';
 import { PageHeader } from '../form/PageHeader';
-import { pressFeedback } from '../PressFeedback';
-import { ICON_PLUS } from '../Icon';
+import { flatPressFeedback } from '../PressFeedback';
+import { Icon, ICON_CHEVRON, ICON_PLUS } from '../Icon';
 import {
-  FS_BODY, FS_NAME, FS_NOTE, GUTTER, MIN_TOUCH, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
+  FS_BODY, FS_NAME, FS_NOTE, MIN_TOUCH, RADIUS_CARD, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, TAB_GUTTER
 } from '../Theme';
 import type { ScriptureEditParam } from './ScriptureEditPage';
 import { expandAnimation, expandEffect } from '../Motion';
@@ -34,6 +35,7 @@ export interface ScripturePickResult {
 @ComponentV2
 export struct ScripturePickPage {
   @Local fonts: FontSignal = fontSignal;
+  @Local safeArea: SafeAreaSignal = safeAreaSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local mode: 'SCRIPTURE' | 'CHAPTER' | 'MANAGE' = 'SCRIPTURE';
   @Local scriptures: ScriptureView[] = [];
@@ -41,7 +43,18 @@ export struct ScripturePickPage {
   @Local failure: string | null = null;
   @Local loaded: boolean = false;
   @Local listVersion: number = 0;
+  @Local headerHeight: number = 60;
+  @Local topFog: boolean = false;
+  private listScroller: ListScroller = new ListScroller();
+  private firstVisibleIndex: number = 0;
   private createdId: string | null = null;
+
+  private updateFog(): void {
+    const offset = this.listScroller.currentOffset();
+    if (offset === undefined) return;
+    const next = offset.yOffset > 2 || this.firstVisibleIndex > 0;
+    if (next !== this.topFog) this.topFog = next;
+  }
 
   private async load(): Promise<void> {
     this.failure = null;
@@ -97,76 +110,116 @@ export struct ScripturePickPage {
 
   build() {
     NavDestination() {
-      Column() {
-        PageHeader({
-          title: this.mode === 'MANAGE' ? '经典' : (this.mode === 'CHAPTER' ? '选择经典与品' : '选择经典'),
-          onBack: (): void => { this.stack.pop(); },
-        })
-
-        List() {
+      Stack({ alignContent: Alignment.Top }) {
+        List({ scroller: this.listScroller }) {
+          ListItem() {
+            Column().width('100%').height(this.headerHeight).accessibilityLevel('no')
+          }
           if (this.failure !== null) {
             ListItem() {
-              Column() {
-                LoadFailure({ message: this.failure, onRetry: (): void => { this.load(); } })
-              }.width('100%').padding({ left: 10, right: 10 })
+              LoadFailure({ message: this.failure, onRetry: (): void => { this.load(); } })
+                .margin({ top: SPACE_XS, bottom: SPACE_S })
             }
           } else if (this.loaded && this.scriptures.length === 0) {
             ListItem() {
               Text('还没有经典。可从常用经典直接填入，也可自己填名称、分段单位和段数，品名可以整段粘贴。')
-                .fontSize(FS_BODY).fontColor($r('app.color.muted')).padding({ left: 10, right: 10, top: 16, bottom: 16 })
+                .fontSize(FS_BODY).fontColor($r('app.color.muted')).padding({ left: 4, right: 4, top: 12, bottom: 12 })
             }
           }
           ForEach(this.scriptures, (view: ScriptureView, index: number): void => {
             ListItem() {
               Column() {
-                Row({ space: SPACE_S }) {
-                  Column({ space: SPACE_XS }) {
-                    Text(view.scripture.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
-                    Text(`${view.scripture.chapters.length} ${view.scripture.segmentUnit}`)
-                      .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                if (this.mode === 'MANAGE') {
+                  Row({ space: SPACE_S }) {
+                    Column({ space: SPACE_XS }) {
+                      Text(view.scripture.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
+                        .maxLines(stackedAt(textScaleSignal.fontScale) ? 3 : 2)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      if (stackedAt(textScaleSignal.fontScale)) {
+                        Text(`${view.scripture.chapters.length} ${view.scripture.segmentUnit}`)
+                          .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                      }
+                    }
+                    .alignItems(HorizontalAlign.Start).layoutWeight(1)
+                    if (!stackedAt(textScaleSignal.fontScale)) {
+                      Text(`${view.scripture.chapters.length} ${view.scripture.segmentUnit}`)
+                        .fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(0)
+                    }
+                    Icon({ path: ICON_CHEVRON, iconSize: 18, color: $r('app.color.muted') })
+                      .flexShrink(0)
+                      .margin({ right: -4 })
                   }
-                  .alignItems(HorizontalAlign.Start).layoutWeight(1)
-                  Button('编辑').id(`scripture-edit-${index}`).height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH })
-                    .fontSize(FS_BODY)
-                    .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-                    .onClick((): void => this.edit(view.scripture.id))
+                  .width('100%').constraintSize({ minHeight: 56 }).padding({ left: 16, right: 16, top: 12, bottom: 12 })
+                  .onClick((): void => this.choose(view.scripture))
+                  .attributeModifier(flatPressFeedback)
+                } else {
+                  Row({ space: SPACE_S }) {
+                    Column({ space: SPACE_XS }) {
+                      Text(view.scripture.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
+                        .maxLines(stackedAt(textScaleSignal.fontScale) ? 3 : 2)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      Text(`${view.scripture.chapters.length} ${view.scripture.segmentUnit}`)
+                        .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                    }
+                    .alignItems(HorizontalAlign.Start).layoutWeight(1)
+                    Button('编辑').id(`scripture-edit-${index}`).height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH).constraintSize({ minHeight: MIN_TOUCH })
+                      .fontSize(FS_BODY)
+                      .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+                      .onClick((): void => this.edit(view.scripture.id))
+                  }
+                  .width('100%').constraintSize({ minHeight: 56 }).padding({ left: 16, right: 12, top: 10, bottom: 10 })
+                  .onClick((): void => this.choose(view.scripture))
+                  .attributeModifier(flatPressFeedback)
                 }
-                .width('100%').constraintSize({ minHeight: 56 }).padding({ left: 10, right: 18, top: 10, bottom: 10 })
-                .onClick((): void => this.choose(view.scripture))
-                .attributeModifier(pressFeedback)
                 if (this.expandedId === view.scripture.id) {
                   Column() {
+                    Row().width('100%').height(1).backgroundColor($r('app.color.rule'))
                     ForEach(view.scripture.chapters, (chapter: ChapterRecord): void => {
                       Text(chapterLabel(chapter.ordinal, chapter.title, view.scripture.segmentUnit))
                         .id(`chapter-${chapter.ordinal}`).fontSize(FS_BODY).fontColor($r('app.color.text'))
                         .width('100%').constraintSize({ minHeight: MIN_TOUCH })
-                        .padding({ left: 10, right: 26, top: 12, bottom: 12 })
+                        .padding({ left: 16, right: 16, top: 12, bottom: 12 })
                         .onClick((): void => this.finish(view.scripture, chapter))
-                        .attributeModifier(pressFeedback)
+                        .attributeModifier(flatPressFeedback)
                     }, (chapter: ChapterRecord): string => chapter.id)
                   }.width('100%').transition(expandEffect())
                 }
-                Divider().color($r('app.color.rule')).strokeWidth(1)
-                  .width('calc(100% - 20vp)').margin({ left: SPACE_S, right: SPACE_S })
               }
               .width('100%').alignItems(HorizontalAlign.Start)
+              .backgroundColor($r('app.color.surface'))
+              .borderRadius(RADIUS_CARD)
+              .border({ width: 1, color: $r('app.color.card_border'), radius: RADIUS_CARD })
+              .clip(true)
             }
+            .margin({ top: index === 0 ? SPACE_XS : SPACE_S })
           }, (view: ScriptureView): string => `${this.listVersion}:${view.scripture.id}`)
           ListItem() {
             OutlineWideButton({ label: '新建经典', icon: ICON_PLUS, buttonId: 'scripture-new',
               onTap: (): void => this.edit(null) })
-              .width('calc(100% - 20vp)').margin({ left: SPACE_S, right: SPACE_S, top: SPACE_M, bottom: SPACE_L })
+              .margin({ top: SPACE_M, bottom: SPACE_L })
           }
         }
-        .id('scripture-list').layoutWeight(1).width('100%').scrollBar(BarState.Off)
-        // 列表项自身容纳按下底色，内容补回 10vp，避免依赖越界绘制。
-        .padding({ left: GUTTER - 10, right: GUTTER - 10 })
+        .id('scripture-list').width('100%').height('100%').scrollBar(BarState.Off)
+        .padding({ left: TAB_GUTTER, right: TAB_GUTTER, bottom: this.safeArea.bottom + 24 })
+        .onDidScroll((): void => this.updateFog())
+        .onScrollIndex((start: number): void => {
+          this.firstVisibleIndex = start;
+          this.updateFog();
+        })
+
+        PageHeader({
+          title: this.mode === 'MANAGE' ? '经典' : (this.mode === 'CHAPTER' ? '选择经典与品' : '选择经典'),
+          fog: true,
+          topFog: this.topFog,
+          onHeaderHeight: (height: number): void => { this.headerHeight = height; },
+          onBack: (): void => { this.stack.pop(); },
+        })
       }
       .width('100%').height('100%')
-      .alignItems(HorizontalAlign.Start)
     }
     .hideTitleBar(true).backgroundColor($r('app.color.paper'))
     .onReady((context: NavDestinationContext): void => {
+      this.headerHeight = 60 + this.safeArea.top;
       const param = context.pathInfo.param as ScripturePickParam;
       this.mode = param.mode;
     })

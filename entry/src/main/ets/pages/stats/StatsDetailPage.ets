@@ -1,5 +1,6 @@
 import { StatsView } from '../../application/StatsService';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
+import { SafeAreaSignal, safeAreaSignal } from '../../infrastructure/SafeAreaSignal';
 import { errorMessage } from '../../presentation/Errors';
 import { LatestRead } from '../../presentation/LatestRead';
 import { statsTaskDetail, statsTableDetail } from '../../presentation/StatsDetails';
@@ -25,10 +26,21 @@ export struct StatsDetailPage {
   @Param stack: NavPathStack = new NavPathStack();
   @Require @Param kind: StatsDetailKind;
   @Local signals: AppSignals = appSignals;
+  @Local safeArea: SafeAreaSignal = safeAreaSignal;
   @Local targetId: string = '';
   @Local model: StatsPageModel | null = null;
   @Local failure: string | null = null;
+  @Local headerHeight: number = 60;
+  @Local topFog: boolean = false;
+  private scroller: Scroller = new Scroller();
   private reader: LatestRead<StatsView> = new LatestRead<StatsView>();
+
+  private updateFog(): void {
+    const offset = this.scroller.currentOffset();
+    if (offset === undefined) return;
+    const next = offset.yOffset > 2;
+    if (next !== this.topFog) this.topFog = next;
+  }
 
   @Computed
   get section(): TaskSection | null {
@@ -92,26 +104,36 @@ export struct StatsDetailPage {
 
   build() {
     NavDestination() {
-      Column() {
+      Stack({ alignContent: Alignment.Top }) {
+        Scroll(this.scroller) {
+          Column() {
+            Column().width('100%').height(this.headerHeight).accessibilityLevel('no')
+            Column() {
+              if (this.failure !== null) {
+                LoadFailure({ message: this.failure, onRetry: (): void => { this.reload(); } })
+              }
+              this.content()
+            }.width('100%').alignItems(HorizontalAlign.Start)
+              .padding({ left: GUTTER, right: GUTTER, bottom: this.safeArea.bottom + 28 })
+          }.width('100%').alignItems(HorizontalAlign.Start)
+        }
+        .id('stats-detail-scroll').width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off)
+        .onDidScroll((): void => this.updateFog())
+
         PageHeader({
           title: this.title,
           titleAsName: this.kind === 'TASK' && this.section !== null,
+          fog: true,
+          topFog: this.topFog,
+          onHeaderHeight: (height: number): void => { this.headerHeight = height; },
           onBack: (): void => { this.stack.pop('back'); },
         })
-        Scroll() {
-          Column() {
-            if (this.failure !== null) {
-              LoadFailure({ message: this.failure, onRetry: (): void => { this.reload(); } })
-            }
-            this.content()
-          }.width('100%').alignItems(HorizontalAlign.Start)
-            .padding({ left: GUTTER, right: GUTTER, bottom: 28 })
-        }.id('stats-detail-scroll').width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
       }.width('100%').height('100%')
     }.hideTitleBar(true).backgroundColor($r('app.color.paper'))
       .onReady((context: NavDestinationContext): void => {
         const param: StatsDetailParam | undefined = context.pathInfo.param as StatsDetailParam | undefined;
         this.targetId = this.kind === 'TASK' ? (param?.taskId ?? '') : (param?.scriptureId ?? '');
+        this.headerHeight = 60 + this.safeArea.top;
       })
       .onShown((): void => { this.reload(); })
       .onBackPressed((): boolean => { this.stack.pop('back'); return true; })

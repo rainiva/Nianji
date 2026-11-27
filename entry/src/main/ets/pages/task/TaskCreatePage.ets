@@ -1,3 +1,4 @@
+import { safeAreaSignal } from '../../infrastructure/SafeAreaSignal';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import type { TaskRecord } from '../../application/TaskRepository';
@@ -280,7 +281,7 @@ export struct TaskCreatePage {
             .backgroundColor($r('app.color.ink_fill')).enabled(!this.busy && this.today !== '')
             .onClick((): void => { this.save(); })
         }.width('100%').alignItems(HorizontalAlign.Start)
-          .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 28 })
+          .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 20 + safeAreaSignal.bottom })
           .attributeModifier(this.barRaised ? SAVE_BAR_RAISED : SAVE_BAR_FLAT)
       }.width('100%').height('100%')
     }.hideTitleBar(true).backgroundColor($r('app.color.paper'))

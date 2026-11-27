@@ -106,19 +106,24 @@ struct PagodaLayer {
   @Require @Param pieces: PagodaPiece[];
   @Require @Param markHeight: number;
   @Require @Param pixelHeight: number;
+  @Param seamColor: ResourceColor = $r('app.color.paper');
 
   private pixelWidth(): number {
     return this.pixelHeight * PAGODA_VIEW_WIDTH / PAGODA_VIEW_HEIGHT;
+  }
+
+  private fillOf(ink: PagodaInk): ResourceColor {
+    return ink === 'PAPER' ? this.seamColor : pagodaInk(ink);
   }
 
   build() {
     Shape() {
       ForEach(this.pieces, (piece: PagodaPiece, index: number): void => {
         Path().commands(piece.commands).width(`${this.pixelWidth()}px`).height(`${this.pixelHeight}px`)
-          .fill($r('app.color.paper')).stroke($r('app.color.paper')).strokeWidth(`${piece.seam}px`)
+          .fill(this.seamColor).stroke(this.seamColor).strokeWidth(`${piece.seam}px`)
           .strokeLineJoin(LineJoinStyle.Round)
         Path().commands(piece.commands).width(`${this.pixelWidth()}px`).height(`${this.pixelHeight}px`)
-          .fill(pagodaInk(piece.ink)).stroke(Color.Transparent)
+          .fill(this.fillOf(piece.ink)).stroke(Color.Transparent)
       }, (piece: PagodaPiece, index: number): string => `${index}-${piece.part}-${piece.ink}-${piece.seam}-${piece.commands}`)
     }
     .viewPort({ x: '0px', y: '0px', width: `${this.pixelWidth()}px`, height: `${this.pixelHeight}px` })
@@ -136,6 +141,7 @@ export struct PagodaMark {
   @Param markHeight: number = PAGODA_MARK_HEIGHT;
   @Param play: number = 0;
   @Param delay: number = 0;
+  @Param seamColor: ResourceColor = $r('app.color.paper');
   @Local progress: number = 1;
   @Local gold: number = 1;
   private motion: PagodaMotion = new PagodaMotion();
@@ -188,9 +194,9 @@ export struct PagodaMark {
 
   build() {
     Stack() {
-      PagodaLayer({ pieces: this.basePieces, markHeight: this.markHeight, pixelHeight: this.pixelHeight() })
-      PagodaLayer({ pieces: this.sand, markHeight: this.markHeight, pixelHeight: this.pixelHeight() })
-      PagodaLayer({ pieces: this.goldPieces, markHeight: this.markHeight, pixelHeight: this.pixelHeight() })
+      PagodaLayer({ pieces: this.basePieces, markHeight: this.markHeight, pixelHeight: this.pixelHeight(), seamColor: this.seamColor })
+      PagodaLayer({ pieces: this.sand, markHeight: this.markHeight, pixelHeight: this.pixelHeight(), seamColor: this.seamColor })
+      PagodaLayer({ pieces: this.goldPieces, markHeight: this.markHeight, pixelHeight: this.pixelHeight(), seamColor: this.seamColor })
         .opacity(goldOpacity(this.figure, this.gold))
     }
     .width(this.markHeight * PAGODA_VIEW_WIDTH / PAGODA_VIEW_HEIGHT).height(this.markHeight)

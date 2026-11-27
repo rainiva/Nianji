@@ -282,7 +282,7 @@ test('settled waits for consecutive existing bounds and fails on timeout', async
 test('backToToday fast path returns only when today has no checked overlay', async () => {
   const source = readFileSync(join(root, helpers), 'utf8');
   const helper = source.match(/^export async function backToToday\([\s\S]*?^\}/m)[0];
-  const archive = '起不再出现，历史与统计保留。';
+  const archive = '起不再出现在今日页，历史与统计保留。';
   const back = new Function('ON', 'MatchPattern', 'KeyCode',
     `${stripTypeScriptTypes(helper.replace('export ', ''))}; return backToToday;`)(
     { id: value => value, text: value => value }, { ENDS_WITH: 1 }, { KEYCODE_BACK: 2 });

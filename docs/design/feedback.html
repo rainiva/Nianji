@@ -11,7 +11,7 @@ body { position: relative; min-height: 844px; }
 .box { border: .5px solid var(--control); border-radius: var(--r-field); padding: 12px 14px; font-size: var(--fs-body); line-height: 1.6; }
 .box.focus { border: 1px solid var(--ink); }
 .box.area { min-height: 132px; }
-.box .ph { color: var(--muted); }
+.box .ph { color: var(--placeholder); }
 .box .caret { display: inline-block; width: 1.5px; height: 18px; background: var(--ink); vertical-align: -3px; margin-left: 1px; }
 .group { margin-bottom: 24px; }
 .shots { display: flex; gap: 12px; }
@@ -42,7 +42,6 @@ body { position: relative; min-height: 844px; }
 </head><body>
 <div class="status"><span>21:52</span><span>5G 86%</span></div>
 <div class="page-head"><span class="icon-btn" aria-label="返回"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></span><h2>问题反馈</h2></div>
-<p class="lead">用着不顺手、遇到问题，或有什么建议，都可以写在这里。开发者每条都会看。</p>
 <div id="fail"></div>
 <div class="form">
   <div class="group">
@@ -54,9 +53,9 @@ body { position: relative; min-height: 844px; }
     <div class="box" id="contact"></div>
   </div>
   <div class="group">
-    <div class="label"><span>截图（选填）</span><span class="count" id="shotCount"></span></div>
+    <div class="label"><span>截图（选填，最多 3 张）</span><span class="count" id="shotCount"></span></div>
     <div class="shots" id="shots"></div>
-    <p class="warn">截图会原样发送，可能含你的修习记录</p>
+    <p class="warn">截图会直接发送，含修习记录可先遮挡</p>
   </div>
 </div>
 <div class="foot" id="foot"></div>
@@ -76,16 +75,16 @@ var add = '<div class="add"><span>＋</span>添加</div>';
 document.getElementById('text').className = 'box area' + (state === 'empty' ? ' focus' : '');
 document.getElementById('text').innerHTML = filled
   ? '今日页保存大悲咒之后，记数圈没有依次填满，而是一下子全亮了，也没有震动。<br>手机开着省电模式。'
-  : '<span class="caret"></span><span class="ph">写下问题或建议；出错的话，说说在哪一页、做了什么</span>';
+  : '<span class="caret"></span><span class="ph">遇到的问题或建议，都可以写在这里<br>如遇异常，写明在哪个页面、做了什么，方便排查</span>';
 document.getElementById('count').textContent = filled ? '46 / 2000' : '';
-document.getElementById('contact').innerHTML = filled ? '微信 nianji_user' : '<span class="ph">想收到回复可留邮箱或微信号</span>';
+document.getElementById('contact').innerHTML = filled ? '微信 nianji_user' : '<span class="ph">邮箱或微信号，方便进一步沟通</span>';
 document.getElementById('shots').innerHTML = filled ? shot(4) + shot(6) + add : add;
 document.getElementById('shotCount').textContent = filled ? '2 / 3' : '';
 if (state === 'failed') {
   document.getElementById('fail').innerHTML = '<div class="notice fail"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>' +
     '<span class="grow">没有发出去，请检查网络后再试，已填的内容还在</span><span class="retry">重试</span></div>';
 }
-var foot = '<p class="ver">发送时仅附上版本号 0.1.0</p>';
+var foot = '<p class="ver">仅附带版本号 0.1.0，不收集设备信息</p>';
 if (state === 'leave') {
   foot = '<div class="leave"><p>放弃这条反馈？</p><div class="acts"><span class="btn danger" style="border:1px solid var(--danger)">放弃</span>' +
     '<span class="btn">取消</span></div></div>';

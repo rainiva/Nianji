@@ -46,21 +46,29 @@ async function taskRow(driver: Driver, prefix: string, name: string): Promise<Co
   return byId(driver, id);
 }
 
-/** List 只查询有限次可见窗口；每次滚动后重取，避免搜索不存在的末行锚点。 */
+/** List 只查询有限次可见窗口；扣除透明顶/底悬浮栏的安全视口，避免把压在底栏下的末行当成可滑行。 */
 async function todayRow(driver: Driver, name: string): Promise<Component> {
   await (await byId(driver, 'today-list')).scrollToTop(FAST_SCROLL);
-  await settled(driver, ON.id('today-row-0'));
+  await settled(driver, ON.id('today-list'));
   const viewport = await (await byId(driver, 'today-list')).getBounds();
+  let safeTop = viewport.top;
+  const settingsBtn = await driver.findComponent(ON.id('today-settings'));
+  if (settingsBtn !== null && settingsBtn !== undefined) safeTop = Math.max(safeTop, (await settingsBtn.getBounds()).bottom);
+  const lunarBtn = await driver.findComponent(ON.id('today-lunar'));
+  if (lunarBtn !== null && lunarBtn !== undefined) safeTop = Math.max(safeTop, (await lunarBtn.getBounds()).bottom);
+  let safeBottom = viewport.bottom;
+  const tabBar = await driver.findComponent(ON.id('tab-bar-item-0'));
+  if (tabBar !== null && tabBar !== undefined) safeBottom = Math.min(safeBottom, (await tabBar.getBounds()).top);
   for (let attempt: number = 0; attempt < 30; attempt++) {
     const row = await driver.findComponent(rowSelector('today-row-', name));
     if (row !== null && row !== undefined) {
       const rect = await row.getBounds();
-      if (rect.top >= viewport.top && rect.bottom <= viewport.bottom) return row;
+      if (rect.top >= safeTop && rect.bottom <= safeBottom) return row;
     }
     const x = Math.round((viewport.left + viewport.right) / 2);
-    const height = viewport.bottom - viewport.top;
-    await driver.swipe(x, Math.round(viewport.top + height * 0.75),
-      x, Math.round(viewport.top + height * 0.35), 600);
+    const span = Math.max(100, safeBottom - safeTop);
+    await driver.swipe(x, Math.round(safeTop + span * 0.78),
+      x, Math.round(safeTop + span * 0.28), 600);
   }
   throw new Error(`Today row did not become reachable: ${name}`);
 }
@@ -91,7 +99,7 @@ async function edit(driver: Driver, name: string): Promise<void> {
 async function archive(driver: Driver, name: string): Promise<void> {
   const index = await swipeTask(driver, name);
   await (await byId(driver, `today-swipe-archive-${index}`)).click();
-  const message = ON.text(`归档「${name}」？今天起不再出现，历史与统计保留。`);
+  const message = ON.text(`归档「${name}」？今天起不再出现在今日页，历史与统计保留。`);
   await bySelector(driver, message);
   // AlertDialog 的确认入口在真机树中是 Text。
   await (await bySelector(driver, ON.text('归档').type('Text'))).click();
@@ -163,23 +171,9 @@ async function rowName(driver: Driver, id: string): Promise<string> {
   return (await bySelector(driver, ON.type('Text').within(ON.id(id)))).getText();
 }
 
-/** 两类记录面板都是“日期说明、标题”列与关闭按钮同一行；标题没有独立 id。 */
+/** 两类记录面板的标题均标注 record-title，不依赖坐标过滤，避免误读遮罩背后的今日行。 */
 async function sheetTitle(driver: Driver): Promise<string> {
-  const close = await (await byId(driver, 'record-close')).getBounds();
-  const texts = await driver.findComponents(ON.type('Text').isBefore(ON.id('record-close')));
-  let title: string = '';
-  let titleTop: number = -1;
-  for (const text of texts) {
-    const rect = await text.getBounds();
-    // 标题在说明下面，且在关闭按钮左侧；不把背后的今日行或下方表单当作标题。
-    if (rect.left < close.left && rect.right <= close.left && rect.top >= close.top &&
-      rect.top <= close.bottom && rect.top > titleTop) {
-      title = await text.getText();
-      titleTop = rect.top;
-    }
-  }
-  if (title === '') throw new Error('No record panel title beside the close button');
-  return title;
+  return (await byId(driver, 'record-title')).getText();
 }
 
 /** 管理列表还含未开始的日课，不能把今日位置当成管理位置。 */
@@ -393,7 +387,7 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await edit(driver, name);
       await (await formField(driver, 'task-edit-delete')).click();
       await formField(driver, 'task-edit-confirm');
-      expect(await shows(driver, `删除「${name}」？这项日课没有记录，删除后不能恢复。`)).assertTrue();
+      expect(await shows(driver, '不能恢复')).assertTrue();
       expect(await shows(driver, '按住删除')).assertTrue();
       await holdToDelete(driver, 'task-edit-confirm');
       await gone(driver, ON.id('task-form'));
@@ -432,7 +426,7 @@ export default function editUiTests(context: common.UIAbilityContext): void {
         .assertEqual(`${monthDay(addDays(today, -1))}开始 · ${monthDay(today)}起归档 · 记录 1 天`);
       expect(await driver.findComponent(ON.id('task-more')) === null).assertTrue();
       await (await formField(driver, 'task-edit-delete')).click();
-      expect(await shows(driver, `删除「${archivedName}」和它 1 天的记录？删除后不能恢复。`)).assertTrue();
+      expect(await shows(driver, '1 天的记录会一起删除，不能恢复')).assertTrue();
       await holdToDelete(driver, 'task-edit-confirm');
       await gone(driver, ON.id('task-form'));
       await (await byId(driver, 'task-manage-list')).scrollToBottom(FAST_SCROLL);
@@ -460,6 +454,11 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await (await byId(driver, yesterday)).click();
       await bySelector(driver, ON.id('history-day-title').text(monthDay(day.yesterday), MatchPattern.STARTS_WITH));
       await gone(driver, ON.text('正在读取…'));
+      // 历史页“未记录”默认收起（方案 1），先展开未记录折叠条再定位要补记的行。
+      const toggle = await driver.findComponent(ON.id('history-unrecorded-toggle'));
+      if (toggle !== null && toggle !== undefined && await driver.findComponent(rowSelector('history-row-', name)) === null) {
+        await toggle.click();
+      }
       const row = await taskRow(driver, 'history-row-', name);
       expect((await row.getText()).includes(name)).assertTrue();
       expect((await row.getText()).includes('补记')).assertTrue();

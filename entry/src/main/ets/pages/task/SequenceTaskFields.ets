@@ -46,7 +46,7 @@ export struct SequenceTaskFields {
   moreSettings(): void {
     Column() {
       this.label('长期目标（选填）')
-      FormField({ fieldId: 'task-long-goal', text: this.form.longGoal, placeholder: '不填则不设目标', numeric: true, suffix: '部', onInput: (value: string): void => {
+      FormField({ fieldId: 'task-long-goal', text: this.form.longGoal, placeholder: '如 3', numeric: true, suffix: '部', onInput: (value: string): void => {
         this.onInput('longGoal', value);
       } })
       FieldNote({ text: this.errorFor('longGoal'), tone: 'ERROR' })
@@ -55,9 +55,9 @@ export struct SequenceTaskFields {
     .margin({ bottom: SPACE_M })
 
     Column() {
-      this.label('使用前进度')
+      Text('使用前进度').fontSize(FS_NOTE).fontColor($r('app.color.text')).margin({ bottom: SPACE_S })
       Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
-        alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_S) } }) {
+        alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_M) } }) {
         Column() {
           this.label('已完成')
           FormField({ fieldId: 'task-baseline-books', text: this.form.baselineBooks, placeholder: '0', numeric: true, suffix: '部', onInput: (value: string): void => {
@@ -80,8 +80,8 @@ export struct SequenceTaskFields {
       FieldNote({ text: `还没开始这一轮填 0（从第1${this.form.segmentUnit}起）`, tone: 'HELP' })
       FieldNote({ text: this.errorFor('baseline'), tone: 'ERROR' })
       if (this.editMode && this.baselineDirty) {
-        OutlineWideButton({ label: '预览影响', buttonId: 'task-baseline-preview',
-          onTap: (): void => this.onBaselinePreview() }).transition(appearEffect())
+        OutlineWideButton({ label: '预览进度影响', buttonId: 'task-baseline-preview',
+          onTap: (): void => this.onBaselinePreview() }).margin({ top: SPACE_M }).transition(appearEffect())
       }
     }
     .alignItems(HorizontalAlign.Start)

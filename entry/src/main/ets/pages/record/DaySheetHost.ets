@@ -3,7 +3,7 @@ import type { ChapterRecord } from '../../application/ScriptureRepository';
 import type { ScriptureView } from '../../application/ScriptureService';
 import type { FreeDayTarget, FreeDayView, FreeItemInput } from '../../application/FreeChapterService';
 import { appServices, AppServices } from '../../infrastructure/AppServices';
-import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
+import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { errorMessage } from '../../presentation/Errors';
 import { FreeSheetFlow, FreeSheetState, ScriptureChoiceWithChapters } from '../../presentation/FreeSheetFlow';
@@ -34,6 +34,7 @@ export struct DaySheetHost {
   @Local sheetScriptureTitle: string = '';
   @Local sheetSession: number = 0;
   @Local options: SheetOptions = {};
+  @Local textScale: TextScaleSignal = textScaleSignal;
   @Local freeState: FreeSheetState | null = null;
   @Local freeFlow: FreeSheetFlow | null = null;
   private sessions: SheetSessions = new SheetSessions();
@@ -58,6 +59,13 @@ export struct DaySheetHost {
     if (request !== null && request !== this.lastRequest) {
       this.lastRequest = request;
       this.open(request);
+    }
+  }
+
+  @Monitor('textScale.fontScale')
+  fontScaleChanged(): void {
+    if (this.sheetShown && this.presentedSession !== null) {
+      this.options = this.optionsFor(this.presentedSession);
     }
   }
 

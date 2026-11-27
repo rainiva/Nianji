@@ -14,6 +14,8 @@ export struct LotusMark {
   @Param markSize: number = 26;
   /** 关于页扉页用品牌标志的缝：中瓣四周加宽；今日页保持五瓣统一缝宽。 */
   @Param brandSeam: boolean = false;
+  /** 切缝衬底色，默认纸色；放在浅底书签条上时改为与条同色，避免透出底边。 */
+  @Param seamColor: ResourceColor = $r('app.color.paper');
 
   private pixelSize(): number {
     return this.getUIContext().vp2px(this.markSize);
@@ -30,8 +32,8 @@ export struct LotusMark {
       ForEach(PETALS, (petal: string, index: number): void => {
         Path()
           .commands(scalePathCommands(petal, this.pathScale()))
-          .fill($r('app.color.paper'))
-          .stroke($r('app.color.paper'))
+          .fill(this.seamColor)
+          .stroke(this.seamColor)
           .strokeWidth(`${(this.brandSeam && index === LOTUS_CENTER ? LOTUS_CENTER_SEAM : LOTUS_SEAM) * this.pathScale()}px`)
           .strokeLineJoin(LineJoinStyle.Round)
         Path()

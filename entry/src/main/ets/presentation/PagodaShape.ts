@@ -85,8 +85,9 @@ const DOOR_HEIGHT: number = 34;
 
 // 花瓣末端那道浅弧（碗）按这组底宽切；沙堆本身再放大 HEAP_SCALE 倍，填满花心下半部，
 // 两侧花瓣不再显得过高，碗口不随之放大，免得把低瓣切掉（2026-11-21 用户选定）。
-const HEAP_MIN_BASE: number = 120;
-const HEAP_GROWTH: number = 360;
+// 起步底宽略提至 156，让初期几天的列表缩略沙堆更清晰可辨，满堆总宽仍保持 480。
+const HEAP_MIN_BASE: number = 156;
+const HEAP_GROWTH: number = 324;
 const HEAP_SCALE: number = 1.3;
 const HEAP_SLOPE_DEGREES: number = 42;
 const HEAP_ROUNDING: number = 0.16;

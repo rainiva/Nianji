@@ -97,5 +97,6 @@ test('restore notes never promise a saved pre-restore copy that is still unsorte
   assert.equal(both.split('数据已恢复').length, 2);
   assert.equal(both.split('请重新打开念迹').length, 2);
   assert.deepEqual([view.restoreButtonLabel(true, false), view.restoreButtonLabel(true, true), view.restoreButtonLabel(false, false)], ['还原', '正在还原…', '恢复']);
-  assert.deepEqual(['已导出', '已恢复', '已还原', both].map(view.backupNoteIsError), [false, false, false, true]);
+  assert.equal(view.EXPORT_DONE_NOTE, '已导出。文件含修习记录且未加密，请妥善保管');
+  assert.deepEqual([view.EXPORT_DONE_NOTE, '已恢复', '已还原', both].map(view.backupNoteIsError), [false, false, false, true]);
 });

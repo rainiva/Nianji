@@ -38,18 +38,18 @@ test('all paired form fields switch direction and remove horizontal weights at l
     assert.match(source, /\.width\(stackedAt\(this.textScale.fontScale\) \? '100%' : undefined\)/);
   }
 });
-test('impact preview keeps the small table and supplies labelled blocks above the threshold', () => {
+test('impact preview stacks change rows and totals above the threshold without table headers', () => {
   const source = read('record/ImpactPreview');
-  assert.match(source, /if \(stackedAt\(this.textScale.fontScale\)\)/);
-  for (const text of ['`${this.unit}数 ${row.quantity}`', '`起始${this.unit} ${row.start}`', '`完成 ${row.books}`']) {
-    assert.ok(source.includes(`Text(${text})`), text);
-  }
-  assert.match(source, /Text\(row.quantity\)\.width\(36\)/);
+  assert.match(source, /if \(stackedAt\(this\.textScale\.fontScale\)\)/);
+  assert.doesNotMatch(source, /Text\('日期'\)|Text\('完成'\)|所改|只有这些日子确实/);
+  assert.match(source, /ForEach\(this\.impact\.rows,/);
+  assert.match(source, /ForEach\(this\.impact\.totals,/);
 });
 test('icons use live capped scaling unless explicitly fixed; navigation icons opt out', () => {
   const icon = read('Icon');
   assert.match(icon, /@Param fixed: boolean = false/);
   assert.match(icon, /this.fixed \? this.iconSize : iconSizeAt\(this.iconSize, this.textScale.fontScale\)/);
+  assert.match(icon, /ForEach\(\[this\.renderedSize\(\)\]/, 'Shape must remount when rendered size changes so viewPort rescales');
   for (const file of pages()) {
     for (const match of readFileSync(file, 'utf8').matchAll(/Icon\(\{([^}]+)\}\)/g)) {
       const fixed = /path: ICON_BACK/.test(match[1]) || /path: ICON_CLOSE/.test(match[1]) && /Sheet\.ets$/.test(file.pathname)
@@ -131,6 +131,7 @@ test('multi-part captions have semantic segments without losing their complete t
     assert.match(source, new RegExp(`SegmentLine\\(\\{ segments: ${binding}\\(`));
     assert.match(source, /if \(stackedAt\(/);
   }
+  assert.match(read('stats/StatsPage'), /ForEach\(this\.row\.note\.split\(' · '\),/);
 });
 
 test('shared segments wrap as units and oversized units can wrap without clipping', () => {
@@ -151,17 +152,17 @@ test('shared segments wrap as units and oversized units can wrap without clippin
 });
 
 test('today overview uses styled wrapping segments beside the lotus only at large scale', () => {
-  const source = read('today/TodayPage').split('LotusMark({ state: this.header.lotus')[1].split('// 页头与概览固定')[0];
-  assert.match(source, /if \(stackedAt\(textScaleSignal.fontScale\)\) \{\s*SegmentLine\(\{ styledSegments: this.header.summarySegments/);
+  const source = read('today/TodayPage').split('LotusMark({ state: this.header.lotus')[1].split('pageHead(): void')[0];
+  assert.match(source, /if \(stackedAt\(this\.textScale\.fontScale\)\) \{\s*SegmentLine\(\{ styledSegments: this\.header\.summarySegments/);
   assert.match(source, /SegmentLine\([\s\S]*?\}\)\.layoutWeight\(1\)/);
-  assert.match(source, /\} else \{\s*Row\(\) \{\s*ForEach\(this.header.summaryParts/);
-  assert.match(source, /\.accessibilityGroup\(true\)\s*\.accessibilityText\(this.header.summaryLine\)/);
+  assert.match(source, /\} else \{\s*Row\(\) \{\s*ForEach\(this\.header\.summaryParts/);
+  assert.match(source, /\.accessibilityGroup\(true\)\s*\.accessibilityText\(this\.header\.summaryLine\)/);
   const shared = read('form/FormParts').split('export struct SegmentLine')[1].split('\n@ComponentV2')[0];
   assert.match(shared, /@Param styledSegments: TextPart\[\]\[\] = \[\]/);
-  assert.match(shared, /ForEach\(this.styledSegments/);
-  assert.match(shared, /Text\(\) \{[\s\S]*?Span\(part.text\)\s*\.fontWeight\(part.strong \? FontWeight.Medium : FontWeight.Normal\)/);
+  assert.match(shared, /ForEach\(this\.styledSegments/);
+  assert.match(shared, /Text\(\) \{[\s\S]*?Span\(part\.text\)\s*\.fontColor\([^\n]*\)\s*\.fontWeight\(part\.strong \? FontWeight\.Medium : FontWeight\.Normal\)/);
   const styled = shared.split('if (this.styledSegments.length > 0)')[1].split('} else {')[0];
-  assert.match(styled, /\.fontSize\(this.fontSize\)[\s\S]*?\.constraintSize\(\{ maxWidth: '100%' \}\)\.flexShrink\(0\)/);
+  assert.match(styled, /\.fontSize\(this\.fontSize\)[\s\S]*?\.constraintSize\(\{ maxWidth: '100%' \}\)\.flexShrink\(0\)/);
   assert.doesNotMatch(shared, /\.maxLines\(/);
 });
 
@@ -181,10 +182,17 @@ test('free sheet releases large-font scroll caps while sequence keeps its picker
   assert.match(sequence, /\.id\('sequence-grid'\)\.width\('100%'\)\.height\(CHIP_GRID_HEIGHT\)/);
   assert.match(sequence, /\.id\('sequence-scroll'\)[\s\S]*?\.layoutWeight\(1\)/);
 });
-test('today name and sequence note share one vertical name block at every scale', () => {
+test('today sequential cards, subtask rows and history sequential rows separate L2/L3 and stack cleanly at large scale', () => {
   const source = read('today/TaskRow');
-  assert.equal((source.match(/Text\(this.row.nameNote\)/g) ?? []).length, 1);
-  assert.match(source, /Column\(\)[\s\S]*?Text\(this.row.name\)[\s\S]*?Text\(this.row.nameNote\)[\s\S]*?\.layoutWeight\(stackedAt\(this.textScale.fontScale\) \? 0 : 1\)/);
+  assert.match(source, /sequenceTrackBar\(\): void[\s\S]*?if \(stackedAt\(this\.textScale\.fontScale\)\)[\s\S]*?Column\(\{ space: SPACE_XS \}\)[\s\S]*?Text\(this\.row\.sequenceProgressText\)[\s\S]*?this\.sequenceTrackLine\(\)[\s\S]*?else[\s\S]*?Row\(\{ space: SPACE_S \}\)[\s\S]*?this\.sequenceTrackLine\(\)[\s\S]*?Text\(this\.row\.sequenceProgressText\)[\s\S]*?\.textAlign\(TextAlign\.End\)\s*\.constraintSize\(\{ minWidth: TODAY_BUTTON_MIN_WIDTH \}\)/);
+  assert.match(source, /if \(this\.row\.subtaskNote !== null\)[\s\S]*?if \(stackedAt\(this\.textScale\.fontScale\)\)[\s\S]*?Text\(this\.row\.subtaskNote\)[\s\S]*?Text\(this\.row\.scaleNote!\)[\s\S]*?else[\s\S]*?Row\(\{ space: SPACE_S \}\)[\s\S]*?Text\(this\.row\.subtaskNote\)[\s\S]*?Text\(this\.row\.scaleNote!\)/);
+  const historyRow = read('history/HistoryRow');
+  assert.match(historyRow, /if \(stackedAt\(this\.textScale\.fontScale\)\)[\s\S]*?Text\(this\.row\.subTrail\)\.fontSize\(FS_META\)/);
+  assert.match(historyRow, /Text\(this\.row\.subTrail\)\s*\.fontSize\(FS_META\)/);
+  for (const name of ['today/TodayPage', 'history/HistoryPage']) {
+    const page = read(name);
+    assert.match(page, /Flex\(\{\s*direction: stackedAt\(this\.textScale\.fontScale\) \? FlexDirection\.Column : FlexDirection\.Row[\s\S]*?freeSummaryRows\(line\)\.scriptureTitle[\s\S]*?freeSummaryRows\(line\)\.countText/, name);
+  }
 });
 
 // 方块网格的可视高度由方块与间隔算出，正好三行；间隔改了也不会露出第四行的半截。
@@ -225,19 +233,23 @@ test('the more-settings row keeps its chevron inside the gutter at every scale',
   }
 });
 
-// 并排的两个按钮在大字号下各约半屏宽，最大字号时放不下五个字：影响预览的确认按钮改短（大字号规则 3，2026-11-22 用户发现）。
-test('side-by-side impact buttons keep their labels to four characters at large scale', async () => {
-  const { impactActions, impactConfirmLabel } = await import('../entry/src/main/ets/presentation/SequencePanel.ts');
-  assert.equal(impactConfirmLabel(false), '确认调整记录');
-  assert.ok(impactConfirmLabel(true).length <= 4);
-  assert.ok('返回修改'.length <= 4);
-  assert.equal(impactActions(true, true).confirm.label.length <= 4, true);
-  assert.equal(impactActions(true, true).confirm.accessibility, '确认调整记录');
+// 影响预览的确认按钮统一为四个字“确认调整”，大字号下与“返回修改”并排始终放得下，不再维护长短两套文案。
+test('side-by-side impact buttons use 确认调整 across the codebase', async () => {
+  const sequencePanel = await import('../entry/src/main/ets/presentation/SequencePanel.ts');
+  assert.equal('IMPACT_CONFIRM_FULL' in sequencePanel, false);
+  assert.equal('impactConfirmLabel' in sequencePanel, false);
+  for (const reaffirm of [true, false]) {
+    const actions = sequencePanel.impactActions(reaffirm);
+    assert.equal(actions.confirm.label, '确认调整');
+    assert.equal(actions.confirm.accessibility, '确认调整');
+    assert.equal(actions.back.label, '返回修改');
+  }
+  const panelSource = readFileSync(new URL('../entry/src/main/ets/presentation/SequencePanel.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(panelSource, /确认调整记录/);
   for (const name of ['task/TaskEditPage', 'today/SequenceSheet']) {
     const source = read(name);
-    assert.match(source, /impactActions\([^\n]*stackedAt\(textScaleSignal\.fontScale\)\)/, name);
-    // 全称只留给读屏，由 impactActions 提供。
-    assert.doesNotMatch(source, /'确认调整记录'/, name);
+    assert.match(source, /impactActions\(/, name);
+    assert.doesNotMatch(source, /确认调整记录/, name);
     assert.match(source, /\.accessibilityText\([^\n]*\.confirm\.accessibility/, name);
   }
 });
@@ -249,6 +261,22 @@ test('chapter table switches to labelled blocks and hides column headers above t
   assert.match(source, /SegmentLine\(\{ segments: this\.row\.sourceSegments,/);
 });
 
+// 今日、历史（含自由选品）、日课管理与经典列表的功课/经名支持常规 2 行、大字号通宽 3 行，已记录行右侧数值与首行顶对齐。
+test('long task and scripture names wrap to two lines at default scale and three at large scale with top-aligned values', () => {
+  const taskRow = read('today/TaskRow');
+  assert.match(taskRow, /unrecordedCompactBody\(\): void[\s\S]*?Text\(this\.row\.name\)[\s\S]*?\.maxLines\(2\)/);
+  assert.match(taskRow, /topRow\(\): void[\s\S]*?alignItems: ItemAlign\.Start[\s\S]*?\.maxLines\(stackedAt\(this\.textScale\.fontScale\) \? 3 : 2\)/);
+  const historyRow = read('history/HistoryRow');
+  assert.match(historyRow, /recordedRow\(\): void[\s\S]*?alignItems: ItemAlign\.Start[\s\S]*?\.maxLines\(stackedAt\(this\.textScale\.fontScale\) \? 3 : 2\)/);
+  assert.match(historyRow, /unrecordedRow\(\): void[\s\S]*?alignItems: ItemAlign\.Start[\s\S]*?\.maxLines\(stackedAt\(this\.textScale\.fontScale\) \? 3 : 2\)/);
+  for (const name of ['today/TodayPage', 'history/HistoryPage']) {
+    const page = read(name);
+    assert.match(page, /freeSummaryRows\(line\)\.scriptureTitle[\s\S]*?\.maxLines\(stackedAt\(this\.textScale\.fontScale\) \? 3 : 2\)/, name);
+  }
+  assert.match(read('task/TaskManagePage'), /Text\(this\.row\.name\)[\s\S]*?\.maxLines\(stackedAt\(textScaleSignal\.fontScale\) \? 3 : 2\)/);
+  assert.match(read('scripture/ScripturePickPage'), /Text\(view\.scripture\.title\)[\s\S]*?\.maxLines\(stackedAt\(textScaleSignal\.fontScale\) \? 3 : 2\)/);
+});
+
 // 带返回箭头的整页共用 PageHeader，页名按页头上限放大、单行放不下时缩小。
 test('every NavDestination page uses the shared PageHeader with capped single-line title', () => {
   const header = read('form/PageHeader');
@@ -257,7 +285,7 @@ test('every NavDestination page uses the shared PageHeader with capped single-li
   assert.match(header, /\.maxLines\(1\)/);
   assert.match(header, /\.minFontSize\(FS_BODY\)/);
   const navPages = pages().filter(file => readFileSync(file, 'utf8').includes('NavDestination()'));
-  assert.equal(navPages.length, 14);
+  assert.equal(navPages.length, 15);
   for (const file of navPages) {
     const source = readFileSync(file, 'utf8');
     assert.match(source, /\bPageHeader\(/, file.pathname);

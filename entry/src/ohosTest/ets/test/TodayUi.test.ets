@@ -8,11 +8,6 @@ import {
   gone, openPanel, requireTestDatabase, saveTask, settled, shows, tapText, type
 } from './UiHelpers';
 
-async function rowHeight(driver: Driver, id: string): Promise<number> {
-  const rect = await (await byId(driver, id)).getBounds();
-  return rect.bottom - rect.top;
-}
-
 export default function todayUiTests(context: common.UIAbilityContext): void {
   describe('TodayUi', (): void => {
     beforeAll(async (): Promise<void> => {
@@ -30,18 +25,15 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await closeKeyboard(driver, 'task-save');
       expect(await shows(driver, '500 声 · 10 圈，每圈 50 声')).assertTrue();
       await saveTask(driver);
-      const before: number = await rowHeight(driver, 'today-row-0');
       await tapText(driver, '记 500 声');
       expect(await shows(driver, '500 声')).assertTrue();
       expect(await shows(driver, '· 已达标')).assertTrue();
-      // 等收紧的过渡结束
       await settled(driver, ON.id('today-row-0'));
-      expect(await rowHeight(driver, 'today-row-0') < before).assertTrue();
       await openPanel(driver, 'today-row-0');
+      expect(await shows(driver, '已记 500 声')).assertTrue();
       await type(await byId(driver, 'record-input'), '700');
-      await tapText(driver, '将今日设为 700 声');
+      await tapText(driver, '今日记为 700 声');
       expect(await shows(driver, '+200 声')).assertTrue();
-      expect(await shows(driver, '每圈 50 声')).assertTrue();
       await openPanel(driver, 'today-row-0');
       await (await byId(driver, 'record-input')).clearText();
       await (await byId(driver, 'record-save')).click();
@@ -49,7 +41,6 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       expect(await shows(driver, '记 500 声')).assertTrue();
       await gone(driver, ON.id('record-close'));
       await settled(driver, ON.id('today-row-0'));
-      expect(await rowHeight(driver, 'today-row-0')).assertEqual(before);
     });
 
     // AC-37 的界面路径：只记早课时晚课为“未填”；再用“全部按目标”记满。圈的分段由 presentation-today 守护。
@@ -75,11 +66,12 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await saveTask(driver);
       await openPanel(driver, 'today-row-1');
       await type(await byId(driver, 'record-subtask-0'), '150');
-      await tapText(driver, '将今日设为 150 声');
-      expect(await shows(driver, '早课 150 · 晚课 未填 · 每圈 50 声')).assertTrue();
+      await tapText(driver, '今日记为 150 声');
+      expect(await shows(driver, '早课 150 · 晚课 未填')).assertTrue();
+      expect(await shows(driver, '每圈 50 声')).assertTrue();
       await openPanel(driver, 'today-row-1');
       await (await byId(driver, 'record-all-target')).click();
-      await tapText(driver, '将今日设为 450 声');
+      await tapText(driver, '今日记为 450 声');
       expect(await shows(driver, '450 声')).assertTrue();
       expect(await shows(driver, '· 已达标')).assertTrue();
     });
@@ -96,25 +88,28 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await type(await formField(driver, 'task-target'), '2');
       await closeKeyboard(driver, 'task-save');
       await saveTask(driver);
-      expect(await shows(driver, '第 1 部 · 0 / 3 品')).assertTrue();
+      // 未记录顺序卡第 2 行独享下次品目，底部进度轨同行显示紧凑部次坐标。
       expect(await shows(driver, '下次第1品 甲品')).assertTrue();
+      expect(await shows(driver, '第 1 部 0/3')).assertTrue();
       await tapText(driver, '记录品数');
       await settled(driver, ON.id('sequence-count'), 4500);
       expect(await shows(driver, '第1～2品')).assertTrue();
       expect(await shows(driver, '甲品 → 乙品')).assertTrue();
-      await tapText(driver, '将今日设为 2 品');
-      expect(await shows(driver, '第1～2品 · 下次第3品 丙品')).assertTrue();
+      await tapText(driver, '今日记为 2 品');
+      expect(await shows(driver, '第1～2品')).assertTrue();
+      expect(await shows(driver, '第 1 部 2/3')).assertTrue();
       // 等记录面板收起再点这一行，否则这一下落在正在收起的面板遮罩上。
       await gone(driver, ON.id('record-close'));
-      await settled(driver, ON.text('第1～2品 · 下次第3品 丙品'));
-      await tapText(driver, '第1～2品 · 下次第3品 丙品');
+      await settled(driver, ON.text('第1～2品'));
+      await tapText(driver, '第1～2品');
       await settled(driver, ON.id('sequence-count'), 4500);
       expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('2');
       await (await byId(driver, 'sequence-chapter-0-3')).click();
       expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('3');
-      await tapText(driver, '将今日设为 3 品');
-      expect(await shows(driver, '第1～3品 · 下次第1品 甲品 · 读完一部')).assertTrue();
-      expect(await shows(driver, '第 2 部 · 0 / 3 品')).assertTrue();
+      await tapText(driver, '今日记为 3 品');
+      expect(await shows(driver, '第1～3品')).assertTrue();
+      expect(await shows(driver, '读完一部')).assertTrue();
+      expect(await shows(driver, '第 2 部 0/3')).assertTrue();
     });
 
     it('fixedChapterTaskDefaultsToItsChapterAndRecordsTheGoal', 0, async (): Promise<void> => {
@@ -130,7 +125,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       expect(await (await formField(driver, 'task-name')).getText()).assertEqual('乙品');
       expect(await (await formField(driver, 'task-target')).getText()).assertEqual('1');
       await saveTask(driver);
-      expect(await shows(driver, '界面测试经 第2品 · 每圈 1 遍')).assertTrue();
+      expect(await shows(driver, '界面测试经 第2品')).assertTrue();
       await tapText(driver, '记 1 遍');
       expect(await shows(driver, '1 遍')).assertTrue();
       expect(await shows(driver, '· 已达标')).assertTrue();

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  editInitial, buildTaskEdit, startDateNote, baselineChanged, archiveConfirm, archivedSummary, deleteConfirm, deleteNote, editActions, isArchivedEdit, afterBaselineSaved,
+  editInitial, buildTaskEdit, startDateNote, baselineChanged, ARCHIVE_NOTE, archiveNote, unarchiveNote, archiveConfirm, archivedSummary, editConfirmNote, deleteNote, editActions, isArchivedEdit, afterBaselineSaved,
 } from '../entry/src/main/ets/presentation/TaskEditForm.ts';
 
 const view = (changes = {}) => ({
@@ -73,7 +73,7 @@ test('unit changes require a second save only when records exist', () => {
 test('start-date changes explain which earlier days the baseline represents', () => {
   const d = draft(); d.count.activeFrom = '2026-11-01';
   assert.equal(build(d).edit.activeFrom, '2026-11-01');
-  assert.equal(startDateNote('2026-11-01', '2026-11-03'), '使用前累计将表示 11月1日 之前的累计');
+  assert.equal(startDateNote('2026-11-01', '2026-11-03'), '使用前累计变为 11月1日 之前的累计');
   assert.equal(startDateNote('2026-11-03', '2026-11-03'), null);
 });
 
@@ -84,18 +84,28 @@ const sequentialDraft = () => {
   return { initial, count: null, sequence: structuredClone(initial.sequence), goalStart: 'TOMORROW', unitConfirmed: false };
 };
 
-test('sequence edits keep scripture and baseline outside the details write', () => {
+test('sequence edits keep scripture outside the details write and block saving an unconfirmed baseline', () => {
   const d = sequentialDraft();
   assert.equal(d.initial.sequence.scriptureId, 's'); assert.equal(d.initial.sequence.chapterCount, 8);
   assert.equal(baselineChanged(d), false);
   d.sequence.name = '法华经'; d.sequence.dailyTarget = '3'; d.sequence.longGoal = '20'; d.sequence.activeFrom = '2026-11-01';
+  assert.deepEqual(build(d).edit, { details: { name: '法华经', unit: null, longGoal: 20, baselineQuantity: 0 }, activeFrom: '2026-11-01', goal: { start: 'TOMORROW', goal: { dailyTarget: 3, subtasks: [] } } });
   d.sequence.baselineBooks = '4';
   assert.equal(baselineChanged(d), true);
-  assert.deepEqual(build(d).edit, { details: { name: '法华经', unit: null, longGoal: 20, baselineQuantity: 0 }, activeFrom: '2026-11-01', goal: { start: 'TOMORROW', goal: { dailyTarget: 3, subtasks: [] } } });
-  d.sequence.baselineBooks = '3'; d.sequence.baselineProgress = '1'; assert.equal(baselineChanged(d), true);
+  assert.equal(build(d).edit, null);
+  assert.deepEqual(build(d).errors, [{ field: 'baseline', message: '使用前进度还没确认，先点预览进度影响' }]);
+  // 改回原值算没有改动，可以正常保存。
+  d.sequence.baselineBooks = '3';
+  assert.equal(baselineChanged(d), false);
+  assert.notEqual(build(d).edit, null);
+  assert.deepEqual(build(d).errors, []);
+  d.sequence.baselineProgress = '1';
+  assert.equal(baselineChanged(d), true);
+  assert.equal(build(d).edit, null);
+  assert.deepEqual(build(d).errors, [{ field: 'baseline', message: '使用前进度还没确认，先点预览进度影响' }]);
 });
 
-test('saving baseline preserves other unsaved inputs and updates only the saved baseline', () => {
+test('saving baseline preserves other unsaved inputs and allows saving the rest', () => {
   const d = sequentialDraft(); d.sequence.name = '新名字'; d.sequence.dailyTarget = '7'; d.sequence.longGoal = '30';
   d.sequence.baselineBooks = '4'; d.sequence.baselineProgress = '1';
   const saved = afterBaselineSaved(d, { completedBooks: 4, progressChapters: 1 });
@@ -103,16 +113,16 @@ test('saving baseline preserves other unsaved inputs and updates only the saved 
   assert.equal(saved.initial.sequence.name, '念佛'); assert.equal(saved.initial.sequence.dailyTarget, '2');
   assert.equal(baselineChanged(saved), false); assert.equal(baselineChanged(d), true);
   assert.equal(build(saved).showGoalStart, true);
+  assert.notEqual(build(saved).edit, null);
 });
 
-test('unsaved baseline errors do not block the independent details save', () => {
+test('invalid unconfirmed baseline input also blocks saving with the preview reminder', () => {
   for (const baseline of [{ baselineBooks: 'abc' }, { baselineProgress: '8' }]) {
     const d = sequentialDraft();
     Object.assign(d.sequence, baseline, { name: '新名字' });
     const result = build(d);
-    assert.deepEqual(result.errors, []);
-    assert.deepEqual(result.edit.details, { name: '新名字', unit: null, longGoal: 10, baselineQuantity: 0 });
-    assert.equal(result.edit.goal, null);
+    assert.deepEqual(result.errors, [{ field: 'baseline', message: '使用前进度还没确认，先点预览进度影响' }]);
+    assert.equal(result.edit, null);
     assert.equal(baselineChanged(d), true);
   }
 });
@@ -127,12 +137,26 @@ test('edit parsing uses the existing numeric field error messages', () => {
 });
 
 test('archive and delete confirmations state the exact consequence', () => {
-  assert.equal(archiveConfirm('拜佛', '2026-11-07', '2026-11-07', null), '归档「拜佛」？今天起不再出现，历史与统计保留。');
-  assert.equal(archiveConfirm('拜佛', '2026-11-08', '2026-11-07', '2026-11-07'), '归档「拜佛」？今天已有记录，明天起不再出现，历史与统计保留。');
-  assert.equal(archiveConfirm('拜佛', '2026-11-08', '2026-11-07', null), '归档「拜佛」？明天起不再出现，历史与统计保留。');
-  assert.equal(archiveConfirm('拜佛', '2026-11-09', '2026-11-07', '2026-11-08'), '归档「拜佛」？11月9日起不再出现，历史与统计保留。');
-  assert.equal(deleteConfirm('拜佛', 0), '删除「拜佛」？这项日课没有记录，删除后不能恢复。');
-  assert.equal(deleteConfirm('早课大悲咒', 1826), '删除「早课大悲咒」和它 1,826 天的记录？删除后不能恢复。');
+  assert.equal(ARCHIVE_NOTE, '不再出现在今日页，历史与统计保留');
+  assert.equal(archiveConfirm('拜佛', '2026-11-07', '2026-11-07', null), '归档「拜佛」？今天起不再出现在今日页，历史与统计保留。');
+  assert.equal(archiveConfirm('拜佛', '2026-11-08', '2026-11-07', '2026-11-07'), '归档「拜佛」？今天已有记录，明天起不再出现在今日页，历史与统计保留。');
+  assert.equal(archiveConfirm('拜佛', '2026-11-08', '2026-11-07', null), '归档「拜佛」？明天起不再出现在今日页，历史与统计保留。');
+  assert.equal(archiveConfirm('拜佛', '2026-11-09', '2026-11-07', '2026-11-08'), '归档「拜佛」？11月9日起不再出现在今日页，历史与统计保留。');
+  const today = '2026-11-07';
+  const unrecorded = view({ recordCount: 0 });
+  const recorded = view({ recordCount: 1826 });
+  assert.equal(archiveNote(recorded, today), '不再出现在今日页，历史与统计保留；归档后才能删除');
+  assert.equal(archiveNote(unrecorded, today), '不再出现在今日页，历史与统计保留');
+  const scheduled = view(); scheduled.task.archivedFrom = '2026-11-24';
+  assert.equal(unarchiveNote(scheduled, today), '11月24日起归档，那天起可以删除');
+  const archived = view(); archived.task.archivedFrom = today;
+  assert.equal(unarchiveNote(archived, today), '恢复后可改目标等设置');
+  assert.equal(editConfirmNote('DELETE', unrecorded, '', today), '不能恢复');
+  assert.equal(editConfirmNote('DELETE', recorded, '', today), '1,826 天的记录会一起删除，不能恢复');
+  assert.equal(editConfirmNote('ARCHIVE', recorded, '2026-11-07', today), '今天起不再出现在今日页，历史与统计保留');
+  assert.equal(editConfirmNote('ARCHIVE', recorded, '2026-11-08', today), '明天起不再出现在今日页，历史与统计保留');
+  assert.equal(editConfirmNote('ARCHIVE', recorded, '2026-11-24', today), '11月24日起不再出现在今日页，历史与统计保留');
+  assert.equal(editConfirmNote('UNARCHIVE', archived, '', today), '恢复后出现在今日页');
 });
 
 test('deletion is offered without records, or once the archive has taken effect', () => {

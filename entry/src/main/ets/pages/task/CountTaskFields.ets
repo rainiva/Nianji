@@ -59,7 +59,7 @@ export struct CountTaskFields {
         this.label('子任务（选填）') // 合计须等于每日目标的规则由加子项后的实时核对给出
         ForEach(this.form.subtasks, (row: CountFormRow, index: number): void => {
           Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
-            alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_S) } }) {
+            alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_M) } }) {
             Column() {
               FormField({ fieldId: `subtask-name-${index}`, text: row.name, placeholder: '子项名称', numeric: false, suffix: '', onInput: (value: string): void => {
                 this.onRowInput(row.id, 'name', value);
@@ -90,6 +90,7 @@ export struct CountTaskFields {
         FieldNote({ text: this.errorFor('subtasks'), tone: 'ERROR' })
         OutlineWideButton({ label: '添加子项', icon: ICON_PLUS, buttonId: 'subtask-add',
           onTap: (): void => { this.getUIContext().animateTo(expandAnimation(), (): void => this.onAddRow()); } })
+          .margin({ top: SPACE_M })
       }
       .alignItems(HorizontalAlign.Start)
       .margin({ bottom: SPACE_M })

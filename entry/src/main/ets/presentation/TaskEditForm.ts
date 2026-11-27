@@ -86,9 +86,15 @@ export function buildTaskEdit(draft: EditDraft, today: LocalDate): EditResult {
   const parsed: FormResult = draft.count !== null ? parseCountForm(draft.count)
     : parseSequenceForm(withBaseline(draft.sequence as SequenceForm, baseline));
   const original: FormResult = draft.initial.count !== null ? parseCountForm(draft.initial.count) : parseSequenceForm(draft.initial.sequence as SequenceForm);
-  const result: EditResult = { edit: null, errors: parsed.errors, unitConfirmLine: null, showGoalStart: false };
+  const errors: FieldError[] = parsed.errors.slice();
+  const unconfirmedBaseline: boolean = baselineChanged(draft);
+  if (unconfirmedBaseline) {
+    errors.push({ field: 'baseline', message: '使用前进度还没确认，先点预览进度影响' });
+  }
+  const result: EditResult = { edit: null, errors: errors, unitConfirmLine: null, showGoalStart: false };
   if (parsed.task === null || original.task === null) return result;
   result.showGoalStart = !sameGoal(parsed.task.goal, original.task.goal);
+  if (unconfirmedBaseline) return result;
   if (draft.count !== null && draft.initial.count !== null && draft.initial.recordCount > 0
     && draft.count.unit.trim() !== draft.initial.count.unit.trim() && !draft.unitConfirmed) {
     result.unitConfirmLine = `已有 ${grouped(draft.initial.recordCount)} 天记录，单位从「${draft.initial.count.unit}」改为「${draft.count.unit}」只改显示，不换算数量`;
@@ -105,7 +111,7 @@ export function buildTaskEdit(draft: EditDraft, today: LocalDate): EditResult {
 }
 
 export function startDateNote(activeFrom: LocalDate, initialActiveFrom: LocalDate): string | null {
-  return activeFrom === initialActiveFrom ? null : `使用前累计将表示 ${monthDay(activeFrom)} 之前的累计`;
+  return activeFrom === initialActiveFrom ? null : `使用前累计变为 ${monthDay(activeFrom)} 之前的累计`;
 }
 
 export function baselineChanged(draft: EditDraft): boolean {
@@ -114,21 +120,39 @@ export function baselineChanged(draft: EditDraft): boolean {
     || Number(draft.sequence.baselineProgress) !== Number(draft.initial.sequence.baselineProgress);
 }
 
-/** 今日页菜单与编辑页归档行共用的说明。 */
-export const ARCHIVE_NOTE: string = '今后不再出现在今日，历史与统计保留';
+export type EditConfirmAction = 'ARCHIVE' | 'UNARCHIVE' | 'DELETE';
 
-export function archiveConfirm(name: string, archivedFrom: LocalDate, today: LocalDate, lastRecordDate: LocalDate | null): string {
-  if (archivedFrom === today) return `归档「${name}」？今天起不再出现，历史与统计保留。`;
-  if (archivedFrom === addDays(today, 1)) {
-    return lastRecordDate === today ? `归档「${name}」？今天已有记录，明天起不再出现，历史与统计保留。`
-      : `归档「${name}」？明天起不再出现，历史与统计保留。`;
+/** 今日页菜单与编辑页归档行共用的说明。 */
+export const ARCHIVE_NOTE: string = '不再出现在今日页，历史与统计保留';
+
+export function archiveNote(view: TaskView, today: LocalDate): string {
+  if (view.recordCount > 0 && !canDeleteTask(windowOf(view.task), view.recordCount, today)) {
+    return `${ARCHIVE_NOTE}；归档后才能删除`;
   }
-  return `归档「${name}」？${monthDay(archivedFrom)}起不再出现，历史与统计保留。`;
+  return ARCHIVE_NOTE;
 }
 
-export function deleteConfirm(name: string, recordCount: number): string {
-  if (recordCount === 0) return `删除「${name}」？这项日课没有记录，删除后不能恢复。`;
-  return `删除「${name}」和它 ${grouped(recordCount)} 天的记录？删除后不能恢复。`;
+export function unarchiveNote(view: TaskView, today: LocalDate): string {
+  if (isArchivedEdit(view, today)) return '恢复后可改目标等设置';
+  return `${monthDay(view.task.archivedFrom as LocalDate)}起归档，那天起可以删除`;
+}
+
+export function editConfirmNote(action: EditConfirmAction, view: TaskView, archiveDate: LocalDate, today: LocalDate): string {
+  if (action === 'DELETE') {
+    return view.recordCount === 0 ? '不能恢复' : `${grouped(view.recordCount)} 天的记录会一起删除，不能恢复`;
+  }
+  if (action === 'UNARCHIVE') return '恢复后出现在今日页';
+  const when = archiveDate === today ? '今天起' : (archiveDate === addDays(today, 1) ? '明天起' : `${monthDay(archiveDate)}起`);
+  return `${when}不再出现在今日页，历史与统计保留`;
+}
+
+export function archiveConfirm(name: string, archivedFrom: LocalDate, today: LocalDate, lastRecordDate: LocalDate | null): string {
+  if (archivedFrom === today) return `归档「${name}」？今天起不再出现在今日页，历史与统计保留。`;
+  if (archivedFrom === addDays(today, 1)) {
+    return lastRecordDate === today ? `归档「${name}」？今天已有记录，明天起不再出现在今日页，历史与统计保留。`
+      : `归档「${name}」？明天起不再出现在今日页，历史与统计保留。`;
+  }
+  return `归档「${name}」？${monthDay(archivedFrom)}起不再出现在今日页，历史与统计保留。`;
 }
 
 export function deleteNote(recordCount: number): string {

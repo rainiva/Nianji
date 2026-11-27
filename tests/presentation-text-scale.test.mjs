@@ -37,8 +37,10 @@ test('tab height preserves normal size and grows only by the extra label line up
 
 test('rows stack numbers above buttons from the large-text threshold on', () => {
   assert.equal(stackedAt(1), false);
-  assert.equal(stackedAt(1.45), false);
+  assert.equal(stackedAt(1.25), false);
+  assert.equal(stackedAt(1.44), false);
   assert.equal(stackedAt(STACK_FONT_SCALE), true);
+  assert.equal(stackedAt(1.8), true);
   assert.equal(stackedAt(2), true);
-  assert.ok(STACK_FONT_SCALE > 1.45 && STACK_FONT_SCALE <= 1.75);
+  assert.ok(STACK_FONT_SCALE > 1.25 && STACK_FONT_SCALE <= 1.5);
 });

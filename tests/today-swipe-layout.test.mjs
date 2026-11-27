@@ -3,39 +3,37 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../entry/src/main/ets/pages/today/TodayPage.ets', import.meta.url), 'utf8');
-const list = source.slice(source.indexOf('List({ scroller: this.listScroller })'), source.indexOf('\n  build() {', source.indexOf('pageContent(): void')));
+const list = source.slice(source.indexOf('List({ space: SPACE_S, scroller: this.listScroller })'), source.indexOf('\n  build() {', source.indexOf('pageContent(): void')));
 
 test('Today swipe actions use screen-wide list bounds without a second horizontal gutter', () => {
-  const attributes = list.slice(list.indexOf(".id('today-list')"));
-  assert.match(attributes, /\.padding\(\{ bottom: 24 \}\)/);
-  assert.doesNotMatch(attributes, /\.padding\([^)]*\b(left|right|start|end)\s*:/);
+  const attributes = list.slice(list.indexOf(".id('today-list')"), list.indexOf('// 顶部渐进羽化雾'));
+  assert.match(list, /this\.headerHeight \+ SPACE_XS - SPACE_S/);
+  assert.doesNotMatch(attributes, /\.padding\(/);
   assert.match(attributes, /\.clipContent\(ContentClipMode\.BOUNDARY\)/);
   assert.match(list, /\.swipeAction\(\{ end: this\.rowActions\(row\.taskId\), edgeEffect: SwipeEdgeEffect\.None \}\)/);
 });
 
-test('Today keeps content at GUTTER and the lifted frame at its original inset', () => {
-  // The task frame retains 10vp inside; the remaining gutter belongs to its
-  // content wrapper, so neither the List nor the swipe bounds is inset.
-  assert.match(list, /\.padding\(\{ left: 10, right: 10 \}\)\s*\}\.width\('100%'\)\s*\.attributeModifier\(this\.draggingId === row\.taskId \? LIFTED_CARD : RESTING_ITEM\)\s*\}\.width\('100%'\)\.padding\(\{ left: GUTTER - 10, right: GUTTER - 10 \}\)/,
-    'the modifier sets its own padding, so it must wrap rather than overwrite the inner 10vp');
-  assert.equal((list.match(/\.padding\(\{ left: GUTTER, right: GUTTER \}\)/g) ?? []).length, 2,
-    'load failure and empty state must both retain the full content gutter');
-  assert.match(list, /\.padding\(\{ left: GUTTER, right: GUTTER, top: 24 \}\)/,
-    'free-day dividers align with TaskRow bounds at the full gutter');
+test('Today aligns cards, empty state and free-day cards to unified TAB_GUTTER without clipping left swipe edge', () => {
+  assert.match(list, /\.borderRadius\(RADIUS_CARD\)\s*\.clip\(true\)\s*\.attributeModifier\(this\.draggingId === row\.taskId \? LIFTED_SURFACE_CARD : RESTING_SURFACE_CARD\)\s*\}\s*\.width\('100%'\)\s*\.padding\(\{ left: TAB_GUTTER, right: TAB_GUTTER \}\)\s*\}\s*\.transition\(rowEnterExitEffect\(\)\)/);
+  assert.doesNotMatch(list, /\.margin\(\{ left: TAB_GUTTER, right: TAB_GUTTER \}\)\s*\.borderRadius\(RADIUS_CARD\)\s*\.clip\(true\)/,
+    'ListItem must stay screen-wide so swiped cards slide cleanly past the left screen edge instead of losing their left border');
+  assert.equal((list.match(/\.padding\(\{ left: TAB_GUTTER, right: TAB_GUTTER \}\)/g) ?? []).length, 3,
+    'task cards, load failure and empty state share TAB_GUTTER');
+  assert.match(list, /\.padding\(\{ left: TAB_GUTTER, right: TAB_GUTTER, top: SPACE_M \}\)/);
 });
 
-test('Today swipe menu has no negative margin that leaves actions visible at rest', () => {
+test('Today swipe menu uses circular icon-plus-label actions on paper canvas without negative margin', () => {
   const actions = source.slice(source.indexOf('struct TodaySwipeActions'), source.indexOf('export struct TodayPage'));
-  assert.match(actions, /\}\.height\(this\.rowHeight\)/);
+  assert.match(actions, /Button\(\{ type: ButtonType\.Circle \}\)/);
+  assert.doesNotMatch(actions, /Button\(\{ type: ButtonType\.Normal \}\)/,
+    'press visual feedback must stay bounded to the circular button instead of washing the full row height');
+  assert.match(actions, /\.responseRegion\(/);
+  assert.match(actions, /ICON_EDIT/);
+  assert.match(actions, /ICON_ARCHIVE/);
+  assert.match(actions, /\.borderRadius\(RADIUS_PILL\)/);
+  assert.match(actions, /app\.color\.ink_soft/);
+  assert.match(actions, /app\.color\.surface/);
+  assert.doesNotMatch(actions, /app\.color\.ink_fill/, 'archive must not use the primary ink_fill accent');
+  assert.match(actions, /\}\s*\.height\(this\.rowHeight\)/);
   assert.doesNotMatch(actions, /\.margin\([^)]*-/, 'actions drawn above content must rest fully off-screen');
-});
-
-test('free-day straight dividers belong to a wrapper outside rounded press feedback', () => {
-  const free = list.slice(list.indexOf('ForEach(this.view.freeDays'), list.indexOf('}, (line: FreeDayLine)'));
-  assert.match(free, /Column\(\)\s*\{\s*Row\(\{ space: SPACE_S \}\)/);
-  assert.match(free, /\.attributeModifier\(pressFeedback\)\s*\}\.width\('100%'\)\s*\.border\(\{ width: \{ top: index === 0 \? 1 : 0, bottom: 1 \}, color: \$r\('app.color.rule'\) \}\)/);
-  // 按下底色外扩 10vp、内边距补回 10vp：文字仍与分隔线同在 GUTTER，不往里缩（与日课行同一做法）。
-  const inset = (free.match(/\.padding\(\{ left: 10, right: 10/g) ?? []).length;
-  const outset = (free.match(/\.margin\(\{ left: -10, right: -10 \}\)/g) ?? []).length;
-  assert.equal(inset, outset, 'text stays at the same gutter as the dividers');
 });

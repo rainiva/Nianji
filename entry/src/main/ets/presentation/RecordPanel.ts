@@ -1,5 +1,5 @@
 /**
- * 数量与子任务记录面板的文案与输入：按钮写结果（“将今日设为 700 声”），输入解析为正整数，
+ * 数量与子任务记录面板的文案与输入：按钮写结果（“今日记为 700 声”），输入解析为正整数，
  * 保存后累计按拟保存的值换算，切换填写方式前提示会替换已有内容。写入一律经 DailyRecordService。
  */
 import type { DayTask, RecordMode, SubtaskLine } from '../application/DayQueryService';
@@ -74,7 +74,7 @@ export function quantitySaveAction(date: LocalDate, today: LocalDate, parsed: Pa
   const value = parsed.value;
   const action: SaveAction = value === null
     ? { label: WAITING_LABEL, enabled: false, danger: false }
-    : { label: `将${dayName(date, today)}设为 ${amount(value, unit)}`, enabled: true, danger: false };
+    : { label: `${dayName(date, today)}记为 ${amount(value, unit)}`, enabled: true, danger: false };
   return action;
 }
 
@@ -105,7 +105,7 @@ export function targetShortcut(target: number): string {
 
 /** “按目标”旁的小字：这天已有记录时写原来的量。 */
 export function previousText(task: DayTask): string | null {
-  return task.actual === null ? null : `原为 ${amount(task.actual, task.unit)}`;
+  return task.actual === null ? null : `已记 ${amount(task.actual, task.unit)}`;
 }
 
 /** savedDay 为这天已保存的量（没有记录为 null），newDay 为保存后这天的量（保存后不再有记录为 null）。 */
@@ -135,7 +135,7 @@ export function subtaskSum(texts: string[]): SubtaskSum {
 /** 各子项全为 0 时，已有记录的保存即删除这天的记录，没有记录则不可保存。 */
 export function subtaskSaveAction(date: LocalDate, today: LocalDate, sum: SubtaskSum, unit: string, hasRecord: boolean): SaveAction {
   let action: SaveAction = { label: WAITING_LABEL, enabled: false, danger: false };
-  if (sum.error === null && sum.total > 0) action = { label: `将${dayName(date, today)}设为 ${amount(sum.total, unit)}`, enabled: true, danger: false };
+  if (sum.error === null && sum.total > 0) action = { label: `${dayName(date, today)}记为 ${amount(sum.total, unit)}`, enabled: true, danger: false };
   else if (sum.error === null && hasRecord) action = { label: clearLabel(date, today), enabled: true, danger: true };
   return action;
 }

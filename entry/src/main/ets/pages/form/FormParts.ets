@@ -2,14 +2,13 @@ import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { CHROME_MAX_FONT_SCALE, stackedAt } from '../../presentation/TextScale';
 import { AnimatorResult, LengthMetrics } from '@kit.ArkUI';
-import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { motionReduced, screenReaderOn } from '../../infrastructure/Feedback';
 import { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_ALERT, ICON_CHEVRON } from '../Icon';
-import { pressFeedback } from '../PressFeedback';
+import { flatPressFeedback, pressFeedback } from '../PressFeedback';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, HOLD_DELETE_MS, MIN_TOUCH,
-  OUTLINE_ICON_SIZE, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_S, SPACE_XS, TOUCH_REGION
+  OUTLINE_ICON_SIZE, RADIUS_CARD, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_S, SPACE_XS, TOUCH_REGION
 } from '../Theme';
 import { appearEffect, expandAnimation, ExpandChevron, expandEffect } from '../Motion';
 
@@ -35,6 +34,7 @@ export struct SegmentLine {
           Text() {
             ForEach(segment, (part: TextPart): void => {
               Span(part.text)
+                .fontColor(part.gold ? $r('app.color.gold_text') : this.fontColor)
                 .fontWeight(part.strong ? FontWeight.Medium : FontWeight.Normal)
             }, (part: TextPart, partIndex: number): string => `${partIndex}-${part.text}`)
           }.id(index === 0 ? this.firstSegmentId : undefined)
@@ -106,25 +106,38 @@ export const FIELD_FRAME_FOCUSED: FieldFrame = new FieldFrame(true);
 
 /**
  * 拖动行只切换外观，拖动状态仍由各页面按业务 id 持有。
- * 提起卡片使用页面底色：surface 会在按下到提起时从米色跳成白色（2026-11-08 真机发现，提交 7535dc7）。
+ * 提起卡片必须与所在列表同底色（日课管理页用 paper，今日页双纸层正文用 surface），
+ * 否则按下到提起之间会出现底色跳变（2026-11-08 真机发现，提交 7535dc7）。
  * 不加自定义阴影，依赖系统拖动阴影。
  */
 class LiftedItemFrame implements AttributeModifier<CommonAttribute> {
   private lifted: boolean;
+  private surface: ResourceColor;
+  private radius: number;
+  private inset: boolean;
 
-  constructor(lifted: boolean) { this.lifted = lifted; }
+  constructor(lifted: boolean, surface: ResourceColor = $r('app.color.paper'),
+    radius: number = RADIUS_FIELD, inset: boolean = true) {
+    this.lifted = lifted;
+    this.surface = surface;
+    this.radius = radius;
+    this.inset = inset;
+  }
 
   applyNormalAttribute(instance: CommonAttribute): void {
     // The system drag shadow seems to capture the shape at long-press, before lifted applies, so keep the radius at rest.
-    instance.borderRadius(RADIUS_FIELD)
-      .backgroundColor(this.lifted ? $r('app.color.paper') : Color.Transparent)
-      .padding({ left: this.lifted ? 12 : 0, right: this.lifted ? 12 : 0 })
+    instance.borderRadius(this.radius)
+      .backgroundColor(this.lifted ? this.surface : Color.Transparent)
+      .padding({ left: this.lifted && this.inset ? 12 : 0, right: this.lifted && this.inset ? 12 : 0 })
       .clip(this.lifted);
   }
 }
 
-export const LIFTED_CARD: LiftedItemFrame = new LiftedItemFrame(true);
-export const RESTING_ITEM: LiftedItemFrame = new LiftedItemFrame(false);
+export const LIFTED_CARD: LiftedItemFrame = new LiftedItemFrame(true, $r('app.color.paper'), RADIUS_FIELD, true);
+/** 今日页独立圆角润玉轻卡：本身已有 12vp 圆角与内边距，拖起时不加左右内边距挤压宽度。 */
+export const LIFTED_SURFACE_CARD: LiftedItemFrame = new LiftedItemFrame(true, $r('app.color.surface'), RADIUS_CARD, false);
+export const RESTING_ITEM: LiftedItemFrame = new LiftedItemFrame(false, $r('app.color.paper'), RADIUS_FIELD, false);
+export const RESTING_SURFACE_CARD: LiftedItemFrame = new LiftedItemFrame(false, $r('app.color.surface'), RADIUS_CARD, false);
 
 export const HOLD_DELETE_LABEL: string = '按住删除';
 
@@ -141,7 +154,6 @@ export struct ConfirmActions {
   @Param danger: boolean = false;
   @Param canAct: boolean = true;
   @Param hold: boolean = false;
-  @Local grip: GripSideAdapter = gripSideAdapter;
   @Local holdProgress: number = 0;
   @Event onCancel: () => void = (): void => {};
   @Event onConfirm: () => void = (): void => {};
@@ -177,7 +189,7 @@ export struct ConfirmActions {
   }
 
   build() {
-    Flex({ direction: this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row,
+    Flex({ direction: FlexDirection.Row,
       alignItems: ItemAlign.Center, justifyContent: FlexAlign.End, space: { main: LengthMetrics.vp(SPACE_S) } }) {
       if (this.hold) {
         // 按住时浅 danger 底从左向右铺开作进度。
@@ -229,6 +241,7 @@ export struct LinkRow {
   @Param note: string = '';
   @Param detail: string = '';
   @Param danger: boolean = false;
+  @Param inCard: boolean = false;
   @Event onOpen: () => void = (): void => {};
 
   build() {
@@ -245,16 +258,21 @@ export struct LinkRow {
             .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
         }
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      if (!stackedAt(this.textScale.fontScale)) {
+      if (!stackedAt(this.textScale.fontScale) && this.detail !== '') {
         Text(this.detail).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       }
-      Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') })
+      // 卡片内取 18vp 并做右侧光学补偿（对齐原生 Toggle 约 2vp 的内缩右缘），使 > 与 Toggle 严格同垂线。
+      Icon({ path: ICON_CHEVRON, iconSize: this.inCard ? 18 : 20, color: $r('app.color.muted') })
         .flexShrink(0)
-    }.id(this.rowId).width('calc(100% + 20vp)').margin({ left: -10, right: -10 })
+        .margin(this.inCard ? { right: -4 } : 0)
+    }.id(this.rowId)
+      .width(this.inCard ? '100%' : 'calc(100% + 20vp)')
+      .margin(this.inCard ? 0 : { left: -10, right: -10 })
       .constraintSize({ minHeight: MIN_TOUCH })
-      // 显式加宽后补回内边距，文字位置不变；仅负外边距不会扩大按下底色。
-      .padding({ left: 10, right: 10, top: 8, bottom: 8 }).onClick((): void => this.onOpen())
-      .attributeModifier(pressFeedback)
+      // 卡片内直接贴满卡片宽度并由外层圆角裁切；平铺行显式加宽后补回内边距以扩大按下底色。
+      .padding(this.inCard ? { left: 16, right: 16, top: 12, bottom: 12 } : { left: 10, right: 10, top: 8, bottom: 8 })
+      .onClick((): void => this.onOpen())
+      .attributeModifier(this.inCard ? flatPressFeedback : pressFeedback)
   }
 }
 
@@ -519,19 +537,6 @@ export struct FormField {
   @Param suffix: string = '';
   @Local focused: boolean = false;
   @Event onInput: (value: string) => void = (value: string): void => {};
-  private gripToken: number | null = null;
-
-  private releaseGrip(): void {
-    this.focused = false;
-    if (this.gripToken === null) return;
-    gripSideAdapter.release(this.gripToken);
-    this.gripToken = null;
-  }
-
-  aboutToDisappear(): void {
-    // 条件字段被移除时不依赖失焦回调；只释放本字段持有的冻结。
-    this.releaseGrip();
-  }
 
   build() {
     Row() {
@@ -539,15 +544,18 @@ export struct FormField {
         .id(this.fieldId)
         .type(this.numeric ? InputType.Number : InputType.Normal)
         .fontSize(FS_VALUE)
+        .fontColor($r('app.color.text'))
+        .placeholderColor($r('app.color.placeholder'))
         .backgroundColor(Color.Transparent)
         .padding(0)
         .layoutWeight(1)
         .height('100%')
         .onFocus((): void => {
           this.focused = true;
-          if (this.gripToken === null) this.gripToken = gripSideAdapter.hold();
         })
-        .onBlur((): void => this.releaseGrip())
+        .onBlur((): void => {
+          this.focused = false;
+        })
         .onChange((value: string): void => this.onInput(value))
       if (this.suffix !== '') {
         Text(this.suffix).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ left: SPACE_S })

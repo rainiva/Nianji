@@ -114,7 +114,7 @@ test('an unknown appearance is refused and a corrupt stored one is reported', as
 });
 
 test('font preferences persist every supported choice and notify only after a successful style write', async () => {
-  assert.deepEqual(FONT_SCALE_MULTIPLIERS, { STANDARD: 1, LARGE: 1.5, MAXIMUM: 2 });
+  assert.deepEqual(FONT_SCALE_MULTIPLIERS, { STANDARD: 1, LARGE: 1.25, MAXIMUM: 1.8 });
   const { db } = await open();
   const changes = [];
   const settings = new SettingsService(db, fixedClock(), style => changes.push(style));

@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import vm from 'node:vm';
-import { FONT_SCALE_MULTIPLIERS } from '../entry/src/main/ets/domain/FontPreferences.ts';
+import { APP_MAX_FONT_SCALE, FONT_SCALE_MULTIPLIERS } from '../entry/src/main/ets/domain/FontPreferences.ts';
 
 const require = createRequire(import.meta.url);
 const ts = require(join(process.env.DEVECO_HOME ?? 'D:/Apps/DevEco Studio',
@@ -17,7 +17,7 @@ function harness(system = 1.3) {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020,
   } }).outputText;
   const signal = { fontScale: 1 };
-  const dependencies = { '../domain/FontPreferences': { FONT_SCALE_MULTIPLIERS },
+  const dependencies = { '../domain/FontPreferences': { APP_MAX_FONT_SCALE, FONT_SCALE_MULTIPLIERS },
     './TextScaleSignal': { textScaleSignal: signal } };
   const api = {};
   vm.runInNewContext(compiled, { exports: api, require: name => {
@@ -66,14 +66,17 @@ test('fixed scales replace system scale; SYSTEM restores the original capture', 
   h.api.applyFontScale(h.context, 'SYSTEM');
   assert.equal(h.calls.at(-1), 1.3);
   assert.equal(h.signal.fontScale, 1.3);
+  // 切回系统档后，前一次固定档迟到的异步 onConfigurationUpdated 回声不得把图标和排版信号篡改回大倍率。
+  h.api.updateFontScale(FONT_SCALE_MULTIPLIERS.MAXIMUM);
+  assert.equal(h.signal.fontScale, 1.3);
 });
 
 test('effective signal respects the app maximum and failed platform calls leave it unchanged', () => {
   const h = harness(3);
-  assert.equal(h.signal.fontScale, FONT_SCALE_MULTIPLIERS.MAXIMUM);
+  assert.equal(h.signal.fontScale, APP_MAX_FONT_SCALE);
   h.app.setFontSizeScale = () => { throw new Error('platform failed'); };
   assert.throws(() => h.api.applyFontScale(h.context, 'LARGE'), /platform failed/);
-  assert.equal(h.signal.fontScale, FONT_SCALE_MULTIPLIERS.MAXIMUM);
+  assert.equal(h.signal.fontScale, APP_MAX_FONT_SCALE);
   h.api.applyFontScale(h.context, 'SYSTEM');
   assert.deepEqual(h.calls, []);
 });

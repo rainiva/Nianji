@@ -3,33 +3,38 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 
 const pagePath = 'entry/src/main/ets/pages/settings/FontPage.ets';
-test('font page provides settings-only preview, accessible choices and one slider step per level', () => {
+test('font page reuses real TaskRow for canvas preview and zero-jump style and scale segments', () => {
   assert.ok(existsSync(pagePath), 'font settings page must exist');
   const page = readFileSync(pagePath, 'utf8');
-  for (const copy of ['念佛', '未记录', '记 50,000 声', '字体样式', '字体大小']) assert.ok(page.includes(copy));
-  assert.match(page, /accessibilityGroup\(true\)\.accessibilityText\('预览/);
-  // 滑块格数跟着档位数走，不写死（档位由 FontPrefs 定义，现为三档）。
-  assert.match(page, /Slider\(\{ value: this\.scaleIndex\(\), min: 0, max: this\.levels\.length - 1, step: 1 \}\)/);
+  for (const copy of ['11月27日', '十月十五 · 十斋日', '阿弥陀佛圣号', '地藏菩萨本愿经', '字体样式', '字体大小']) assert.ok(page.includes(copy), copy);
+  assert.match(page, /TaskRow\(\{ row: row, preview: true \}\)/, 'preview must render real TaskRow so default and large-font layouts never drift');
+  assert.match(page, /taskRow\(PREVIEW_COUNT_TASK\)/);
+  assert.match(page, /taskRow\(PREVIEW_SEQUENCE_TASK\)/);
+  assert.match(page, /status:\s*'REACHED'/);
+  assert.match(page, /booksCompletedOnDay:\s*1/);
+  assert.match(page, /SegmentLine\(\{\s*styledSegments: PREVIEW_SUMMARY\.segments/);
+  assert.match(page, /accessibilityGroup\(true\)\s*\.accessibilityText\('预览/);
+  assert.equal((page.match(/SegmentSwitch\(\{/g) ?? []).length, 2, 'style and scale both use SegmentSwitch');
+  assert.match(page, /label:\s*'系统',\s*value:\s*'SYSTEM',\s*id:\s*'font-scale-system'/);
+  assert.match(page, /id:\s*`font-scale-\$\{level\.value\}`/);
   assert.match(page, /await services\.settings\.setFontStyle\(style\)/);
   assert.match(page, /await services\.settings\.setFontScale\(scale\)/);
   assert.doesNotMatch(page, /services\.(records|tasks)\./);
+  assert.doesNotMatch(page, /只改变念迹|Slider\(/);
   for (const copy of [
-    '页面标题用楷体，如“今日日课”“设置”；日课名、经名和各项设置用鸿蒙黑体。',
-    '页面标题，以及日课名、经名和各项设置的名称都用楷体。',
-    '全部文字都用鸿蒙黑体，页面标题也是。',
-    '数字、按钮和说明文字在三种样式下都用鸿蒙黑体，小字号也清楚。楷体没有收录的生僻字会用黑体显示。',
-    '随手机设置里的字体大小变化', '只改变念迹里的字，不影响其他应用。'
+    '标题用楷体，日课与经名用鸿蒙黑体',
+    '标题、日课与经名都用楷体',
+    '全部文字都用鸿蒙黑体',
+    '随手机设置里的字体大小变化',
   ]) assert.ok(page.includes(copy), copy);
-  for (const id of ['font-back', 'font-list', 'font-preview', 'font-scale-system', 'font-scale-custom',
-    'font-scale-slider', 'font-scale-current']) assert.ok(page.includes(`'${id}'`), id);
-  assert.ok(page.includes('`font-style-${style}`'));
-  assert.match(page, /ForEach\(this\.levels,[\s\S]*?Text\(level\.label\)/);
+  for (const id of ['font-back', 'font-list', 'font-preview', 'font-style-STANDARD', 'font-style-KAI',
+    'font-style-SANS', 'font-scale-system', 'font-follow-restart-note']) assert.ok(page.includes(`'${id}'`), id);
 });
 
-test('font entry is routed between appearance and grip settings', () => {
+test('font entry is routed between appearance and lunar settings', () => {
   const settings = readFileSync('entry/src/main/ets/pages/settings/SettingsPage.ets', 'utf8');
   assert.ok(settings.includes("rowId: 'settings-font'"));
   assert.ok(settings.indexOf("rowId: 'settings-font'") > settings.indexOf(".id('settings-dark')"));
-  assert.ok(settings.indexOf("rowId: 'settings-font'") < settings.indexOf(".id('settings-grip')"));
+  assert.ok(settings.indexOf("rowId: 'settings-font'") < settings.indexOf(".id('settings-lunar')"));
   assert.match(readFileSync('entry/src/main/ets/pages/Index.ets', 'utf8'), /name === 'font'[\s\S]*FontPage\(\{ stack: this.stack \}\)/);
 });

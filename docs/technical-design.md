@@ -45,7 +45,6 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 经典与分段 | `ScriptureService` | 有引用后锁定结构；没有日课引用时可删除，连同这部经的自由选品；读取（`getScripture`、`listScriptures`，删除判断用的 `getUsage`）也由该服务提供 |
 | 日界时间 | `SettingsService.setDayStartHour` | 只影响之后的新记录；“今天”是哪个修习日由 `SettingsService.today`（即 `practiceToday`）求得 |
 | 农历与斋日开关 | `SettingsService.setLunarMarks` | 见 ADR-033 |
-| 单手操作方式 | `SettingsService.setOneHandMode` | 跟随握姿时由 `GripSideAdapter` 提供左右侧，见[单手操作与握姿](#单手操作与握姿) |
 | 备份与恢复 | `BackupService.exportBackup` / `inspect` / `restore` | 见[备份与恢复](#备份与恢复) |
 | 今日与历史某日 | `DayQueryService.dayView`、`recordedDates` | 只读，现算，整份在一次一致读取里读完（只依赖只读端口，桌面卡片的只读连接用同一个查询，ADR-032）；今日页即“今天”这一天，与历史页共用同一个查询；子项按当日配置顺序，有记录的子项名称取保存时的快照；顺序任务列出锚点冲突的日期，供页面“查看哪几天”；顺序任务与固定品带出所属经典（`scriptureId`），固定品带出经名、品序与品名（`fixedChapter`）；记录面板的预填也取自这里 |
 | 桌面卡片 | `presentation/WidgetView.ts` `loadWidget` → `widgetCard` | 只读：应用经排队连接、卡片扩展经只读连接，都走今日查询 `DayQueryService.dayView`；行尾与小卡“下一项”都取自今日页 `taskRow` 的按目标记录判断；推送：应用启动、回前台、写入提交后合并 1 秒（`WidgetPublisher`，只在真实库启用），卡片扩展在添加与定时刷新时自己读；点卡片的参数由 `widgetParams` / `widgetLaunch` 编解码；中卡上点两下记目标：第一下经 message 事件由卡片扩展标出待确认的一行，第二下经 call 事件在后台拉起 `EntryAbility`，由 `AppServices.recordTargetFromCard` 核对仍是今天、那项仍是“按目标记录”后，走与今日页按钮同一个 `AppServices.recordTarget`（记录服务的规范用例）写入，见 ADR-032 |
@@ -75,8 +74,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 上次导出时间 | `app_meta.last_export_at`（本机元数据） | `BackupService.markExported` | 不进备份，恢复后保留本机原值 |
 | 系统恢复后的待显示提示 | `app_meta.system_restore_notice`（本机元数据） | `SystemBackup`（经 `BackupService`） | 不进备份；用户关闭时删除 |
 | 农历与斋日开关 | `app_meta.lunar_marks`；缺行为打开 | `SettingsService` | 今日页与历史页据此决定是否显示农历与标记，见 ADR-033 |
-| 单手操作方式 | `app_meta.one_hand_mode`（跟随握姿／固定右手）；缺行为固定右手 | `SettingsService` | 当前握持侧是运行时状态，不持久化 |
-| 当前握持侧 | 系统握持手事件，经 `GripSideAdapter` 防抖 | `GripSideAdapter` | 页面只读它给出的左右侧 |
+| 历史旧键兼容（单手方式） | `app_meta.one_hand_mode`（仅旧库/旧备份遗留） | `SettingsService`（只作旧备份解析兼容，界面已移除） | 见 ADR-021（2026-11-26 废弃） |
 | 数据集身份与结构版本 | `app_meta.dataset_id`、`schema_version` | `prepareDatabase`（启动初始化；旧结构按 `SCHEMA_MIGRATIONS` 逐步迁移，每步与版本号同一事务）；`dataset_id` 另由 `BackupService.restore` 换成备份的值；只有调试构建（`BuildProfile.DEBUG`）接受测试库启动参数，正式包一律打开正式库 | 备份头中的同名字段是导出时的快照 |
 | 界面状态 | 页面状态 | 页面 | 只读投影，保存成功后从仓储重读 |
 
@@ -225,15 +223,12 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 - **统计页**：显示模型归 `presentation/StatsSections`（各节文字与读屏整句、各品次数表挂在哪一节、已归档与空状态的判断、每项日课的莲座塔图形模型），顺序通读的本轮记数圈仍由 `domain/CountCircles` 换算。莲座塔：比例、圆满、沙堆与年层由 `domain/Pagoda` 从 `StatsService` 补出的原始数（记录天数、各年的量、被替换目标当天的累计）现算；几何归 `presentation/PagodaShape`，输出预先换算成 px 的各片路径、截到沙面以下的沙、详情用的沙面（中间隆起）、年层与按 taskId 固定的沙粒。两种画法：列表 `pages/stats/PagodaMark` 用三层 `Shape` 纯色绘制（同上条“矢量图形”），详情 `PagodaCanvas` 用 `Canvas` 按 px 绘制并裁剪；颜色只取现有色值。进页动画由 `UIContext.createAnimator` 驱动一个 0 到 1 的进度，沙从年初的样子按进度涨到现在，今年圆满的再渐显金色；列表每次切到统计页重播（`StatsPage` 的播放序号），从详情返回只重读不重播，减少动效时直接显示。`StatsService` 的任务统计带归档日与所属经典，只供页面摆放，不参与计算。页面切回与回到前台时重读，重读期间保留已显示的内容。
 - **统计列表模型与详情**：`presentation/StatsListRows.statsListRows` 从同一节模型生成行文案与目标颜色，不保存派生值。统计页固定纸色页头，只有紧凑列表滚动；日课、独立次数表与归档入口分别导航到详情。固定品的经名、品序与分段单位由 `StatsService` 从已读取的经典定义提供，不从日课名推断。`stats-task` 只传 taskId，`stats-table` 只传 scriptureId，`stats-archived` 不传统计数据；详情重新调用 `StatsService.overview()` 并经 `statsPage` 按 id 定位，共用节、次数表和归档行的渲染。编辑返回后重新读取；找不到目标与读取失败分开显示。
 - **编辑页与日课管理页**：编辑表单的带入、改动对比、改单位确认、归档与删除确认归 `presentation/TaskEditForm`；默认归档日是规则，归 `domain/TaskRules.defaultArchiveDate`；日课管理的分组与排序结果归 `presentation/TaskManage`（交给 `reorderTasks` 的是全部任务的排列）。今日页台账为系统 `List`：长按拖动的结果经 `presentation/TaskManage.todayReorder`（只重排今天可见的日课，未开始与已归档的保持原位）交给 `reorderTasks`；左滑出编辑与归档，归档由今日页弹系统确认框；行上的记录与打开面板按 taskId 定位，不按数组位置。读屏的“更多操作”菜单内容固定，点项先收起菜单再导航或弹框。编辑页与日课管理页无论保存还是返回都带结果出栈，调用方据此重读（导航的出栈回调只在带结果时触发）。
-- **底部标签栏**：栏高不含系统手势条安全区，图标与文字贴近栏底，避免文字下方与安全区连成一大段空白。
+- **底部标签栏与渐进羽化毛玻璃**：`Index.ets` 的 `Tabs` 启用 `.barOverlap(true)` 与透明底色，去除顶边硬切线；顶、底渐进羽化雾由共用组件 `pages/EdgeFog.ets` 承载（静止时 0 雾清透，列表滚入顶/底栏下方时平滑启用轻 `backdropBlur` 与 `paper_fog_*` 宣纸渐进羽化，不拦截触摸，减少动效时即时切换）；各列表底部留足 `tabBarHeight + SPACE_L` 内边距避免末项被遮。
 
 ## 单手操作与握姿
 
-- 换边规则（稳定约1秒、双手与未握持保持原侧、冻结期间不换）只在 `presentation/GripSide.ts`，在电脑上测试；含义见产品规划[单手操作](product.md#单手操作)。
-- `infrastructure/GripSideAdapter` 是唯一订阅系统握持手事件的地方，也是订阅的唯一所有者：`sync()` 是唯一的启停入口（前后台切换与设置页保存后调用），读设置后复核前台状态与请求编号，避免退到后台后又订阅；取消订阅时只移除自己的回调。规则给出“待换的手何时稳定”，适配器据此定时换边，不依赖下一次系统事件。页面在滚动、记录面板打开、输入框有焦点时向它取冻结令牌，结束或组件销毁时释放；停止订阅与前后台切换不清冻结。
-- 设置页的“智感握姿”开关对应 `FOLLOW_GRIP`（开）与 `FIXED_RIGHT`（关）。关闭时不订阅事件，界面一律按右手摆放；没有固定左手。机型不支持（错误码801）时不显示开关，按右手摆放。
-- 权限 `ohos.permission.DETECT_GESTURE` 为系统授权，安装即有、不弹窗；只有开关打开且应用在前台时才订阅。握姿数据不落盘、不进备份。
-- 2026-11-08 在 MIA-AL00 上核实：`motion.on('holdingHandChanged')` 订阅成功、无授权弹窗，能收到 `BOTH_HANDS_HELD`、`NOT_HELD` 等状态；状态码以 SDK 的 `HoldingHandStatus` 为准。识别受握持姿势、壳厚、横竖屏与是否接触其他物体影响，仅部分机型支持。资料：[获取用户动作开发指导](https://developer.huawei.com/consumer/cn/doc/doccenter-capabilities/motion-guidelines.md)。
+- 2026-11-26 正式移除「智感握姿」（见 ADR-021 修订）：删除 `presentation/GripSide.ts`、`infrastructure/GripSideAdapter.ets` 与 `ohos.permission.DETECT_GESTURE` 权限声明，全应用固定常规自然顺序（左读右点，确认行左确认、右取消）。
+- 为保证老版本导出的备份文件无错恢复，`SettingsService.parseSettings` 保留对历史旧键 `one_hand_mode`（`FOLLOW_GRIP` / `FIXED_RIGHT`）的合法解析兼容，但不再在设置页显示、也不再订阅任何握持传感器。
 
 ## 为云同步保留的边界
 
@@ -291,7 +286,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | ADR-018 | Accepted 2026-11-05，计划 A 落实 | 业务规则唯一可执行版本在 `entry/src/main/ets/domain/`，原参考实现已删除；domain 与 application 用不依赖平台的 `.ts`，在 Node 上直接测试；ArkTS 编译只覆盖页面可达的文件，所以这两层由检查脚本用 SDK 自带 TypeScript 做严格类型检查；黄金样例保留在 `tests/fixtures/` |
 | ADR-019 | Accepted 2026-11-05 | 只有其他已有日期的推定起始段变化才要求重新确认；修改基线时所有已有日期都参与比较。理由是只变部数不会重新解释用户读过哪些段 |
 | ADR-020 | Accepted 2026-11-05（用户选定），2026-11-06 修订（用户选定） | 界面采用“念佛记数图”视觉方向，记数圈为唯一标志性元素，今日最多10圈并按目标换算（能整除时每圈一样多）、长期目标用108瓣重瓣莲花（原为莲花轮廓内的108圈点阵，用户认为不美观；2026-11-20 统计页改为莲座塔，见 ADR-029）；系统骨架用鸿蒙原生组件，品牌体现在配色、字体与记数圈。替代 v0.3 原型。理由：最贴近居士手填记数图的习惯；固定圈数解决上万声无法画圈的问题 |
-| ADR-021 | Accepted 2026-11-05（用户决定），2026-11-06 修订（用户决定） | 单手操作支持智感握姿跟随，兜底为固定右手（默认）；不提供固定左手，设置只有一个“智感握姿”开关。只在用户开启跟随时订阅握姿事件（权限为系统授权）。理由：单手够不着右上角；能力仅部分机型支持。2026-11-08 修订（用户决定）：SDK 无判断关怀模式的接口，去掉关怀模式下隐藏开关的条件 |
+| ADR-021 | Superseded 2026-11-26（用户决定正式移除智感握姿） | 原支持智感握姿换边与 `ohos.permission.DETECT_GESTURE` 权限；2026-11-26 重塑今日页/历史页与全应用交互时正式移除智感握姿开关、传感器适配与镜像布局，统一固定左读右点自然构图；仅保留 `SettingsService.parseSettings` 对旧备份中 `one_hand_mode` 键的静默兼容以保障老备份恢复 |
 | ADR-022 | Accepted 2026-11-05（设备核验发现） | ArkData 的查询走读连接、`createTransaction` 事务跑在单独连接上，`PRAGMA foreign_keys` 只作用于写连接，事务内不执行外键。处理：事务提交前执行 `PRAGMA foreign_key_check`，违规回滚并报约束错误；电脑端事务用 `defer_foreign_keys` 使报错时机一致；结构不用 `ON DELETE CASCADE`，子记录由服务显式删除；初始化以试写孤儿记录确认外键。代价：事务内外键错误在提交时才报告；旧式 `beginTransaction` 事务内读不到自己的写入，不采用 |
 | ADR-023 | Accepted 2026-11-06（用户确认） | 新增 `presentation/` 层承载显示文案与界面判断，页面只摆放与绑定。理由：页面代码在电脑上跑不了测试，逻辑写进页面只能靠真机界面测试，慢且覆盖弱；放进 `application/` 又会把界面文案混进用例 |
 | ADR-024 | Accepted 2026-11-06（用户确认） | 数据库调用由包在数据库端口外的一层统一排队、依次执行，页面不自行保证先后。理由：数据库同一时刻只允许一个事务（含只读短事务），同时发出时第二个会失败，电脑端已复现；由一处排队比要求每个页面串行可靠。代价：前提是服务不在事务回调里再直接调用数据库，否则互相等待 |
@@ -321,7 +316,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 数据库端口与初始化 | `application/SqlPort.ts`、`application/DatabaseSetup.ts` `prepareDatabase` | 已实现 |
 | ArkData 实现 | `infrastructure/RdbDatabase.ets` `RdbDatabase.open/run/update/query/transaction` | 已实现（ArkData 已核验） |
 | 数据库结构 | `domain/Schema.ts` `SCHEMA_STATEMENTS`、`SCHEMA_VERSION` | 已实现（ArkData 已核验） |
-| 握持侧适配 | `presentation/GripSide.ts`（规则）；`infrastructure/GripSideAdapter.ets` `sync`、`hold`/`release`、`probe` | 已实现 |
+| 渐进羽化毛玻璃 | `pages/EdgeFog.ets`（方案 B 顶/底渐进羽化雾） | 已实现 |
 | 设置与修习日 | `application/SettingsService.ts` `getSettings`、`setDayStartHour`、`setColorMode`、`setFontStyle`、`setFontScale`、`setOneHandMode`、`today` | 已实现；字号经 `infrastructure/FontScaleAdapter` 套用 |
 | 经典与分段 | `domain/Scripture.ts`；`application/ScriptureService.ts` `createScripture`、`updateScripture`、`deleteScripture`、`getScripture`、`listScriptures`、`getUsage`；`deleteScripture` 在一个事务里复查日课引用（含已归档），被日课引用即拒绝，否则依次删自由选品明细与汇总、品目、经典；经典页的删除说明与确认语由 `presentation/ScriptureForm.ts` `scriptureDeleteBlocked`、`scriptureDeleteConfirm` 生成；内置名单 `domain/BuiltinScriptures.ts` `BUILTIN_SCRIPTURES`，填表 `presentation/ScriptureForm.ts` `builtinForm` | 已实现 |
 | 任务管理 | `domain/TaskRules.ts` `validateTaskDefinition`、`checkStartDate`；`domain/Goals.ts` `goalChangeEffects`、`rebaseGoalVersions`；`application/TaskService.ts` | 已实现 |
@@ -332,7 +327,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 桌面卡片 | `presentation/WidgetView.ts`（含 `cardRecordTask`、`widgetRowKey`）；`infrastructure/ReadOnlyRdbDatabase.ets`、`WidgetCards.ets`、`WidgetPublisher.ets`；`formability/TodayFormAbility.ets`；`widget/pages/TodaySmallCard.ets`、`TodayMediumCard.ets`；配置 `resources/base/profile/form_config.json` | 已实现；卡片外观、推送与换天待真机核对 |
 | 统计查询 | `domain/Sequential.ts` `bookCompletions`；`application/StatsService.ts` `overview` | 已实现 |
 | 备份与恢复 | `application/BackupService.ts` `exportBackup`、`markExported`、`inspect`、`restore`、`settlePendingSnapshot`；`domain/DatasetCheck.ts`；系统备份 `application/SystemBackup.ts` `refreshExport`、`importIncoming` | 已实现 |
-| 问题反馈 | `presentation/Feedback.ts`（限制、校验、文案）；`infrastructure/ShotCompressor.ets` `compressShot`、`infrastructure/FeedbackSender.ets` `sendFeedback`；服务端 `server/feedback/handler.mjs` `handleFeedback`、`aliyun.mjs` `handler`，见 ADR-031 | 已实现 |
+| 帮助与问题反馈 | 帮助页 `presentation/Help.ts`、`pages/settings/HelpPage.ets`（全程离线，不联网）；问题反馈 `presentation/Feedback.ts`（限制、校验、文案）；`infrastructure/ShotCompressor.ets` `compressShot`、`infrastructure/FeedbackSender.ets` `sendFeedback`；服务端 `server/feedback/handler.mjs` `handleFeedback`、`aliyun.mjs` `handler`，见 ADR-031 | 已实现 |
 | 农历与斋日 | 换算 `infrastructure/LunarCalendar`；判定与名单 `domain/Observances.ts`；文字与读屏 `presentation/LunarText.ts`；纪念日列表 `presentation/MemorialList.ts` 与 `pages/today/MemorialPage.ets`；开关 `SettingsService.setLunarMarks`，见 ADR-033 | 已实现 |
 
 ## 关键不变量

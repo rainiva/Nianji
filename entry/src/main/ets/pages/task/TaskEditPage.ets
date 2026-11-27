@@ -1,3 +1,4 @@
+import { safeAreaSignal } from '../../infrastructure/SafeAreaSignal';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
@@ -9,20 +10,19 @@ import { RuleViolation } from '../../domain/DailyRecord';
 import type { Baseline } from '../../domain/Sequential';
 import { defaultArchiveDate } from '../../domain/TaskRules';
 import { appServices } from '../../infrastructure/AppServices';
-import { gripSideAdapter, GripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage, retryable } from '../../presentation/Errors';
-import { localDate, monthDay } from '../../presentation/Format';
+import { localDate } from '../../presentation/Format';
 import { baselineImpactView, impactActions, ImpactActions, ImpactView } from '../../presentation/SequencePanel';
 import {
-  afterBaselineSaved, ARCHIVE_NOTE, archiveConfirm, archivedSummary, baselineChanged, buildTaskEdit, deleteConfirm, deleteNote, EditDraft, EditInitial,
-  EditResult, editActions, editInitial, isArchivedEdit, startDateNote
+  afterBaselineSaved, archiveNote, archivedSummary, baselineChanged, buildTaskEdit, deleteNote, EditConfirmAction, editConfirmNote, EditDraft, EditInitial,
+  EditResult, editActions, editInitial, isArchivedEdit, startDateNote, unarchiveNote
 } from '../../presentation/TaskEditForm';
 import {
   FieldError, parseSequenceForm, SequenceForm, SubtaskRow, TaskField, TaskForm, taskErrorField, UNIT_CHOICES
 } from '../../presentation/TaskForm';
 import { ConfirmActions, FieldNote, FormField, LinkRow, LoadFailure, SAVE_BAR_FLAT, SAVE_BAR_RAISED, SegmentSwitch } from '../form/FormParts';
 import { PageHeader } from '../form/PageHeader';
-import { ImpactPreview } from '../record/ImpactPreview';
+import { ImpactPreview, ImpactTitle } from '../record/ImpactPreview';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
 import {
   FS_BODY, FS_NOTE, FS_VALUE, GUTTER, RADIUS_PILL, SPACE_M, SPACE_S, SPACE_XS, WIDE_BUTTON_HEIGHT
@@ -108,7 +108,6 @@ type EditRetry = 'LOAD' | 'SAVE' | 'PREVIEW' | 'CONFIRM' | 'ACTION';
 @ComponentV2
 export struct TaskEditPage {
   @Local fonts: FontSignal = fontSignal;
-  @Local grip: GripSideAdapter = gripSideAdapter;
   @Param stack: NavPathStack = new NavPathStack();
   @Local view: TaskView | null = null;
   @Local initial: EditInitial | null = null;
@@ -266,11 +265,8 @@ export struct TaskEditPage {
     try {
       const services = await appServices();
       const preview = await services.sequences.previewBaseline(this.taskId, baseline);
-      const before: Baseline = {
-        completedBooks: Number(this.initial.sequence.baselineBooks), progressChapters: Number(this.initial.sequence.baselineProgress),
-      };
       this.preview = preview;
-      const impact = baselineImpactView(preview, this.selection?.title ?? '', this.titles, this.sequence.segmentUnit, before, baseline);
+      const impact = baselineImpactView(preview, this.titles, this.sequence.segmentUnit);
       this.getUIContext().animateTo(expandAnimation(), (): void => { this.impact = impact; });
       this.canRetry = false;
     } catch (error) { this.failed(error as Error, 'PREVIEW'); }
@@ -291,6 +287,7 @@ export struct TaskEditPage {
       // 不替换整份表单，保留名称、目标、日期等尚未保存的输入。
       this.sequence.baselineBooks = (saved.sequence as SequenceForm).baselineBooks;
       this.sequence.baselineProgress = (saved.sequence as SequenceForm).baselineProgress;
+      this.errors = this.errors.filter((item: FieldError): boolean => item.field !== 'baseline');
       this.preview = null;
       this.getUIContext().animateTo(expandAnimation(), (): void => { this.impact = null; });
       this.canRetry = false;
@@ -306,15 +303,14 @@ export struct TaskEditPage {
   }
 
   private showAction(action: EditAction): void {
-    if (this.view === null) return;
+    if (this.view === null || action === 'NONE') return;
     this.action = action;
     this.failure = null;
     this.canRetry = false;
     if (action === 'ARCHIVE') {
       this.archiveDate = defaultArchiveDate(this.view.lastRecordDate, this.today, this.view.task.activeFrom);
-      this.confirmLine = archiveConfirm(this.view.task.definition.name, this.archiveDate, this.today, this.view.lastRecordDate);
-    } else if (action === 'DELETE') this.confirmLine = deleteConfirm(this.view.task.definition.name, this.view.recordCount);
-    else this.confirmLine = `取消归档「${this.view.task.definition.name}」？`;
+    }
+    this.confirmLine = editConfirmNote(action as EditConfirmAction, this.view, this.archiveDate, this.today);
   }
 
   /** 确认行只对应刚才那一下点击：转去做别的操作就按“取消”的样子收回（滚动不算）。 */
@@ -421,25 +417,40 @@ export struct TaskEditPage {
       // The form owns no outer rules; separators belong only between these rows.
       Divider().strokeWidth(1).color($r('app.color.rule'))
       if (editActions(this.view as TaskView, this.today).archive) {
-        LinkRow({ rowId: 'task-edit-archive', title: '归档这项日课', note: ARCHIVE_NOTE,
+        LinkRow({ rowId: 'task-edit-archive', title: '归档这项日课',
+          note: this.action === 'ARCHIVE' && this.confirmLine !== null ? this.confirmLine : archiveNote(this.view as TaskView, this.today),
           onOpen: (): void => this.prepareAction('ARCHIVE') })
+        if (this.action === 'ARCHIVE') {
+          Column() {
+            ConfirmActions({ confirmLabel: '确认', confirmId: 'task-edit-confirm', danger: false, hold: false,
+              onCancel: (): void => this.dismissAction(),
+              onConfirm: (): void => { this.confirmAction(); } })
+          }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: SPACE_M }).transition(expandEffect())
+        }
       } else {
         LinkRow({ rowId: 'task-edit-unarchive', title: '取消归档',
-          note: this.archived() ? '恢复后可改目标等设置' : `${monthDay((this.view as TaskView).task.archivedFrom as string)}起归档`,
+          note: this.action === 'UNARCHIVE' && this.confirmLine !== null ? this.confirmLine : unarchiveNote(this.view as TaskView, this.today),
           onOpen: (): void => this.prepareAction('UNARCHIVE') })
+        if (this.action === 'UNARCHIVE') {
+          Column() {
+            ConfirmActions({ confirmLabel: '确认', confirmId: 'task-edit-confirm', danger: false, hold: false,
+              onCancel: (): void => this.dismissAction(),
+              onConfirm: (): void => { this.confirmAction(); } })
+          }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: SPACE_M }).transition(expandEffect())
+        }
       }
       if (editActions(this.view as TaskView, this.today).delete) {
         Divider().strokeWidth(1).color($r('app.color.rule'))
-        LinkRow({ rowId: 'task-edit-delete', title: '删除这项日课', danger: true, note: deleteNote((this.view as TaskView).recordCount),
+        LinkRow({ rowId: 'task-edit-delete', title: '删除这项日课', danger: true,
+          note: this.action === 'DELETE' && this.confirmLine !== null ? this.confirmLine : deleteNote((this.view as TaskView).recordCount),
           onOpen: (): void => this.prepareAction('DELETE') })
-      }
-      if (this.confirmLine !== null) {
-        Column({ space: SPACE_S }) {
-          Text(this.confirmLine).fontSize(FS_BODY).fontColor($r('app.color.text')).margin({ top: SPACE_M })
-          ConfirmActions({ confirmLabel: '确认', confirmId: 'task-edit-confirm', danger: this.action === 'DELETE', hold: this.action === 'DELETE',
-            onCancel: (): void => this.dismissAction(),
-            onConfirm: (): void => { this.confirmAction(); } })
-        }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: SPACE_M }).transition(expandEffect())
+        if (this.action === 'DELETE') {
+          Column() {
+            ConfirmActions({ confirmLabel: '确认', confirmId: 'task-edit-confirm', danger: true, hold: true,
+              onCancel: (): void => this.dismissAction(),
+              onConfirm: (): void => { this.confirmAction(); } })
+          }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: SPACE_M }).transition(expandEffect())
+        }
       }
     }
   }
@@ -483,7 +494,7 @@ export struct TaskEditPage {
   }
 
   private currentImpactActions(): ImpactActions {
-    return impactActions(this.impact?.needsReaffirmation ?? false, stackedAt(textScaleSignal.fontScale));
+    return impactActions(this.impact?.needsReaffirmation ?? false);
   }
 
   build() {
@@ -493,64 +504,75 @@ export struct TaskEditPage {
           title: this.archived() ? '已归档的日课' : '编辑日课',
           onBack: (): void => { this.stack.pop('back'); },
         })
-        Scroll(this.formScroller) {
-          Column() {
-            if (this.initial !== null) {
-              if (this.impact === null) {
+        if (this.impact === null) {
+          Scroll(this.formScroller) {
+            Column() {
+              if (this.initial !== null) {
                 Column() {
                   this.fields()
                   this.actionRows()
                 }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
-              } else {
-                Column() {
-                  ImpactPreview({ impact: this.impact, unit: this.sequence.segmentUnit })
-                  Flex({ direction: this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row,
-                    alignItems: ItemAlign.Center }) {
-                    Button(this.currentImpactActions().confirm.label)
-                      .id('impact-confirm')
-                      .accessibilityText(this.currentImpactActions().confirm.accessibility)
-                      .layoutWeight(1)
-                      .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
-                      .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
-                      .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
-                      .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
-                      .fontSize(FS_BODY)
-                      .fontColor(this.currentImpactActions().confirm.tone === 'SOLID' ? $r('app.color.on_ink') : $r('app.color.ink'))
-                      .margin({ left: this.grip.side === 'LEFT' ? SPACE_S : 0, right: this.grip.side === 'LEFT' ? 0 : SPACE_S })
-                      .backgroundColor(this.currentImpactActions().confirm.tone === 'SOLID' ? $r('app.color.ink_fill') : Color.Transparent)
-                      .borderRadius(RADIUS_PILL)
-                      .border({ width: this.currentImpactActions().confirm.tone === 'OUTLINE' ? 1 : 0,
-                        color: $r('app.color.ink'), radius: RADIUS_PILL })
-                      .onClick((): void => { this.confirmBaseline(); })
-                    Button(this.currentImpactActions().back.label)
-                      .id('impact-back')
-                      .accessibilityText(this.currentImpactActions().back.accessibility)
-                      .layoutWeight(1)
-                      .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
-                      .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
-                      .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
-                      .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
-                      .fontSize(FS_BODY)
-                      .fontColor(this.currentImpactActions().back.tone === 'SOLID' ? $r('app.color.on_ink') : $r('app.color.ink'))
-                      .backgroundColor(this.currentImpactActions().back.tone === 'SOLID' ? $r('app.color.ink_fill') : Color.Transparent)
-                      .borderRadius(RADIUS_PILL)
-                      .border({ width: this.currentImpactActions().back.tone === 'OUTLINE' ? 1 : 0,
-                        color: $r('app.color.ink'), radius: RADIUS_PILL })
-                      .onClick((): void => {
-                        this.preview = null; this.failure = null; this.canRetry = false;
-                        this.getUIContext().animateTo(expandAnimation(), (): void => { this.impact = null; });
-                      })
-                  }.width('100%').margin({ top: SPACE_M })
-                }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
               }
+            }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, bottom: 16 })
+              .enabled(!this.busy).onAreaChange((): void => this.raiseBar())
+          }.id('task-form').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
+            .onDidScroll((): void => this.raiseBar()).onAreaChange((): void => this.raiseBar())
+          Column() { this.footer() }.width('100%').alignItems(HorizontalAlign.Start).enabled(!this.busy)
+            .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 20 + safeAreaSignal.bottom })
+            .attributeModifier(this.barRaised ? SAVE_BAR_RAISED : SAVE_BAR_FLAT)
+        } else {
+          Column() {
+            ImpactTitle({ title: this.impact.title }).margin({ bottom: SPACE_M })
+            Scroll() {
+              ImpactPreview({ impact: this.impact, summaryBg: $r('app.color.surface') })
+            }.id('task-impact-scroll').width('100%').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
+            if (this.failure !== null && this.canRetry) {
+              LoadFailure({ message: this.failure, onRetry: (): void => this.retry() }).margin({ top: SPACE_M })
+            } else {
+              FieldNote({ text: this.failure, tone: 'ERROR' })
             }
-          }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, bottom: 16 })
-            .enabled(!this.busy).onAreaChange((): void => this.raiseBar())
-        }.id('task-form').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
-          .onDidScroll((): void => this.raiseBar()).onAreaChange((): void => this.raiseBar())
-        Column() { this.footer() }.width('100%').alignItems(HorizontalAlign.Start).enabled(!this.busy)
-          .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 28 })
-          .attributeModifier(this.barRaised ? SAVE_BAR_RAISED : SAVE_BAR_FLAT)
+            Flex({ direction: FlexDirection.Row,
+              alignItems: ItemAlign.Center }) {
+              Button(this.currentImpactActions().confirm.label)
+                .id('impact-confirm')
+                .accessibilityText(this.currentImpactActions().confirm.accessibility)
+                .layoutWeight(1)
+                .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+                .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
+                .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
+                .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
+                .fontSize(FS_BODY)
+                .fontColor(this.currentImpactActions().confirm.tone === 'SOLID' ? $r('app.color.on_ink') : $r('app.color.ink'))
+                .margin({ right: SPACE_S })
+                .backgroundColor(this.currentImpactActions().confirm.tone === 'SOLID' ? $r('app.color.ink_fill') : Color.Transparent)
+                .borderRadius(RADIUS_PILL)
+                .border({ width: this.currentImpactActions().confirm.tone === 'OUTLINE' ? 1 : 0,
+                  color: $r('app.color.ink'), radius: RADIUS_PILL })
+                .enabled(!this.busy)
+                .onClick((): void => { this.confirmBaseline(); })
+              Button(this.currentImpactActions().back.label)
+                .id('impact-back')
+                .accessibilityText(this.currentImpactActions().back.accessibility)
+                .layoutWeight(1)
+                .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+                .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
+                .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
+                .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
+                .fontSize(FS_BODY)
+                .fontColor(this.currentImpactActions().back.tone === 'SOLID' ? $r('app.color.on_ink') : $r('app.color.ink'))
+                .backgroundColor(this.currentImpactActions().back.tone === 'SOLID' ? $r('app.color.ink_fill') : Color.Transparent)
+                .borderRadius(RADIUS_PILL)
+                .border({ width: this.currentImpactActions().back.tone === 'OUTLINE' ? 1 : 0,
+                  color: $r('app.color.ink'), radius: RADIUS_PILL })
+                .enabled(!this.busy)
+                .onClick((): void => {
+                  this.preview = null; this.failure = null; this.canRetry = false;
+                  this.getUIContext().animateTo(expandAnimation(), (): void => { this.impact = null; });
+                })
+            }.width('100%').margin({ top: SPACE_M })
+          }.width('100%').layoutWeight(1).alignItems(HorizontalAlign.Start)
+            .padding({ left: GUTTER, right: GUTTER, bottom: 20 + safeAreaSignal.bottom }).transition(expandEffect())
+        }
       }.width('100%').height('100%')
     }.hideTitleBar(true).backgroundColor($r('app.color.paper'))
       // 基线确认会即时写入；未点保存就返回时也须触发调用方 onPop 重读。

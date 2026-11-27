@@ -13,7 +13,8 @@ test('task management keeps the dragged item identity independent of its positio
   assert.match(source, /\},\s*\(row:\s*ManageRow\):\s*string\s*=>\s*row\.taskId\)\s*\.onMove\(/);
 });
 
-// 按下底色与今日行一致：整行外扩 10vp，不只是左侧文字块（2026-11-21 真机：已归档行底色贴着文字、只盖半行）。
-test('manage rows press as a whole row widened 10vp each side', () => {
-  assert.match(source, /\.width\('calc\(100% \+ 20vp\)'\)\.margin\(\{ left: -10, right: -10 \}\)\.padding\(\{ left: 10, right: 10, top: 12, bottom: 12 \}\)\s*\.onClick\(\(\): void => this\.onOpen\(\)\)\s*\.attributeModifier\(this\.lifted \? noPressFeedback : pressFeedback\)/);
+// 日课管理采用与今日页同源的独立润玉轻卡，拖起时不叠加按压底色，静止态整卡按压反馈。
+test('manage rows use standalone jade cards with whole-card press and surface lift modifiers', () => {
+  assert.match(source, /borderRadius\(RADIUS_CARD\)[\s\S]*?card_border[\s\S]*?\.onClick\(\(\): void => this\.onOpen\(\)\)\s*\.attributeModifier\(this\.lifted \? noPressFeedback : cardRestFeedback\)/);
+  assert.match(source, /\.attributeModifier\(this\.draggingId === row\.taskId \? LIFTED_SURFACE_CARD : RESTING_SURFACE_CARD\)/);
 });

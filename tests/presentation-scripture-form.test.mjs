@@ -42,9 +42,10 @@ test('the segment shortcuts are the four common units', () => {
   assert.deepEqual(SEGMENT_UNITS, ['品', '卷', '分', '章']);
 });
 
-test('deleting a scripture is confirmed with its name and the free-chapter days that go with it', () => {
-  assert.equal(scriptureDeleteConfirm('金刚经', 0), '删除「金刚经」？没有日课或记录引用它，删除后不能恢复。');
-  assert.equal(scriptureDeleteConfirm('金刚经', 12), '删除「金刚经」和它 12 天的自由选品记录？删除后不能恢复。');
+test('deleting a scripture states the free-chapter days that go with it without repeating its name', () => {
+  assert.equal(scriptureDeleteConfirm(0), '没有日课或记录引用，不能恢复');
+  assert.equal(scriptureDeleteConfirm(12), '12 天的自由选品记录会一起删除，不能恢复');
+  assert.equal(scriptureDeleteConfirm(1200), '1,200 天的自由选品记录会一起删除，不能恢复');
 });
 
 test('a scripture used by tasks names them instead of offering deletion', () => {

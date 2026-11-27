@@ -13,7 +13,8 @@ export interface StatsListRow {
   value: string;
   note: string;
   noteGold: boolean;
-  pagoda: PagodaFigure | null;    // 行尾的小莲座塔或沙堆；各品次数与归档行没有
+  muted: boolean;                 // 无累计进展的 0 进度日课行，名称与数值降为次要色
+  pagoda: PagodaFigure | null;    // 行尾的小莲座塔或沙堆；无目标 0 进度、各品次数与归档行不画
 }
 
 function taskRow(section: TaskSection): StatsListRow {
@@ -32,10 +33,14 @@ function taskRow(section: TaskSection): StatsListRow {
     const context: string = `${chapter.scriptureTitle} 第${grouped(chapter.ordinal)}${chapter.unit}`;
     note = section.longGoalText === '' ? context : `${context} · ${note}`;
   }
+  const zeroProgress: boolean = section.value === '0' && (sequence === null || sequence.filled === 0);
+  // 设了长期目标哪怕 0 进度仍画空塔；未设长期目标且尚未记过时不画空莲座，避免列表出现成排空花瓣。
+  const pagoda: PagodaFigure | null = section.pagoda.kind === 'HEAP' && section.pagoda.fill === 0
+    ? null : section.pagoda;
   return {
     kind: 'TASK', key: `task:${section.taskId}`, taskId: section.taskId, scriptureId: '',
     title: section.name, value: `${section.value} ${section.unit}`, note: note,
-    noteGold: section.newGoalAction, pagoda: section.pagoda,
+    noteGold: section.newGoalAction, muted: zeroProgress, pagoda: pagoda,
   };
 }
 
@@ -53,11 +58,11 @@ export function statsListRows(model: StatsPageModel): StatsListRow[] {
   const rows: StatsListRow[] = model.sections.map(taskRow);
   for (const table of model.tables) {
     rows.push({ kind: 'TABLE', key: `table:${table.scriptureId}`, taskId: '', scriptureId: table.scriptureId,
-      title: table.title, value: '', note: tableSourceNote(table), noteGold: false, pagoda: null });
+      title: table.title, value: '', note: tableSourceNote(table), noteGold: false, muted: false, pagoda: null });
   }
   if (model.archived.length > 0) {
     rows.push({ kind: 'ARCHIVED', key: 'archived', taskId: '', scriptureId: '', title: '已归档',
-      value: `${grouped(model.archived.length)} 项`, note: '', noteGold: false, pagoda: null });
+      value: `${grouped(model.archived.length)} 项`, note: '', noteGold: false, muted: true, pagoda: null });
   }
   return rows;
 }

@@ -81,23 +81,36 @@ export function prefillCounts(day: FreeDayView | null): Map<string, number> {
   return counts;
 }
 
+function dayName(date: LocalDate, today: LocalDate): string {
+  return date === today ? '今日' : monthDay(date);
+}
+
 export function freeSaveAction(date: LocalDate, today: LocalDate, selected: number, hasRecord: boolean): SaveAction {
-  if (date > today && !hasRecord) return { label: '仅可修改已有记录', enabled: false, danger: false };
+  if (date > today && !hasRecord) return { label: '只能修改已有记录', enabled: false, danger: false };
+  const day = dayName(date, today);
   let action: SaveAction = { label: '选择品目后保存', enabled: false, danger: false };
-  if (selected > 0) action = { label: '保存这天的自由选品', enabled: true, danger: false };
-  else if (hasRecord) action = { label: '删除这天的自由选品', enabled: true, danger: true };
+  if (selected > 0) action = { label: `保存${day}自由选品`, enabled: true, danger: false };
+  else if (hasRecord) action = { label: `删除${day}自由选品`, enabled: true, danger: true };
   return action;
 }
 
 export interface FreeSummaryRows {
+  scriptureTitle: string;
+  countText: string;
   title: string;
   detail: string;
 }
 
-/** 两行展示与整句读屏共用同一份内容，避免经名、品次与明细各自拼接。 */
+/** 两行展示与整句读屏共用同一份内容：卡片首行左经名右品次（与日课卡同轴），读屏仍拼整句。 */
 export function freeSummaryRows(line: FreeDayLine): FreeSummaryRows {
   const items = line.items.map((item: FreeItemLine): string => `第${item.ordinal}${line.segmentUnit} ×${item.repeatCount}`);
-  return { title: `${line.title} · ${line.instances} 品次`, detail: items.join(' · ') };
+  const countText = `${line.instances} 品次`;
+  return {
+    scriptureTitle: line.title,
+    countText: countText,
+    title: `${line.title} · ${countText}`,
+    detail: items.join(' · '),
+  };
 }
 
 export function freeSummaryLine(line: FreeDayLine): string {

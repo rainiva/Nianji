@@ -86,8 +86,8 @@ test('cells omit weekdays under the one header row; recorded days carry an ink d
   const strip = readFileSync(new URL('../entry/src/main/ets/pages/history/DateStrip.ets', import.meta.url), 'utf8');
   assert.doesNotMatch(strip, /this\.day\.weekday/, 'the week strip and the month share one weekday header');
   assert.match(strip, /ForEach\(dateStrip\([\s\S]*?\.weekdays,/);
-  assert.match(strip, /DateCell\(\{ day: cell\.day, hidden: this\.cellHidden\(row, cell\),[^\n]*\n\s*\.layoutWeight\(1\)\n\s*\.opacity\(this\.cellHidden\(row, cell\) \? 0 : 1\)/,
-    'the strip fades cells itself, inside the unfold animation; a child param would change after it');
+  assert.match(strip, /DateCell\(\{ day: cell\.day, hidden: this\.cellHidden\(row, cell\),[^\n]*\n\s*\.layoutWeight\(1\)\n\s*\.opacity\(this\.cellOpacity\(row, cell\)\)/,
+    'the strip fades cells itself, inside the unfold animation or vertical drag');
   assert.match(strip, /return \$r\('app\.color\.control'\)/);
   assert.match(strip, /this\.day\.state === 'FUTURE' \? 0\.4 : 1/);
   assert.match(strip, /\.enabled\(!this\.hidden && this\.day\.state !== 'FUTURE'\)/);
@@ -149,10 +149,46 @@ test('the selected day reads as month, day and weekday, marked when it is today'
 test('unrecorded history rows show muted back-filling text with no secondary note', () => {
   const row = historyRow(task());
   assert.deepEqual(row, {
-    taskId: 't1', name: '念佛', archivedTag: null,
-    valueText: '补记', valueTag: null, valueTone: 'MUTED', note: null, backfill: true,
+    taskId: 't1', taskIndex: 0, name: '念佛', archivedTag: null,
+    valueText: '补记', valueTag: null, valueTone: 'MUTED', reached: false, dropReachedTag: false,
+    note: null, subNote: null, subHighlight: null, subTrail: null, backfill: true,
     accessibilityText: '念佛，进度 0 圈，共 10 圈，未记录，目标 3,000 声',
   });
+  assert.equal(historyRow(task(), true).valueText, '记录');
+  assert.equal(historyRow(task(), false).valueText, '补记');
+});
+
+test('historyDayGroups splits recorded and unrecorded rows with a 4-item default limit and <=5 full expansion', () => {
+  const makeRec = (i, status = 'REACHED') => task({ taskId: `r${i}`, name: `日课${i}`, actual: 100, status });
+  const makeUnrec = i => task({ taskId: `u${i}`, name: `未记${i}`, actual: null, status: 'NOT_RECORDED' });
+  const dayOf = (tasks, reached = 0, targeted = tasks.length) => ({
+    date: '2026-11-06', tasks, freeDays: [], summary: { recorded: tasks.filter(t => t.actual !== null).length, total: tasks.length, reached, targeted },
+  });
+
+  // 5 项已记录：不折叠，未记录默认收起。
+  const five = history.historyDayGroups(dayOf([makeRec(1), makeRec(2), makeRec(3), makeRec(4), makeRec(5), makeUnrec(1)], 5, 6), T);
+  assert.deepEqual([five.recordedCount, five.collapsible, five.hiddenCount, five.defaultUnrecordedOpen], [5, false, 0, false]);
+  assert.equal(history.visibleRecordedRows(five.recorded, false).length, 5);
+
+  // 6 项已记录：默认展示前 4 条、折叠其余 2 项；展开后全展。
+  const six = history.historyDayGroups(dayOf([makeRec(1), makeRec(2), makeRec(3), makeRec(4), makeRec(5), makeRec(6)], 6, 6), T);
+  assert.deepEqual([six.recordedCount, six.collapsible, six.hiddenCount, six.allReached], [6, true, 2, true]);
+  assert.equal(history.visibleRecordedRows(six.recorded, false).length, 4);
+  assert.equal(history.visibleRecordedRows(six.recorded, true).length, 6);
+
+  // 0 已记录：未记录同样默认收起（方案 1，保持清净统一）。
+  const zero = history.historyDayGroups(dayOf([makeUnrec(1), makeUnrec(2)], 0, 2), T);
+  assert.deepEqual([zero.recordedCount, zero.unrecorded.length, zero.defaultUnrecordedOpen], [0, 2, false]);
+
+  // 长经名 + 达标数值时“已达标”自动下沉到第 2 行，中等及短名称保持同行。
+  assert.equal(historyRow(task({ name: '观世音菩萨普门品', unit: '遍', actual: 108, status: 'REACHED' })).dropReachedTag, true);
+  assert.equal(historyRow(task({ name: '截图·圆满念佛', unit: '声', actual: 500, status: 'REACHED' })).dropReachedTag, false);
+  assert.equal(historyRow(task({ name: '大悲咒', unit: '遍', actual: 7, status: 'REACHED' })).dropReachedTag, false);
+});
+
+test('history lunar link joins lunar date and observance marks cleanly', () => {
+  assert.equal(history.historyLunarText({ segments: [], line: '', lunar: '十月十五', marks: '十斋日', spoken: '' }), '十月十五 · 十斋日');
+  assert.equal(history.historyLunarText({ segments: [], line: '', lunar: '十月十四', marks: null, spoken: '' }), '十月十四');
 });
 
 test('only a row without a record is a back-fill row', () => {
@@ -171,7 +207,7 @@ test('compact history values keep the reached tag apart for gold and combine act
   assert.equal(historyRow(task({ actual: 0, target: 108, status: 'RECORDED' })).valueText, '0 / 108 声');
 });
 
-test('sequential history rows start the note with book progress before reading detail', () => {
+test('sequential history rows split left reading facts and right book coordinate without next-chapter prompts', () => {
   const sequence = {
     totalBooks: 1, progressChapters: 0, chapterCount: 3, nextChapter: 1, nextChapterTitle: '甲品',
     day: { startChapter: 3, quantity: 1, booksCompletedOnDay: 1 },
@@ -179,8 +215,16 @@ test('sequential history rows start the note with book progress before reading d
   const row = historyRow(task({ kind: 'SEQUENTIAL', unit: '品', actual: 1, target: 1, status: 'REACHED', sequence }));
   assert.deepEqual([row.valueText, row.valueTag], ['1 品', '· 已达标']);
   assert.equal(Object.hasOwn(row, 'nameNote'), false);
-  assert.equal(row.note, '第 2 部 · 0 / 3 品 · 第3品 · 下次第1品 甲品 · 读完一部');
-  assert.equal(historyRow(task({ kind: 'SEQUENTIAL', unit: '品', sequence: { ...sequence, day: null } })).note, '第 2 部 · 0 / 3 品 · 下次第1品 甲品');
+  assert.equal(row.note, '第3品 · 读完一部 · 第 2 部 0/3');
+  assert.deepEqual([row.subNote, row.subHighlight, row.subTrail], ['第3品', '读完一部', '第 2 部 0/3']);
+  const partial = historyRow(task({ kind: 'SEQUENTIAL', unit: '品', actual: 5, target: null, status: 'RECORDED', sequence: {
+    totalBooks: 0, progressChapters: 5, chapterCount: 13, nextChapter: 6, nextChapterTitle: '如来赞叹品',
+    day: { startChapter: 1, quantity: 5, booksCompletedOnDay: 0 },
+  } }));
+  assert.equal(partial.note, '第1～5品 · 第 1 部 5/13');
+  assert.deepEqual([partial.subNote, partial.subHighlight, partial.subTrail], ['第1～5品', null, '第 1 部 5/13']);
+  const unrec = historyRow(task({ kind: 'SEQUENTIAL', unit: '品', sequence: { ...sequence, day: null } }));
+  assert.deepEqual([unrec.note, unrec.subNote, unrec.subHighlight, unrec.subTrail], ['第 2 部 0/3', '第 2 部 0/3', null, null]);
 });
 
 test('history accessibility keeps progress and target information and appends archived state', () => {

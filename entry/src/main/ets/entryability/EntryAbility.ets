@@ -8,7 +8,6 @@ import { appServices, appSignals, AppServices, startAppServices } from '../infra
 import { applyColorMode } from '../infrastructure/Appearance';
 import { applyFontStyle } from '../infrastructure/FontSignal';
 import { applyFontScale, captureSystemFontScale, updateFontScale } from '../infrastructure/FontScaleAdapter';
-import { gripSideAdapter } from '../infrastructure/GripSideAdapter';
 import { rpc } from '@kit.IPCKit';
 import { WIDGET_RECORD_METHOD, widgetLaunch, widgetRecordRequest } from '../presentation/WidgetView';
 
@@ -97,8 +96,6 @@ export default class EntryAbility extends UIAbility {
 
   onForeground(): void {
     appSignals.foregrounds++;
-    gripSideAdapter.foreground = true;
-    gripSideAdapter.sync();
     // 回到前台推一次：跨过日界后桌面卡片也随之换天。
     appServices().then((services: AppServices): Promise<void> =>
       services.widgets === null ? Promise.resolve() : services.widgets.pushNow())
@@ -108,8 +105,6 @@ export default class EntryAbility extends UIAbility {
   }
 
   onBackground(): void {
-    gripSideAdapter.foreground = false;
-    gripSideAdapter.sync();
     appServices().then((services: AppServices): Promise<void> => services.refreshSystemExport())
       .catch((error: Error): void => {
         hilog.error(0x0000, 'Nianji', 'background backup failed: %{public}s', error.message);
@@ -122,8 +117,6 @@ export default class EntryAbility extends UIAbility {
     } catch (error) {
       hilog.error(0x0000, 'Nianji', 'card record handler not removed: %{public}s', (error as Error).message);
     }
-    gripSideAdapter.foreground = false;
-    gripSideAdapter.sync();
     if (this.environmentId !== null) {
       this.context.getApplicationContext().off('environment', this.environmentId)
         .catch((error: Error): void => {

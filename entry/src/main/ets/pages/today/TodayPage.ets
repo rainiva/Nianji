@@ -1,6 +1,8 @@
+import { LengthMetrics } from '@kit.ArkUI';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
+import { SafeAreaSignal, safeAreaSignal } from '../../infrastructure/SafeAreaSignal';
 import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
-import { CHROME_MAX_FONT_SCALE, stackedAt } from '../../presentation/TextScale';
+import { CHROME_MAX_FONT_SCALE, stackedAt, tabBarHeight } from '../../presentation/TextScale';
 import type { common } from '@kit.AbilityKit';
 import type { DayTask, DayView, FreeDayLine } from '../../application/DayQueryService';
 import { defaultArchiveDate } from '../../domain/TaskRules';
@@ -10,17 +12,20 @@ import { clockReading } from '../../infrastructure/SystemClock';
 import { lunarDayOf } from '../../infrastructure/LunarCalendar';
 import { withLunar } from '../../presentation/LunarText';
 import type { LunarLines } from '../../presentation/LunarText';
-import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage } from '../../presentation/Errors';
 import { freeSummaryLine, freeSummaryRows } from '../../presentation/FreePanel';
 import { archiveConfirm } from '../../presentation/TaskEditForm';
 import { rowSetChanged } from '../../presentation/RowSetChanged';
 import { moveItem, todayReorder } from '../../presentation/TaskManage';
-import { taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader, TodayRead, TodayReadPort } from '../../presentation/TodayView';
-import { Icon, ICON_CHEVRON, ICON_PLUS, ICON_SETTINGS } from '../Icon';
 import {
-  FS_BODY, FS_NOTE, FS_SECTION, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, ROW_ENTER_EXIT_MS,
-  ROW_SETTLE_MS, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, WIDE_BUTTON_HEIGHT
+  taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader, todayLunarText, TodayRead, TodayReadPort
+} from '../../presentation/TodayView';
+import { EdgeFog } from '../EdgeFog';
+import { Icon, ICON_ARCHIVE, ICON_CHEVRON, ICON_EDIT, ICON_PLUS, ICON_SETTINGS } from '../Icon';
+import {
+  FOG_TAIL, FS_BODY, FS_META, FS_NAME, FS_NOTE, FS_SECTION, FS_TAB_TITLE, FS_VALUE, MIN_TOUCH, RADIUS_CARD,
+  RADIUS_PILL, ROW_ENTER_EXIT_MS, ROW_SETTLE_MS, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, TABBAR_HEIGHT, TAB_GUTTER,
+  TODAY_CARD_MIN_HEIGHT, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import { appearEffect, expandAnimation, expandEffect, rowEnterExitEffect } from '../Motion';
 import { LotusMark } from './LotusMark';
@@ -28,51 +33,112 @@ import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
 import { TaskRow } from './TaskRow';
 import type { TaskEditParam } from '../task/TaskEditPage';
 import { openBackupRestore } from '../settings/BackupFlow';
-import { LIFTED_CARD, LoadFailure, OutlineWideButton, RESTING_ITEM, SegmentLine } from '../form/FormParts';
-import { pressFeedback } from '../PressFeedback';
+import { LIFTED_SURFACE_CARD, LoadFailure, OutlineWideButton, RESTING_SURFACE_CARD, SegmentLine } from '../form/FormParts';
+import { cardRestFeedback, circlePressFeedback, pressFeedback } from '../PressFeedback';
 
 interface RowHeight {
   taskId: string;
   height: number;
 }
 
-/** 滑动菜单的高度与序号由当前状态传入，避免 Builder 首次捕获排序前的值。 */
+/** 宣纸通底上的双圆钮左滑操作（方案 A）：方卡推开后垂直居中浮现编辑与归档圆钮，热区覆满整卡高度且无负外边距。 */
 @ComponentV2
 struct TodaySwipeActions {
   @Local textScale: TextScaleSignal = textScaleSignal;
   @Param index: number = 0;
-  @Param rowHeight: number = MIN_TOUCH;
+  @Param rowHeight: number = TODAY_CARD_MIN_HEIGHT;
   @Param busy: boolean = false;
   @Event onEdit: () => void = (): void => {};
   @Event onArchive: () => void = (): void => {};
 
   build() {
-    Row() {
-      Button('编辑', { type: ButtonType.Normal }).id(`today-swipe-edit-${this.index}`)
-        .width(stackedAt(this.textScale.fontScale) ? 96 : 72).height(this.rowHeight).borderRadius(0).fontSize(FS_BODY)
-        .maxFontScale(CHROME_MAX_FONT_SCALE)
-        .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
-        .fontColor($r('app.color.text')).backgroundColor($r('app.color.surface'))
-        .enabled(!this.busy).onClick((): void => this.onEdit())
-      Button('归档', { type: ButtonType.Normal }).id(`today-swipe-archive-${this.index}`)
-        .width(stackedAt(this.textScale.fontScale) ? 96 : 72).height(this.rowHeight).borderRadius(0).fontSize(FS_BODY)
-        .maxFontScale(CHROME_MAX_FONT_SCALE)
-        .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
-        .fontColor($r('app.color.on_ink')).backgroundColor($r('app.color.ink_fill'))
-        .enabled(!this.busy).onClick((): void => this.onArchive())
-    // 菜单绘制在内容上方；不加负边距，确保收起后完整退到屏外。
-    }.height(this.rowHeight)
+    Row({ space: SPACE_S }) {
+      Column({ space: SPACE_XS }) {
+        Button({ type: ButtonType.Circle }) {
+          Icon({ path: ICON_EDIT, iconSize: 17, color: $r('app.color.ink') })
+        }
+        .id(`today-swipe-edit-${this.index}`)
+        .width(stackedAt(this.textScale.fontScale) ? 44 : 40)
+        .height(stackedAt(this.textScale.fontScale) ? 44 : 40)
+        .borderRadius(RADIUS_PILL)
+        .backgroundColor($r('app.color.ink_soft'))
+        .border({ width: 1, color: $r('app.color.ink_border_soft'), radius: RADIUS_PILL })
+        // 视觉按压底色只锁在正圆按钮本体，触控热区通过 responseRegion 向下兼容文字与 48vp 最小点按面。
+        .responseRegion({
+          x: -4,
+          y: -4,
+          width: stackedAt(this.textScale.fontScale) ? 52 : MIN_TOUCH,
+          height: stackedAt(this.textScale.fontScale) ? 72 : 66,
+        })
+        .accessibilityGroup(true)
+        .accessibilityText('编辑')
+        .enabled(!this.busy)
+        .onClick((): void => this.onEdit())
+
+        Text('编辑')
+          .fontSize(FS_META)
+          .maxFontScale(CHROME_MAX_FONT_SCALE)
+          .maxLines(1)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.ink'))
+          .hitTestBehavior(HitTestMode.None)
+          .accessibilityLevel('no')
+      }
+      .width(stackedAt(this.textScale.fontScale) ? 64 : MIN_TOUCH)
+      .height(this.rowHeight)
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+
+      Column({ space: SPACE_XS }) {
+        Button({ type: ButtonType.Circle }) {
+          Icon({ path: ICON_ARCHIVE, iconSize: 17, color: $r('app.color.muted') })
+        }
+        .id(`today-swipe-archive-${this.index}`)
+        .width(stackedAt(this.textScale.fontScale) ? 44 : 40)
+        .height(stackedAt(this.textScale.fontScale) ? 44 : 40)
+        .borderRadius(RADIUS_PILL)
+        .backgroundColor($r('app.color.surface'))
+        .border({ width: 1, color: $r('app.color.card_border'), radius: RADIUS_PILL })
+        .responseRegion({
+          x: -4,
+          y: -4,
+          width: stackedAt(this.textScale.fontScale) ? 52 : MIN_TOUCH,
+          height: stackedAt(this.textScale.fontScale) ? 72 : 66,
+        })
+        .accessibilityGroup(true)
+        .accessibilityText('归档')
+        .enabled(!this.busy)
+        .onClick((): void => this.onArchive())
+
+        Text('归档')
+          .fontSize(FS_META)
+          .maxFontScale(CHROME_MAX_FONT_SCALE)
+          .maxLines(1)
+          .fontColor($r('app.color.muted'))
+          .hitTestBehavior(HitTestMode.None)
+          .accessibilityLevel('no')
+      }
+      .width(stackedAt(this.textScale.fontScale) ? 64 : MIN_TOUCH)
+      .height(this.rowHeight)
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+    }
+    .height(this.rowHeight)
+    .padding({ right: 12 })
+    .alignItems(VerticalAlign.Center)
   }
 }
 
 /**
- * 今日页：页头（标题、日期、日界提示，右上角“＋”与设置）、概览与莲花、记数台账。
+ * 今日页：方案 B 无框双行页头（日期主标题、农历入口与去双分母概览）+ 润玉浅宣独立轻卡流 + 顶底渐进羽化毛玻璃。
  * 保存成功后重读当天视图，刚保存的那一行的记数圈依次填实并轻微震动。
  * 记录请求固定打开时的日课与日期；宿主中的面板不随前台跨日重读改变写入日期。
  */
 @ComponentV2
 export struct TodayPage {
   @Local fonts: FontSignal = fontSignal;
+  @Local textScale: TextScaleSignal = textScaleSignal;
+  @Local safeArea: SafeAreaSignal = safeAreaSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Param createRoute: string = '';
   @Param active: boolean = true;
@@ -92,12 +158,17 @@ export struct TodayPage {
   @Local sheetRequest: SheetRequest | null = null;
   @Local draggingId: string = '';
   @Local rowHeights: RowHeight[] = [];
+  @Local headerHeight: number = 88;
+  @Local topFog: boolean = false;
+  @Local bottomFog: boolean = false;
   // 长按拿起后原地松手不会触发 onDragStart／onDrop／onMove（2026-11-16 真机实测），由抬手收回拿起状态。
   private dragStarted: boolean = false;
   private listScroller: ListScroller = new ListScroller();
+  private listViewportHeight: number = 0;
+  private freeSectionHeight: number = 0;
+  private firstVisibleIndex: number = 0;
   private requestId: number = 0;
   private reader: TodayRead = new TodayRead();
-  private scrollToken: number | null = null;
   private noticeRead: number = 0;
 
   private rowIndex(taskId: string): number {
@@ -110,7 +181,7 @@ export struct TodayPage {
 
   private rowHeight(taskId: string): number {
     const measured = this.rowHeights.find((row: RowHeight): boolean => row.taskId === taskId);
-    return measured === undefined ? MIN_TOUCH : measured.height;
+    return measured === undefined ? TODAY_CARD_MIN_HEIGHT : measured.height;
   }
 
   private measureRow(taskId: string, height: number): void {
@@ -118,6 +189,29 @@ export struct TodayPage {
     const measured: RowHeight = { taskId: taskId, height: height };
     this.rowHeights = this.rowHeights.filter((row: RowHeight): boolean => row.taskId !== taskId)
       .concat([measured]);
+  }
+
+  private updateFog(): void {
+    // 离屏或 Tab 刚切回但滚动偏移尚未就绪时不重置雾态，避免切回瞬间顶雾误闪灭露出底层文字。
+    if (!this.active) return;
+    const offset = this.listScroller.currentOffset();
+    if (offset === undefined) return;
+    const y = offset.yOffset;
+    const nextTop = y > 2 || this.firstVisibleIndex > 0;
+    let contentHeight = this.headerHeight + SPACE_XS
+      + tabBarHeight(TABBAR_HEIGHT, FS_META, this.textScale.fontScale) + this.safeArea.bottom + SPACE_L;
+    this.rows.forEach((row: TaskRowModel, index: number): void => {
+      if (index > 0) contentHeight += SPACE_S;
+      contentHeight += this.rowHeight(row.taskId);
+    });
+    if (this.view !== null && this.view.freeDays.length > 0) {
+      contentHeight += SPACE_S + this.freeSectionHeight;
+    }
+    const overflow = this.listViewportHeight > 0 && contentHeight > this.listViewportHeight + 4;
+    const nextBottom = overflow ? (y < contentHeight - this.listViewportHeight - 4)
+      : !this.listScroller.isAtEnd();
+    if (nextTop !== this.topFog) this.topFog = nextTop;
+    if (nextBottom !== this.bottomFog) this.bottomFog = nextBottom;
   }
 
   private async reorder(from: number, to: number): Promise<void> {
@@ -166,16 +260,6 @@ export struct TodayPage {
       onArchive: (): void => { this.requestArchive(taskId); } })
   }
 
-  private releaseScroll(): void {
-    if (this.scrollToken === null) return;
-    gripSideAdapter.release(this.scrollToken);
-    this.scrollToken = null;
-  }
-
-  aboutToDisappear(): void {
-    this.releaseScroll();
-  }
-
   aboutToAppear(): void {
     this.reload();
   }
@@ -196,7 +280,6 @@ export struct TodayPage {
 
   @Monitor('active')
   onActive(): void {
-    if (!this.active) this.releaseScroll();
     if (this.active) this.reload();
   }
 
@@ -348,13 +431,21 @@ export struct TodayPage {
     this.sheetRequest = request;
   }
 
+  /** 跳页时等新页转场完全盖住今日页后再静默收起左滑卡片，避免推页同时卡片反向回弹晃眼。 */
+  private deferCloseSwipes(): void {
+    setTimeout((): void => {
+      this.listScroller.closeAllSwipeActions();
+    }, 350);
+  }
+
   private createTask(): void {
-    this.listScroller.closeAllSwipeActions();
     this.menuShown = false;
     // 第二个参数是传给目的页的参数（类型 Object），新建页不需要，传空字符串。
     this.stack.pushPathByName(this.createRoute, '', (info: PopInfo): void => {
+      this.listScroller.closeAllSwipeActions();
       this.reload();
     });
+    this.deferCloseSwipes();
   }
 
   private async restoreBackup(): Promise<void> {
@@ -371,11 +462,12 @@ export struct TodayPage {
 
   private editTask(taskId: string): void {
     if (this.busy) return;
-    this.listScroller.closeAllSwipeActions();
     const param: TaskEditParam = { taskId: taskId, expandMore: false };
     this.stack.pushPathByName('task-edit', param, (info: PopInfo): void => {
+      this.listScroller.closeAllSwipeActions();
       this.reload();
     });
+    this.deferCloseSwipes();
   }
 
   private openMemorials(): void {
@@ -384,10 +476,11 @@ export struct TodayPage {
   }
 
   private manageTasks(): void {
-    this.listScroller.closeAllSwipeActions();
     this.stack.pushPathByName('task-manage', '', (info: PopInfo): void => {
+      this.listScroller.closeAllSwipeActions();
       this.reload();
     });
+    this.deferCloseSwipes();
   }
 
   private async requestArchive(taskId: string): Promise<void> {
@@ -455,99 +548,171 @@ export struct TodayPage {
   }
 
   @Builder
-  pageHead(): void {
-    Row() {
-      Column({ space: SPACE_XS }) {
-        Text(this.header === null ? '今日日课' : this.header.title)
-          .fontFamily(this.fonts.title).fontSize(FS_TITLE).fontColor($r('app.color.text'))
-          .maxFontScale(CHROME_MAX_FONT_SCALE)
-          .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TITLE)
-          .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-        if (this.header !== null) {
-          if (this.dateLines !== null) {
-            // 农历一段用主色，提示可点进纪念日列表（2026-11-22 用户选定，不用箭头：大字号下箭头会挤断日期）
-            Column() {
-              if (stackedAt(textScaleSignal.fontScale)) {
-                SegmentLine({ segments: this.dateLines.segments, fontSize: FS_BODY, fontColor: $r('app.color.muted'),
-                  lastColor: $r('app.color.ink') })
-              } else {
-                Text() {
-                  Span(this.dateLines.line.slice(0, this.dateLines.line.length - this.dateLines.lunar.length))
-                  Span(this.dateLines.lunar).fontColor($r('app.color.ink'))
-                }.fontSize(FS_BODY).fontColor($r('app.color.muted'))
-              }
-              if (this.dateLines.marks !== null) {
-                Text(this.dateLines.marks).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-              }
-            }
-            .id('today-lunar')
-            .width(stackedAt(textScaleSignal.fontScale) ? 'calc(100% + 20vp)' : 'auto')
-            .alignItems(HorizontalAlign.Start)
-            // 按压底色四周留白，再用负外边距抵消，字的位置不动（同设置页链接行的 10vp 外扩）
-            .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-            .margin({ left: -10, right: -10, top: -4, bottom: -4 })
-            // 日期行只有一两行字高，上下外扩到最小可点高度，不改排版
-            .responseRegion([{ x: 0, y: -14, width: '100%', height: MIN_TOUCH }, { x: 0, y: 0, width: '100%', height: '100%' }])
-            .attributeModifier(pressFeedback)
-            .accessibilityGroup(true).accessibilityText(this.dateLines.spoken)
-            .accessibilityDescription('打开佛菩萨纪念日')
-            .onClick((): void => { this.openMemorials(); })
-          } else {
-            Text(this.header.dateText).fontSize(FS_BODY).fontColor($r('app.color.muted'))
+  progressBadge(): void {
+    if (this.header !== null && this.header.lotus !== null && this.header.summaryLine !== null) {
+      Row({ space: SPACE_XS }) {
+        LotusMark({ state: this.header.lotus, label: this.header.lotusLabel ?? '', markSize: 18 })
+        if (stackedAt(this.textScale.fontScale)) {
+          SegmentLine({ styledSegments: this.header.summarySegments, fontSize: FS_NOTE,
+            fontColor: $r('app.color.muted') }).layoutWeight(1)
+        } else {
+          Row() {
+            ForEach(this.header.summaryParts, (part: TextPart): void => {
+              Text(part.text)
+                .fontSize(FS_NOTE)
+                .fontColor(part.gold ? $r('app.color.gold_text')
+                  : (part.strong ? $r('app.color.text') : $r('app.color.muted')))
+                .fontWeight(part.strong ? FontWeight.Medium : FontWeight.Normal)
+            }, (part: TextPart, index: number): string => `${index}-${part.text}`)
           }
-          if (this.header.hint !== null) {
-            Text(this.header.hint).fontSize(FS_NOTE).fontColor($r('app.color.muted')).transition(appearEffect())
-          }
+          .accessibilityGroup(true)
+          .accessibilityText(this.header.summaryLine)
         }
       }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-      Button({ type: ButtonType.Circle }) {
-        Icon({ fixed: true, path: ICON_PLUS })
-      }
-      .id('today-add')
-      .width(MIN_TOUCH)
+      .alignItems(VerticalAlign.Center)
       .flexShrink(0)
-      .height(MIN_TOUCH)
-      .margin({ top: -6 })
-      .backgroundColor(Color.Transparent)
-      .accessibilityText('新建')
-      .enabled(!this.busy)
-      .onClick((): void => {
-        this.listScroller.closeAllSwipeActions();
-        this.menuShown = true;
-      })
-      .bindMenu(this.menuShown, this.addMenu(), {
-        backgroundColor: $r('app.color.surface'),
-        backgroundBlurStyle: BlurStyle.NONE,
-        onDisappear: (): void => {
-          this.menuShown = false;
-        },
-      })
-      Button({ type: ButtonType.Circle }) {
-        Icon({ fixed: true, path: ICON_SETTINGS })
+    }
+  }
+
+  @Builder
+  pageHead(): void {
+    Column({ space: SPACE_XS }) {
+      // 第 1 行：日期升格为 26vp 楷体主标题 + 星期/日界标签；右侧“＋”与设置。
+      Row() {
+        Row({ space: SPACE_S }) {
+          Text(this.header === null ? '今日日课' : this.header.title)
+            .fontFamily(this.fonts.title).fontSize(FS_TAB_TITLE).fontColor($r('app.color.text'))
+            .maxFontScale(CHROME_MAX_FONT_SCALE)
+            .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TAB_TITLE)
+            .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
+          if (this.header !== null) {
+            Text(this.header.weekLabel)
+              .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+              .maxFontScale(CHROME_MAX_FONT_SCALE)
+              .maxLines(1).flexShrink(1)
+          }
+        }
+        .alignItems(VerticalAlign.Bottom)
+        .layoutWeight(1)
+        Button({ type: ButtonType.Circle }) {
+          // 菜单锚定在 24vp 图标盒上（而非 48vp 外框按钮），避免系统避让 48vp 底边导致菜单卡在下方概览行腰部。
+          Row() {
+            Icon({ fixed: true, path: ICON_PLUS })
+          }
+          .width(24)
+          .height(24)
+          .justifyContent(FlexAlign.Center)
+          .alignItems(VerticalAlign.Center)
+          .bindMenu(this.menuShown, this.addMenu(), {
+            placement: Placement.BottomRight,
+            offset: { x: 24, y: 6 },
+            backgroundColor: $r('app.color.surface'),
+            backgroundBlurStyle: BlurStyle.NONE,
+            onDisappear: (): void => {
+              this.menuShown = false;
+            },
+          })
+        }
+        .id('today-add')
+        .width(MIN_TOUCH)
+        .flexShrink(0)
+        .height(MIN_TOUCH)
+        .margin({ top: -6 })
+        .stateEffect(false)
+        .attributeModifier(circlePressFeedback)
+        .accessibilityText('新建')
+        .enabled(!this.busy)
+        .onClick((): void => {
+          this.listScroller.closeAllSwipeActions();
+          this.menuShown = true;
+        })
+        Button({ type: ButtonType.Circle }) {
+          Icon({ fixed: true, path: ICON_SETTINGS })
+        }
+        .id('today-settings').width(MIN_TOUCH).height(MIN_TOUCH)
+        .flexShrink(0)
+        .margin({ top: -6, right: -TAB_GUTTER })
+        .stateEffect(false).attributeModifier(circlePressFeedback)
+        .accessibilityText('设置')
+        .enabled(!this.busy)
+        .onClick((): void => {
+          this.stack.pushPathByName('settings', '', (info: PopInfo): void => {
+            this.listScroller.closeAllSwipeActions();
+            this.reload();
+          });
+          this.deferCloseSwipes();
+        })
       }
-      .id('today-settings').width(MIN_TOUCH).height(MIN_TOUCH)
-      .flexShrink(0)
-      // 齿轮的齿尖离图标格右边约 2vp，多外移 2vp，与返回箭头离屏幕边的距离一致。
-      .margin({ top: -6, right: -14 }).backgroundColor(Color.Transparent)
-      .accessibilityText('设置')
-      .enabled(!this.busy)
-      .onClick((): void => {
-        this.listScroller.closeAllSwipeActions();
-        this.stack.pushPathByName('settings', '', (info: PopInfo): void => { this.reload(); });
-      })
+      .width('100%')
+      .alignItems(VerticalAlign.Top)
+
+      // 第 2 行：左农历与斋日入口（按压底色仅贴合文字本身，长文案仍可折行），右去双分母进度；关闭农历时进度自动左落。
+      if (this.header !== null && (this.dateLines !== null || this.header.summaryLine !== null)) {
+        if (stackedAt(this.textScale.fontScale)) {
+          Column({ space: SPACE_XS }) {
+            if (this.dateLines !== null) {
+              Row({ space: SPACE_XS }) {
+                Text(todayLunarText(this.dateLines))
+                  .fontSize(FS_NOTE).fontColor($r('app.color.ink')).layoutWeight(1)
+                Icon({ path: ICON_CHEVRON, iconSize: 14, color: $r('app.color.ink') }).flexShrink(0)
+              }
+              .id('today-lunar')
+              .width('calc(100% + 20vp)').padding({ left: 10, right: 10, top: 6, bottom: 6 })
+              .margin({ left: -10, right: -10, top: -6, bottom: -6 })
+              .responseRegion([{ x: 0, y: -9, width: '100%', height: MIN_TOUCH }, { x: 0, y: 0, width: '100%', height: '100%' }])
+              .attributeModifier(pressFeedback)
+              .accessibilityGroup(true).accessibilityText(this.dateLines.spoken)
+              .accessibilityDescription('打开佛菩萨纪念日')
+              .onClick((): void => { this.openMemorials(); })
+            }
+            this.progressBadge()
+          }.width('100%').alignItems(HorizontalAlign.Start)
+        } else if (this.dateLines !== null) {
+          Row({ space: SPACE_S }) {
+            Row() {
+              Row({ space: SPACE_XS }) {
+                Text(todayLunarText(this.dateLines))
+                  .fontSize(FS_NOTE).fontColor($r('app.color.ink')).flexShrink(1)
+                Icon({ path: ICON_CHEVRON, iconSize: 13, color: $r('app.color.ink') }).flexShrink(0)
+              }
+              .id('today-lunar')
+              .alignItems(VerticalAlign.Center)
+              .flexShrink(1)
+              .padding({ left: 8, right: 6, top: 6, bottom: 6 })
+              .margin({ left: -8, right: -6, top: -6, bottom: -6 })
+              .responseRegion([{ x: 0, y: -9, width: '100%', height: MIN_TOUCH }, { x: 0, y: 0, width: '100%', height: '100%' }])
+              .attributeModifier(pressFeedback)
+              .accessibilityGroup(true).accessibilityText(this.dateLines.spoken)
+              .accessibilityDescription('打开佛菩萨纪念日')
+              .onClick((): void => { this.openMemorials(); })
+            }
+            .layoutWeight(1)
+            .alignItems(VerticalAlign.Top)
+            this.progressBadge()
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Top)
+        } else {
+          Row() {
+            this.progressBadge()
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.Start)
+        }
+      }
+      if (this.header !== null && this.header.hint !== null) {
+        Text(this.header.hint).fontSize(FS_NOTE).fontColor($r('app.color.muted')).transition(appearEffect())
+      }
     }
     .width('100%')
-    .alignItems(VerticalAlign.Top)
-    .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 12 })
-    .backgroundColor($r('app.color.paper'))
+    .alignItems(HorizontalAlign.Start)
+    .padding({ left: TAB_GUTTER, right: TAB_GUTTER, top: 12, bottom: SPACE_S })
   }
 
   @Builder
   emptyToday(): void {
     Column() {
-      LotusMark({ state: 'EMPTY', label: '还没有日课', markSize: 64, brandSeam: true })
+      LotusMark({ state: 'EMPTY', label: '还没有日课', markSize: 64, brandSeam: true, seamColor: $r('app.color.paper') })
       Text('从一项日课开始')
         .fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
         .margin({ top: SPACE_L, bottom: SPACE_M })
@@ -557,7 +722,7 @@ export struct TodayPage {
       Button('新建日课')
         .id('today-create-first')
         .width('100%')
-        .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+        .height(stackedAt(this.textScale.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
         .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
         .borderRadius(RADIUS_PILL)
         .fontSize(FS_VALUE)
@@ -575,142 +740,191 @@ export struct TodayPage {
       }
     }
     .alignItems(HorizontalAlign.Start)
-    .padding({ top: 72 })
+    .padding({ top: 56 })
   }
 
   @Builder
   pageContent(): void {
-    Column() {
-      this.pageHead()
-      if (this.systemRestoreNotice !== null) {
-        Row({ space: SPACE_S }) {
-          Text(this.systemRestoreNotice).id('today-system-restore-notice')
-            .fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
-          Button('关闭').id('today-system-restore-dismiss')
-            .fontSize(FS_NOTE)
-            .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_NOTE }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-            .constraintSize({ minWidth: MIN_TOUCH, minHeight: MIN_TOUCH })
-            .enabled(!this.dismissingNotice).onClick((): void => { this.dismissSystemRestoreNotice(); })
-        }.width('100%').alignItems(VerticalAlign.Top)
-          .padding({ left: GUTTER, right: GUTTER, bottom: 10 })
-          .backgroundColor($r('app.color.paper'))
-          .transition(expandEffect())
-      }
-      if (this.header !== null && this.header.lotus !== null && this.header.summaryLine !== null) {
-        Row({ space: SPACE_S }) {
-          LotusMark({ state: this.header.lotus, label: this.header.lotusLabel ?? '' })
-          if (stackedAt(textScaleSignal.fontScale)) {
-            SegmentLine({ styledSegments: this.header.summarySegments, fontSize: FS_BODY,
-              fontColor: $r('app.color.text') }).layoutWeight(1)
-          } else {
-            Row() {
-              ForEach(this.header.summaryParts, (part: TextPart): void => {
-                Text(part.text)
-                  .fontSize(FS_BODY)
-                  .fontColor($r('app.color.text'))
-                  .fontWeight(part.strong ? FontWeight.Medium : FontWeight.Normal)
-              }, (part: TextPart, index: number): string => `${index}-${part.text}`)
-            }
-            .accessibilityGroup(true)
-            .accessibilityText(this.header.summaryLine)
-          }
+    Stack({ alignContent: Alignment.Top }) {
+      // 列表铺满全高并透入顶/底渐进羽化毛玻璃下方（首尾留白用占位项而非 List.padding，防 SAFE_AREA 裁剪栏缘卡片）。
+      List({ space: SPACE_S, scroller: this.listScroller }) {
+        ListItem() {
+          Column().width('100%').height(Math.max(0, this.headerHeight + SPACE_XS - SPACE_S)).accessibilityLevel('no')
         }
-        .width('100%')
-        .padding({ left: GUTTER, right: GUTTER, top: SPACE_S, bottom: 14 })
-        .backgroundColor($r('app.color.paper'))
-      }
-      // 页头与概览固定，只让台账及其空态、错误提示占用剩余空间滚动。
-      List({ scroller: this.listScroller }) {
-          if (this.loadError !== null) {
+        if (this.loadError !== null) {
+          ListItem() {
+            Column() {
+              LoadFailure({ message: this.loadError, onRetry: (): void => { this.reload(); } })
+            }.width('100%').padding({ left: TAB_GUTTER, right: TAB_GUTTER })
+          }
+        } else if (this.view !== null && this.view.tasks.length === 0) {
+          ListItem() {
+            Column() { this.emptyToday() }.width('100%').padding({ left: TAB_GUTTER, right: TAB_GUTTER })
+          }.transition(rowEnterExitEffect())
+        } else {
+          ForEach(this.rows, (row: TaskRowModel): void => {
             ListItem() {
               Column() {
-                LoadFailure({ message: this.loadError, onRetry: (): void => { this.reload(); } })
-              }.width('100%').padding({ left: GUTTER, right: GUTTER })
+                Column() {
+                  TaskRow({
+                      row: this.currentRow(row.taskId),
+                      rowId: `today-row-${this.rowIndex(row.taskId)}`,
+                      animate: row.taskId === this.animateTaskId,
+                      busy: this.busy,
+                      lifted: this.draggingId === row.taskId,
+                      onPrimary: (): void => {
+                        this.primary(row.taskId);
+                      },
+                      onOpen: (): void => {
+                        this.open(row.taskId);
+                      },
+                      onEdit: (): void => this.editTask(row.taskId),
+                      onOrder: (): void => this.manageTasks(),
+                      onArchiveRequest: (): void => { this.requestArchive(row.taskId); },
+                    })
+                      .onAreaChange((oldArea: Area, newArea: Area): void => {
+                        this.measureRow(row.taskId, Number(newArea.height));
+                        this.updateFog();
+                      })
+                  }.width('100%')
+                    .borderRadius(RADIUS_CARD)
+                    .clip(true)
+                    .attributeModifier(this.draggingId === row.taskId ? LIFTED_SURFACE_CARD : RESTING_SURFACE_CARD)
+              }
+              .width('100%')
+              .padding({ left: TAB_GUTTER, right: TAB_GUTTER })
             }
-          } else if (this.view !== null && this.view.tasks.length === 0) {
-            ListItem() {
-              Column() { this.emptyToday() }.width('100%').padding({ left: GUTTER, right: GUTTER })
-            }.transition(rowEnterExitEffect())
-          } else {
-              ForEach(this.rows, (row: TaskRowModel): void => {
-                ListItem() {
-                  // 外层承接页面留白，提起框保持原宽度；内层保留 10vp，避免被 modifier 的 padding 覆盖。
-                  Column() {
-                    Column() {
-                      Column() {
-                        TaskRow({
-                          row: this.currentRow(row.taskId),
-                          rowId: `today-row-${this.rowIndex(row.taskId)}`,
-                          animate: row.taskId === this.animateTaskId,
-                          busy: this.busy,
-                          lifted: this.draggingId === row.taskId,
-                          onPrimary: (): void => {
-                            this.primary(row.taskId);
-                          },
-                          onOpen: (): void => {
-                            this.open(row.taskId);
-                          },
-                          onEdit: (): void => this.editTask(row.taskId),
-                          onOrder: (): void => this.manageTasks(),
-                          onArchiveRequest: (): void => { this.requestArchive(row.taskId); },
-                        })
-                          .border({ width: { top: this.rowIndex(row.taskId) === 0 && this.draggingId !== row.taskId ? 1 : 0 }, color: $r('app.color.rule') })
-                          .onAreaChange((oldArea: Area, newArea: Area): void => {
-                            this.measureRow(row.taskId, Number(newArea.height));
-                          })
-                      }.width('100%').padding({ left: 10, right: 10 })
-                    }.width('100%')
-                      .attributeModifier(this.draggingId === row.taskId ? LIFTED_CARD : RESTING_ITEM)
-                  }.width('100%').padding({ left: GUTTER - 10, right: GUTTER - 10 })
-                }
-                .transition(rowEnterExitEffect())
-                .swipeAction({ end: this.rowActions(row.taskId), edgeEffect: SwipeEdgeEffect.None })
-                .onTouch((event: TouchEvent): void => { this.releaseUnmovedLift(event); })
-              }, (row: TaskRowModel): string => row.taskId)
-                .onMove(this.busy ? undefined : (from: number, to: number): void => { this.reorder(from, to); }, this.dragEvents())
-          }
-          // 独立于日课/空态分支：仅有自由选品的日子也显示小结。
-          if (this.loadError === null && this.view !== null && this.view.freeDays.length > 0) {
-            ListItem() {
+            .transition(rowEnterExitEffect())
+            .swipeAction({ end: this.rowActions(row.taskId), edgeEffect: SwipeEdgeEffect.None })
+            .onTouch((event: TouchEvent): void => { this.releaseUnmovedLift(event); })
+          }, (row: TaskRowModel): string => row.taskId)
+            .onMove(this.busy ? undefined : (from: number, to: number): void => { this.reorder(from, to); }, this.dragEvents())
+        }
+        // 独立于日课/空态分支：仅有自由选品的日子也显示小结（润玉轻卡）。
+        if (this.loadError === null && this.view !== null && this.view.freeDays.length > 0) {
+          ListItem() {
             Column({ space: SPACE_S }) {
               Text('今天的自由选品').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
               ForEach(this.view.freeDays, (line: FreeDayLine, index: number): void => {
-                // 分隔线独立于圆角按压底色，边界与日课行同在 GUTTER。
-                Column() {
-                  Row({ space: SPACE_S }) {
-                    Column({ space: SPACE_XS }) {
-                      Text(freeSummaryRows(line).title).fontSize(FS_BODY).fontColor($r('app.color.text'))
-                      Text(freeSummaryRows(line).detail).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-                    }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-                    Icon({ path: ICON_CHEVRON, iconSize: 20, color: $r('app.color.muted') }).flexShrink(0)
-                  }.id(`today-free-${index}`)
-                    // 与日课行相同：按下底色左右各外扩 10vp，文字不贴底色边缘；分隔线仍在 GUTTER。
-                    .width('calc(100% + 20vp)').margin({ left: -10, right: -10 }).constraintSize({ minHeight: MIN_TOUCH })
-                    .padding({ left: 10, right: 10, top: 12, bottom: 12 })
-                    .accessibilityGroup(true).accessibilityText(freeSummaryLine(line))
-                    .onClick((): void => { this.openFree(line.scriptureId); })
-                    .attributeModifier(pressFeedback)
-                }.width('100%')
-                  .border({ width: { top: index === 0 ? 1 : 0, bottom: 1 }, color: $r('app.color.rule') })
+                Column({ space: SPACE_XS }) {
+                  Flex({
+                    direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+                    alignItems: ItemAlign.Start,
+                    justifyContent: FlexAlign.SpaceBetween,
+                    space: { main: LengthMetrics.vp(SPACE_S) },
+                  }) {
+                    Text(freeSummaryRows(line).scriptureTitle)
+                      .fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
+                      .maxLines(stackedAt(this.textScale.fontScale) ? 3 : 2)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+                      .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
+                    Row({ space: SPACE_XS }) {
+                      Text(freeSummaryRows(line).countText)
+                        .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
+                        .maxLines(1)
+                      Icon({ path: ICON_CHEVRON, iconSize: 15, color: $r('app.color.muted') }).flexShrink(0)
+                    }
+                    .alignItems(VerticalAlign.Center)
+                    .padding({ top: stackedAt(this.textScale.fontScale) ? 0 : 2 })
+                    .flexShrink(0)
+                  }
+                  .width('100%')
+                  if (freeSummaryRows(line).detail !== '') {
+                    Text(freeSummaryRows(line).detail)
+                      .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                      .maxLines(stackedAt(this.textScale.fontScale) ? undefined : 2)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .width('100%')
+                  }
+                }
+                .id(`today-free-${index}`)
+                .width('100%')
+                .constraintSize({ minHeight: TODAY_CARD_MIN_HEIGHT })
+                .justifyContent(FlexAlign.Center)
+                .alignItems(HorizontalAlign.Start)
+                .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+                .borderRadius(RADIUS_CARD)
+                .border({ width: 1, color: $r('app.color.card_border'), radius: RADIUS_CARD })
+                .attributeModifier(cardRestFeedback)
+                .accessibilityGroup(true).accessibilityText(freeSummaryLine(line))
+                .onClick((): void => { this.openFree(line.scriptureId); })
               }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
             }.width('100%').alignItems(HorizontalAlign.Start)
-              .padding({ left: GUTTER, right: GUTTER, top: 24 })
-            }.transition(rowEnterExitEffect())
-          }
+              .padding({ left: TAB_GUTTER, right: TAB_GUTTER, top: SPACE_M })
+              .onAreaChange((oldArea: Area, newArea: Area): void => {
+                this.freeSectionHeight = Number(newArea.height);
+                this.updateFog();
+              })
+          }.transition(rowEnterExitEffect())
+        }
+        ListItem() {
+          Column().width('100%')
+            .height(Math.max(0, tabBarHeight(TABBAR_HEIGHT, FS_META, this.textScale.fontScale) + this.safeArea.bottom + SPACE_L - SPACE_S))
+            .accessibilityLevel('no')
+        }
       }
-      .id('today-list').width('100%')
-      .layoutWeight(1)
-      // 侧滑菜单以 ListItem 右缘定位；横向留白归内容，列表只在屏幕边缘裁剪。
-      .padding({ bottom: 24 })
+      .id('today-list')
+      .width('100%')
+      .height('100%')
+      .backgroundColor($r('app.color.paper'))
       .clipContent(ContentClipMode.BOUNDARY)
       .scrollBar(BarState.Off)
-      .onScrollStart((): void => {
-        if (this.scrollToken === null) this.scrollToken = gripSideAdapter.hold();
+      .onDidScroll((): void => this.updateFog())
+      .onScrollIndex((start: number): void => {
+        this.firstVisibleIndex = start;
+        this.updateFog();
       })
-      .onScrollStop((): void => this.releaseScroll())
+      .onAreaChange((oldArea: Area, newArea: Area): void => {
+        this.listViewportHeight = Number(newArea.height);
+        this.updateFog();
+      })
       .onTouch((event: TouchEvent): void => {
         if (event.type === TouchType.Down) this.menuShown = false;
       })
+
+      // 顶部渐进羽化雾 + 无框双行页头（静止清透，滚动起雾；顶雾从状态栏最顶像素起覆盖）。
+      Stack({ alignContent: Alignment.Top }) {
+        Column() {
+          EdgeFog({ edge: 'TOP', active: this.topFog })
+        }
+        .width('100%')
+        .height(this.headerHeight + FOG_TAIL)
+        .hitTestBehavior(HitTestMode.None)
+
+        Column() {
+          this.pageHead()
+          if (this.systemRestoreNotice !== null) {
+            Row({ space: SPACE_S }) {
+              Text(this.systemRestoreNotice).id('today-system-restore-notice')
+                .fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
+              Button('关闭').id('today-system-restore-dismiss')
+                .fontSize(FS_NOTE)
+                .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_NOTE }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+                .constraintSize({ minWidth: MIN_TOUCH, minHeight: MIN_TOUCH })
+                .enabled(!this.dismissingNotice).onClick((): void => { this.dismissSystemRestoreNotice(); })
+            }.width('100%').alignItems(VerticalAlign.Top)
+              .padding({ left: TAB_GUTTER, right: TAB_GUTTER, bottom: 10 })
+              .transition(expandEffect())
+          }
+        }
+        .width('100%')
+        .padding({ top: this.safeArea.top })
+        .onAreaChange((oldArea: Area, newArea: Area): void => {
+          const next = Number(newArea.height);
+          if (next > 0 && Math.abs(next - this.headerHeight) > 0.5) this.headerHeight = next;
+        })
+      }
+      .width('100%')
+
+      // 底部渐进羽化雾：内容压在透明底栏下方时自然起雾，滚到底退散；底雾直抵底部手势条最底像素。
+      Column() {
+        EdgeFog({ edge: 'BOTTOM', active: this.bottomFog })
+      }
+      .width('100%')
+      .height(tabBarHeight(TABBAR_HEIGHT, FS_META, this.textScale.fontScale) + this.safeArea.bottom + FOG_TAIL)
+      .position({ left: 0, bottom: 0 })
+      .hitTestBehavior(HitTestMode.None)
     }
     .width('100%')
     .height('100%')

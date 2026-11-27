@@ -324,6 +324,6 @@ export class SequenceSheetFlow {
   }
 
   private impact(): ImpactView | null {
-    return this.snapshot === null ? null : impactView(this.snapshot, this.context.scriptureTitle, this.context.titles, this.context.task.unit);
+    return this.snapshot === null ? null : impactView(this.snapshot, this.context.titles, this.context.task.unit);
   }
 }

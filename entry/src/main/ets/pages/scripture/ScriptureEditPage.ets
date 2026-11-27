@@ -1,10 +1,10 @@
+import { safeAreaSignal } from '../../infrastructure/SafeAreaSignal';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { LengthMetrics } from '@kit.ArkUI';
 import type { ChapterRecord } from '../../application/ScriptureRepository';
 import { appServices } from '../../infrastructure/AppServices';
-import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { errorMessage } from '../../presentation/Errors';
 import { BuiltinScripture, BUILTIN_SCRIPTURES } from '../../domain/BuiltinScriptures';
 import {
@@ -62,18 +62,6 @@ export struct ScriptureEditPage {
   // 只在新建时出现：内置名单是否展开，以及填入后名称下方的提示（改名称即消失）。
   @Local builtinShown: boolean = false;
   @Local builtinHint: string | null = null;
-  private pasteGripToken: number | null = null;
-
-  private releasePasteGrip(): void {
-    this.pasteFocused = false;
-    if (this.pasteGripToken === null) return;
-    gripSideAdapter.release(this.pasteGripToken);
-    this.pasteGripToken = null;
-  }
-
-  aboutToDisappear(): void {
-    this.releasePasteGrip();
-  }
 
   private async load(): Promise<void> {
     if (this.scriptureId === null) {
@@ -322,21 +310,19 @@ export struct ScriptureEditPage {
             if (this.pasteShown) {
               Column() {
                 TextArea({ text: this.pasteText, placeholder: `一行一个${shownUnit(this.unit)}名，空行会忽略` })
-                  .id('scripture-paste-input').width('100%').height(160).margin({ bottom: SPACE_S })
+                  .id('scripture-paste-input').width('100%').height(160)
                   .barState(BarState.Off)
-                  .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor(Color.Transparent)
+                  .fontSize(FS_VALUE).fontColor($r('app.color.text')).placeholderColor($r('app.color.placeholder')).backgroundColor(Color.Transparent)
                   .attributeModifier(this.pasteFocused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
                   .onFocus((): void => {
                     this.pasteFocused = true;
-                    if (this.pasteGripToken === null) this.pasteGripToken = gripSideAdapter.hold();
                   })
-                  .onBlur((): void => this.releasePasteGrip())
-                  // 粘贴区可在页面仍显示时收起，不能只等页面销毁再释放。
-                  .onDisAppear((): void => this.releasePasteGrip())
+                  .onBlur((): void => { this.pasteFocused = false; })
+                  .onDisAppear((): void => { this.pasteFocused = false; })
                   .onChange((value: string): void => { this.dismissDelete(); this.pasteText = value; })
                 FieldNote({ text: this.pasteError, tone: 'ERROR' })
                 OutlineWideButton({ label: '填入', buttonId: 'scripture-paste-apply',
-                  onTap: (): void => this.applyPaste() })
+                  onTap: (): void => this.applyPaste() }).margin({ top: SPACE_M })
               }.width('100%').alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_S }).transition(expandEffect())
             }
             FieldNote({ text: this.errorFor('chapters'), tone: 'ERROR' })
@@ -358,16 +344,19 @@ export struct ScriptureEditPage {
               Column() {
                 if (this.deleteBlocked === null) {
                   LinkRow({ rowId: 'scripture-delete', danger: true, title: '删除这部经典',
-                    note: scriptureDeleteNote(this.freeDays),
+                    note: this.deleteShown ? scriptureDeleteConfirm(this.freeDays) : scriptureDeleteNote(this.freeDays),
                     onOpen: (): void => {
                       this.getUIContext().animateTo(expandAnimation(), (): void => { this.deleteShown = true; });
                     } })
                   if (this.deleteShown) {
-                    Column({ space: SPACE_S }) {
-                      Text(scriptureDeleteConfirm(this.title, this.freeDays)).fontSize(FS_BODY).fontColor($r('app.color.text'))
+                    Column() {
                       ConfirmActions({ confirmLabel: '确认', confirmId: 'scripture-delete-confirm', danger: true, hold: true, canAct: !this.busy,
                         onCancel: (): void => this.dismissDelete(), onConfirm: (): void => { this.deleteScripture(); } })
                     }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: SPACE_M }).transition(expandEffect())
+                      // 删除确认长在表单最底端，展开完成首帧布局后自动滚到底部露出按住删除与取消按钮。
+                      .onAreaChange((oldArea: Area, newArea: Area): void => {
+                        if (Number(oldArea.height) === 0 && Number(newArea.height) > 0) this.formScroller.scrollEdge(Edge.Bottom);
+                      })
                   }
                 } else {
                   Text(this.deleteBlocked as string).id('scripture-delete-blocked')
@@ -402,7 +391,7 @@ export struct ScriptureEditPage {
             .onClick((): void => { this.save(); })
         }
         .width('100%').alignItems(HorizontalAlign.Start)
-        .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 28 })
+        .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 20 + safeAreaSignal.bottom })
         .attributeModifier(this.barRaised ? SAVE_BAR_RAISED : SAVE_BAR_FLAT)
       }.width('100%').height('100%')
     }

@@ -1,7 +1,6 @@
 import { LengthMetrics } from '@kit.ArkUI';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { ChapterChoice, ScriptureChoice, FREE_EMPTY_LIBRARY, freeDeleteWarning, freeDateSegments, freeCaptionSegments } from '../../presentation/FreePanel';
-import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { FreeSheetFlow, FreeSheetState, FreeSheetView } from '../../presentation/FreeSheetFlow';
@@ -32,7 +31,6 @@ export struct FreeSheet {
   @Require @Param state: FreeSheetState;
   @Event onCreateScripture: (session: number) => void = (session: number): void => {};
   @Local view: FreeSheetView = 'EDIT';
-  @Local grip: GripSideAdapter = gripSideAdapter;
   @Local scriptures: ScriptureChoice[] = [];
   @Local selectedScriptureId: string | null = null;
   @Local segmentUnit: string = '';
@@ -46,7 +44,6 @@ export struct FreeSheet {
   @Local failure: string | null = null;
   @Local canRetry: boolean = false;
   @Local empty: boolean = false;
-  private sheetHold: number | null = null;
   private gridScroller: Scroller = new Scroller();
   private listScroller: Scroller = new Scroller();
   // 刚在方块里新点的一品：它在已选列表里出现后滚进可视区
@@ -55,7 +52,6 @@ export struct FreeSheet {
   private listShown: boolean = false;
 
   aboutToAppear(): void {
-    if (this.sheetHold === null) this.sheetHold = gripSideAdapter.hold();
     this.stateChanged();
   }
 
@@ -90,15 +86,7 @@ export struct FreeSheet {
   }
 
   aboutToDisappear(): void {
-    this.releaseSheet();
     this.flow?.dispose();
-  }
-
-  private releaseSheet(): void {
-    if (this.sheetHold !== null) {
-      gripSideAdapter.release(this.sheetHold);
-      this.sheetHold = null;
-    }
   }
 
   @Builder
@@ -118,7 +106,7 @@ export struct FreeSheet {
       }
       .id('record-close').width(MIN_TOUCH).height(MIN_TOUCH).margin({ top: -12, right: -12 })
       .backgroundColor(Color.Transparent).accessibilityText('关闭')
-      .onClick((): void => { this.releaseSheet(); this.flow?.close(); })
+      .onClick((): void => { this.flow?.close(); })
     }.width('100%').alignItems(VerticalAlign.Top)
     Text('临时诵读的品目，各填次数').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       .margin({ top: SPACE_S, bottom: SPACE_M })
@@ -191,12 +179,11 @@ export struct FreeSheet {
           Text('未选品目').fontSize(FS_BODY).fontColor($r('app.color.muted')).padding({ top: 16, bottom: 16 })
         }
         ForEach(this.selectedChapters, (chapter: ChapterChoice, index: number): void => {
-          Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column
-            : (this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row),
+          Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
             alignItems: ItemAlign.Center }) {
             Text(chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)).fontFamily(this.fonts.name).fontSize(FS_VALUE)
               .fontColor($r('app.color.text')).layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
-              .textAlign(!stackedAt(textScaleSignal.fontScale) && this.grip.side === 'LEFT' ? TextAlign.End : TextAlign.Start)
+              .textAlign(TextAlign.Start)
             if (stackedAt(textScaleSignal.fontScale)) {
               Text(`${this.counts.get(chapter.id) ?? 1}`).id(`free-count-${chapter.ordinal}`)
                 .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
@@ -229,8 +216,7 @@ export struct FreeSheet {
                 ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION).enabled(!this.busy && this.view === 'EDIT')
               .onClick((): void => { this.flow?.step(chapter.id, 1); })
             }.width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined).justifyContent(FlexAlign.Center)
-              .margin({ left: !stackedAt(textScaleSignal.fontScale) && this.grip.side === 'RIGHT' ? SPACE_XS : 0,
-                right: !stackedAt(textScaleSignal.fontScale) && this.grip.side === 'LEFT' ? SPACE_XS : 0 })
+              .margin({ left: stackedAt(textScaleSignal.fontScale) ? 0 : SPACE_XS })
           }.id(`free-row-${chapter.ordinal}`).width('100%')
             // 分隔线只画在行与行之间：列表结尾不留横线，滚到底撤掉渐隐时也不会冒出一条线
             // 线画在除第一行外每行的上沿：不依赖行号，行增减时保留原节点，补位动画不闪
@@ -271,7 +257,7 @@ export struct FreeSheet {
           .fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ bottom: SPACE_M })
         OutlineWideButton({
           label: '新建经典', icon: ICON_PLUS, buttonId: 'free-create-scripture',
-          onTap: (): void => { this.releaseSheet(); this.onCreateScripture(this.session); },
+          onTap: (): void => { this.onCreateScripture(this.session); },
         })
       } else if (this.scriptures.length > 0) {
         this.scriptureChoices()

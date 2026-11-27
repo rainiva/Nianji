@@ -6,7 +6,8 @@ const read = path => readFileSync(new URL(`../entry/src/main/ets/${path}`, impor
 
 // 删除只有两档：删日课、删经典须按住；删记录仍点一下确认（2026-11-22 用户选定）。
 test('task and scripture deletes require holding the confirm button', () => {
-  assert.match(read('pages/task/TaskEditPage.ets'), /confirmId: 'task-edit-confirm', danger: this\.action === 'DELETE', hold: this\.action === 'DELETE'/);
+  const taskEdit = read('pages/task/TaskEditPage.ets');
+  assert.match(taskEdit, /if \(this\.action === 'DELETE'\)[\s\S]*?confirmId: 'task-edit-confirm', danger: true, hold: true/);
   assert.match(read('pages/scripture/ScriptureEditPage.ets'), /confirmId: 'scripture-delete-confirm', danger: true, hold: true/);
 });
 

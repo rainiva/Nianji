@@ -1,5 +1,5 @@
-/** 大字号时改为上下排列的统一阈值。 */
-export const STACK_FONT_SCALE: number = 1.75;
+/** 大字号时改为上下排列的统一阈值（1.25× 保持左右并排，≥ 1.45× 及最大 1.8× 统一上下堆叠）。 */
+export const STACK_FONT_SCALE: number = 1.45;
 
 /** 固定导航区域保留放大，同时为相邻图标和内容留出空间。 */
 export const CHROME_MAX_FONT_SCALE: number = 1.5;

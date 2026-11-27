@@ -20,14 +20,48 @@ async function swipeContent(driver: Driver, towardsTop: boolean = false): Promis
     Math.round(size.x * 0.5), Math.round(size.y * (towardsTop ? 0.78 : 0.48)), 600);
 }
 
+/** 方案 B 顶/底悬浮区覆盖在主屏滚动层之上；扣除悬浮页头与透明底栏，避免把被遮挡的控件判作可点击。 */
+async function safeMainBounds(driver: Driver, base: Rect, container: string): Promise<Rect> {
+  const isMainScroll = container === '' || container === 'today-list' ||
+    container === 'history-day-scroll' || container === 'stats-list-scroll';
+  if (!isMainScroll) return base;
+  // 弹出面板盖在主屏上方时，面板内部不需要按主屏顶/底栏裁剪。
+  if (await driver.findComponent(ON.id('record-close')) !== null) return base;
+  let top = base.top;
+  let bottom = base.bottom;
+  try {
+    const tab = await driver.findComponent(ON.id('tab-bar-item-0'));
+    if (tab !== null && tab !== undefined) bottom = Math.min(bottom, (await tab.getBounds()).top);
+    const settingsBtn = await driver.findComponent(ON.id('today-settings'));
+    if (settingsBtn !== null && settingsBtn !== undefined) top = Math.max(top, (await settingsBtn.getBounds()).bottom);
+    const lunarBtn = await driver.findComponent(ON.id('today-lunar'));
+    if (lunarBtn !== null && lunarBtn !== undefined) top = Math.max(top, (await lunarBtn.getBounds()).bottom);
+    const monthBtn = await driver.findComponent(ON.id('history-month'));
+    if (monthBtn !== null && monthBtn !== undefined) {
+      top = Math.max(top, (await monthBtn.getBounds()).bottom);
+      const cells = await driver.findComponents(ON.id('history-day-', MatchPattern.STARTS_WITH));
+      for (const cell of cells ?? []) {
+        top = Math.max(top, (await cell.getBounds()).bottom);
+      }
+    }
+  } catch {
+    // 页面切换瞬间句柄可能失效，退回基础视口并由外层循环重试。
+  }
+  const safe: Rect = { left: base.left, top: top, right: base.right, bottom: bottom };
+  return safe.bottom > safe.top + 80 ? safe : base;
+}
+
 /** 屏外项只做有限次滑动；每轮重取句柄，不调用可能一直搜索的 scrollSearch。 */
 async function reachable(driver: Driver, selector: On, container: string = '',
   towardsTop: boolean = false, description: string = JSON.stringify(selector)): Promise<Component> {
   let lastBounds: string = 'not found';
   let lastId: string = description;
-  const viewport = container !== '' ? await (await byId(driver, container)).getBounds() : null;
+  const rawViewport = container !== '' ? await (await byId(driver, container)).getBounds() : null;
   // 页面重建使句柄失效时只消耗本轮重试，直接重找而不滑动。
   for (let attempt: number = 0; attempt < 10; attempt++) {
+    const size = await driver.getDisplaySize();
+    const baseRect: Rect = rawViewport !== null ? rawViewport : { left: 0, top: 0, right: size.x, bottom: size.y };
+    const safe = await safeMainBounds(driver, baseRect, container);
     const found = await driver.waitForComponent(selector, 300);
     if (found !== null && found !== undefined) {
       let rect: Rect;
@@ -36,22 +70,21 @@ async function reachable(driver: Driver, selector: On, container: string = '',
         lastBounds = JSON.stringify(rect);
         lastId = await found.getId();
       } catch { continue; }
-      const size = await driver.getDisplaySize();
-      const inside = viewport === null || (rect.top >= viewport.top && rect.bottom <= viewport.bottom &&
-        rect.left >= viewport.left && rect.right <= viewport.right);
+      const inside = rect.top >= safe.top && rect.bottom <= safe.bottom &&
+        rect.left >= safe.left && rect.right <= safe.right;
       if (rect.left >= 0 && rect.top >= 0 && rect.right <= size.x && rect.bottom <= size.y &&
         rect.right > rect.left && rect.bottom > rect.top && inside) return found;
     }
     if (attempt < 9) {
-      if (viewport !== null) {
+      if (rawViewport !== null || safe.top > 0 || safe.bottom < size.y) {
         let rect: Rect | null = null;
         try {
           rect = found !== null && found !== undefined ? await found.getBounds() : null;
         } catch { continue; }
-        const up = rect !== null ? rect.top < viewport.top : towardsTop;
-        const x = Math.round((viewport.left + viewport.right) / 2);
-        const top = Math.round(viewport.top + (viewport.bottom - viewport.top) * 0.2);
-        const bottom = Math.round(viewport.top + (viewport.bottom - viewport.top) * 0.8);
+        const up = rect !== null ? rect.top < safe.top : towardsTop;
+        const x = Math.round((safe.left + safe.right) / 2);
+        const top = Math.round(safe.top + (safe.bottom - safe.top) * 0.2);
+        const bottom = Math.round(safe.top + (safe.bottom - safe.top) * 0.8);
         await driver.swipe(x, up ? top : bottom, x, up ? bottom : top, 600);
       } else await swipeContent(driver, towardsTop);
     }
@@ -193,24 +226,8 @@ async function openSettings(driver: Driver): Promise<void> {
   await settled(driver, ON.id('settings-list'));
 }
 
-async function gripToggle(driver: Driver): Promise<Component> {
-  await reachable(driver, ON.id('settings-grip'), 'settings-list');
-  // settings-grip 在说明行上，开关是它的 Toggle 子节点；行本身没有 checked 状态。
-  return reachable(driver, ON.type('Toggle').within(ON.id('settings-grip')), 'settings-list');
-}
-
-async function gripState(driver: Driver, on: boolean): Promise<void> {
-  for (let attempt: number = 0; attempt < 20; attempt++) {
-    const toggle = await gripToggle(driver);
-    if (await toggle.isEnabled() && await toggle.isChecked() === on) return;
-    await driver.delayMs(150);
-  }
-  throw new Error(`Grip switch did not settle to ${on}`);
-}
-
 export default function accessUiTests(context: common.UIAbilityContext): void {
   describe('AccessUi', (): void => {
-    let restoreGrip: boolean = false;
     let caseFailed: boolean = false;
     beforeAll(async (): Promise<void> => { await initializeUiDatabase(context); });
     afterEach(async (): Promise<void> => {
@@ -222,15 +239,6 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         await backToToday(driver);
         await settled(driver, ON.id('today-settings'));
       } catch (error) { failures.push(`font: ${error}`); }
-      try {
-        if (restoreGrip) {
-          requireTestDatabase();
-          await openSettings(driver);
-          if (await (await gripToggle(driver)).isChecked()) await (await gripToggle(driver)).click();
-          await gripState(driver, false);
-          restoreGrip = false;
-        }
-      } catch (error) { failures.push(`grip: ${error}`); }
       try { await backToToday(driver); } catch (error) { failures.push(`today: ${error}`); }
       if (failures.length > 0) {
         const message = failures.join(' | ');
@@ -287,8 +295,8 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         await closeKeyboard(driver, 'sequence-save');
         await settled(driver, ON.id('sequence-save'));
         await (await reachable(driver, ON.id('sequence-save'), 'sequence-scroll', false, 'sequence-save')).click();
-        await assertOnScreen(driver, 'impact-confirm', 'sequence-scroll');
-        await assertOnScreen(driver, 'impact-back', 'sequence-scroll');
+        await assertOnScreen(driver, 'impact-confirm');
+        await assertOnScreen(driver, 'impact-back');
         await capture(driver, 'impact');
         await closeSheet(driver);
         await selectDay(driver, day.today, day.today);
@@ -322,10 +330,8 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
         await assertOnScreen(driver, 'task-edit-archive', 'task-form');
         await capture(driver, 'task');
         await openSettings(driver);
-        await assertOnScreen(driver, 'settings-dark', 'settings-list');
+        await assertOnScreen(driver, 'settings-follow-system', 'settings-list');
         await capture(driver, 'settings');
-        await assertOnScreen(driver, 'settings-grip', 'settings-list');
-        await capture(driver, 'settings-grip');
       } catch (error) { caseFailed = true; throw error as Error; }
     });
 
@@ -395,27 +401,6 @@ export default function accessUiTests(context: common.UIAbilityContext): void {
           await assertInside(driver, `task-kind-${kind}`, `task-kind-${kind}-capsule`);
         }
         await capture(driver, 'layout-bounds');
-      } catch (error) { caseFailed = true; throw error as Error; }
-    });
-
-    it('gripSwitchShowsWhenSupported', 0, async (): Promise<void> => {
-      requireTestDatabase();
-      caseFailed = false;
-      const driver = Driver.create();
-      try {
-        await openSettings(driver);
-        const toggle = await gripToggle(driver);
-        expect(await toggle.isChecked()).assertFalse();
-        // 点击前登记清理责任，保存或后续断言失败也必须经设置 UI 关回去。
-        restoreGrip = true;
-        await toggle.click();
-        await gripState(driver, true);
-        await openSettings(driver);
-        await gripState(driver, true);
-        expect(await (await gripToggle(driver)).isChecked()).assertTrue();
-        await (await gripToggle(driver)).click();
-        await gripState(driver, false);
-        restoreGrip = false;
       } catch (error) { caseFailed = true; throw error as Error; }
     });
   });

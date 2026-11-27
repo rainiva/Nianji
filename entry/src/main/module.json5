@@ -11,7 +11,6 @@
     "requestPermissions": [
       { "name": "ohos.permission.INTERNET" },
       { "name": "ohos.permission.VIBRATE" },
-      { "name": "ohos.permission.DETECT_GESTURE" },
       { "name": "ohos.permission.KEEP_BACKGROUND_RUNNING" }
     ],
     "extensionAbilities": [{

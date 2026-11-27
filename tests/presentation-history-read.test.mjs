@@ -81,7 +81,7 @@ test('date cells expose record state and selection to screen readers', () => {
   assert.equal(history.dayCellText(cells[1]), '11月3日 周二，没有记录');
   assert.equal(history.dayCellText(cells[6]), '11月8日 周日，未来日期，不可选');
   const future = history.weekStrip('2026-11-08', '2026-11-07', ['2026-11-08']).days[6];
-  assert.equal(history.dayCellText(future), '11月8日 周日，已记录，仅可修改已有记录，已选中');
+  assert.equal(history.dayCellText(future), '11月8日 周日，已记录，只能修改已有记录，已选中');
 });
 
 test('future history days expose only existing task records, including zero', () => {

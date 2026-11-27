@@ -1,5 +1,5 @@
 import type { common } from '@kit.AbilityKit';
-import { FONT_SCALE_MULTIPLIERS, type FontScale } from '../domain/FontPreferences';
+import { APP_MAX_FONT_SCALE, FONT_SCALE_MULTIPLIERS, type FontScale } from '../domain/FontPreferences';
 import { textScaleSignal } from './TextScaleSignal';
 
 let systemScale: number | null = null;
@@ -13,10 +13,10 @@ export function captureSystemFontScale(context: common.UIAbilityContext): void {
   updateFontScale(systemScale);
 }
 
-/** Fixed choices ignore delayed configuration events; layouts use the platform's capped scale. */
+/** Fixed choices and paused SYSTEM ignore delayed configuration events; layouts use the platform's capped scale. */
 export function updateFontScale(scale: number): void {
-  if (currentChoice === 'SYSTEM') {
-    textScaleSignal.fontScale = Math.min(scale, FONT_SCALE_MULTIPLIERS['MAXIMUM']);
+  if (currentChoice === 'SYSTEM' && !hasAppliedScale) {
+    textScaleSignal.fontScale = Math.min(scale, APP_MAX_FONT_SCALE);
   }
 }
 
@@ -31,7 +31,7 @@ export function applyFontScale(context: common.Context, choice: FontScale): void
   // platform stops delivering system font-size changes until the process restarts (verified on device).
   hasAppliedScale = true;
   currentChoice = choice;
-  textScaleSignal.fontScale = Math.min(scale, FONT_SCALE_MULTIPLIERS['MAXIMUM']);
+  textScaleSignal.fontScale = Math.min(scale, APP_MAX_FONT_SCALE);
 }
 
 /** True when the user went back to SYSTEM after a fixed choice in this process: system changes arrive only after a restart. */

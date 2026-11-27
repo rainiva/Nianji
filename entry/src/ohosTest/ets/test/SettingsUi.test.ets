@@ -57,25 +57,37 @@ async function backUntilShown(driver: Driver, id: string): Promise<void> {
 async function openSettings(driver: Driver): Promise<void> {
   await backToToday(driver);
   await (await byId(driver, 'today-settings')).click();
-  await byId(driver, 'settings-dark');
+  await byId(driver, 'settings-follow-system');
   // 推入转场中今日页仍可查到：此时紧接着“返回今日”会以为已在今日页而不返回，设置页随后盖上留在栈顶。
-  await gone(driver, ON.id('today-add'));
+  await gone(driver, ON.id('today-add'), 'openSettings:today-add');
 }
 
-async function appearanceState(driver: Driver, dark: boolean, followSystem: boolean, darkEnabled: boolean): Promise<void> {
+async function appearanceState(driver: Driver, dark: boolean, followSystem: boolean, darkVisible: boolean): Promise<void> {
   // 每次重取：外观切换会重建原生 Toggle，旧句柄不能跨重读或切色使用。
+  // 方案 B：跟随系统开启时收起深色模式行（不在视图树中）；关掉跟随系统后展开并可点。
   for (let attempt = 0; attempt < 20; attempt++) {
-    const actualDark = await (await byId(driver, 'settings-dark')).isChecked();
-    const actualFollow = await (await byId(driver, 'settings-follow-system')).isChecked();
-    const actualDarkEnabled = await (await byId(driver, 'settings-dark')).isEnabled();
-    const enabled = await (await byId(driver, 'settings-follow-system')).isEnabled();
-    if (actualDark === dark && actualFollow === followSystem && actualDarkEnabled === darkEnabled && enabled) return;
+    const followNode = await byId(driver, 'settings-follow-system');
+    const actualFollow = await followNode.isChecked();
+    const enabled = await followNode.isEnabled();
+    const darkNode = await driver.findComponent(ON.id('settings-dark'));
+    if (!darkVisible) {
+      if (actualFollow === followSystem && enabled && (darkNode === null || darkNode === undefined)) return;
+    } else if (darkNode !== null && darkNode !== undefined) {
+      const actualDark = await darkNode.isChecked();
+      const actualDarkEnabled = await darkNode.isEnabled();
+      if (actualDark === dark && actualFollow === followSystem && actualDarkEnabled && enabled) return;
+    }
     await driver.delayMs(150);
   }
-  expect(await (await byId(driver, 'settings-dark')).isChecked()).assertEqual(dark);
   expect(await (await byId(driver, 'settings-follow-system')).isChecked()).assertEqual(followSystem);
-  expect(await (await byId(driver, 'settings-dark')).isEnabled()).assertEqual(darkEnabled);
   expect(await (await byId(driver, 'settings-follow-system')).isEnabled()).assertTrue();
+  if (!darkVisible) {
+    const darkNode = await driver.findComponent(ON.id('settings-dark'));
+    expect(darkNode === null || darkNode === undefined).assertTrue();
+  } else {
+    expect(await (await byId(driver, 'settings-dark')).isChecked()).assertEqual(dark);
+    expect(await (await byId(driver, 'settings-dark')).isEnabled()).assertTrue();
+  }
 }
 
 async function returnToSettings(driver: Driver, from: string): Promise<void> {
@@ -130,6 +142,12 @@ async function fontField(driver: Driver, id: string, container: string = 'font-l
   throw new Error(`Font control was not reachable after bounded scrolling: ${id}`);
 }
 
+async function fontControl(driver: Driver, id: string): Promise<Component> {
+  // FontPage 仅在读取或保存完成后启用返回按钮；底部操控台固定在屏内，无需滚动搜索。
+  await bySelector(driver, ON.id('font-back').enabled(true));
+  return await bySelector(driver, ON.id(id));
+}
+
 async function fontSummaryIs(driver: Driver, summary: string): Promise<void> {
   await fontField(driver, 'settings-font', 'settings-list');
   await bySelector(driver, ON.type('Text').text(summary).within(ON.id('settings-font')));
@@ -137,8 +155,8 @@ async function fontSummaryIs(driver: Driver, summary: string): Promise<void> {
 
 async function restoreFontDefaults(driver: Driver): Promise<void> {
   await (await fontField(driver, 'settings-font', 'settings-list')).click();
-  await (await fontField(driver, 'font-style-STANDARD')).click();
-  await (await fontField(driver, 'font-scale-system')).click();
+  await (await fontControl(driver, 'font-style-STANDARD-capsule')).click();
+  await (await fontControl(driver, 'font-scale-system-capsule')).click();
   await (await bySelector(driver, ON.id('font-back').enabled(true))).click();
   await gone(driver, ON.id('font-list'));
   await fontSummaryIs(driver, '默认 · 跟随系统');
@@ -189,9 +207,9 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await backToToday(driver);
       await tapText(driver, '今日');
       await (await byId(driver, 'today-settings')).click();
-      await byId(driver, 'settings-dark');
+      await byId(driver, 'settings-follow-system');
       await driver.triggerKey(KeyCode.KEYCODE_BACK);
-      await gone(driver, ON.id('settings-dark'));
+      await gone(driver, ON.id('settings-follow-system'));
       await byId(driver, 'today-settings');
       await tapText(driver, '历史');
       await gone(driver, ON.id('history-settings'));
@@ -208,15 +226,15 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       if (!await (await byId(driver, 'settings-follow-system')).isChecked()) {
         await (await byId(driver, 'settings-follow-system')).click();
       }
-      await appearanceState(driver, false, true, false);   // 默认跟随系统，深色置灰
+      await appearanceState(driver, false, true, false);   // 默认跟随系统，深色模式行收起
       await (await byId(driver, 'settings-follow-system')).click();
-      await appearanceState(driver, false, false, true);   // 关掉跟随后为浅色，深色可选
+      await appearanceState(driver, false, false, true);   // 关掉跟随后为浅色，深色行展开可选
       await (await byId(driver, 'settings-dark')).click();
       await appearanceState(driver, true, false, true);
       await openSettings(driver);
       await appearanceState(driver, true, false, true);    // 重进后保留
       await (await byId(driver, 'settings-follow-system')).click();
-      await appearanceState(driver, false, true, false);   // 打开跟随，深色又置灰
+      await appearanceState(driver, false, true, false);   // 打开跟随，深色行再次收起
     });
 
     it('dayStartIsSavedFromItsPage', 0, async (): Promise<void> => {
@@ -241,31 +259,29 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       requireTestDatabase();
       const driver = Driver.create();
       await openSettings(driver);
+      const initialIcon = await bySelector(driver, ON.type('Shape').within(ON.id('settings-tasks')));
+      const initialIconRect = await initialIcon.getBounds();
+      const initialIconWidth = initialIconRect.right - initialIconRect.left;
       restoreFont = true;
       await (await fontField(driver, 'settings-font', 'settings-list')).click();
-      await (await fontField(driver, 'font-style-SANS')).click();
-      await (await fontField(driver, 'font-scale-custom')).click();
-      await fontField(driver, 'font-scale-current');
-      await bySelector(driver, ON.id('font-scale-current').text('标准'));
-      const slider = await (await fontField(driver, 'font-scale-slider')).getBounds();
-      const y = Math.round((slider.top + slider.bottom) / 2);
-      // 先把真实滑块放到最左档，再拖到三档的中点；不以点击档名代替滑块交互。
-      await driver.click(Math.round(slider.left + 8), y);
-      await bySelector(driver, ON.id('font-scale-current').text('标准'));
-      const current = await (await fontField(driver, 'font-scale-slider')).getBounds();
-      await driver.drag(Math.round(current.left + 8), Math.round((current.top + current.bottom) / 2),
-        Math.round((current.left + current.right) / 2), Math.round((current.top + current.bottom) / 2), 600);
-      await fontField(driver, 'font-scale-current');
-      await bySelector(driver, ON.id('font-scale-current').text('大'));
+      await (await fontControl(driver, 'font-style-SANS-capsule')).click();
+      // 先点最大再切大，覆盖动态放大与切换流程。
+      await (await fontControl(driver, 'font-scale-MAXIMUM-capsule')).click();
+      await (await fontControl(driver, 'font-scale-LARGE-capsule')).click();
       await (await bySelector(driver, ON.id('font-back').enabled(true))).click();
       await gone(driver, ON.id('font-list'));
       await fontSummaryIs(driver, '黑体 · 大');
       await openSettings(driver);
       await fontSummaryIs(driver, '黑体 · 大');
       await restoreFontDefaults(driver);
-      // 切回自选会重置为标准；先核对“大”的持久化，再在恢复跟随系统后检查提示。
+      // 切回系统档返回设置页后，箭头图标必须跟着缩回初始尺寸，不得被迟到回调锁在放大态。
+      const restoredIcon = await bySelector(driver, ON.type('Shape').within(ON.id('settings-tasks')));
+      const restoredIconRect = await restoredIcon.getBounds();
+      const restoredIconWidth = restoredIconRect.right - restoredIconRect.left;
+      expect(Math.abs(restoredIconWidth - initialIconWidth) <= 2).assertTrue();
+      // 切回系统档后在本次会话内展示重启生效说明。
       await (await fontField(driver, 'settings-font', 'settings-list')).click();
-      await fontField(driver, 'font-follow-restart-note');
+      await fontControl(driver, 'font-follow-restart-note');
       await (await bySelector(driver, ON.id('font-back').enabled(true))).click();
       await gone(driver, ON.id('font-list'));
       restoreFont = false;
@@ -279,13 +295,13 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       const referenced = `设置引用经${suffix}`;
       await openScriptures(driver);
       await createUiScripture(driver, removable);
-      await gone(driver, ON.id('scripture-form'));
+      await gone(driver, ON.id('scripture-form'), 'create-removable');
       await byId(driver, 'scripture-list');
       await scriptureListBottom(driver);
       await tapText(driver, removable);
       await (await formField(driver, 'scripture-delete', 'scripture-form')).click();
       await holdToDelete(driver, 'scripture-delete-confirm', 'scripture-form');
-      await gone(driver, ON.id('scripture-form'));
+      await gone(driver, ON.id('scripture-form'), 'delete-removable');
       await byId(driver, 'scripture-list');
       await scriptureListBottom(driver);
       const deleted = await driver.findComponent(ON.type('Text').text(removable));
@@ -318,9 +334,9 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await tapText(driver, freeOnly);
       await bySelector(driver, ON.id('scripture-save').enabled(true));
       await (await formField(driver, 'scripture-delete', 'scripture-form')).click();
-      expect(await shows(driver, `删除「${freeOnly}」和它 1 天的自由选品记录？删除后不能恢复。`)).assertTrue();
+      expect(await shows(driver, '1 天的自由选品记录会一起删除，不能恢复')).assertTrue();
       await holdToDelete(driver, 'scripture-delete-confirm', 'scripture-form');
-      await gone(driver, ON.id('scripture-form'));
+      await gone(driver, ON.id('scripture-form'), 'delete-freeOnly');
       await byId(driver, 'scripture-list');
       await scriptureListBottom(driver);
       const removed = await driver.findComponent(ON.type('Text').text(freeOnly));
@@ -391,13 +407,28 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await backToToday(driver);
     });
 
+    it('helpExpandsAndCollapsesFaq', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      await openSettings(driver);
+      await (await settingsField(driver, 'settings-help')).click();
+      expect(await (await byId(driver, 'help-title')).getText()).assertEqual('帮助与反馈');
+      await (await formField(driver, 'help-q-1', 'help-list')).click();
+      await formField(driver, 'help-a-1', 'help-list');
+      await (await formField(driver, 'help-q-1', 'help-list')).click();
+      await gone(driver, ON.id('help-a-1'));
+      await backToToday(driver);
+    });
+
     it('feedbackFormChecksTextAndAsksBeforeLeaving', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
       await openSettings(driver);
-      await (await settingsField(driver, 'settings-feedback')).click();
+      await (await settingsField(driver, 'settings-help')).click();
+      await (await formField(driver, 'help-feedback', 'help-list')).click();
       expect(await (await byId(driver, 'feedback-title')).getText()).assertEqual('问题反馈');
-      expect((await (await byId(driver, 'feedback-version')).getText()).startsWith('发送时仅附上版本号 ')).assertTrue();
+      const versionText = await (await byId(driver, 'feedback-version')).getText();
+      expect(versionText.startsWith('仅附带版本号 ') && versionText.endsWith('，不收集设备信息')).assertTrue();
       // 不联网、不发送：空文字点发送只提示。
       await (await byId(driver, 'feedback-send')).click();
       await bySelector(driver, ON.text('先写下反馈内容'));
@@ -406,11 +437,13 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await backUntilShown(driver, 'feedback-leave-cancel');
       await (await byId(driver, 'feedback-leave-cancel')).click();
       expect(await (await byId(driver, 'feedback-text')).getText()).assertEqual('测试');
-      // 确认放弃后回到设置。
+      // 确认放弃后回到帮助与反馈，再退回设置。
       await backUntilShown(driver, 'feedback-leave-confirm');
       await (await byId(driver, 'feedback-leave-confirm')).click();
       await gone(driver, ON.id('feedback-title'));
-      await settingsField(driver, 'settings-feedback');
+      await byId(driver, 'help-title');
+      await backUntilShown(driver, 'settings-help');
+      await settingsField(driver, 'settings-help');
     });
 
     // 发送不联网：测试与应用同进程，直接让发送器答 201。核对清空后成功提示仍在、在屏幕上，几秒后自己消失。
@@ -419,7 +452,8 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       answerFeedbackLocally(201);
       const driver = Driver.create();
       await openSettings(driver);
-      await (await settingsField(driver, 'settings-feedback')).click();
+      await (await settingsField(driver, 'settings-help')).click();
+      await (await formField(driver, 'help-feedback', 'help-list')).click();
       await (await byId(driver, 'feedback-text')).inputText('测试');
       await (await byId(driver, 'feedback-send')).click();
       expect(await (await byId(driver, 'feedback-done')).getText()).assertEqual('反馈已收到，谢谢');
@@ -431,9 +465,10 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       expect(rect.top >= 0 && rect.bottom <= size.y && rect.bottom > rect.top).assertTrue();
       // 几秒后自己淡出，不常驻（2026-11-22 用户选定）。
       await gone(driver, ON.id('feedback-done'));
-      // 已清空，返回不再确认放弃（键盘若还在，第一次返回只收起键盘）。
-      await backUntilShown(driver, 'settings-feedback');
+      // 已清空，返回不再确认放弃（键盘若还在，第一次返回只收起键盘），先回帮助页再回设置页。
+      await backUntilShown(driver, 'help-title');
       await gone(driver, ON.id('feedback-title'));
+      await backUntilShown(driver, 'settings-help');
       answerFeedbackLocally(null);
     });
 

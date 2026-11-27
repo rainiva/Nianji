@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { circleParts, taskRow, targetRecord, todayHeader } from '../entry/src/main/ets/presentation/TodayView.ts';
+import { circleParts, taskRow, targetRecord, todayHeader, todayLunarText } from '../entry/src/main/ets/presentation/TodayView.ts';
 import * as todayView from '../entry/src/main/ets/presentation/TodayView.ts';
 import { dailyCircles } from '../entry/src/main/ets/domain/CountCircles.ts';
 
@@ -17,30 +17,39 @@ const view = (summary, tasks = [task()]) => ({ date: '2026-11-06', tasks, freeDa
 const at = (day, hour, minute) => ({ year: 2026, month: 11, day, hour, minute });
 const fills = (count, filled) => Array.from({ length: count }, (_, i) => Math.max(0, Math.min(1, Math.round((filled - i) * 100) / 100)));
 const bold = text => ({ text, strong: true });
+const gold = text => ({ text, strong: true, gold: true });
 const plain = text => ({ text, strong: false });
 
-test('any date shares the today header overview, including empty and untargeted days', () => {
+test('any date shares the today header overview, including empty, untargeted and all-reached days', () => {
   assert.equal(typeof todayView.daySummary, 'function');
   for (const day of [
     view({ recorded: 4, total: 6, reached: 1, targeted: 5 }),
+    view({ recorded: 2, total: 3, reached: 2, targeted: 2 }),
     view({ recorded: 1, total: 1, reached: 0, targeted: 0 }),
     view({ recorded: 0, total: 0, reached: 0, targeted: 0 }, []),
   ]) {
     const header = todayHeader(day, at(6, 21, 36));
-    assert.deepEqual(todayView.daySummary(day), { line: header.summaryLine, parts: header.summaryParts, segments: header.summarySegments });
+    assert.deepEqual(todayView.daySummary(day), {
+      line: header.summaryLine, parts: header.summaryParts, segments: header.summarySegments, allReached: header.allReached,
+    });
   }
 });
 
-test('overview segments keep two-digit counts styled and preserve the joined text', () => {
-  for (const [summary, tasks, expected] of [
+test('overview drops double denominators, highlights reached counts in gold and shows 全部达标 when all goals are met', () => {
+  for (const [summary, tasks, expected, allReached] of [
     [{ recorded: 10, total: 12, reached: 9, targeted: 12 }, [task()],
-      [[plain('已记录 '), bold('10/12'), plain(' ·')], [plain('达标 '), bold('9/12')]]],
-    [{ recorded: 1, total: 1, reached: 0, targeted: 0 }, [task()], [[plain('已记录 '), bold('1/1')]]],
-    [{ recorded: 0, total: 0, reached: 0, targeted: 0 }, [], []],
+      [[plain('已记 '), bold('10/12'), plain(' ·')], [plain('达标 '), gold('9')]], false],
+    [{ recorded: 2, total: 3, reached: 2, targeted: 2 }, [task()],
+      [[plain('已记 '), bold('2/3'), plain(' ·')], [gold('全部达标')]], true],
+    [{ recorded: 1, total: 2, reached: 0, targeted: 1 }, [task()],
+      [[plain('已记 '), bold('1/2'), plain(' ·')], [plain('达标 '), bold('0')]], false],
+    [{ recorded: 1, total: 1, reached: 0, targeted: 0 }, [task()], [[plain('已记 '), bold('1/1')]], false],
+    [{ recorded: 0, total: 0, reached: 0, targeted: 0 }, [], [], false],
   ]) {
     const day = view(summary, tasks);
     const result = todayView.daySummary(day);
     assert.deepEqual(result.segments, expected);
+    assert.equal(result.allReached, allReached);
     assert.equal(result.segments.map(segment => segment.map(part => part.text).join('')).join(' '), result.line ?? '');
     assert.equal(result.parts.map(part => part.text).join(''), result.line ?? '');
     assert.deepEqual(todayHeader(day, at(6, 21, 36)).summarySegments, expected);
@@ -59,35 +68,52 @@ test('unsegmented circles group after five only when there are six or more', () 
   assert.deepEqual(Array.from({ length: 7 }, (_, i) => circleGroupBefore(segmented, i)), Array(7).fill(false));
 });
 
-test('the header shows the date, the overview line and the lotus state', () => {
+test('the header promotes the date as the main title, shows the single-denominator summary and the lotus state', () => {
   assert.deepEqual(todayHeader(view({ recorded: 4, total: 6, reached: 1, targeted: 5 }), at(6, 21, 36)), {
-    title: '今日日课', dateText: '11月6日 周五', hint: null,
-    summaryLine: '已记录 4/6 · 达标 1/5',
-    summaryParts: [plain('已记录 '), bold('4/6'), plain(' · 达标 '), bold('1/5')],
-    summarySegments: [[plain('已记录 '), bold('4/6'), plain(' ·')], [plain('达标 '), bold('1/5')]],
+    title: '11月6日', weekLabel: '周五', beforeCutoff: false, dateText: '11月6日 周五', hint: null,
+    summaryLine: '已记 4/6 · 达标 1',
+    summaryParts: [plain('已记 '), bold('4/6'), plain(' · 达标 '), gold('1')],
+    summarySegments: [[plain('已记 '), bold('4/6'), plain(' ·')], [plain('达标 '), gold('1')]],
+    allReached: false,
+    progressRatio: 4 / 6,
     lotus: 'PARTIAL', lotusLabel: '今天已有记录',
   });
   assert.equal(todayHeader(view({ recorded: 0, total: 2, reached: 0, targeted: 1 }), at(6, 10, 5)).lotus, 'EMPTY');
+  assert.equal(todayHeader(view({ recorded: 0, total: 2, reached: 0, targeted: 1 }), at(6, 10, 5)).progressRatio, 0);
   const full = todayHeader(view({ recorded: 2, total: 3, reached: 2, targeted: 2 }), at(6, 10, 5));
-  assert.deepEqual([full.lotus, full.lotusLabel], ['FULL', '今天有目标的日课全部达标']);
+  assert.deepEqual([full.lotus, full.lotusLabel, full.allReached, full.summaryLine, full.progressRatio],
+    ['FULL', '今天有目标的日课全部达标', true, '已记 2/3 · 全部达标', 2 / 3]);
   const untargeted = todayHeader(view({ recorded: 1, total: 1, reached: 0, targeted: 0 }), at(6, 10, 5));
-  assert.deepEqual([untargeted.summaryLine, untargeted.summaryParts, untargeted.lotus], ['已记录 1/1', [plain('已记录 '), bold('1/1')], 'PARTIAL']);
+  assert.deepEqual([untargeted.summaryLine, untargeted.summaryParts, untargeted.lotus, untargeted.progressRatio],
+    ['已记 1/1', [plain('已记 '), bold('1/1')], 'PARTIAL', 1]);
   const empty = todayHeader(view({ recorded: 0, total: 0, reached: 0, targeted: 0 }, []), at(6, 10, 5));
-  assert.deepEqual([empty.summaryLine, empty.summaryParts, empty.lotus, empty.lotusLabel], [null, [], null, null]);
+  assert.deepEqual([empty.summaryLine, empty.summaryParts, empty.lotus, empty.lotusLabel, empty.progressRatio],
+    [null, [], null, null, 0]);
 });
 
-test('before the day start the header says the time still counts for the previous day', () => {
-  assert.equal(todayHeader(view({ recorded: 0, total: 1, reached: 0, targeted: 1 }), at(7, 1, 20)).hint, '凌晨 1:20 · 仍记为 11月6日');
+test('before the day start the header shows yesterday as title with 日界前 and the time hint', () => {
+  const h1 = todayHeader(view({ recorded: 0, total: 1, reached: 0, targeted: 1 }), at(7, 1, 20));
+  assert.deepEqual([h1.title, h1.weekLabel, h1.beforeCutoff, h1.hint],
+    ['11月6日', '周五 · 日界前', true, '凌晨 1:20 · 仍记为 11月6日']);
   assert.equal(todayHeader(view({ recorded: 0, total: 1, reached: 0, targeted: 1 }), at(7, 0, 5)).hint, '凌晨 0:05 · 仍记为 11月6日');
+});
+
+test('today lunar text joins lunar date and observance marks cleanly', () => {
+  assert.equal(todayLunarText({ segments: [], line: '', lunar: '十月十五', marks: '十斋日', spoken: '' }), '十月十五 · 十斋日');
+  assert.equal(todayLunarText({ segments: [], line: '', lunar: '十月十四', marks: null, spoken: '' }), '十月十四');
 });
 
 test('an unrecorded row with a goal offers recording the goal', () => {
   assert.deepEqual(taskRow(task()), {
-    taskId: 't1', name: '念佛', nameNote: null, valueText: '未记录', valueSuffix: null, valueTone: 'MUTED',
+    taskId: 't1', cardKind: 'COUNT', name: '念佛', nameNote: null,
+    sequenceProgressText: null, sequenceProgressRatio: 0, sequenceFinishedTag: null, fixedSource: null,
+    valueText: '未记录', valueSuffix: null, valueTone: 'MUTED',
     circles: { segments: [{ startIndex: 0, fills: fills(10, 0) }], overflowText: null },
-    note: '每圈 300 声', primaryLabel: '记 3,000 声', primaryAction: 'RECORD_TARGET',
+    circleCount: 10, inlineCircles: false, tallCard: false,
+    note: '每圈 300 声', circleNote: '每圈 300 声', subtaskNote: null, scaleNote: '每圈 300 声',
+    primaryLabel: '记 3,000 声', primaryAction: 'RECORD_TARGET',
     accessibilityText: '念佛，进度 0 圈，共 10 圈，未记录，目标 3,000 声',
-    recorded: false,
+    recorded: false, reached: false,
   });
 });
 
@@ -100,6 +126,7 @@ test('a row is recorded once it has an amount, reached or not, and only then los
     dabei({ mode: 'SUBTASK', actual: 21, status: 'RECORDED', subtasks: parts(21, null) }),
   ].map(taskRow);
   assert.deepEqual(rows.map(row => row.recorded), [false, true, true, true, true]);
+  assert.deepEqual(rows.map(row => row.reached), [false, false, true, false, false]);
   for (const row of rows) assert.equal(row.recorded, row.primaryLabel === null);
 });
 
@@ -146,14 +173,14 @@ test('a goal that does not divide evenly names the last circle', () => {
   assert.deepEqual(circleParts(dailyCircles(49, null), '遍'), ['每圈 7 遍']);
 });
 
-test('a row without a goal draws no circles', () => {
+test('a row without a goal draws no circles and omits the untargeted label visually while keeping spoken context', () => {
   const recorded = taskRow(task({ name: '拜佛', unit: '拜', target: null, mode: 'DIRECT', actual: 108, status: 'RECORDED' }));
   assert.deepEqual([recorded.valueText, recorded.valueSuffix, recorded.circles, recorded.note, recorded.primaryLabel],
-    ['108', '拜', null, '未设目标', null]);
+    ['108', '拜', null, null, null]);
   assert.equal(recorded.accessibilityText, '拜佛，108 拜，未设目标');
   const fresh = taskRow(task({ name: '拜佛', unit: '拜', target: null }));
-  assert.deepEqual([fresh.valueTone, fresh.primaryLabel, fresh.primaryAction, fresh.accessibilityText],
-    ['MUTED', '记录', 'OPEN_PANEL', '拜佛，未记录，未设目标']);
+  assert.deepEqual([fresh.valueTone, fresh.note, fresh.primaryLabel, fresh.primaryAction, fresh.accessibilityText],
+    ['MUTED', null, '记录', 'OPEN_PANEL', '拜佛，未记录，未设目标']);
 });
 
 test('subtask circles are split by each part\'s goal and the note lists the parts', () => {
@@ -161,11 +188,15 @@ test('subtask circles are split by each part\'s goal and the note lists the part
   assert.deepEqual(row.circles.segments, [{ startIndex: 0, fills: [1, 1, 1] }, { startIndex: 3, fills: [0, 0, 0, 0] }]);
   assert.deepEqual([row.valueText, row.valueSuffix], ['21', '/ 49 遍']);
   assert.equal(row.note, '早课 21 · 晚课 未填 · 每圈 7 遍');
+  assert.equal(row.circleNote, '早课 21 · 晚课 未填 · 每圈 7 遍');
+  assert.deepEqual([row.subtaskNote, row.scaleNote], ['早课 21 · 晚课 未填', '每圈 7 遍']);
   assert.equal(row.accessibilityText, '大悲咒，进度 3 圈，共 7 圈，21 遍，目标 49 遍');
   const direct = taskRow(dabei({ mode: 'DIRECT', actual: 35, status: 'RECORDED' }));
-  assert.deepEqual([direct.circles.segments.length, direct.note], [1, '直接填总量 · 每圈 7 遍']);
+  assert.deepEqual([direct.circles.segments.length, direct.note, direct.subtaskNote, direct.scaleNote],
+    [1, '直接填总量 · 每圈 7 遍', '直接填总量', '每圈 7 遍']);
   const fresh = taskRow(dabei());
-  assert.deepEqual([fresh.note, fresh.primaryLabel], ['每圈 7 遍', '记 49 遍']);
+  assert.deepEqual([fresh.note, fresh.subtaskNote, fresh.scaleNote, fresh.primaryLabel],
+    ['每圈 7 遍', null, '每圈 7 遍', '记 49 遍']);
 });
 
 test('recording only the morning part fills the morning segment and leaves the evening one empty (AC-37)', () => {
@@ -195,33 +226,37 @@ const reading = (changes = {}) => task({
   name: '法华经', kind: 'SEQUENTIAL', unit: '品', target: 2, scriptureId: 's1', sequence: sequenceState(), ...changes,
 });
 
-test('sequential next-chapter notes do not repeat default chapter titles', () => {
+test('sequential next-chapter notes do not repeat default chapter titles and recorded rows omit next-chapter prompts', () => {
   assert.equal(taskRow(reading({ sequence: sequenceState({ nextChapter: 1, nextChapterTitle: '第1品' }) })).note,
     '下次第1品');
-  assert.equal(taskRow(reading({ unit: '卷', actual: 1, mode: 'SEQUENTIAL', sequence: sequenceState({
+  const recorded = taskRow(reading({ unit: '卷', actual: 1, mode: 'SEQUENTIAL', sequence: sequenceState({
     nextChapter: 2, nextChapterTitle: '第2卷',
     day: { quantity: 1, startChapter: 1, booksCompletedOnDay: 0 },
-  }) })).note, '第1卷 · 下次第2卷');
+  }) }));
+  assert.deepEqual([recorded.note, recorded.sequenceFinishedTag], ['第1卷', null]);
 });
 
-test('a sequential row shows where the reading stands and opens the panel', () => {
+test('a sequential row is a tall card with compact bottom track coordinates and opens the panel', () => {
   const row = taskRow(reading());
-  assert.deepEqual([row.nameNote, row.valueText, row.note, row.primaryLabel, row.primaryAction],
-    ['第 6 部 · 7 / 28 品', '未记录', '下次第8品 五百弟子受记品', '记录品数', 'OPEN_PANEL']);
+  assert.deepEqual([
+    row.cardKind, row.tallCard, row.sequenceProgressRatio, row.nameNote, row.sequenceProgressText,
+    row.sequenceFinishedTag, row.valueText, row.note, row.primaryLabel, row.primaryAction,
+  ], ['SEQUENTIAL', true, 7 / 28, '第 6 部 · 7 / 28 品', '第 6 部 7/28', null, '未记录', '下次第8品 五百弟子受记品', '记录品数', 'OPEN_PANEL']);
   assert.equal(row.circles.segments[0].fills.length, 2);
   assert.equal(row.accessibilityText, '法华经，第 6 部 · 7 / 28 品，进度 0 圈，共 2 圈，未记录，目标 2 品');
 });
 
-test('a recorded sequential row names the chapters read and any finished book', () => {
+test('a recorded sequential row names only today chapters plus an independent finished-book tag', () => {
   const day = { quantity: 3, startChapter: 8, chapterTitles: [], booksCompletedOnDay: 0 };
   const row = taskRow(reading({ actual: 3, status: 'REACHED', mode: 'SEQUENTIAL',
     sequence: sequenceState({ progressChapters: 10, nextChapter: 11, nextChapterTitle: '法师品', day }) }));
-  assert.deepEqual([row.nameNote, row.valueText, row.note, row.primaryLabel],
-    ['第 6 部 · 10 / 28 品', '3 品', '第8～10品 · 下次第11品 法师品', null]);
+  assert.deepEqual([row.nameNote, row.sequenceProgressText, row.valueText, row.note, row.sequenceFinishedTag, row.primaryLabel],
+    ['第 6 部 · 10 / 28 品', '第 6 部 10/28', '3 品', '第8～10品', null, null]);
   const crossing = taskRow(reading({ actual: 4, status: 'REACHED', mode: 'SEQUENTIAL', sequence: sequenceState({
     totalBooks: 6, progressChapters: 2, nextChapter: 3, nextChapterTitle: '譬喻品',
     day: { quantity: 4, startChapter: 27, chapterTitles: [], booksCompletedOnDay: 1 } }) }));
-  assert.equal(crossing.note, '第27～2品 · 下次第3品 譬喻品 · 读完一部');
+  assert.deepEqual([crossing.note, crossing.sequenceFinishedTag, crossing.sequenceProgressText],
+    ['第27～2品', '读完一部', '第 7 部 2/28']);
 });
 
 test('a sequential row without a goal draws no circles', () => {
@@ -230,28 +265,36 @@ test('a sequential row without a goal draws no circles', () => {
   assert.deepEqual([row.primaryLabel, row.primaryAction], ['记录品数', 'OPEN_PANEL']);
 });
 
-test('a fixed-chapter row names its scripture and chapter first', () => {
-  const row = taskRow(task({ name: '普门品', unit: '遍', target: 1, scriptureId: 's1',
-    fixedChapter: { scriptureTitle: '法华经', segmentUnit: '品', ordinal: 25, title: '观世音菩萨普门品' } }));
-  assert.equal(row.note.startsWith('法华经 第25品 · '), true);
-  assert.equal(row.nameNote, null);
+test('a fixed-chapter row places 2..5 circles inline and wraps 6+ circles into a tall card', () => {
+  const fixedChapter = { scriptureTitle: '法华经', segmentUnit: '品', ordinal: 25, title: '观世音菩萨普门品' };
+  const one = taskRow(task({ name: '普门品', unit: '遍', target: 1, scriptureId: 's1', fixedChapter }));
+  assert.deepEqual([one.cardKind, one.fixedSource, one.inlineCircles, one.tallCard], ['FIXED', '法华经 第25品', false, false]);
+  assert.equal(one.note.startsWith('法华经 第25品 · '), true);
+  assert.equal(one.nameNote, null);
+
+  const three = taskRow(task({ name: '寿量品', unit: '遍', target: 3, scriptureId: 's1', fixedChapter }));
+  assert.deepEqual([three.circleCount, three.inlineCircles, three.tallCard], [3, true, false]);
+
+  const seven = taskRow(task({ name: '寿量品', unit: '遍', target: 7, scriptureId: 's1', fixedChapter }));
+  assert.deepEqual([seven.circleCount, seven.inlineCircles, seven.tallCard], [7, false, true]);
 });
 
 test('sequential chapter notes handle one chapter, multiple books and custom units', () => {
   const single = taskRow(reading({ unit: '卷', actual: 1, status: 'RECORDED', mode: 'SEQUENTIAL',
     sequence: sequenceState({ day: { quantity: 1, startChapter: 7, chapterTitles: [], booksCompletedOnDay: 0 } }) }));
-  assert.equal(single.note, '第7卷 · 下次第8卷 五百弟子受记品');
+  assert.deepEqual([single.note, single.sequenceFinishedTag], ['第7卷', null]);
   const multiple = taskRow(reading({ actual: 56, status: 'REACHED', mode: 'SEQUENTIAL',
     sequence: sequenceState({ day: { quantity: 56, startChapter: 8, chapterTitles: [], booksCompletedOnDay: 2 } }) }));
-  assert.equal(multiple.note, '第8～7品 · 下次第8品 五百弟子受记品 · 读完 2 部');
+  assert.deepEqual([multiple.note, multiple.sequenceFinishedTag], ['第8～7品', '读完 2 部']);
   assert.equal(multiple.circles.overflowText, '+54 品');
 });
 
-test('a fixed-chapter row without a goal keeps its scripture prefix', () => {
+test('a fixed-chapter row without a goal keeps only its scripture prefix', () => {
   const row = taskRow(task({ target: null, fixedChapter: {
     scriptureTitle: '法华经', segmentUnit: '品', ordinal: 25, title: '观世音菩萨普门品',
   } }));
-  assert.equal(row.note, '法华经 第25品 · 未设目标');
+  assert.equal(row.note, '法华经 第25品');
+  assert.equal(row.fixedSource, '法华经 第25品');
 });
 
 test('recording the goal sets the total, or every part to its own goal', () => {

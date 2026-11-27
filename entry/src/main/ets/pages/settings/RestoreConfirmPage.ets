@@ -6,7 +6,6 @@ import { RuleViolation } from '../../domain/DailyRecord';
 import { appServices, appSignals } from '../../infrastructure/AppServices';
 import { applyColorMode } from '../../infrastructure/Appearance';
 import { applyFontScale } from '../../infrastructure/FontScaleAdapter';
-import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { restoreButtonLabel, restoreResultNote, restoreSummary } from '../../presentation/BackupView';
 import { errorMessage } from '../../presentation/Errors';
 import { PageHeader } from '../form/PageHeader';
@@ -52,9 +51,6 @@ export struct RestoreConfirmPage {
         applyFontScale(context, settings.fontScale);
         applyColorMode(context, settings.colorMode);
       }
-      catch (_) { applyFailed = true; }
-      // 外观失败仍尝试握姿，让互不依赖的设置各自有机会生效。
-      try { if (!(await gripSideAdapter.sync())) applyFailed = true; }
       catch (_) { applyFailed = true; }
       this.stack.pop(restoreResultNote(promoteFailed, applyFailed, this.revert));
     } catch (error) {

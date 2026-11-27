@@ -50,20 +50,31 @@ test('reach picker disables already read chapters, selects across books and mark
   assert.equal(large.range, '第3品～第125006部第2品');
 });
 
-test('baseline impact has a baseline heading and shares day rows without an edited date', () => {
-  const before = { completedBooks: 3, progressChapters: 6 };
+test('baseline impact shares v4 rows and totals without an edited date', () => {
   const after = { completedBooks: 4, progressChapters: 1 };
   const preview = { edit: { taskId: 't', date: null, quantity: 0, baseline: after }, impact: {
     before: projection([day()]), after: projection([day()]), requiresReaffirmation: true,
     changedDays: [{ date: D, oldStart: 3, newStart: 6, startChanged: true, oldDailyBooks: 0, newDailyBooks: 0, oldBooksAfter: 5, newBooksAfter: 5 }],
   } };
-  const result = baselineImpactView(preview, '法华经', titles, '品', before, after);
-  assert.equal(result.heading, '使用前进度 · 法华经 · 已完成 3 部、这一轮已读 6 品 → 已完成 4 部、这一轮已读 1 品');
-  assert.equal(result.count, '之后 1 天推定读到的品目会变');
-  assert.deepEqual(result.rows, [{ date: '11月7日', quantity: '2', start: '第3品 譬喻品 → 第6品 授记品', books: '—', edited: false }]);
-  preview.impact.changedDays = []; preview.impact.before = projection([]); preview.impact.after = projection([]);
-  assert.deepEqual(baselineImpactView(preview, '法华经', titles, '品', before, after).rows, []);
-  assert.equal(baselineImpactView(preview, '法华经', titles, '品', before, after).count, null);
+  const result = baselineImpactView(preview, titles, '品');
+  assert.equal('heading' in result, false);
+  assert.equal('count' in result, false);
+  assert.equal(result.title, '之后 1 天的起始品会变');
+  assert.deepEqual(result.rows, [{
+    date: '11月7日', from: '第3品', to: '第6品', accessibility: '11月7日，起始品从第3品改为第6品',
+  }]);
+  assert.deepEqual(result.totals, []);
+  preview.impact.changedDays = [];
+  preview.impact.before = projection([], { totalBooks: 3, nextChapter: 7 });
+  preview.impact.after = projection([], { totalBooks: 4, nextChapter: 2 });
+  preview.impact.requiresReaffirmation = false;
+  const emptyDays = baselineImpactView(preview, titles, '品');
+  assert.equal(emptyDays.title, '完整部数会变');
+  assert.deepEqual(emptyDays.rows, []);
+  assert.deepEqual(emptyDays.totals, [
+    { label: '完整部数', from: '3', to: '4 部', accessibility: '完整部数从 3 部改为 4 部' },
+    { label: '下次', from: null, to: '第2品 方便品', accessibility: '下次从第2品 方便品起' },
+  ]);
 });
 
 test('reading, impact and conflict lines use default chapter names only once', () => {
@@ -73,14 +84,21 @@ test('reading, impact and conflict lines use default chapter names only once', (
   assert.equal(lines.next, '下次第1卷');
   assert.deepEqual(conflictLines([{ date: D, confirmedStart: 1, projectedStart: 2 }], defaults, '卷'),
     ['11月7日：保存时从第1卷起，现在推出第2卷']);
-  const preview = { edit: { taskId: 't', date: D, quantity: 1 }, impact: {
+  const preview = { edit: { taskId: 't', date: '2026-11-06', quantity: 1 }, impact: {
     before: projection([day()], { nextChapter: 1 }), after: projection([day()], { nextChapter: 2 }),
     requiresReaffirmation: true, changedDays: [{ date: D, oldStart: 1, newStart: 2, startChanged: true,
       oldDailyBooks: 0, newDailyBooks: 0, oldBooksAfter: 5, newBooksAfter: 5 }],
   } };
-  const impact = impactView(preview, '经典', defaults, '卷');
-  assert.equal(impact.rows[0].start, '第1卷 → 第2卷');
-  assert.ok(impact.progress.endsWith('下次第2卷'));
+  const impact = impactView(preview, defaults, '卷');
+  assert.equal(impact.title, '之后 1 天的起始卷会变');
+  assert.deepEqual(impact.rows, [{
+    date: '11月7日', from: '第1卷', to: '第2卷', accessibility: '11月7日，起始卷从第1卷改为第2卷',
+  }]);
+  const noRows = baselineImpactView({
+    edit: { taskId: 't', date: null, quantity: 0 },
+    impact: { before: projection([], { nextChapter: 1 }), after: projection([], { nextChapter: 2 }), requiresReaffirmation: false, changedDays: [] },
+  }, defaults, '卷');
+  assert.deepEqual(noRows.totals, [{ label: '下次', from: null, to: '第2卷', accessibility: '下次从第2卷起' }]);
 });
 
 test('the panel starts from what the day holds, else the goal, else one', () => {
@@ -102,11 +120,11 @@ test('the minus button stops at zero and plus counts up', () => {
 });
 
 test('the save button sets the day, or deletes it when cleared', () => {
-  assert.deepEqual(sequenceSaveAction(D, D, 2, '品', false), { label: '将今日设为 2 品', enabled: true, danger: false });
+  assert.deepEqual(sequenceSaveAction(D, D, 2, '品', false), { label: '今日记为 2 品', enabled: true, danger: false });
   assert.deepEqual(sequenceSaveAction(D, D, 0, '品', true), { label: '删除今日记录', enabled: true, danger: true });
   assert.deepEqual(sequenceSaveAction(D, D, 0, '品', false), { label: '填写品数后保存', enabled: false, danger: false });
   assert.deepEqual(sequenceSaveAction(D, D, null, '品', true), { label: '填写品数后保存', enabled: false, danger: false });
-  assert.equal(sequenceSaveAction('2026-11-06', D, 2, '品', false).label, '将11月6日设为 2 品');
+  assert.equal(sequenceSaveAction('2026-11-06', D, 2, '品', false).label, '11月6日记为 2 品');
 });
 
 test('the reading lines name each chapter and where the reading will stand', () => {
@@ -135,7 +153,7 @@ test('sequence picker replaces the chapter list with a fixed scroll grid and ran
   assert.ok(sheet.includes('`${book.heading}:${this.renderedValue}:${book.chapters[0].quantity}`'));
 });
 
-test('the impact view lists later days whose start moves and the progress change', () => {
+test('the impact view lists only later days whose start moves and changed totals', () => {
   const before = projection([day({ date: '2026-11-04', quantity: 4, startChapter: 1 }), day({ date: '2026-11-05', quantity: 3, startChapter: 5 })],
     { progressChapters: 7, nextChapter: 8 });
   const after = projection([day({ date: '2026-11-04', quantity: 3, startChapter: 1 }), day({ date: '2026-11-05', quantity: 3, startChapter: 4 })],
@@ -145,57 +163,31 @@ test('the impact view lists later days whose start moves and the progress change
       { date: '2026-11-04', oldStart: 1, newStart: 1, startChanged: false, oldBooksAfter: 5, newBooksAfter: 5, oldDailyBooks: 0, newDailyBooks: 0 },
       { date: '2026-11-05', oldStart: 5, newStart: 4, startChanged: true, oldBooksAfter: 5, newBooksAfter: 5, oldDailyBooks: 0, newDailyBooks: 0 },
     ] } };
-  assert.deepEqual(impactView(preview, '法华经', titles, '品'), {
-    heading: '11月4日 · 法华经 · 从 4 品 改为 3 品',
-    title: '这次修改会改变之后的品目',
-    count: '之后 1 天推定读到的品目会变',
-    countParts: [
-      { text: '之后 ', strong: false },
-      { text: '1 天', strong: true },
-      { text: '推定读到的品目会变', strong: false },
-    ],
+  assert.deepEqual(impactView(preview, titles, '品'), {
+    title: '之后 1 天的起始品会变',
     rows: [
-      { date: '11月4日', quantity: '3', start: '第1品 序品（不变）', books: '—', edited: true },
-      { date: '11月5日', quantity: '3', start: '第5品 药草喻品 → 第4品 信解品', books: '—', edited: false },
+      { date: '11月5日', from: '第5品', to: '第4品', accessibility: '11月5日，起始品从第5品改为第4品' },
     ],
-    books: '完整部数不变，共 5 部',
-    booksParts: [
-      { text: '完整部数不变，共 ', strong: false },
-      { text: '5 部', strong: true },
-    ],
-    completions: [],
-    progress: '当前进度 7 / 8 品 → 6 / 8 品，下次第7品 化城喻品',
-    progressParts: [
-      { text: '当前进度 7 / 8 品 → ', strong: false },
-      { text: '6 / 8 品', strong: true },
-      { text: '，下次第7品 化城喻品', strong: false },
-    ],
+    totals: [],
     needsReaffirmation: true,
   });
 });
 
-test('impactActions makes back primary when reaffirming and confirm primary when only saving', () => {
+test('impactActions always labels confirm 确认调整 and flips emphasis by reaffirmation', () => {
   assert.equal(typeof sequencePanel.impactActions, 'function');
-  assert.deepEqual(sequencePanel.impactActions(true, false), {
-    confirm: { label: '确认调整记录', accessibility: '确认调整记录', tone: 'OUTLINE' },
+  assert.equal('IMPACT_CONFIRM_FULL' in sequencePanel, false);
+  assert.equal('impactConfirmLabel' in sequencePanel, false);
+  assert.deepEqual(sequencePanel.impactActions(true), {
+    confirm: { label: '确认调整', accessibility: '确认调整', tone: 'OUTLINE' },
     back: { label: '返回修改', accessibility: '返回修改', tone: 'SOLID' },
   });
-  assert.deepEqual(sequencePanel.impactActions(true, true), {
-    confirm: { label: '确认调整', accessibility: '确认调整记录', tone: 'OUTLINE' },
-    back: { label: '返回修改', accessibility: '返回修改', tone: 'SOLID' },
-  });
-  assert.deepEqual(sequencePanel.impactActions(false, false), {
-    confirm: { label: '保存', accessibility: '保存', tone: 'SOLID' },
-    back: { label: '返回修改', accessibility: '返回修改', tone: 'TEXT' },
-  });
-  assert.deepEqual(sequencePanel.impactActions(false, true), {
-    confirm: { label: '保存', accessibility: '保存', tone: 'SOLID' },
+  assert.deepEqual(sequencePanel.impactActions(false), {
+    confirm: { label: '确认调整', accessibility: '确认调整', tone: 'SOLID' },
     back: { label: '返回修改', accessibility: '返回修改', tone: 'TEXT' },
   });
 });
 
-test('impact parts join to the spoken lines for both reaffirmation and book-only changes', () => {
-  const join = parts => parts.map(part => part.text).join('');
+test('impact title and totals follow reaffirmation count and book-only changes', () => {
   const before = projection([day({ date: '2026-11-03', quantity: 8, startChapter: 1, booksCompletedOnDay: 1, booksAfterDay: 6, progressAfterDay: 0 })],
     { totalBooks: 6, progressChapters: 0, nextChapter: 1 });
   const after = projection([
@@ -212,13 +204,15 @@ test('impact parts join to the spoken lines for both reaffirmation and book-only
         { date: '2026-11-03', oldStart: 1, newStart: 1, startChanged: false, oldBooksAfter: 6, newBooksAfter: 7, oldDailyBooks: 1, newDailyBooks: 1 },
       ],
     },
-  }, '法华经', titles, '品');
-  assert.equal(bookOnly.title, '这次修改会改变之后的部数');
-  assert.equal(bookOnly.countParts, null);
-  assert.equal(join(bookOnly.booksParts), bookOnly.books);
-  assert.deepEqual(bookOnly.booksParts.filter(part => part.strong).map(part => part.text), ['7 部']);
-  assert.equal(join(bookOnly.progressParts), bookOnly.progress);
-  assert.deepEqual(bookOnly.progressParts.filter(part => part.strong).map(part => part.text), ['0 / 8 品']);
+  }, titles, '品');
+  assert.equal(bookOnly.title, '完整部数会变');
+  assert.deepEqual(bookOnly.rows, []);
+  assert.deepEqual(bookOnly.totals, [
+    { label: '完整部数', from: '6', to: '7 部', accessibility: '完整部数从 6 部改为 7 部' },
+    { label: '第 6 部完成', from: '11月3日', to: '11月2日', accessibility: '第 6 部完成日期从 11月3日 改为 11月2日' },
+    { label: '第 7 部完成', from: null, to: '11月3日（新增）', accessibility: '第 7 部于 11月3日 完成（新增）' },
+    { label: '下次', from: null, to: '第1品 序品', accessibility: '下次从第1品 序品起' },
+  ]);
 
   const manyDays = Array.from({ length: 12 }, (_, i) => ({
     date: `2026-11-${String(i + 10).padStart(2, '0')}`, oldStart: 1, newStart: 2, startChanged: true,
@@ -227,10 +221,9 @@ test('impact parts join to the spoken lines for both reaffirmation and book-only
   const many = baselineImpactView({
     edit: { taskId: 't', date: null, quantity: 0, baseline: { completedBooks: 1, progressChapters: 2 } },
     impact: { before: projection([]), after: projection([]), requiresReaffirmation: true, changedDays: manyDays },
-  }, '法华经', titles, '卷', { completedBooks: 0, progressChapters: 0 }, { completedBooks: 1, progressChapters: 2 });
-  assert.equal(many.title, '这次修改会改变之后的卷');
-  assert.equal(join(many.countParts), many.count);
-  assert.deepEqual(many.countParts.filter(part => part.strong).map(part => part.text), ['12 天']);
+  }, titles, '卷');
+  assert.equal(many.title, '之后 12 天的起始卷会变');
+  assert.equal(many.rows.length, 12);
 });
 
 test('adding a whole round to an old day moves book dates without asking to reaffirm', () => {
@@ -247,12 +240,15 @@ test('adding a whole round to an old day moves book dates without asking to reaf
       { date: '2026-11-02', oldStart: null, newStart: 1, startChanged: false, oldBooksAfter: null, newBooksAfter: 6, oldDailyBooks: null, newDailyBooks: 1 },
       { date: '2026-11-03', oldStart: 1, newStart: 1, startChanged: false, oldBooksAfter: 6, newBooksAfter: 7, oldDailyBooks: 1, newDailyBooks: 1 },
     ] } };
-  const view = impactView(preview, '法华经', titles, '品');
-  assert.deepEqual(view.completions, ['第 6 部完成日期 11月3日 → 11月2日', '第 7 部于 11月3日 完成（新增）']);
-  assert.deepEqual(view.rows.map(row => row.books), ['— → 完成第 6 部', '完成第 6 部 → 完成第 7 部']);
-  assert.equal(view.books, '完整部数 6 部 → 7 部');
+  const view = impactView(preview, titles, '品');
+  assert.equal(view.title, '完整部数会变');
+  assert.deepEqual(view.rows, []);
+  assert.equal(view.totals[0].from, '6');
+  assert.equal(view.totals[0].to, '7 部');
+  assert.equal(view.totals[1].label, '第 6 部完成');
+  assert.equal(view.totals[1].from, '11月3日');
+  assert.equal(view.totals[1].to, '11月2日');
   assert.equal(view.needsReaffirmation, false);
-  assert.equal(view.count, null);
   assert.equal(showsBookChange(preview), true);
 });
 
@@ -270,7 +266,7 @@ test('completing a book only on the edited date saves normally', () => {
       ],
     } };
     assert.equal(showsBookChange(preview), false);
-    assert.equal(impactView(preview, '法华经', titles, '品').count, null);
+    assert.deepEqual(impactView(preview, titles, '品').rows, []);
   }
 });
 

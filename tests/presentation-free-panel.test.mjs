@@ -45,13 +45,15 @@ test('an existing day prefills its counts', () => {
 });
 
 test('the button saves the day, deletes it when everything is cleared, or waits for a choice', () => {
-  assert.deepEqual(freeSaveAction(D, D, 3, false), { label: '保存这天的自由选品', enabled: true, danger: false });
-  assert.deepEqual(freeSaveAction(D, D, 0, true), { label: '删除这天的自由选品', enabled: true, danger: true });
+  assert.deepEqual(freeSaveAction(D, D, 3, false), { label: '保存今日自由选品', enabled: true, danger: false });
+  assert.deepEqual(freeSaveAction('2026-11-05', D, 3, false), { label: '保存11月5日自由选品', enabled: true, danger: false });
+  assert.deepEqual(freeSaveAction(D, D, 0, true), { label: '删除今日自由选品', enabled: true, danger: true });
+  assert.deepEqual(freeSaveAction('2026-11-05', D, 0, true), { label: '删除11月5日自由选品', enabled: true, danger: true });
   assert.deepEqual(freeSaveAction(D, D, 0, false), { label: '选择品目后保存', enabled: false, danger: false });
 });
 
 test('future saves require an existing record, including when chapters are selected', () => {
-  assert.equal(freeSaveAction('2026-11-07', D, 1, false).enabled, false);
+  assert.deepEqual(freeSaveAction('2026-11-07', D, 1, false), { label: '只能修改已有记录', enabled: false, danger: false });
   assert.equal(freeSaveAction('2026-11-07', D, 0, false).enabled, false);
   assert.equal(freeSaveAction('2026-11-07', D, 1, true).enabled, true);
   assert.equal(freeSaveAction('2026-11-07', D, 0, true).danger, true);
@@ -64,20 +66,29 @@ test('the day summary names the scripture, the total and each chapter', () => {
   assert.equal(freeSummaryLine(line), '法华经 · 4 品次 · 第2品 ×1 · 第16品 ×2 · 第25品 ×1');
   assert.equal(typeof panel.freeSummaryRows, 'function');
   assert.deepEqual(panel.freeSummaryRows(line), {
+    scriptureTitle: '法华经', countText: '4 品次',
     title: '法华经 · 4 品次', detail: '第2品 ×1 · 第16品 ×2 · 第25品 ×1',
   });
 });
 
-test('today free rows retain a whole-sentence accessible press target and show a muted chevron', () => {
-  const source = readFileSync(new URL('../entry/src/main/ets/pages/today/TodayPage.ets', import.meta.url), 'utf8');
-  const rows = source.slice(source.indexOf('ForEach(this.view.freeDays'), source.indexOf(".id('today-list')"));
-  assert.match(rows, /Text\(freeSummaryRows\(line\)\.title\)/);
-  assert.match(rows, /Text\(freeSummaryRows\(line\)\.detail\)\.fontSize\(FS_NOTE\)\.fontColor\(\$r\('app.color.muted'\)\)/);
-  assert.match(rows, /ICON_CHEVRON[\s\S]*app.color.muted/);
-  assert.match(rows, /\}\.id\(`today-free-\$\{index\}`\)/);
-  assert.match(rows, /accessibilityGroup\(true\)\.accessibilityText\(freeSummaryLine\(line\)\)/);
-  assert.match(rows, /attributeModifier\(pressFeedback\)/);
-  assert.match(rows, /top: index === 0 \? 1 : 0, bottom: 1/);
+test('today and history free rows align scripture title left and count+chevron right like task cards', () => {
+  const today = readFileSync(new URL('../entry/src/main/ets/pages/today/TodayPage.ets', import.meta.url), 'utf8');
+  const todayRows = today.slice(today.indexOf('ForEach(this.view.freeDays'), today.indexOf(".id('today-list')"));
+  assert.match(todayRows, /Text\(freeSummaryRows\(line\)\.scriptureTitle\)/);
+  assert.match(todayRows, /Text\(freeSummaryRows\(line\)\.countText\)/);
+  assert.match(todayRows, /Text\(freeSummaryRows\(line\)\.detail\)[\s\S]*?\.fontSize\(FS_NOTE\)\.fontColor\(\$r\('app\.color\.muted'\)\)/);
+  assert.match(todayRows, /ICON_CHEVRON,\s*iconSize:\s*15,\s*color:\s*\$r\('app\.color\.muted'\)/);
+  assert.match(todayRows, /\.id\(`today-free-\$\{index\}`\)/);
+  assert.match(todayRows, /accessibilityGroup\(true\)\.accessibilityText\(freeSummaryLine\(line\)\)/);
+  assert.match(todayRows, /attributeModifier\(cardRestFeedback\)/);
+  assert.match(todayRows, /RADIUS_CARD/);
+
+  const history = readFileSync(new URL('../entry/src/main/ets/pages/history/HistoryPage.ets', import.meta.url), 'utf8');
+  const historyRows = history.slice(history.indexOf('ForEach(this.view.freeDays'), history.indexOf('未记录退回宣纸面平铺'));
+  assert.match(historyRows, /Text\(freeSummaryRows\(line\)\.scriptureTitle\)/);
+  assert.match(historyRows, /Text\(freeSummaryRows\(line\)\.countText\)/);
+  assert.match(historyRows, /ICON_CHEVRON,\s*iconSize:\s*16,\s*color:\s*\$r\('app\.color\.muted'\)/);
+  assert.match(historyRows, /\.id\(`history-free-\$\{index\}`\)/);
 });
 
 test('unit, scripture and chapter choices share a soft selected frame', () => {

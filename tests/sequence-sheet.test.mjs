@@ -159,11 +159,16 @@ test('completing a book only today saves directly with one tap', async () => {
   assert.deepEqual(s.done, [[true, 7, 't']]);
 });
 
-test('the impact count line is rendered only when it is non-null', () => {
+test('the v4 impact preview omits table headers and keeps title and buttons outside the scroll body', () => {
   const sheet = readFileSync(new URL('../entry/src/main/ets/pages/today/SequenceSheet.ets', import.meta.url), 'utf8');
   const preview = readFileSync(new URL('../entry/src/main/ets/pages/record/ImpactPreview.ets', import.meta.url), 'utf8');
-  assert.match(preview, /if \(this\.impact\.count !== null && this\.impact\.countParts !== null\)\s*\{\s*Text\(\) \{/);
-  assert.match(sheet, /ImpactPreview\(\{\s*impact: this\.renderedImpact as ImpactView,\s*unit: this\.task\.unit,\s*dimmed: this\.view === 'STALE'\s*\}\)/);
+  assert.doesNotMatch(preview, /所改|只有这些日子确实是按新的顺序读的/);
+  assert.match(preview, /export struct ImpactTitle/);
+  assert.match(preview, /export struct ImpactPreview/);
+  assert.match(preview, /accessibilityText\(row\.accessibility\)/);
+  assert.match(preview, /accessibilityText\(item\.accessibility\)/);
+  assert.match(sheet, /ImpactTitle\(\{ title: \(this\.renderedImpact as ImpactView\)\.title \}\)/);
+  assert.match(sheet, /ImpactPreview\(\{\s*impact: this\.renderedImpact as ImpactView,\s*dimmed: this\.view === 'STALE'\s*\}\)/);
 });
 
 test('stale confirmation refreshes the frozen quantity and conflict re-reads the day', async () => {

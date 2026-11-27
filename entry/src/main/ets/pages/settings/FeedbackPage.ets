@@ -1,6 +1,6 @@
+import { safeAreaSignal } from '../../infrastructure/SafeAreaSignal';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
-import { gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { LengthMetrics } from '@kit.ArkUI';
 import { bundleManager } from '@kit.AbilityKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
@@ -66,7 +66,6 @@ export struct FeedbackPage {
   @Local textFocused: boolean = false;
   @Local barRaised: boolean = false;
   private formScroller: Scroller = new Scroller();
-  private gripToken: number | null = null;
   private doneTimer: number | null = null;
 
   aboutToAppear(): void {
@@ -78,7 +77,7 @@ export struct FeedbackPage {
   }
 
   aboutToDisappear(): void {
-    this.releaseGrip();
+    this.textFocused = false;
     this.clearDone();
   }
 
@@ -89,13 +88,6 @@ export struct FeedbackPage {
       this.doneTimer = null;
     }
     this.done = null;
-  }
-
-  private releaseGrip(): void {
-    this.textFocused = false;
-    if (this.gripToken === null) return;
-    gripSideAdapter.release(this.gripToken);
-    this.gripToken = null;
   }
 
   private raiseBar(): void {
@@ -219,9 +211,6 @@ export struct FeedbackPage {
 
         Scroll(this.formScroller) {
           Column() {
-            Text('用着不顺手、遇到问题，或有什么建议，都可以写在这里。开发者每条都会看。')
-              .fontSize(FS_NOTE).fontColor($r('app.color.muted')).lineHeight(FS_NOTE * 1.6).width('100%')
-              .margin({ bottom: SPACE_M })
             if (this.failure !== null) {
               LoadFailure({ message: this.failure, retryId: 'feedback-retry', canRetry: !this.sending && this.version !== '',
                 onRetry: (): void => { this.send(); } })
@@ -237,29 +226,29 @@ export struct FeedbackPage {
 
             FieldLabel({ title: '反馈内容', count:
               this.text.length > 0 ? `${grouped(this.text.trim().length)} / ${grouped(FEEDBACK_LIMITS.maxTextChars)}` : '' })
-            TextArea({ text: this.text, placeholder: '写下问题或建议；出错的话，说说在哪一页、做了什么' })
+            TextArea({ text: this.text, placeholder: '遇到的问题或建议，都可以写在这里\n如遇异常，写明在哪个页面、做了什么，方便排查' })
               .id('feedback-text').width('100%').constraintSize({ minHeight: 132 })
               .barState(BarState.Off)
-              .fontSize(FS_BODY).fontColor($r('app.color.text')).backgroundColor(Color.Transparent)
+              .fontSize(FS_BODY).fontColor($r('app.color.text')).placeholderColor($r('app.color.placeholder'))
+              .backgroundColor(Color.Transparent)
               .attributeModifier(this.textFocused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
               .onFocus((): void => {
                 this.textFocused = true;
-                if (this.gripToken === null) this.gripToken = gripSideAdapter.hold();
               })
-              .onBlur((): void => this.releaseGrip())
+              .onBlur((): void => { this.textFocused = false; })
               .onChange((value: string): void => this.editText(value))
             FieldNote({ text: this.textNote, tone: 'ERROR' }).width('100%')
 
             Column() {
               FieldLabel({ title: '联系方式（选填）' })
-              FormField({ fieldId: 'feedback-contact', text: this.contact, placeholder: '想收到回复可留邮箱或微信号',
+              FormField({ fieldId: 'feedback-contact', text: this.contact, placeholder: '邮箱或微信号，方便进一步沟通',
                 onInput: (value: string): void => this.editContact(value) })
                 .width('100%')
               FieldNote({ text: this.contactNote, tone: 'ERROR' }).width('100%')
             }.width('100%').margin({ top: SPACE_L })
 
             Column() {
-              FieldLabel({ title: '截图（选填）', count:
+              FieldLabel({ title: `截图（选填，最多 ${FEEDBACK_LIMITS.maxShots} 张）`, count:
                 this.shots.length > 0 ? `${this.shots.length} / ${FEEDBACK_LIMITS.maxShots}` : '' })
               Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(SPACE_M), cross: LengthMetrics.vp(SPACE_M) } }) {
                 ForEach(this.shots, (item: ShownShot, index: number): void => {
@@ -294,7 +283,7 @@ export struct FeedbackPage {
                 }
               }.width('100%')
               FieldNote({ text: this.shotNote, tone: 'ERROR' }).width('100%')
-              Text('截图会原样发送，可能含你的修习记录')
+              Text('截图会直接发送，含修习记录可先遮挡')
                 .fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%')
                 .padding({ left: SPACE_S }).margin({ top: SPACE_S })
                 .border({ width: { left: 2 }, color: $r('app.color.control') })
@@ -315,7 +304,7 @@ export struct FeedbackPage {
               danger: true, onConfirm: (): void => { this.stack.pop('back'); },
               onCancel: (): void => { this.confirmingLeave = false; } })
           } else {
-            Text(this.version === '' ? '发送时仅附上版本号' : `发送时仅附上版本号 ${this.version}`).id('feedback-version')
+            Text(this.version === '' ? '仅附带版本号，不收集设备信息' : `仅附带版本号 ${this.version}，不收集设备信息`).id('feedback-version')
               .fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%').textAlign(TextAlign.Center)
               .margin({ bottom: SPACE_M })
             Button(this.sending ? '正在发送…' : '发送').id('feedback-send').width('100%')
@@ -329,7 +318,7 @@ export struct FeedbackPage {
           }
         }
         .width('100%')
-        .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 28 })
+        .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 24 + safeAreaSignal.bottom })
         .attributeModifier(this.barRaised ? SAVE_BAR_RAISED : SAVE_BAR_FLAT)
       }.width('100%').height('100%')
     }.hideTitleBar(true).backgroundColor($r('app.color.paper'))

@@ -65,13 +65,13 @@ export async function byId(driver: Driver, id: string): Promise<Component> {
   return found;
 }
 
-export async function gone(driver: Driver, selector: On): Promise<void> {
+export async function gone(driver: Driver, selector: On, label: string = ''): Promise<void> {
   for (let attempt = 0; attempt < 50; attempt++) {
     const found = await driver.findComponent(selector);
     if (found === null || found === undefined) return;
     await driver.delayMs(100);
   }
-  throw new Error('Component remained visible after the operation');
+  throw new Error(label === '' ? 'Component remained visible after the operation' : `Component remained visible (${label})`);
 }
 
 /** 每轮重找组件；缺失会打断连续稳定判定，避免沿用动画或重排前的句柄。连续三次位置相同才算稳定，防止变化晚一帧开始被误判。 */
@@ -124,9 +124,11 @@ export async function goneFromForm(driver: Driver, id: string, container: string
 
 /** “按住删除”：先点一下确认没删（确认按钮仍在），再长按到进度走满才删。 */
 export async function holdToDelete(driver: Driver, id: string, container: string = 'task-form'): Promise<void> {
+  await settled(driver, ON.id(id));
   await (await formField(driver, id, container)).click();
   // 要证明的是“点一下之后过了按住时长仍没删”，没有可等的界面变化，只能等过按住时长（HOLD_DELETE_MS）再看。
   await driver.delayMs(1300);
+  await settled(driver, ON.id(id));
   const bounds = await (await formField(driver, id, container)).getBounds();
   await driver.longClick(Math.round((bounds.left + bounds.right) / 2), Math.round((bounds.top + bounds.bottom) / 2));
 }
@@ -164,7 +166,7 @@ export async function backToToday(driver: Driver): Promise<void> {
   const today = await driver.findComponent(ON.id('today-add'));
   if (today !== null && today !== undefined) {
     const markers: On[] = [ON.id('today-menu-edit'),
-      ON.text('起不再出现，历史与统计保留。', MatchPattern.ENDS_WITH), ON.id('record-close')];
+      ON.text('起不再出现在今日页，历史与统计保留。', MatchPattern.ENDS_WITH), ON.id('record-close')];
     let covered: boolean = false;
     for (const marker of markers) {
       const found = await driver.findComponent(marker);
@@ -176,7 +178,7 @@ export async function backToToday(driver: Driver): Promise<void> {
     let pushedTop: Component | null = null;
     const layers: On[] = [
       ON.id('today-menu-edit'),
-      ON.text('起不再出现，历史与统计保留。', MatchPattern.ENDS_WITH)
+      ON.text('起不再出现在今日页，历史与统计保留。', MatchPattern.ENDS_WITH)
     ];
     let overlay: On | null = null;
     for (const selector of layers) {

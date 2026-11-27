@@ -9,15 +9,19 @@ export const FS_NOTE: number = 13;
 export const FS_BODY: number = 15;
 export const FS_VALUE: number = 17;
 export const FS_NAME: number = 18;
+export const FS_DAY_TITLE: number = 20;
 export const FS_SECTION: number = 22;
+export const FS_TAB_TITLE: number = 26;
 export const FS_TITLE: number = 30;
 export const FS_INPUT: number = 32;
 
 export const RADIUS_FIELD: number = 8;
+export const RADIUS_CARD: number = 12;
 export const RADIUS_SHEET: number = 16;
 export const RADIUS_PILL: number = 999;
 
-export const GUTTER: number = 20;          // 页面左右留白
+export const GUTTER: number = 20;          // 表单与设置页左右留白
+export const TAB_GUTTER: number = 16;      // 三主屏（今日、历史、统计）统一左右留白
 
 // 版面间距只用四档：同一项内部 XS，标签到内容 S，同组之间 M，分组之间 L（控件自身的内边距不在此列）
 export const SPACE_XS: number = 4;
@@ -32,11 +36,17 @@ export const CHIP_PITCH: number = MIN_TOUCH + SPACE_S;
 export const CHIP_GRID_HEIGHT: number = 3 * CHIP_PITCH - SPACE_S;
 export const STEPPER_LARGE: number = 56;   // 大字号下加减圆框的边长，略大于最小可点区域
 export const BUTTON_HEIGHT: number = 36;   // 按钮看上去的高度，可点区域用 TOUCH_REGION 外扩到 48
+export const TODAY_BUTTON_HEIGHT: number = 30; // 今日页卡片行紧凑胶囊高度，可点区域用 TODAY_TOUCH_REGION 外扩到 48
+export const TODAY_BUTTON_MIN_WIDTH: number = 84; // 今日页胶囊最小宽，兼顾紧凑字数与对齐节奏
+export const TODAY_CARD_MIN_HEIGHT: number = 68;  // 今日页标准润玉卡片最小高度
+export const TODAY_CARD_TALL_MIN_HEIGHT: number = 82; // 今日页扩展润玉卡片最小高度（顺序通读与多圈换行）
+export const FOG_TAIL: number = 24;        // 渐进羽化毛玻璃向列表延展的宽幅羽化尾长（防高速甩滑暗边）
+export const FOG_FADE_MS: number = 180;    // 渐进羽化毛玻璃起雾与退散时长
 export const OUTLINE_ICON_SIZE: number = 20;
 export const WIDE_BUTTON_HEIGHT: number = 52;
 export const FIELD_HEIGHT: number = 48;
-export const CIRCLE: number = 16;          // 今日与面板的记数圈直径
-export const CIRCLE_GAP: number = 6;
+export const CIRCLE: number = 13;          // 今日与面板的记数圈直径
+export const CIRCLE_GAP: number = 4;
 export const CIRCLE_SMALL: number = 12;
 export const CIRCLE_SMALL_ROW_GAP: number = 8;
 export const CIRCLE_SMALL_COLUMN_GAP: number = 9;
@@ -46,18 +56,21 @@ export const TABBAR_HEIGHT: number = 50;
 export const TAB_FADE_MS: number = 150;
 
 // 今日页台账行：未记录的行与已记录（收紧）的行上下内边距，以及记完后收紧的过渡时长
-export const ROW_PAD_TOP: number = 14;
-export const ROW_PAD_BOTTOM: number = 12;
-export const ROW_PAD_TOP_DONE: number = 8;
-export const ROW_PAD_BOTTOM_DONE: number = 8;
+export const ROW_PAD_TOP: number = 10;
+export const ROW_PAD_BOTTOM: number = 10;
+export const ROW_PAD_TOP_DONE: number = 10;
+export const ROW_PAD_BOTTOM_DONE: number = 10;
 export const ROW_SETTLE_MS: number = 280;
 export const ROW_ENTER_EXIT_MS: number = 250;
+// 顺序通读 2vp 经卷推进线：配合记录面板退场微延迟 120ms 起步，520ms 强缓出落墨收锋，与 10 圈依次填实同频。
+export const SEQUENCE_TRACK_MS: number = 520;
+export const SEQUENCE_TRACK_DELAY_MS: number = 120;
 
 // 展开收起（历史页整月、更多设置、品目列表、确认行等）：下方内容让位的时长；收起的内容先快速淡出，避免与上移的内容叠在一起
 export const EXPAND_MS: number = 250;
 export const EXPAND_FADE_OUT_MS: number = 100;
-// 历史页整月从选中这一周上下拉开、再合回这一行：行多，比一般展开稍长，先快后慢停稳
-export const UNFOLD_MS: number = 300;
+// 历史页整月从选中这一周上下拉开、再合回这一行：位移较大，放缓至 400ms 温润舒卷，避免点手柄瞬间抽回
+export const UNFOLD_MS: number = 400;
 
 // 删日课、删经典须按住确认按钮这么久才删（2026-11-22 用户选定，按真机手感再调）
 export const HOLD_DELETE_MS: number = 1000;
@@ -74,3 +87,5 @@ export const PAGODA_CHART_HEIGHT: number = 220;
 
 /** 36 高的按钮把可点区域上下各外扩 6，达到 48。 */
 export const TOUCH_REGION: Rectangle = { x: 0, y: -6, width: '100%', height: MIN_TOUCH };
+/** 30 高的今日页紧凑按钮把可点区域上下各外扩 9，达到 48。 */
+export const TODAY_TOUCH_REGION: Rectangle = { x: 0, y: -9, width: '100%', height: MIN_TOUCH };

@@ -8,22 +8,32 @@
 :root {
   /* 颜色：主色是同一色相的两层灰绿。深层 ink 给文字、细线、空心圈与选中描边；浅层 ink-fill 给主按钮与实心圈，上面配深色字。金色只表示已达标与超额 */
   --paper: #F3EEE2;        /* 宣纸底 */
-  --surface: #FBF8F1;      /* 面板、输入框 */
+  --surface: #F9F5EC;      /* 润玉浅宣（微提半度）：卡片、面板、输入框 */
+  --surface-done: #F5F1E7; /* 已达标卡片实底微退 */
+  --card-border: rgba(213, 205, 188, 0.78); /* 轻卡细描边 */
+  --hairline: rgba(210, 202, 185, 0.58);    /* 日历面板极淡发丝线 */
   --ink: #4F7262;          /* 深灰绿：文字、细线，对纸色 4.6 */
   --ink-fill: #8AAA98;     /* 浅灰绿：主按钮底、实心圈；对纸色只有 2.2，不能单独做线或字 */
   --on-ink: #1F2B25;       /* ink-fill 上的字，5.8 */
   --ink-soft: #E6EEE8;     /* 墨绿浅底：选中态 */
+  --ink-border-btn: rgba(79, 114, 98, 0.68);  /* 今日卡片通透按钮细描边 */
+  --ink-border-soft: rgba(79, 114, 98, 0.38); /* 次要按钮实线极轻描边 */
+  --paper-fog-edge: rgba(243, 238, 226, 0.92); /* 全面屏贴边稳托：护住状态栏时间与底部手势条 */
+  --paper-fog-hi: rgba(243, 238, 226, 0.85);   /* 蝉翼润玉羽化雾主体：微透光影不透笔画 */
+  --paper-fog-mid: rgba(243, 238, 226, 0.68);  /* 蝉翼润玉羽化雾中段 */
+  --paper-fog-zero: rgba(243, 238, 226, 0);   /* 渐进羽化雾透明端 */
   --press-wash: rgba(43, 42, 39, .06); /* 淡墨：整行与透明按钮按下 */
   --sage: #8BA597;         /* 灰绿：只作装饰（空状态的莲花） */
   --gold-fill: #AD7E14;    /* 金色圈与花瓣，对纸色 3.14 */
   --gold-text: #86630F;    /* 金色文字，对纸色 4.77 */
   --text: #2B2A27;         /* 墨色 */
   --muted: #6F6A60;        /* 次要文字，对纸色 4.6 */
+  --placeholder: #9B9486;  /* 输入框占位提示字：比次要文字再轻一档，对纸色 2.6 */
   --rule: #E2DCCD;         /* 分隔线 */
   --control: #8F8774;      /* 控件边框，对面板 3.4 */
   /* 分段切换的轨道与选中滑块 */
   --seg-track: #E2DCCD;
-  --seg-thumb: #FBF8F1;
+  --seg-thumb: #F9F5EC;
   --lotus-empty: #C9C0AC;  /* 莲花未填花瓣：只作底纹，进度以文字为准 */
   --danger: #A2412F;
   --danger-wash: rgba(162, 65, 47, .16); /* “按住删除”的进度底色 */
@@ -41,8 +51,8 @@
   --r-field: 8px;  --r-sheet: 16px;  --r-pill: 999px;
   /* 版面间距四档 */
   --sp-xs: 4px;  --sp-s: 8px;  --sp-m: 16px;  --sp-l: 24px;
-  /* 记数圈两种：今日与面板 16，统计页的长列 12 */
-  --circle: 16px;  --circle-sm: 12px;
+  /* 记数圈两种：今日与面板 13，统计页的长列 12 */
+  --circle: 13px;  --circle-sm: 12px;
   --gutter: 20px;
   --kai: "NianjiWenKai", "Kaiti SC", "STKaiti", serif;
   --sans: "HarmonyOS Sans SC", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
@@ -52,16 +62,26 @@
 :root[data-theme="dark"] {
   --paper: #131716;
   --surface: #1C2220;
+  --surface-done: #191F1D;
+  --card-border: rgba(44, 52, 49, 0.88);
+  --hairline: rgba(58, 68, 64, 0.65);
   --ink: #93C2AE;
   --ink-fill: #689885;
   --on-ink: #10221B;
   --ink-soft: #24352E;
+  --ink-border-btn: rgba(147, 194, 174, 0.68);
+  --ink-border-soft: rgba(147, 194, 174, 0.38);
+  --paper-fog-edge: rgba(19, 23, 22, 0.94);
+  --paper-fog-hi: rgba(19, 23, 22, 0.87);
+  --paper-fog-mid: rgba(19, 23, 22, 0.70);
+  --paper-fog-zero: rgba(19, 23, 22, 0);
   --press-wash: rgba(233, 228, 216, .07);
   --sage: #6E8A7D;
   --gold-fill: #D2AE5E;
   --gold-text: #D2AE5E;
   --text: #E9E4D8;
   --muted: #A7A196;
+  --placeholder: #6B6860;
   --rule: #2C3431;
   --control: #66736D;
   /* 分段切换的轨道与选中滑块 */
@@ -181,7 +201,7 @@ svg.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-w
 .field label { display: block; font-size: var(--fs-note); color: var(--muted); margin-bottom: 6px; }
 .input { height: 48px; border-radius: var(--r-field); background: var(--surface); border: 1px solid var(--control); display: flex; align-items: center; padding: 0 14px; font-size: var(--fs-value); }
 .input.focus { border-color: var(--ink); border-width: 1.5px; }
-.input .ph { color: var(--muted); }
+.input .ph { color: var(--placeholder); }
 .input .suffix { margin-left: auto; color: var(--muted); font-size: var(--fs-body); }
 .field .help { font-size: var(--fs-note); color: var(--muted); margin-top: 6px; }
 .field .error { font-size: var(--fs-note); color: var(--danger); margin-top: 6px; }

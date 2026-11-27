@@ -11,7 +11,7 @@ test('font preferences map roles, scale levels and settings summaries', async ()
   assert.deepEqual(fontFamilies('SANS'), { title: FONT_SYSTEM, name: FONT_SYSTEM });
   assert.notEqual(FONT_KAI, FONT_SYSTEM);
   const levels = fontScaleLevels();
-  assert.deepEqual(levels.map(level => level.multiplier), [1, 1.5, 2]);
+  assert.deepEqual(levels.map(level => level.multiplier), [1, 1.25, 1.8]);
   assert.deepEqual(levels.map(level => level.label), ['标准', '大', '最大']);
   assert.equal(fontSummary({ fontStyle: 'STANDARD', fontScale: 'SYSTEM' }), '默认 · 跟随系统');
   for (const [style, label] of [['STANDARD', '默认'], ['KAI', '楷体'], ['SANS', '黑体']]) {

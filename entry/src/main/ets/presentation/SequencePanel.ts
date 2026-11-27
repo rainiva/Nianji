@@ -6,11 +6,10 @@ import type { SequencePreview } from '../application/SequenceService';
 import type { LocalDate } from '../domain/LocalDate';
 import {
   MAX_DAILY_QUANTITY, projectSequentialDay, type SequenceStart, type SequentialReach,
-  type AnchorConflict, type Baseline, type ChangedDay, type DayProjection, type SequentialProjection
+  type AnchorConflict, type ChangedDay, type DayProjection, type SequentialProjection
 } from '../domain/Sequential';
 import { amount, chapterLabel, grouped, monthDay } from './Format';
 import { clearLabel, type ParsedQuantity, type SaveAction } from './RecordPanel';
-import type { TextPart } from './TodayView';
 
 /** 日期与顺序阅读说明各自成段，默认字号仍用空格拼接的完整文案。 */
 export function sequenceTitleSegments(date: LocalDate, today: LocalDate, unit: string): string[] {
@@ -99,25 +98,24 @@ export interface ReadingLines {
 }
 
 export interface ImpactRow {
-  date: string;
-  quantity: string;
-  start: string;   // “第5品 药草喻品 → 第4品 信解品”，不变时“第1品 序品（不变）”
-  books: string;   // 这天完成第几部：“完成第 6 部”“—”，有变化时“— → 完成第 6 部”
-  edited: boolean; // 所改的那一天
+  date: string;          // 月日，如“11月5日”
+  from: string;          // 旧起始序号，如“第5品”（不带品名）
+  to: string;            // 新起始序号，如“第4品”（不带品名）
+  accessibility: string; // 读屏整句，如“11月5日，起始品从第5品改为第4品”
+}
+
+export interface ImpactTotal {
+  label: string;         // 如“完整部数”“第 5 部完成”“下次”
+  from: string | null;   // 旧值；无旧值（如新增完成、下次）为 null
+  to: string;            // 新值
+  accessibility: string; // 读屏整句
 }
 
 export interface ImpactView {
-  heading: string;
   title: string;
-  count: string | null;
-  countParts: TextPart[] | null;
   rows: ImpactRow[];
-  books: string;
-  booksParts: TextPart[];
-  completions: string[]; // 各部完成日期的变化：“第 6 部完成日期 11月3日 → 11月2日”“第 7 部于 11月3日 完成（新增）”
-  progress: string;
-  progressParts: TextPart[];
-  needsReaffirmation: boolean; // 之后的起始品会变，须用户确认；为 false 时只展示部数变化，按普通保存处理
+  totals: ImpactTotal[];
+  needsReaffirmation: boolean; // 之后的起始品会变，须用户确认；为 false 时只展示部数变化
 }
 
 export type ImpactButtonTone = 'SOLID' | 'OUTLINE' | 'TEXT';
@@ -172,7 +170,7 @@ export function stepChapters(current: number, delta: number): number {
 export function sequenceSaveAction(date: LocalDate, today: LocalDate, value: number | null, unit: string, hasRecord: boolean): SaveAction {
   let action: SaveAction = { label: `填写${unit}数后保存`, enabled: false, danger: false };
   if (value !== null && value > 0) {
-    action = { label: `将${dayName(date, today)}设为 ${amount(value, unit)}`, enabled: true, danger: false };
+    action = { label: `${dayName(date, today)}记为 ${amount(value, unit)}`, enabled: true, danger: false };
   } else if (value === 0 && hasRecord) {
     action = { label: clearLabel(date, today), enabled: true, danger: true };
   }
@@ -193,22 +191,6 @@ export function readingLines(day: DayProjection, titles: string[], chapterCount:
   return lines;
 }
 
-function quantityOn(projection: SequentialProjection, date: LocalDate): number {
-  const found = projection.days.find((day: DayProjection): boolean => day.date === date);
-  return found === undefined ? 0 : found.quantity;
-}
-
-function dayBooks(daily: number | null, after: number | null): string {
-  if (daily === null || after === null || daily === 0) return '—';
-  return daily === 1 ? `完成第 ${after} 部` : `完成第 ${after - daily + 1}～${after} 部`;
-}
-
-function booksText(change: ChangedDay): string {
-  const before = dayBooks(change.oldDailyBooks, change.oldBooksAfter);
-  const after = dayBooks(change.newDailyBooks, change.newBooksAfter);
-  return before === after ? after : `${before} → ${after}`;
-}
-
 /** 每一部（只含本应用记录期间完成的）完成于哪天。 */
 function bookDates(projection: SequentialProjection): Map<number, LocalDate> {
   const dates = new Map<number, LocalDate>();
@@ -218,22 +200,53 @@ function bookDates(projection: SequentialProjection): Map<number, LocalDate> {
   return dates;
 }
 
-function completionLines(before: SequentialProjection, after: SequentialProjection): string[] {
+function impactTotals(
+  before: SequentialProjection, after: SequentialProjection, hasRows: boolean, titles: string[], unit: string
+): ImpactTotal[] {
+  const totals: ImpactTotal[] = [];
+  if (before.totalBooks !== after.totalBooks) {
+    totals.push({
+      label: '完整部数',
+      from: String(before.totalBooks),
+      to: `${after.totalBooks} 部`,
+      accessibility: `完整部数从 ${before.totalBooks} 部改为 ${after.totalBooks} 部`,
+    });
+  }
   const old = bookDates(before);
   const now = bookDates(after);
   const books: number[] = [];
   old.forEach((_: LocalDate, book: number): void => { books.push(book); });
   now.forEach((_: LocalDate, book: number): void => { if (!old.has(book)) books.push(book); });
   books.sort((a: number, b: number): number => a - b);
-  const lines: string[] = [];
   books.forEach((book: number): void => {
     const was = old.get(book);
     const is = now.get(book);
-    if (was !== undefined && is !== undefined && was !== is) lines.push(`第 ${book} 部完成日期 ${monthDay(was)} → ${monthDay(is)}`);
-    if (was === undefined && is !== undefined) lines.push(`第 ${book} 部于 ${monthDay(is)} 完成（新增）`);
-    if (was !== undefined && is === undefined) lines.push(`第 ${book} 部不再完成（原于 ${monthDay(was)}）`);
+    if (was !== undefined && is !== undefined && was !== is) {
+      const fromText = monthDay(was);
+      const toText = monthDay(is);
+      totals.push({
+        label: `第 ${book} 部完成`, from: fromText, to: toText,
+        accessibility: `第 ${book} 部完成日期从 ${fromText} 改为 ${toText}`,
+      });
+    } else if (was === undefined && is !== undefined) {
+      const toText = monthDay(is);
+      totals.push({
+        label: `第 ${book} 部完成`, from: null, to: `${toText}（新增）`,
+        accessibility: `第 ${book} 部于 ${toText} 完成（新增）`,
+      });
+    } else if (was !== undefined && is === undefined) {
+      const fromText = monthDay(was);
+      totals.push({
+        label: `第 ${book} 部完成`, from: fromText, to: '不再完成',
+        accessibility: `第 ${book} 部不再完成，原于 ${fromText}`,
+      });
+    }
   });
-  return lines;
+  if (!hasRows) {
+    const nextText = chapterText(after.nextChapter, titles, unit);
+    totals.push({ label: '下次', from: null, to: nextText, accessibility: `下次从${nextText}起` });
+  }
+  return totals;
 }
 
 /** 预览只对它所算的那份输入有效：任务、日期、品数都要与面板当前一致才能拿去确认。 */
@@ -247,95 +260,47 @@ export function showsBookChange(preview: SequencePreview): boolean {
     && (day.oldBooksAfter !== day.newBooksAfter || day.oldDailyBooks !== day.newDailyBooks));
 }
 
-function startText(change: ChangedDay, titles: string[], unit: string): string {
-  if (change.newStart === null) return '（删除）';
-  if (!change.startChanged || change.oldStart === null) return `${chapterText(change.newStart, titles, unit)}（不变）`;
-  return `${chapterText(change.oldStart, titles, unit)} → ${chapterText(change.newStart, titles, unit)}`;
+export function impactView(preview: SequencePreview, titles: string[], unit: string): ImpactView {
+  return impactDetails(preview, titles, unit, preview.edit.date as LocalDate);
 }
 
-export function impactView(preview: SequencePreview, scriptureTitle: string, titles: string[], unit: string): ImpactView {
-  const impact = preview.impact;
-  const date = preview.edit.date as LocalDate;
-  const oldQuantity = quantityOn(impact.before, date);
-  const newQuantity = preview.edit.quantity;
-  const change = newQuantity === 0 ? '删除这天的记录'
-    : (oldQuantity === 0 ? `新增 ${amount(newQuantity, unit)}` : `从 ${amount(oldQuantity, unit)} 改为 ${amount(newQuantity, unit)}`);
-  return impactDetails(preview, `${monthDay(date)} · ${scriptureTitle} · ${change}`, titles, unit, date);
-}
-
-/** 基线没有所改当天；与日记录预览共用各日行、部数及进度的绘制数据。 */
-/** 影响预览的确认按钮与“返回修改”并排，大字号下各约半屏宽，全称放不下，改为四个字；读屏始终读全称。 */
-export const IMPACT_CONFIRM_FULL: string = '确认调整记录';
-
-export function impactConfirmLabel(stacked: boolean): string {
-  return stacked ? '确认调整' : IMPACT_CONFIRM_FULL;
-}
-
-/** 需要重新确认时主按钮给“返回修改”、确认描边；仅保存时“保存”为实心、“返回修改”为无边文字按钮。 */
-export function impactActions(needsReaffirmation: boolean, stacked: boolean = false): ImpactActions {
+/** 需要重新确认时主按钮给“返回修改”、确认描边；仅部数变化时“确认调整”为实心、“返回修改”为无边文字按钮。 */
+export function impactActions(needsReaffirmation: boolean): ImpactActions {
   if (needsReaffirmation) {
     const actions: ImpactActions = {
-      confirm: { label: impactConfirmLabel(stacked), accessibility: IMPACT_CONFIRM_FULL, tone: 'OUTLINE' },
+      confirm: { label: '确认调整', accessibility: '确认调整', tone: 'OUTLINE' },
       back: { label: '返回修改', accessibility: '返回修改', tone: 'SOLID' },
     };
     return actions;
   }
   const actions: ImpactActions = {
-    confirm: { label: '保存', accessibility: '保存', tone: 'SOLID' },
+    confirm: { label: '确认调整', accessibility: '确认调整', tone: 'SOLID' },
     back: { label: '返回修改', accessibility: '返回修改', tone: 'TEXT' },
   };
   return actions;
 }
 
-export function baselineImpactView(
-  preview: SequencePreview, scriptureTitle: string, titles: string[], unit: string, before: Baseline, after: Baseline
-): ImpactView {
-  const heading = `使用前进度 · ${scriptureTitle} · 已完成 ${before.completedBooks} 部、这一轮已读 ${before.progressChapters} ${unit}`
-    + ` → 已完成 ${after.completedBooks} 部、这一轮已读 ${after.progressChapters} ${unit}`;
-  return impactDetails(preview, heading, titles, unit, null);
+/** 基线没有所改当天；与日记录预览共用变化行与汇总的绘制数据。 */
+export function baselineImpactView(preview: SequencePreview, titles: string[], unit: string): ImpactView {
+  return impactDetails(preview, titles, unit, null);
 }
 
-function impactDetails(preview: SequencePreview, heading: string, titles: string[], unit: string, date: LocalDate | null): ImpactView {
+function impactDetails(preview: SequencePreview, titles: string[], unit: string, date: LocalDate | null): ImpactView {
   const impact = preview.impact;
-  const moved = impact.changedDays.filter((day: ChangedDay): boolean => day.date !== date && day.startChanged).length;
-  const count = titles.length;
-  const unitLabel = unit === '品' ? '品目' : unit;
-  const title = impact.requiresReaffirmation
-    ? `这次修改会改变之后的${unitLabel}`
-    : '这次修改会改变之后的部数';
-  const countParts: TextPart[] | null = moved === 0 ? null : (moved > 10
-    ? [{ text: '共影响 ', strong: false }, { text: `${moved} 天`, strong: true }]
-    : [{ text: '之后 ', strong: false }, { text: `${moved} 天`, strong: true }, { text: `推定读到的${unitLabel}会变`, strong: false }]);
-  const countText: string | null = countParts === null ? null
-    : countParts.map((part: TextPart): string => part.text).join('');
-  const booksParts: TextPart[] = impact.before.totalBooks === impact.after.totalBooks
-    ? [{ text: '完整部数不变，共 ', strong: false }, { text: `${impact.after.totalBooks} 部`, strong: true }]
-    : [{ text: `完整部数 ${impact.before.totalBooks} 部 → `, strong: false }, { text: `${impact.after.totalBooks} 部`, strong: true }];
-  const books: string = booksParts.map((part: TextPart): string => part.text).join('');
-  const progressParts: TextPart[] = [
-    { text: `当前进度 ${impact.before.progressChapters} / ${count} ${unit} → `, strong: false },
-    { text: `${impact.after.progressChapters} / ${count} ${unit}`, strong: true },
-    { text: `，下次${chapterText(impact.after.nextChapter, titles, unit)}`, strong: false },
-  ];
-  const progress: string = progressParts.map((part: TextPart): string => part.text).join('');
+  const rows: ImpactRow[] = [];
+  impact.changedDays.forEach((day: ChangedDay): void => {
+    if (day.date === date || !day.startChanged || day.oldStart === null || day.newStart === null) return;
+    const dayText = monthDay(day.date);
+    const from = `第${day.oldStart}${unit}`;
+    const to = `第${day.newStart}${unit}`;
+    rows.push({ date: dayText, from: from, to: to, accessibility: `${dayText}，起始${unit}从${from}改为${to}` });
+  });
+  const title = rows.length > 0 ? `之后 ${rows.length} 天的起始${unit}会变` : '完整部数会变';
   const view: ImpactView = {
-    heading: heading,
     title: title,
-    count: countText,
-    countParts: countParts,
-    rows: impact.changedDays.map((day: ChangedDay): ImpactRow => {
-      const row: ImpactRow = {
-        date: monthDay(day.date), quantity: String(quantityOn(impact.after, day.date)),
-        start: startText(day, titles, unit), books: booksText(day), edited: day.date === date,
-      };
-      return row;
-    }),
-    books: books,
-    booksParts: booksParts,
-    completions: completionLines(impact.before, impact.after),
+    rows: rows,
+    totals: impactTotals(impact.before, impact.after, rows.length > 0, titles, unit),
     needsReaffirmation: impact.requiresReaffirmation,
-    progress: progress,
-    progressParts: progressParts,
   };
   return view;
 }

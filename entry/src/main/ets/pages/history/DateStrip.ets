@@ -25,7 +25,7 @@ struct DateCell {
     Column({ space: SPACE_XS }) {
       Text(this.day.day).fontSize(FS_VALUE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor(this.color())
         .fontWeight(this.day.selected ? FontWeight.Medium : FontWeight.Normal)
-      // 空日保留同样的点位高度，记录状态变化时日期数字不会上下跳动。
+      // 空日保留同样的点位高度，记录状态变化时日期数字不会上下跳动；坚持纯灰绿单色，不做打卡墙。
       Row() {
         if (this.day.state === 'RECORDED' || this.day.state === 'FUTURE_RECORDED') {
           Circle().width(5).height(5)
@@ -53,16 +53,24 @@ struct DateCell {
 }
 
 
-/** 七列平分宽度；箭头由页头承载，日期条只负责选日与周滑动。周条与整月是同一组格子，只差露出几行。 */
+/** 七列平分宽度；箭头由页头承载，日期条负责选日、周滑动及轻跟手两档拖拽时的选中周锚定展开。 */
 @ComponentV2
 export struct DateStrip {
   @Param selected: string = '';
   @Param today: string = '';
   @Param recordedDates: string[] = [];
   @Param expanded: boolean = false;
+  @Param dragProgress: number | null = null; // 垂直轻跟手拖拽时的实时进度 0..1；非拖拽为 null
   @Event onSelect: (date: string) => void = (date: string): void => {};
   @Event onShift: (weeks: number) => void = (weeks: number): void => {};
+  @Event onRowHeightChange: (height: number, extraRows: number) => void =
+    (height: number, extraRows: number): void => {};
   @Local rowHeight: number = 0;
+
+  private openRatio(): number {
+    if (this.dragProgress !== null) return Math.max(0, Math.min(1, this.dragProgress));
+    return this.expanded ? 1 : 0;
+  }
 
   private nextEnabled(): boolean {
     return this.selected !== '' && this.today !== ''
@@ -93,6 +101,13 @@ export struct DateStrip {
     return row.selected ? this.expanded && !cell.inMonth : !this.expanded;
   }
 
+  private cellOpacity(row: StripRow, cell: StripCell): number {
+    const ratio = this.openRatio();
+    if (row.selected) return cell.inMonth ? 1 : Math.max(0, 1 - ratio * 1.4);
+    // 温和提前淡出：最后 20% 靠近底部发丝线前已彻底隐形防穿字，前 80% 顺着 400ms 动画从容渐隐。
+    return Math.max(0, (ratio - 0.2) / 0.8);
+  }
+
   /** 整月里的一周。透明度写在日期条这一层，与行块高度在同一个动画里变；写进子组件参数会在动画外才生效。 */
   @Builder
   weekRow(row: StripRow): void {
@@ -101,7 +116,7 @@ export struct DateStrip {
         if (cell !== null) {
           DateCell({ day: cell.day, hidden: this.cellHidden(row, cell), onSelect: (date: string): void => this.onSelect(date) })
             .layoutWeight(1)
-            .opacity(this.cellHidden(row, cell) ? 0 : 1)
+            .opacity(this.cellOpacity(row, cell))
         } else {
           Blank().layoutWeight(1)
         }
@@ -123,10 +138,10 @@ export struct DateStrip {
           ForEach(dateStrip(this.selected, this.today, this.recordedDates).weekdays, (name: string): void => {
             Text(name).fontSize(FS_NOTE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor($r('app.color.muted'))
               .layoutWeight(1).textAlign(TextAlign.Center)
-              .padding({ top: 8, bottom: 8 })
+              .padding({ top: 6, bottom: 6 })
           }, (name: string): string => name)
         }.width('100%')
-        // 选中周上方的几周是一整块：收起时高度为零，拉开时贴着底边从星期行下面整块滑出。
+        // 选中周上方的几周是一整块：收起时高度为零，拉开或轻跟手下拉时贴着底边从星期行下面整块滑出。
         Stack({ alignContent: Alignment.Bottom }) {
           Column() {
             ForEach(this.rowsAbove(), (row: StripRow): void => {
@@ -135,7 +150,7 @@ export struct DateStrip {
           }.width('100%').height(this.rowsAbove().length * this.rowHeight)
         }
         .width('100%')
-        .height(this.expanded ? this.rowsAbove().length * this.rowHeight : 0)
+        .height(this.rowsAbove().length * this.rowHeight * this.openRatio())
         .clip(true)
         .hitTestBehavior(this.expanded ? HitTestMode.Default : HitTestMode.None)
         .accessibilityLevel(this.expanded ? 'auto' : 'no-hide-descendants')
@@ -145,7 +160,11 @@ export struct DateStrip {
             this.weekRow(row)
           }
           .width('100%')
-          .onSizeChange((oldValue: SizeOptions, newValue: SizeOptions): void => { this.rowHeight = newValue.height as number; })
+          .onSizeChange((oldValue: SizeOptions, newValue: SizeOptions): void => {
+            const h = newValue.height as number;
+            this.rowHeight = h;
+            this.onRowHeightChange(h, Math.max(1, this.rows().length - 1));
+          })
         }, (row: StripRow): string => this.rowKey(row))
         // 下方的几周也是一整块，随窗口变高从上往下露出。
         Stack({ alignContent: Alignment.Top }) {
@@ -156,7 +175,7 @@ export struct DateStrip {
           }.width('100%').height(this.rowsBelow().length * this.rowHeight)
         }
         .width('100%')
-        .height(this.expanded ? this.rowsBelow().length * this.rowHeight : 0)
+        .height(this.rowsBelow().length * this.rowHeight * this.openRatio())
         .clip(true)
         .hitTestBehavior(this.expanded ? HitTestMode.Default : HitTestMode.None)
         .accessibilityLevel(this.expanded ? 'auto' : 'no-hide-descendants')

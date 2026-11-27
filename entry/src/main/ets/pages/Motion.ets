@@ -19,9 +19,9 @@ export function expandAnimation(): AnimateParam {
   return { duration: motionReduced() ? 0 : EXPAND_MS, curve: Curve.FastOutSlowIn };
 }
 
-/** 历史页整月拉开收起：行高、邻月格的淡入淡出与箭头都在这一个动画里变，点下去立刻开始；减少动效时直接变。 */
+/** 历史页整月拉开收起：行高、邻月格的淡入淡出与箭头都在这一个动画里温润舒卷；减少动效时直接变。 */
 export function unfoldAnimation(): AnimateParam {
-  return { duration: motionReduced() ? 0 : UNFOLD_MS, curve: curves.cubicBezierCurve(0.2, 0, 0, 1) };
+  return { duration: motionReduced() ? 0 : UNFOLD_MS, curve: curves.cubicBezierCurve(0.25, 0.1, 0.25, 1) };
 }
 
 /** 展开出现的内容随 expandAnimation 淡入；收起时先快速淡出，不与上移的内容叠在一起。 */

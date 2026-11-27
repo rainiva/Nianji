@@ -3,7 +3,6 @@ import { LengthMetrics, window } from '@kit.ArkUI';
 import type { DayTask, SubtaskLine } from '../../application/DayQueryService';
 import type { RecordTarget } from '../../application/DailyRecordService';
 import { appServices } from '../../infrastructure/AppServices';
-import { GripSideAdapter, gripSideAdapter } from '../../infrastructure/GripSideAdapter';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { errorMessage, retryable } from '../../presentation/Errors';
@@ -39,7 +38,6 @@ export struct RecordSheet {
   @Event onDone: (saved: boolean, session: number, taskId: string) => void =
     (saved: boolean, session: number, taskId: string): void => {};
   @Local mode: EntryMode = 'DIRECT';
-  @Local grip: GripSideAdapter = gripSideAdapter;
   @Local quantityText: string = '';
   @Local focusedInput: string | null = null;
   @Local subtaskTexts: string[] = [];
@@ -49,8 +47,6 @@ export struct RecordSheet {
   @Local failure: string | null = null;
   @Local canRetry: boolean = false;
   private lastWrite: Write = 'SAVE';
-  private sheetHold: number | null = null;
-  private inputHolds: Map<string, number> = new Map<string, number>();
 
   @Local keyboardHeight: number = 0; // vp；键盘弹出时面板底部留出这么高，整块面板露在键盘上方
   private appWindow: window.Window | null = null;
@@ -59,22 +55,11 @@ export struct RecordSheet {
   };
 
   aboutToDisappear(): void {
-    this.releaseSheet();
+    this.focusedInput = null;
     if (this.appWindow !== null) this.appWindow.off('keyboardHeightChange', this.onKeyboard);
   }
 
-  private releaseSheet(): void {
-    this.focusedInput = null;
-    this.inputHolds.forEach((token: number): void => gripSideAdapter.release(token));
-    this.inputHolds.clear();
-    if (this.sheetHold !== null) {
-      gripSideAdapter.release(this.sheetHold);
-      this.sheetHold = null;
-    }
-  }
-
   aboutToAppear(): void {
-    if (this.sheetHold === null) this.sheetHold = gripSideAdapter.hold();
     window.getLastWindow(this.getUIContext().getHostContext() as Context).then((win: window.Window): void => {
       this.appWindow = win;
       win.on('keyboardHeightChange', this.onKeyboard);
@@ -92,16 +77,11 @@ export struct RecordSheet {
 
   private focusInput(key: string): void {
     this.focusedInput = key;
-    if (!this.inputHolds.has(key)) this.inputHolds.set(key, gripSideAdapter.hold());
   }
 
   private releaseInput(key: string): void {
     // 旧输入框的失焦或移除回调不能清掉新输入框的聚焦状态。
     if (this.focusedInput === key) this.focusedInput = null;
-    const token = this.inputHolds.get(key);
-    if (token === undefined) return;
-    gripSideAdapter.release(token);
-    this.inputHolds.delete(key);
   }
 
   private saveAction(): SaveAction {
@@ -137,7 +117,7 @@ export struct RecordSheet {
     this.lastWrite = kind;
     try {
       await write();
-      this.releaseSheet();
+      this.focusedInput = null;
       this.onDone(true, this.session, this.task.taskId);
     } catch (error) {
       this.failure = errorMessage(error as Error, 'RECORD');
@@ -199,6 +179,7 @@ export struct RecordSheet {
         .defaultFocus(true)
         .fontSize(FS_INPUT)
         .fontWeight(FontWeight.Medium)
+        .placeholderColor($r('app.color.placeholder'))
         .placeholderFont({ size: FS_VALUE })
         .backgroundColor(Color.Transparent)
         .padding(0)
@@ -221,8 +202,7 @@ export struct RecordSheet {
       Text(parseQuantity(this.quantityText, this.task.actual !== null).error ?? '')
         .fontSize(FS_NOTE).fontColor($r('app.color.danger')).margin({ top: SPACE_XS })
     }
-    Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column
-      : (this.grip.side === 'RIGHT' ? FlexDirection.RowReverse : FlexDirection.Row),
+    Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.RowReverse,
       alignItems: stackedAt(textScaleSignal.fontScale) ? ItemAlign.Start : ItemAlign.Center,
       space: { main: LengthMetrics.vp(SPACE_S) } }) {
       if (this.task.target !== null) {
@@ -231,10 +211,9 @@ export struct RecordSheet {
         })
       }
       if (previousText(this.task) !== null) {
-        // 与“按目标”同行时垂直居中，并靠远离按钮的一侧，与左右手镜像。
         Text(previousText(this.task) ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
           .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
-          .textAlign(this.grip.side === 'LEFT' && this.task.target !== null && !stackedAt(textScaleSignal.fontScale) ? TextAlign.End : TextAlign.Start)
+          .textAlign(TextAlign.Start)
       }
     }
     .width('100%')
@@ -258,6 +237,7 @@ export struct RecordSheet {
           .textAlign(TextAlign.End)
           .fontSize(FS_VALUE)
           .fontWeight(FontWeight.Medium)
+          .placeholderColor($r('app.color.placeholder'))
           .borderRadius(RADIUS_FIELD)
           .backgroundColor(Color.Transparent)
           .attributeModifier(this.focusedInput === line.key ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
@@ -274,8 +254,7 @@ export struct RecordSheet {
       .padding({ top: 10, bottom: 10 })
       .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
     }, (line: SubtaskLine): string => line.key)
-    Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column
-      : (this.grip.side === 'LEFT' ? FlexDirection.RowReverse : FlexDirection.Row) }) {
+    Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row }) {
       Row() {
         ForEach(subtaskTotalParts(subtaskSum(this.subtaskTexts), this.task.unit), (part: TextPart): void => {
           Text(part.text)
@@ -306,6 +285,7 @@ export struct RecordSheet {
             Text(panelTitle(this.date)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
           }
           Text(this.task.name)
+            .id('record-title')
             .fontFamily(this.fonts.name).fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ top: SPACE_XS, bottom: SPACE_M })
         }
         .alignItems(HorizontalAlign.Start)
@@ -319,7 +299,7 @@ export struct RecordSheet {
         .margin({ top: -12, right: -12 })
         .backgroundColor(Color.Transparent)
         .accessibilityText('关闭')
-        .onClick((): void => { this.releaseSheet(); this.onDone(false, this.session, this.task.taskId); })
+        .onClick((): void => { this.focusedInput = null; this.onDone(false, this.session, this.task.taskId); })
       }
       .width('100%')
       .alignItems(VerticalAlign.Top)

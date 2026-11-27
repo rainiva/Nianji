@@ -36,9 +36,12 @@ export function restoreResultNote(promoteFailed: boolean, applyFailed: boolean, 
   return revert ? '已还原' : '已恢复';
 }
 
+/** 导出完成提示：只在刚导出成功回到设置页时出现，将结果反馈与未加密保管提醒合二为一。 */
+export const EXPORT_DONE_NOTE: string = '已导出。文件含修习记录且未加密，请妥善保管';
+
 /** 设置页数据组的结果提示：只有这三句是完成，其余都要用醒目色提示核对。 */
 export function backupNoteIsError(note: string): boolean {
-  return note !== '已导出' && note !== '已恢复' && note !== '已还原';
+  return note !== EXPORT_DONE_NOTE && note !== '已恢复' && note !== '已还原';
 }
 
 /** 还原到恢复前与从备份恢复共用确认页，按钮按场景用“还原”或“恢复”。 */
