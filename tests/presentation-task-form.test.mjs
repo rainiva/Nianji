@@ -71,7 +71,8 @@ test('the daily goal line shows how the goal turns into circles', () => {
   assert.equal(targetHint('14', '遍', rows(['早课', '7'], ['晚课', '7'])), '14 遍 · 8 圈，每圈 2 遍');
   assert.equal(targetHint('49', '遍', rows(['早课', '21'], ['晚课', '21'])), '49 遍 · 7 圈，每圈 7 遍', 'parts that do not add up yet use the daily goal');
   assert.equal(targetHint('49', '', []), '49  · 7 圈，每圈 7');
-  for (const empty of ['', '0', 'abc']) assert.equal(targetHint(empty, '遍', []), null, empty);
+  assert.equal(targetHint('2', '遍', []), '2 遍 · 2 圈，每圈 1 遍');
+  for (const empty of ['', '0', '1', 'abc']) assert.equal(targetHint(empty, '遍', []), null, empty);
 });
 
 test('the daily goal hint includes a grouped reading and trims the unit', () => {

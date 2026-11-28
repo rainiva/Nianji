@@ -9,6 +9,8 @@ test('expand motion honours reduced motion and fades collapsed content out quick
   const motion = read('Motion.ets');
   assert.match(motion, /duration: motionReduced\(\) \? 0 : EXPAND_MS/);
   assert.match(motion, /TransitionEffect\.asymmetric\(TransitionEffect\.OPACITY,\s*TransitionEffect\.OPACITY\.animation\(\{ duration: motionReduced\(\) \? 0 : EXPAND_FADE_OUT_MS/);
+  assert.match(motion, /export function rowEnterExitEffect\(\): TransitionEffect \{[\s\S]*?TransitionEffect\.asymmetric\(\s*TransitionEffect\.OPACITY,\s*TransitionEffect\.OPACITY\.animation\(\{ duration: EXPAND_FADE_OUT_MS/);
+  assert.match(read('today/FreeSheet.ets'), /Text\('未选品目'\)[\s\S]{0,120}\.transition\(rowEnterExitEffect\(\)\)/);
   assert.match(motion, /path: ICON_EXPAND[^}]*\}\)\s*\}\.rotate\(\{ angle: this\.expanded \? 180 : 0 \}\)/);
   assert.doesNotMatch(read('Icon.ets'), /ICON_COLLAPSE/, 'collapse is the expand chevron turned, not a second icon');
 });

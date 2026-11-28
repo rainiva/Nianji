@@ -7,9 +7,9 @@ import { monthDay } from './Format';
 
 export const FREE_EMPTY_LIBRARY: string = '还没有经典。先新建一部，再回来选品目。';
 
-/** 分段只决定换行边界，整句读屏由面板组合。 */
-export function freeDateSegments(date: LocalDate, today: LocalDate): string[] {
-  return date === today ? [monthDay(date), '今天'] : [monthDay(date)];
+/** 自由选品抬头只给精确日期坐标（底部按钮已写明“今日”或具体日期），避免与按钮重复及凌晨日界前歧义。 */
+export function freeDateSegments(date: LocalDate): string[] {
+  return [monthDay(date)];
 }
 
 export function freeCaptionSegments(totalText: string): string[] {
@@ -29,6 +29,22 @@ export interface ChapterChoice {
   id: string;
   ordinal: number;
   title: string;
+}
+
+const LONG_CHAPTER_TITLE_LENGTH: number = 10;
+
+/** 整部经只要存在超长段名（如按卷列举多品），已选列表统一采用「上行第N卷 + 下行12vp轻注」两层排版，保持同表节奏一致。 */
+export function isLongChapterLibrary(chapters: ChapterChoice[]): boolean {
+  return chapters.some((chapter: ChapterChoice): boolean => chapter.title.trim().length > LONG_CHAPTER_TITLE_LENGTH);
+}
+
+/** 自由选品常规字号按库中最多段数锁定网格行数（1～3行），避免在长经与短卷间切换时面板高度上下跳动。 */
+export function chapterRowCount(maxChapters: number): number {
+  return Math.min(3, Math.max(1, Math.ceil(maxChapters / 5)));
+}
+
+export function chapterHeadLabel(ordinal: number, unit: string): string {
+  return `第${ordinal}${unit}`;
 }
 
 /** 当天已有自由选品的经在最前，其次按最近使用，其余保持原顺序（创建先后）。 */

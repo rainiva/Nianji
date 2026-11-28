@@ -1,9 +1,10 @@
 import { FieldError, TaskField } from '../../presentation/TaskForm';
 import { chapterLabel } from '../../presentation/Format';
 import { FieldNote } from '../form/FormParts';
+import { Icon, ICON_CHEVRON } from '../Icon';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
 import {
-  FIELD_HEIGHT, FS_NOTE, FS_VALUE, RADIUS_FIELD, SPACE_M, SPACE_XS
+  FIELD_HEIGHT, FS_NOTE, FS_VALUE, RADIUS_FIELD, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
 import { CountTaskFields, CountFieldsForm } from './CountTaskFields';
 
@@ -33,11 +34,15 @@ export struct FixedTaskFields {
   build() {
     Column() {
       Column() {
-        Text('经与品').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
-        Row() {
+        Text('经与品').fontSize(FS_NOTE).fontWeight(FontWeight.Medium).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
+        Row({ space: SPACE_S }) {
           Text(this.selection === null ? '选择经典与品' :
             `${this.selection.title} · ${chapterLabel(this.selection.chapterOrdinal, this.selection.chapterTitle, this.selection.segmentUnit)}`)
-            .fontSize(FS_VALUE).fontColor(this.selection === null ? $r('app.color.muted') : $r('app.color.text')).layoutWeight(1)
+            .fontSize(FS_VALUE).fontColor(this.selection === null ? $r('app.color.placeholder') : $r('app.color.text'))
+            .flexGrow(1).flexShrink(1)
+          if (!this.editMode) {
+            Icon({ path: ICON_CHEVRON, iconSize: 18, color: $r('app.color.muted') }).flexShrink(0)
+          }
         }
         .id('task-scripture').width('100%').constraintSize({ minHeight: FIELD_HEIGHT })
         .padding({ left: this.editMode ? 0 : 14, right: this.editMode ? 0 : 14, top: 10, bottom: 10 })

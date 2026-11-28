@@ -5,7 +5,7 @@ import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import {
   duplicateNameHint, FieldError, startDateText, SubtaskRow, subtaskSumHint, targetHint, TaskField, TaskForm, UNIT_CHOICES
 } from '../../presentation/TaskForm';
-import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
+import { Icon, ICON_CHEVRON, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import { expandAnimation, expandEffect } from '../Motion';
 import { FieldNote, FormField, MoreSettingsRow, OutlineWideButton, UnitChip } from '../form/FormParts';
 import {
@@ -49,11 +49,58 @@ export struct CountTaskFields {
 
   @Builder
   label(text: string): void {
-    Text(text).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
+    Text(text).fontSize(FS_NOTE).fontWeight(FontWeight.Medium).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
   }
 
   @Builder
   moreSettings(): void {
+    Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+      alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_M) } }) {
+      Column() {
+        this.label('长期目标（选填）')
+        FormField({ fieldId: 'task-long-goal', text: this.form.longGoal, placeholder: this.fixed ? '如 100' : '如 10000', numeric: true, suffix: this.form.unit, onInput: (value: string): void => {
+          this.onInput('longGoal', value);
+        } })
+        FieldNote({ text: this.errorFor('longGoal'), tone: 'ERROR' })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+      .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
+      Column() {
+        this.label('使用前累计')
+        FormField({ fieldId: 'task-baseline', text: this.form.baseline, placeholder: '0', numeric: true, suffix: this.form.unit, onInput: (value: string): void => {
+          this.onInput('baseline', value);
+        } })
+        FieldNote({ text: this.errorFor('baseline'), tone: 'ERROR' })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+      .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
+    }.width('100%')
+    .margin({ bottom: SPACE_M })
+
+    Column() {
+      this.label('开始日期')
+      Row({ space: SPACE_S }) {
+        Text(this.form.activeFrom === '' ? '' : startDateText(this.form.activeFrom, this.today))
+          .fontSize(FS_VALUE).fontColor($r('app.color.text'))
+          .flexGrow(1).flexShrink(1)
+        Icon({ path: ICON_CHEVRON, iconSize: 18, color: $r('app.color.muted') }).flexShrink(0)
+      }
+      .id('task-start')
+      .width('100%')
+      .height(FIELD_HEIGHT)
+      .padding({ left: 14, right: 14 })
+      .backgroundColor(Color.Transparent)
+      .border({ width: 0.5, color: $r('app.color.control'), radius: RADIUS_FIELD })
+      .onClick((): void => this.onStartDate())
+      FieldNote({ text: '可以提前，用于补记建日课之前的日子', tone: 'HELP' })
+      FieldNote({ text: this.startNote, tone: 'HELP' })
+      FieldNote({ text: this.errorFor('activeFrom'), tone: 'ERROR' })
+    }
+    .alignItems(HorizontalAlign.Start)
+    .margin({ bottom: SPACE_M })
+
     if (!this.fixed) {
       Column() {
         this.label('子任务（选填）') // 合计须等于每日目标的规则由加子项后的实时核对给出
@@ -95,51 +142,6 @@ export struct CountTaskFields {
       .alignItems(HorizontalAlign.Start)
       .margin({ bottom: SPACE_M })
     }
-
-    Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
-      alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_M) } }) {
-      Column() {
-        this.label('长期目标（选填）')
-        FormField({ fieldId: 'task-long-goal', text: this.form.longGoal, placeholder: '如 10000', numeric: true, suffix: this.form.unit, onInput: (value: string): void => {
-          this.onInput('longGoal', value);
-        } })
-        FieldNote({ text: this.errorFor('longGoal'), tone: 'ERROR' })
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
-      .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
-      Column() {
-        this.label('使用前累计')
-        FormField({ fieldId: 'task-baseline', text: this.form.baseline, placeholder: '0', numeric: true, suffix: this.form.unit, onInput: (value: string): void => {
-          this.onInput('baseline', value);
-        } })
-        FieldNote({ text: this.errorFor('baseline'), tone: 'ERROR' })
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
-      .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
-    }.width('100%')
-    .margin({ bottom: SPACE_M })
-
-    Column() {
-      this.label('开始日期')
-      Row() {
-        Text(this.form.activeFrom === '' ? '' : startDateText(this.form.activeFrom, this.today))
-          .fontSize(FS_VALUE).fontColor($r('app.color.text'))
-      }
-      .id('task-start')
-      .width('100%')
-      .height(FIELD_HEIGHT)
-      .padding({ left: 14, right: 14 })
-      .backgroundColor(Color.Transparent)
-      .border({ width: 0.5, color: $r('app.color.control'), radius: RADIUS_FIELD })
-      .onClick((): void => this.onStartDate())
-      FieldNote({ text: '可以提前，用于补记建日课之前的日子', tone: 'HELP' })
-      FieldNote({ text: this.startNote, tone: 'HELP' })
-      FieldNote({ text: this.errorFor('activeFrom'), tone: 'ERROR' })
-    }
-    .alignItems(HorizontalAlign.Start)
-    .margin({ bottom: SPACE_M })
   }
 
   build() {
@@ -167,11 +169,10 @@ export struct CountTaskFields {
             this.getUIContext().animateTo(expandAnimation(), (): void => this.onUnit(true, ''));
           } })
         }
-        .margin({ bottom: SPACE_S })
         if (this.customUnit) {
           FormField({ fieldId: 'task-unit', text: this.form.unit, placeholder: '填写单位', numeric: false, suffix: '', onInput: (value: string): void => {
             this.onInput('unit', value);
-          } }).transition(expandEffect())
+          } }).transition(expandEffect()).margin({ top: SPACE_S })
         }
         FieldNote({ text: this.errorFor('unit'), tone: 'ERROR' })
       }
@@ -189,7 +190,7 @@ export struct CountTaskFields {
       .alignItems(HorizontalAlign.Start)
       .margin({ bottom: SPACE_M })
 
-      MoreSettingsRow({ expanded: this.more, note: this.fixed ? '长期目标、使用前累计、开始日期' : '长期目标、子任务、使用前累计、开始日期', onToggle: (): void => this.onMore() })
+      MoreSettingsRow({ expanded: this.more, note: this.fixed ? '长期目标、使用前累计、开始日期' : '长期目标、使用前累计、开始日期、子任务', onToggle: (): void => this.onMore() })
 
       if (this.more) {
         Column() { this.moreSettings() }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())

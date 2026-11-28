@@ -205,7 +205,8 @@ export struct DaySheetHost {
       showClose: false,
       // 面板自行按键盘高度留白，保留今日页原有避让方式。
       keyboardAvoidMode: SheetKeyboardAvoidMode.NONE,
-      backgroundColor: $r('app.color.surface'),
+      // 自由选品采用宣纸通底托起润玉品目浮牌（与今日页、设置页同源），其余记录面板沿用润玉底。
+      backgroundColor: this.active !== null && this.active.kind === 'FREE' ? $r('app.color.paper') : $r('app.color.surface'),
       radius: LengthMetrics.vp(RADIUS_SHEET),
       maskColor: $r('app.color.scrim'),
       onDisappear: (): void => this.disappeared(session),

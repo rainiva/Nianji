@@ -38,6 +38,7 @@ export interface FreeSheetState {
   scriptureId: string | null;
   segmentUnit: string;
   chapters: ChapterChoice[];
+  maxChapters: number;
   counts: Map<string, number>;
   existing: FreeDayView | null;
   totalText: string;
@@ -83,8 +84,13 @@ export class FreeSheetFlow {
   get state(): FreeSheetState {
     const action = freeSaveAction(this.context.date, this.context.today, this.counts.size, this.existing !== null);
     action.enabled = action.enabled && this.ready && !this.busy;
+    const maxChapters = this.scriptures.reduce((max: number, choice: ScriptureChoice): number => {
+      const found = this.all.find((item: ScriptureChoiceWithChapters): boolean => item.id === choice.id);
+      return found !== undefined && found.chapters.length > max ? found.chapters.length : max;
+    }, this.chapters.length);
     const state: FreeSheetState = {
       view: this.view, scriptures: this.scriptures, scriptureId: this.scriptureId, chapters: this.chapters,
+      maxChapters: maxChapters,
       segmentUnit: this.all.find((item: ScriptureChoiceWithChapters): boolean => item.id === this.scriptureId)?.segmentUnit ?? '',
       // ArkUI 接收替换对象；旧发布状态的 Map 不随后续编辑改变。
       counts: new Map<string, number>(this.counts), existing: this.existing,

@@ -212,10 +212,10 @@ export function subtaskSumHint(dailyTarget: string, rows: SubtaskRow[]): string 
   return `子项合计 ${grouped(sum)}，与每日目标一致`;
 }
 
-/** 每日目标下方的实时提示：“49 遍 · 7 圈，每圈 7 遍”。子项已填齐且合计等于目标时按分段换算；目标空、不是正整数或超过单日上限为 null。 */
+/** 每日目标下方的实时提示：“49 遍 · 7 圈，每圈 7 遍”。子项已填齐且合计等于目标时按分段换算；目标空、为 1、不是正整数或超过单日上限为 null。 */
 export function targetHint(dailyTarget: string, unit: string, rows: SubtaskRow[]): string | null {
   const target = parseOptional(dailyTarget);
-  if (target === null || target === undefined || target === 0 || target > MAX_DAILY_QUANTITY) return null;
+  if (target === null || target === undefined || target <= 1 || target > MAX_DAILY_QUANTITY) return null;
   const parts: number[] = [];
   let partsValid = true;
   for (const row of filledRows(rows)) {

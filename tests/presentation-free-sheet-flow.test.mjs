@@ -80,8 +80,10 @@ test('selected scripture unit follows startup and scripture changes for chapter 
   const s = sheet({ listScriptures: async () => [book('a'), volume] }, { initialScriptureId: 'v' });
   await s.flow.start();
   assert.equal(s.flow.state.segmentUnit, '卷');
+  assert.equal(s.flow.state.maxChapters, 2);
   await s.flow.selectScripture('a');
   assert.equal(s.flow.state.segmentUnit, '品');
+  assert.equal(s.flow.state.maxChapters, 2);
 });
 
 test('selection discards drafts and drops late successful and failed reads', async () => {

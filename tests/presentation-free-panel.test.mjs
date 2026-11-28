@@ -13,6 +13,20 @@ test('empty library gives the direct create-and-return instruction', () => {
   assert.equal(panel.FREE_EMPTY_LIBRARY, '还没有经典。先新建一部，再回来选品目。');
 });
 
+test('long volume libraries use two-line layout uniformly and grid rows lock to library maximum up to three', () => {
+  assert.equal(panel.isLongChapterLibrary(chapters), false);
+  assert.equal(panel.isLongChapterLibrary([
+    { id: 'v1', ordinal: 1, title: '忉利天宫神通品、分身集会品、观众生业缘品、阎浮众生业感品' },
+    { id: 'v2', ordinal: 2, title: '短卷' },
+  ]), true);
+  assert.equal(panel.chapterHeadLabel(2, '卷'), '第2卷');
+  assert.equal(panel.chapterRowCount(0), 1);
+  assert.equal(panel.chapterRowCount(3), 1);
+  assert.equal(panel.chapterRowCount(8), 2);
+  assert.equal(panel.chapterRowCount(13), 3);
+  assert.equal(panel.chapterRowCount(28), 3);
+});
+
 test('free deletion names today or the original calendar date', () => {
   assert.equal(typeof panel.freeDeleteWarning, 'function');
   assert.equal(panel.freeDeleteWarning('2026-11-07', '2026-11-07'), '删除今日的自由选品？');
@@ -91,19 +105,19 @@ test('today and history free rows align scripture title left and count+chevron r
   assert.match(historyRows, /\.id\(`history-free-\$\{index\}`\)/);
 });
 
-test('unit, scripture and chapter choices share a soft selected frame', () => {
+test('unit and chapter choices use soft selected frames while free scriptures use borderless ink-bar tabs', () => {
   const read = path => readFileSync(new URL(`../entry/src/main/ets/pages/${path}.ets`, import.meta.url), 'utf8');
   const parts = read('form/FormParts');
   const frame = parts.slice(parts.indexOf('export class ChoiceFrame'), parts.indexOf('@ComponentV2', parts.indexOf('export class ChoiceFrame')));
   assert.match(frame, /implements AttributeModifier<CommonAttribute>/);
   assert.match(frame, /app.color.ink_soft/);
-  assert.match(frame, /this.end \? 2 : 1/);
+  assert.match(frame, /this.end \? 2 : this.selectedBorderWidth/);
   assert.match(frame, /app.color.ink/);
   assert.match(parts.slice(parts.indexOf('export struct UnitChip')), /new ChoiceFrame\(this.selected, RADIUS_PILL\)/);
   const full = read('today/FreeSheet');
   const free = full.slice(full.indexOf('  scriptureChoices()'), full.indexOf('  deleteConfirmation()'));
-  assert.match(free, /new ChoiceFrame\(this.selectedScriptureId === scripture.id, RADIUS_PILL\)/);
-  assert.match(free, /new ChoiceFrame\(this.counts.has\(chapter.id\), RADIUS_FIELD\)/);
+  assert.match(free, /\.width\(20\)\s*\.height\(2\)\s*\.borderRadius\(RADIUS_PILL\)\s*\.backgroundColor\(\$r\('app\.color\.ink'\)\)/);
+  assert.match(free, /new ChoiceFrame\(this\.counts\.has\(chapter\.id\), RADIUS_FIELD, false, false,\s*\$r\('app\.color\.surface'\), \$r\('app\.color\.card_border'\), 0\.75, 0\.75, \$r\('app\.color\.ink_border_btn'\)\)/);
   assert.doesNotMatch(free, /app.color.on_ink/);
-  assert.equal((free.match(/fontWeight\([^\n]*FontWeight.Medium/g) ?? []).length >= 3, true);
+  assert.equal((free.match(/fontWeight\([^\n]*FontWeight.Medium/g) ?? []).length >= 2, true);
 });

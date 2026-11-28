@@ -99,7 +99,7 @@ test('cells omit weekdays under the one header row; recorded days carry an ink d
   assert.match(strip, /if \(this\.day\.state === 'RECORDED' \|\| this\.day\.state === 'FUTURE_RECORDED'\) \{\s*Circle\(\)/);
   assert.match(strip, /\.fill\(\$r\('app\.color\.ink'\)\)/);
   assert.match(strip, /if \(this\.day\.selected\) return \$r\('app\.color\.ink'\)/);
-  assert.match(strip, /new ChoiceFrame\(this.day.selected, RADIUS_FIELD, false, true\)/);
+  assert.match(strip, /new ChoiceFrame\(this\.day\.selected, RADIUS_FIELD, false, true,\s*\$r\('app\.color\.paper'\), \$r\('app\.color\.control'\), 0\.75, 0\.5, \$r\('app\.color\.ink_border_btn'\)\)/);
   assert.match(strip, /this.day.selected \? FontWeight.Medium : FontWeight.Normal/);
   assert.match(strip, /Text\(this.day.day\)[^\n]*\n\s*\.fontWeight\(this.day.selected \? FontWeight.Medium : FontWeight.Normal\)/);
   assert.doesNotMatch(strip, /app.color.on_ink/);

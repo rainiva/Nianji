@@ -63,10 +63,11 @@ test('solid fills use ink_fill, and text on a fill appears only beside ink_fill'
   for (const file of etsFiles(pages)) {
     const source = readFileSync(file, 'utf8');
     for (const arg of callArguments(source, '.backgroundColor')) {
-      // 例外：未达标满圈、顺序通读 2vp 经卷推进细线、历史页 2vp 细竖签均为极细/小圆点装饰且不写字。
+      // 例外：未达标满圈、顺序通读 2vp 经卷推进细线、历史页 2vp 细竖签、自由选品经典 Tab 2vp 短墨签均为极细/小圆点装饰且不写字。
       if (file.endsWith('CountCirclesView.ets') && arg === "dot.fill >= 1 && !this.reached ? $r('app.color.ink') : $r('app.color.ink_fill')") continue;
       if (file.endsWith('TaskRow.ets') && arg === "this.row.reached ? $r('app.color.ink_fill') : $r('app.color.ink')") continue;
       if (file.endsWith('HistoryRow.ets') && arg === "this.row.reached ? $r('app.color.gold_fill') : $r('app.color.ink')") continue;
+      if (file.endsWith('FreeSheet.ets') && arg === "$r('app.color.ink')") continue;
       assert.doesNotMatch(arg, /app\.color\.ink'/, `${file}: backgroundColor(${arg})`);
     }
     // 莲座塔详情图不写字：设计规范指定暗沙粒用 on_ink 加透明度，与“填充上的字”无关。
@@ -411,4 +412,32 @@ test('settings page uses jade group cards, collapses dark mode under follow-syst
   assert.match(read('entry/src/main/ets/pages/form/FormParts.ets'), /\.placeholderColor\(\$r\('app\.color\.placeholder'\)\)/);
   assert.match(read('entry/src/main/ets/pages/scripture/ScriptureEditPage.ets'), /\.placeholderColor\(\$r\('app\.color\.placeholder'\)\)/);
   assert.match(read('entry/src/main/ets/pages/today/RecordSheet.ets'), /\.placeholderColor\(\$r\('app\.color\.placeholder'\)\)/);
+
+  // 新建/编辑日课表单精修（2026-11-27）：选择框补齐 muted 右箭头与 placeholder 未选态，子任务置尾，固定品长期目标占位贴合诵经。
+  const countFields = read('entry/src/main/ets/pages/task/CountTaskFields.ets');
+  assert.match(countFields, /id\('task-start'\)/);
+  assert.match(countFields, /startDateText\(this\.form\.activeFrom, this\.today\)[\s\S]{0,200}Icon\(\{ path: ICON_CHEVRON, iconSize: 18, color: \$r\('app\.color\.muted'\) \}\)/);
+  assert.match(countFields, /placeholder: this\.fixed \? '如 100' : '如 10000'/);
+  assert.ok(countFields.indexOf("this.label('开始日期')") < countFields.indexOf("this.label('子任务（选填）')"), 'subtasks must sit at the end of more settings');
+
+  const seqFields = read('entry/src/main/ets/pages/task/SequenceTaskFields.ets');
+  assert.match(seqFields, /this\.selection === null \? \$r\('app\.color\.placeholder'\) : \$r\('app\.color\.text'\)/);
+  assert.match(seqFields, /if \(!this\.editMode\) \{\s*Icon\(\{ path: ICON_CHEVRON, iconSize: 18, color: \$r\('app\.color\.muted'\) \}\)/);
+  assert.match(seqFields, /startDateText\(this\.form\.activeFrom, this\.today\)[\s\S]{0,200}Icon\(\{ path: ICON_CHEVRON, iconSize: 18, color: \$r\('app\.color\.muted'\) \}\)/);
+  assert.match(seqFields, /placeholder: '选经典后自动填入，可修改'/);
+  assert.match(seqFields, /这一轮还没开始填 0/);
+
+  const fixedFields = read('entry/src/main/ets/pages/task/FixedTaskFields.ets');
+  assert.match(fixedFields, /this\.selection === null \? \$r\('app\.color\.placeholder'\) : \$r\('app\.color\.text'\)/);
+  assert.match(fixedFields, /if \(!this\.editMode\) \{\s*Icon\(\{ path: ICON_CHEVRON, iconSize: 18, color: \$r\('app\.color\.muted'\) \}\)/);
+
+  // 视觉层级精修（2026-11-27）：更多设置降级加发丝线、帮助注脚退到 FS_META、单位不叠多余底距、自由选品宣纸通底托润玉牌。
+  const moreRow = formParts.slice(formParts.indexOf('export struct MoreSettingsRow'), formParts.indexOf('export struct LoadFailure'));
+  assert.match(moreRow, /Row\(\)\.width\('100%'\)\.height\(1\)\.backgroundColor\(\$r\('app\.color\.rule'\)\)/);
+  assert.match(moreRow, /Text\('更多设置'\)\.fontSize\(FS_BODY\)\.fontWeight\(FontWeight\.Medium\)/);
+  assert.match(moreRow, /ExpandChevron\(\{ expanded: this\.expanded, color: this\.expanded \? \$r\('app\.color\.ink'\) : \$r\('app\.color\.muted'\) \}\)/);
+  assert.match(formParts, /\.fontSize\(this\.tone === 'HELP' \? FS_META : FS_NOTE\)/);
+  assert.match(countFields, /if \(this\.customUnit\) \{\s*FormField\([\s\S]{0,220}\.transition\(expandEffect\(\)\)\.margin\(\{ top: SPACE_S \}\)/);
+  assert.match(read('entry/src/main/ets/pages/record/DaySheetHost.ets'), /this\.active !== null && this\.active\.kind === 'FREE' \? \$r\('app\.color\.paper'\) : \$r\('app\.color\.surface'\)/);
+  assert.match(read('entry/src/main/ets/pages/history/DateStrip.ets'), /new ChoiceFrame\(this\.day\.selected, RADIUS_FIELD, false, true,\s*\$r\('app\.color\.paper'\), \$r\('app\.color\.control'\), 0\.75, 0\.5, \$r\('app\.color\.ink_border_btn'\)\)/);
 });

@@ -121,7 +121,7 @@ test('multi-part captions have semantic segments without losing their complete t
   assert.deepEqual(history.dayTitleSegments('2026-11-10', '2026-11-10'), ['11月10日', '周二 ·', '今天']);
   assert.deepEqual(history.dayTitleSegments('2026-11-09', '2026-11-10'), ['11月9日', '周一']);
   assert.equal(typeof freePanel.freeDateSegments, 'function');
-  assert.deepEqual(freePanel.freeDateSegments('2026-11-10', '2026-11-10'), ['11月10日', '今天']);
+  assert.deepEqual(freePanel.freeDateSegments('2026-11-10'), ['11月10日']);
   assert.deepEqual(freePanel.freeCaptionSegments('共 3 品次'), ['共 3 品次 ·', '不计入顺序通读']);
   const model = statsPage({ tasks: [], scriptures: [], recordedDays: 1, reachedDays: 0 });
   assert.deepEqual(model.daysSegments.map(parts => parts.map(part => part.text).join('')), ['记录 1 天 ·', '达标 0 天']);
@@ -177,7 +177,7 @@ test('free sheet releases large-font scroll caps while sequence keeps its picker
   const free = read('today/FreeSheet');
   assert.doesNotMatch(free, /\.height\(108\)/);
   assert.match(free, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : SELECTED_LIST_HEIGHT\)/);
-  assert.match(free, /maxHeight: stackedAt\(textScaleSignal.fontScale\) \? undefined : CHIP_GRID_HEIGHT/);
+  assert.match(free, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : this\.gridHeight\(\)\)/);
   const sequence = read('today/SequenceSheet');
   assert.match(sequence, /\.id\('sequence-grid'\)\.width\('100%'\)\.height\(CHIP_GRID_HEIGHT\)/);
   assert.match(sequence, /\.id\('sequence-scroll'\)[\s\S]*?\.layoutWeight\(1\)/);
@@ -200,11 +200,12 @@ test('chapter chip grids show exactly whole rows', () => {
   const theme = read('Theme');
   assert.match(theme, /export const CHIP_PITCH: number = MIN_TOUCH \+ SPACE_S;/);
   assert.match(theme, /export const CHIP_GRID_HEIGHT: number = 3 \* CHIP_PITCH - SPACE_S;/);
-  for (const name of ['today/FreeSheet', 'today/SequenceSheet']) {
-    const source = read(name);
-    assert.match(source, /\.width\(MIN_TOUCH\)[\s\S]{0,200}\.margin\(\{ right: SPACE_S, bottom: SPACE_S \}\)/, name);
-    assert.doesNotMatch(source, /MIN_TOUCH \+ \d/, name);
-  }
+  const sequence = read('today/SequenceSheet');
+  assert.match(sequence, /\.width\(MIN_TOUCH\)[\s\S]{0,200}\.margin\(\{ right: SPACE_S, bottom: SPACE_S \}\)/);
+  assert.doesNotMatch(sequence, /MIN_TOUCH \+ \d/);
+  const free = read('today/FreeSheet');
+  assert.match(free, /Column\(\{ space: SPACE_S \}\)[\s\S]{0,200}Row\(\{ space: SPACE_S \}\)[\s\S]{0,260}\.layoutWeight\(1\)[\s\S]{0,120}MIN_TOUCH/);
+  assert.doesNotMatch(free, /MIN_TOUCH \+ \d/);
 });
 
 // “更多设置”的副标题只在收起时预告内容；展开后不重复。子任务标签不挂规则，合计规则由实时核对给出。
@@ -225,7 +226,7 @@ test('the more-settings row keeps its chevron inside the gutter at every scale',
   const row = parts.slice(parts.indexOf('export struct MoreSettingsRow'), parts.indexOf('export struct LoadFailure'));
   assert.match(row, /\.layoutWeight\(1\)/);
   assert.doesNotMatch(row, /stackedAt|'100%'\s*:\s*undefined/);
-  assert.match(row, /ExpandChevron\(\{ expanded: this\.expanded \}\)\.flexShrink\(0\)/);
+  assert.match(row, /ExpandChevron\(\{ expanded: this\.expanded[^}]*\}\)\.flexShrink\(0\)/);
   for (const name of ['task/CountTaskFields', 'task/SequenceTaskFields']) {
     const source = read(name);
     assert.match(source, /MoreSettingsRow\(/, name);

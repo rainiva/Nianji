@@ -7,8 +7,8 @@ import { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_ALERT, ICON_CHEVRON } from '../Icon';
 import { flatPressFeedback, pressFeedback } from '../PressFeedback';
 import {
-  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, HOLD_DELETE_MS, MIN_TOUCH,
-  OUTLINE_ICON_SIZE, RADIUS_CARD, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_S, SPACE_XS, TOUCH_REGION
+  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_META, FS_NAME, FS_NOTE, FS_VALUE, HOLD_DELETE_MS, MIN_TOUCH,
+  OUTLINE_ICON_SIZE, RADIUS_CARD, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, TOUCH_REGION
 } from '../Theme';
 import { appearEffect, expandAnimation, ExpandChevron, expandEffect } from '../Motion';
 
@@ -282,31 +282,34 @@ export struct LinkRow {
  */
 @ComponentV2
 export struct MoreSettingsRow {
-  @Local fonts: FontSignal = fontSignal;
   @Require @Param expanded: boolean;
   @Require @Param note: string;
   @Event onToggle: () => void = (): void => {};
 
   build() {
-    Row({ space: SPACE_S }) {
-      Column({ space: SPACE_XS }) {
-        Text('更多设置').fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
-        // 只在收起时预告里面有什么；展开后各项就在下面，不再重复
-        if (!this.expanded) {
-          Text(this.note).fontSize(FS_NOTE).fontColor($r('app.color.muted')).transition(expandEffect())
+    Column() {
+      // 上方字段已带 SPACE_M 底距，补 SPACE_S 后与发丝线共同构成主区与进阶区的 SPACE_L 分组呼吸。
+      Row().width('100%').height(1).backgroundColor($r('app.color.rule')).margin({ top: SPACE_S, bottom: SPACE_S })
+      Row({ space: SPACE_S }) {
+        Column({ space: SPACE_XS }) {
+          Text('更多设置').fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
+          // 只在收起时预告里面有什么；展开后各项就在下面，不再重复
+          if (!this.expanded) {
+            Text(this.note).fontSize(FS_META).fontColor($r('app.color.muted')).transition(expandEffect())
+          }
         }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        ExpandChevron({ expanded: this.expanded, color: this.expanded ? $r('app.color.ink') : $r('app.color.muted') }).flexShrink(0)
       }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-      ExpandChevron({ expanded: this.expanded }).flexShrink(0)
-    }
-    .id('task-more')
-    .width('100%')
-    .constraintSize({ minHeight: MIN_TOUCH })
-    .padding({ top: 8, bottom: 8 })
-    .accessibilityGroup(true)
-    .accessibilityText(this.expanded ? '更多设置，已展开' : '更多设置，已收起')
-    .onClick((): void => { this.getUIContext().animateTo(expandAnimation(), (): void => this.onToggle()); })
+      .id('task-more')
+      .width('100%')
+      .constraintSize({ minHeight: MIN_TOUCH })
+      .padding({ top: 8, bottom: 8 })
+      .accessibilityGroup(true)
+      .accessibilityText(this.expanded ? '更多设置，已展开' : '更多设置，已收起')
+      .onClick((): void => { this.getUIContext().animateTo(expandAnimation(), (): void => this.onToggle()); })
+    }.width('100%')
   }
 }
 
@@ -467,7 +470,7 @@ export struct FieldNote {
     Column() {
       if (this.text !== null) {
         Text(this.text)
-          .fontSize(FS_NOTE)
+          .fontSize(this.tone === 'HELP' ? FS_META : FS_NOTE)
           .fontColor(this.tone === 'ERROR' ? $r('app.color.danger') : (this.tone === 'INK' ? $r('app.color.ink') : $r('app.color.muted')))
           .margin({ top: SPACE_XS })
           .transition(appearEffect())
@@ -477,27 +480,39 @@ export struct FieldNote {
   }
 }
 
-/** 选择只改变浅底和边框；终点加粗边框，日期的未选中格保留透明底。 */
+/** 选择只改变浅底和边框；终点加粗边框，日期的未选中格保留透明底，自由选品支持润玉浮牌与极淡 card_border。 */
 export class ChoiceFrame implements AttributeModifier<CommonAttribute> {
   private selected: boolean;
   private radius: number;
   private end: boolean;
   private plain: boolean;
   private restingColor: ResourceColor;
+  private restingBorder: ResourceColor;
+  private selectedBorderWidth: number;
+  private restingBorderWidth: number;
+  private selectedBorder: ResourceColor;
 
   constructor(selected: boolean, radius: number, end: boolean = false, plain: boolean = false,
-    restingColor: ResourceColor = $r('app.color.paper')) {
+    restingColor: ResourceColor = $r('app.color.paper'),
+    restingBorder: ResourceColor = $r('app.color.control'),
+    selectedBorderWidth: number = 1,
+    restingBorderWidth: number = 0.5,
+    selectedBorder: ResourceColor = $r('app.color.ink')) {
     this.selected = selected;
     this.radius = radius;
     this.end = end;
     this.plain = plain;
     this.restingColor = restingColor;
+    this.restingBorder = restingBorder;
+    this.selectedBorderWidth = selectedBorderWidth;
+    this.restingBorderWidth = restingBorderWidth;
+    this.selectedBorder = selectedBorder;
   }
 
   applyNormalAttribute(instance: CommonAttribute): void {
     instance.backgroundColor(this.selected ? $r('app.color.ink_soft') : (this.plain ? Color.Transparent : this.restingColor))
-      .border({ width: this.selected ? (this.end ? 2 : 1) : (this.plain ? 0 : 0.5),
-        color: this.selected ? $r('app.color.ink') : $r('app.color.control'), radius: this.radius });
+      .border({ width: this.selected ? (this.end ? 2 : this.selectedBorderWidth) : (this.plain ? 0 : this.restingBorderWidth),
+        color: this.selected ? this.selectedBorder : this.restingBorder, radius: this.radius });
   }
 }
 

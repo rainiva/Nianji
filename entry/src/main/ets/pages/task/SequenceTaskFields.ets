@@ -5,6 +5,7 @@ import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import {
   duplicateNameHint, FieldError, SequenceForm, startDateText, targetHint, TaskField
 } from '../../presentation/TaskForm';
+import { Icon, ICON_CHEVRON } from '../Icon';
 import { FieldNote, FormField, MoreSettingsRow, OutlineWideButton } from '../form/FormParts';
 import { appearEffect, expandEffect } from '../Motion';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
@@ -39,7 +40,7 @@ export struct SequenceTaskFields {
 
   @Builder
   label(text: string): void {
-    Text(text).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
+    Text(text).fontSize(FS_NOTE).fontWeight(FontWeight.Medium).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
   }
 
   @Builder
@@ -77,7 +78,7 @@ export struct SequenceTaskFields {
         .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
         .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
       }.width('100%')
-      FieldNote({ text: `还没开始这一轮填 0（从第1${this.form.segmentUnit}起）`, tone: 'HELP' })
+      FieldNote({ text: `这一轮还没开始填 0（从第1${this.form.segmentUnit}起）`, tone: 'HELP' })
       FieldNote({ text: this.errorFor('baseline'), tone: 'ERROR' })
       if (this.editMode && this.baselineDirty) {
         OutlineWideButton({ label: '预览进度影响', buttonId: 'task-baseline-preview',
@@ -89,9 +90,11 @@ export struct SequenceTaskFields {
 
     Column() {
       this.label('开始日期')
-      Row() {
+      Row({ space: SPACE_S }) {
         Text(this.form.activeFrom === '' ? '' : startDateText(this.form.activeFrom, this.today))
           .fontSize(FS_VALUE).fontColor($r('app.color.text'))
+          .flexGrow(1).flexShrink(1)
+        Icon({ path: ICON_CHEVRON, iconSize: 18, color: $r('app.color.muted') }).flexShrink(0)
       }
       .id('task-start')
       .width('100%')
@@ -112,12 +115,14 @@ export struct SequenceTaskFields {
     Column() {
       Column() {
         this.label('经典')
-        Row() {
+        Row({ space: SPACE_S }) {
           Text(this.selection === null ? '选择经典' : `${this.selection.title} · ${this.form.chapterCount} ${this.form.segmentUnit}`)
             .fontSize(FS_VALUE)
-            .fontColor(this.selection === null ? $r('app.color.muted') : $r('app.color.text'))
-            .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
-            .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
+            .fontColor(this.selection === null ? $r('app.color.placeholder') : $r('app.color.text'))
+            .flexGrow(1).flexShrink(1)
+          if (!this.editMode) {
+            Icon({ path: ICON_CHEVRON, iconSize: 18, color: $r('app.color.muted') }).flexShrink(0)
+          }
         }
         .id('task-scripture')
         .width('100%')
@@ -133,7 +138,7 @@ export struct SequenceTaskFields {
 
       Column() {
         this.label('名称')
-        FormField({ fieldId: 'task-name', text: this.form.name, placeholder: '日课名称', numeric: false, suffix: '', onInput: (value: string): void => {
+        FormField({ fieldId: 'task-name', text: this.form.name, placeholder: '选经典后自动填入，可修改', numeric: false, suffix: '', onInput: (value: string): void => {
           this.onInput('name', value);
         } })
         FieldNote({ text: this.errorFor('name'), tone: 'ERROR' })

@@ -16,7 +16,7 @@ import { SAVE_BAR_FLAT, SAVE_BAR_RAISED, SegmentSwitch } from '../form/FormParts
 import { PageHeader } from '../form/PageHeader';
 import type { ScripturePickParam, ScripturePickResult } from '../scripture/ScripturePickPage';
 import {
-  FS_BODY, FS_NOTE, FS_VALUE, GUTTER, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S,
+  FS_BODY, FS_META, FS_NOTE, FS_VALUE, GUTTER, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S,
   WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import { appearEffect, expandAnimation, expandEffect } from '../Motion';
@@ -196,7 +196,7 @@ export struct TaskCreatePage {
 
   @Builder
   kindHintLine(): void {
-    Text(kindHint(this.kind) ?? '').id('task-kind-hint').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+    Text(kindHint(this.kind) ?? '').id('task-kind-hint').fontSize(FS_META).fontColor($r('app.color.muted'))
       .width('100%').margin({ bottom: SPACE_L }).transition(expandEffect())
   }
 

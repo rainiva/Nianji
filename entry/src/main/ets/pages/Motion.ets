@@ -8,10 +8,16 @@ export function appearEffect(): TransitionEffect {
   return TransitionEffect.OPACITY.animation({ duration: motionReduced() ? 0 : 150, curve: Curve.EaseOut });
 }
 
-/** 日课行继承 reload 的动画参数，首次加载不自行动画；减少动效时显式清零。 */
+/**
+ * 列表行增减：入场柔和淡入（无多余位移防连点晃动），退场 100ms 原地极速淡出，
+ * 在下方行补位前先消散，彻底避免两行文字半空重影撞车；减少动效时显式清零。
+ */
 export function rowEnterExitEffect(): TransitionEffect {
-  const effect = TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: 8 }));
-  return motionReduced() ? effect.animation({ duration: 0 }) : effect;
+  if (motionReduced()) return TransitionEffect.OPACITY.animation({ duration: 0 });
+  return TransitionEffect.asymmetric(
+    TransitionEffect.OPACITY,
+    TransitionEffect.OPACITY.animation({ duration: EXPAND_FADE_OUT_MS, curve: Curve.EaseOut })
+  );
 }
 
 /** 展开收起的状态改动放进同一个动画，下方内容随之平滑让位；减少动效时直接变。 */

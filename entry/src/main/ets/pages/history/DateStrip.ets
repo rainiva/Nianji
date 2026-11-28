@@ -42,7 +42,8 @@ struct DateCell {
     .padding({ top: 8, bottom: 8 })
     .justifyContent(FlexAlign.Center)
     .borderRadius(RADIUS_FIELD)
-    .attributeModifier(new ChoiceFrame(this.day.selected, RADIUS_FIELD, false, true))
+    .attributeModifier(new ChoiceFrame(this.day.selected, RADIUS_FIELD, false, true,
+      $r('app.color.paper'), $r('app.color.control'), 0.75, 0.5, $r('app.color.ink_border_btn')))
     .opacity(this.day.state === 'FUTURE' ? 0.4 : 1)
     .enabled(!this.hidden && this.day.state !== 'FUTURE')
     .accessibilityLevel(this.hidden ? 'no-hide-descendants' : 'auto')

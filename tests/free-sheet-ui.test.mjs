@@ -24,20 +24,25 @@ test('empty and deletion copy are bound to the presentation layer', () => {
 
 test('chapter names and accessibility use the shared label with the selected unit', () => {
   assert.match(free, /this.segmentUnit = state.segmentUnit/);
-  assert.equal([...free.matchAll(/chapterLabel\(chapter.ordinal, chapter.title, this.segmentUnit\)/g)].length, 4);
+  assert.equal([...free.matchAll(/chapterLabel\(chapter.ordinal, chapter.title, this.segmentUnit\)/g)].length, 5);
   assert.doesNotMatch(free, /第\$\{chapter.ordinal\}品/);
 });
 
-test('scripture chips align left and chapter grid has a cap without fixed height', () => {
+test('scripture tabs align left, chapter grid locks max-library rows and selected rows breathe cleanly', () => {
   const chips = section(free, '  scriptureChoices(): void {', '  chapterChoices(): void {');
   assert.match(chips, /\.align\(Alignment.Start\)/);
   const choices = section(free, '  chapterChoices(): void {', '  deleteConfirmation(): void {');
-  assert.match(choices, /\.constraintSize\(\{ maxHeight: stackedAt\(textScaleSignal.fontScale\) \? undefined : CHIP_GRID_HEIGHT \}\)/);
+  assert.match(choices, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : this\.gridHeight\(\)\)/);
   assert.doesNotMatch(choices, /\.height\(CHIP_GRID_HEIGHT\)/);
   assert.match(choices, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : SELECTED_LIST_HEIGHT\)/);
+  const selectedHeight = Number(free.match(/const SELECTED_LIST_HEIGHT: number = (\d+);/)?.[1]);
+  assert.ok(selectedHeight >= 156, `SELECTED_LIST_HEIGHT must hold 3 rows including two-line volumes without micro-scroll, got ${selectedHeight}`);
+  assert.match(choices, /\.fadingEdge\([\s\S]*?Row\(\)\s*\.width\('100%'\)\s*\.height\(1\)\s*\.backgroundColor\(\$r\('app\.color\.rule'\)\)\s*\.margin\(\{ top: SPACE_M \}\)\s*Scroll\(this\.listScroller\)/);
+  assert.match(choices, /if \(this\.longTitles\)[\s\S]*?chapterHeadLabel\(chapter\.ordinal, this\.segmentUnit\)[\s\S]*?\.fontSize\(FS_META\)/);
+  assert.match(choices, /\.padding\(\{ top: 6, bottom: 6 \}\)/);
+  assert.match(free, /if \(this\.busy && \(this\.scriptures\.length === 0 \|\| this\.busyLabel !== '正在读取…'\)\)/);
   assert.equal([...choices.matchAll(/\.height\(stackedAt\(textScaleSignal.fontScale\) \? STEPPER_LARGE : BUTTON_HEIGHT\)/g)].length, 2);
   assert.equal([...choices.matchAll(/\.responseRegion\(stackedAt\(textScaleSignal.fontScale\)/g)].length, 2);
-  assert.doesNotMatch(choices, /\.padding\(\{ top: 4, bottom: 4 \}\)/);
 });
 
 test('today free heading is a small muted secondary label', () => {
@@ -79,12 +84,16 @@ test('pending requests win over create navigation and a dead host does nothing',
 // 点在渐隐区里的方块会滚进清晰区，新点的一品出现在已选列表后也滚进来；列表结尾不画分隔线，行增减淡入淡出。
 test('chapter grids and the selected list fade at a scrollable edge and reveal what was just picked', () => {
   const fade = /\.fadingEdge\(!stackedAt\(textScaleSignal.fontScale\), \{ fadingEdgeLength: LengthMetrics.vp\(SPACE_L\) \}\)/g;
-  assert.equal((free.match(fade) ?? []).length, 2);
+  assert.equal((free.match(fade) ?? []).length, 3);
+  assert.doesNotMatch(free, /临时诵读的品目，各填次数/);
+  assert.match(free, /this\.scriptures\.length === 1/);
+  assert.match(free, /\.width\(20\)\s*\.height\(2\)\s*\.borderRadius\(RADIUS_PILL\)\s*\.backgroundColor\(\$r\('app\.color\.ink'\)\)/);
+  assert.match(free, /Span\(this\.totalText\)\.fontColor\(\$r\('app\.color\.text'\)\)\.fontWeight\(FontWeight\.Medium\)/);
   const sequence = read('today/SequenceSheet');
   assert.match(sequence, /\.id\('sequence-grid'\)[^\n]*\n[^\n]*\n\s*\.fadingEdge\(true, \{ fadingEdgeLength: LengthMetrics.vp\(SPACE_L\) \}\)/);
   assert.match(sequence, /this\.flow\?\.selectChapter\(chip\);[\s\S]{0,160}revealInScroll\(this\.getUIContext\(\), this\.chapterScroller, 'sequence-grid', chip\.id, CHIP_GRID_HEIGHT\)/);
   assert.match(free, /if \(!this\.counts\.has\(chapter\.id\)\) this\.revealId = chapter\.id;\s*this\.flow\?\.toggle\(chapter\.id\);/);
-  assert.match(free, /revealInScroll\(this\.getUIContext\(\), this\.gridScroller, 'free-chapter-grid', `free-chapter-\$\{chapter\.ordinal\}`,\s*CHIP_GRID_HEIGHT\)/);
+  assert.match(free, /revealInScroll\(this\.getUIContext\(\), this\.gridScroller, 'free-chapter-grid', `free-chapter-\$\{chapter\.ordinal\}`,\s*this\.gridHeight\(\)\)/);
   assert.match(free, /Scroll\(this\.gridScroller\)[\s\S]*\.id\('free-chapter-grid'\)/);
   assert.match(free, /revealInScroll\(this\.getUIContext\(\), this\.listScroller, 'free-selected-list', `free-row-\$\{chapter\.ordinal\}`, SELECTED_LIST_HEIGHT\)/);
   // 线画在除第一行外每行的上沿，结尾自然没有线；键只用品目，增减时保留原行，补位动画不闪。
