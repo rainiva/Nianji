@@ -45,6 +45,46 @@ test('active rows distinguish same names by kind, unit and start date', () => {
   ]);
 });
 
+test('active rows surface daily targets and fixed scripture source from today view while preserving archive notes', () => {
+  const countSmall = { ...task('c1', 0), activeFrom: '2026-11-05', definition: { ...task('c1', 0).definition, name: '念佛号', unit: '声' } };
+  const countLarge = { ...task('c2', 1), activeFrom: '2026-11-05', definition: { ...task('c2', 1).definition, name: '念佛号', unit: '声' } };
+  const countOpen = { ...task('c3', 2), activeFrom: '2026-11-05', definition: { ...task('c3', 2).definition, name: '念佛', unit: '声' } };
+  const seqGoal = { ...task('s1', 3), activeFrom: '2026-11-06', definition: { ...task('s1', 3).definition, name: '法华经', kind: 'SEQUENTIAL', unit: null, scriptureId: 'sc1' } };
+  const seqOpen = { ...task('s2', 4), activeFrom: '2026-11-06', definition: { ...task('s2', 4).definition, name: '地藏经', kind: 'SEQUENTIAL', unit: null, scriptureId: 'sc2' } };
+  const fixedGoal = { ...task('f1', 5), activeFrom: '2026-11-01', definition: { ...task('f1', 5).definition, name: '序品', unit: '遍', scriptureId: 'sc1', fixedChapterId: 'ch1' } };
+  const fixedOpen = { ...task('f2', 6), activeFrom: '2026-11-01', definition: { ...task('f2', 6).definition, name: '普门品', unit: '遍', scriptureId: 'sc1', fixedChapterId: 'ch25' } };
+  const scheduled = { ...task('b1', 7, '2026-11-08'), activeFrom: '2026-11-01', definition: { ...task('b1', 7).definition, name: '将归档', unit: '遍' } };
+  const dayTask = (taskId, unit, target, fixedChapter = null) => ({
+    taskId, name: '', kind: 'COUNT', unit, archived: false, target, subtasks: [], mode: null, actual: null,
+    status: 'NOT_RECORDED', version: null, scriptureId: null, fixedChapter, sequence: null,
+  });
+  const lotus = { scriptureTitle: '妙法莲华经', segmentUnit: '品', ordinal: 1, title: '序品' };
+  const rows = manageModel(
+    [countSmall, countLarge, countOpen, seqGoal, seqOpen, fixedGoal, fixedOpen, scheduled],
+    today,
+    [
+      dayTask('c1', '声', 1000),
+      dayTask('c2', '声', 10000),
+      dayTask('c3', '声', null),
+      dayTask('s1', '品', 2),
+      dayTask('s2', '卷', null),
+      dayTask('f1', '遍', 1, lotus),
+      dayTask('f2', '遍', null, lotus),
+      dayTask('b1', '遍', 108),
+    ],
+  ).active;
+  assert.deepEqual(rows.map(row => row.note), [
+    '每日 1,000 声 · 11月5日开始',
+    '每日 10,000 声 · 11月5日开始',
+    '普通日课 · 声 · 11月5日开始',
+    '顺序通读 · 每日 2 品 · 11月6日开始',
+    '顺序通读 · 11月6日开始',
+    '妙法莲华经 · 每日 1 遍 · 11月1日开始',
+    '妙法莲华经 · 遍 · 11月1日开始',
+    '11月8日起归档',
+  ]);
+});
+
 test('moving a row returns the requested order without changing its input', () => {
   const ids = ['a', 'b', 'c'];
   assert.deepEqual(moveItem(ids, 0, 2), ['b', 'c', 'a']);

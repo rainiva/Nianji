@@ -132,6 +132,7 @@ test('multi-part captions have semantic segments without losing their complete t
     assert.match(source, /if \(stackedAt\(/);
   }
   assert.match(read('stats/StatsPage'), /ForEach\(this\.row\.note\.split\(' · '\),/);
+  assert.match(read('task/TaskManagePage'), /SegmentLine\(\{ segments: dotSegments\(this\.row\.note\)/);
 });
 
 test('shared segments wrap as units and oversized units can wrap without clipping', () => {

@@ -6,12 +6,13 @@ import type { TaskRecord } from '../../application/TaskRepository';
 import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
 import { manageModel, ManageRow, moveItem, reorderedIds } from '../../presentation/TaskManage';
+import { dotSegments } from '../../presentation/Format';
 import { Icon, ICON_DRAG_HANDLE } from '../Icon';
 import {
   FS_BODY, FS_META, FS_NAME, FS_NOTE, GUTTER, MIN_TOUCH, RADIUS_CARD, ROW_ENTER_EXIT_MS, SPACE_S, SPACE_XS, TAB_GUTTER
 } from '../Theme';
 import type { TaskEditParam } from './TaskEditPage';
-import { LIFTED_SURFACE_CARD, LoadFailure, RESTING_SURFACE_CARD } from '../form/FormParts';
+import { LIFTED_SURFACE_CARD, LoadFailure, RESTING_SURFACE_CARD, SegmentLine } from '../form/FormParts';
 import { PageHeader } from '../form/PageHeader';
 import { cardRestFeedback, noPressFeedback } from '../PressFeedback';
 import { rowEnterExitEffect } from '../Motion';
@@ -38,7 +39,7 @@ struct ManageTaskRow {
           .maxLines(stackedAt(textScaleSignal.fontScale) ? 3 : 2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         if (this.row.note !== '') {
-          Text(this.row.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+          SegmentLine({ segments: dotSegments(this.row.note), fontSize: FS_NOTE, fontColor: $r('app.color.muted') })
         }
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
         .constraintSize({ minHeight: MIN_TOUCH }).justifyContent(FlexAlign.Center)
@@ -52,7 +53,7 @@ struct ManageTaskRow {
           .onClick((): void => this.onUnarchive())
       }
       if (!this.archived) {
-        Icon({ path: ICON_DRAG_HANDLE, color: $r('app.color.muted') }).opacity(0.75)
+        Icon({ path: ICON_DRAG_HANDLE, color: $r('app.color.muted') }).opacity(0.45)
       }
     }
     .id(`task-manage-row-${this.index}`)
@@ -114,7 +115,8 @@ export struct TaskManagePage {
       const services = await appServices();
       const tasks = await services.tasks.listTasks();
       const today = await services.settings.today();
-      const model = manageModel(tasks, today);
+      const day = await services.days.dayView(today);
+      const model = manageModel(tasks, today, day.tasks);
       this.tasks = tasks;
       this.today = today;
       // 取消归档时行从下方移到上方：同一个动画里改两段，行淡出淡入、其余行补位。

@@ -148,13 +148,14 @@ test('record sheet previous amount centres beside the target chip in fixed natur
   assert.doesNotMatch(sheet, /gripSideAdapter|GripSideAdapter/);
 });
 
-// 今日页记数圈不用金色：未达标时填满的圈为 ink 实心、只填一部分为 ink_fill；已达标行满圈与圈线柔化退后为 ink_fill；圈线一律 1，不随填充变粗细（2026-11-23 用户选定）。
-test('today count circles never turn gold: reached full circles soften to ink_fill and every ring is 1 wide', () => {
+// 今日页记数圈不用金色：纯空圈（dot.fill <= 0）圈线柔化为 ink_border_btn（68% 柔灰绿），未达标时半满为 ink_fill、满圈为 ink 实心且圈线均为 ink；已达标行满圈与圈线柔化退后为 ink_fill；圈线一律 1，不随填充变粗细（2026-11-28 精修）。
+test('today count circles never turn gold: empty rings soften to ink_border_btn, reached full circles soften to ink_fill and every ring is 1 wide', () => {
   const view = read('entry/src/main/ets/pages/today/CountCirclesView.ets');
   assert.doesNotMatch(view, /gold_fill|gold_text|\.gold\b/);
   assert.match(view, /@Param reached: boolean = false/);
   assert.match(view, /dot\.fill >= 1 && !this\.reached \? \$r\('app\.color\.ink'\) : \$r\('app\.color\.ink_fill'\)/);
-  assert.match(view, /\.border\(\{ width: 1, color: this\.reached && dot\.fill >= 1 \? \$r\('app\.color\.ink_fill'\) : \$r\('app\.color\.ink'\) \}\)/);
+  assert.match(view, /\.border\(\{\s*width: 1,\s*color: dot\.fill <= 0\s*\? \$r\('app\.color\.ink_border_btn'\)\s*: \(this\.reached && dot\.fill >= 1 \? \$r\('app\.color\.ink_fill'\) : \$r\('app\.color\.ink'\)\),?\s*\}\)/);
+  assert.doesNotMatch(view, /width:\s*[^\n]*dot\.fill/);
   assert.doesNotMatch(view, /dot\.fill > 0 \?/);
   assert.match(view, /Text\(this\.circles\.overflowText\)[^\n]*fontColor\(\$r\('app\.color\.ink'\)\)/);
 });
@@ -185,6 +186,14 @@ test('today page uses paper canvas, jade cards, edge fog and three task fingerpr
   assert.match(row, /minWidth: stackedAt\(this\.textScale\.fontScale\) \? undefined : TODAY_BUTTON_MIN_WIDTH/);
   assert.match(row, /minHeight: stackedAt\(this\.textScale\.fontScale\) \? MIN_TOUCH : TODAY_BUTTON_HEIGHT/);
   assert.doesNotMatch(row, /gripSideAdapter|GripSideAdapter/);
+  // 今日页胶囊最小宽提至 96vp 拉齐常见按钮左缘，同时校验 362vp 窄屏下 10 圈记数（含第 5/6 圈分组间隔）仍稳排一行。
+  const theme = read('entry/src/main/ets/pages/Theme.ets');
+  const num = name => Number(theme.match(new RegExp(`export const ${name}: number = (\\d+);`))?.[1]);
+  const btnMinWidth = num('TODAY_BUTTON_MIN_WIDTH');
+  assert.equal(btnMinWidth, 96);
+  const tenCirclesWidth = 10 * num('CIRCLE') + 9 * num('CIRCLE_GAP') + num('CIRCLE_GAP');
+  const narrowLeftBudget = 362 - 2 * num('TAB_GUTTER') - 28 - num('SPACE_S') - btnMinWidth;
+  assert.ok(tenCirclesWidth <= narrowLeftBudget, `10 circles (${tenCirclesWidth}vp) must fit narrow screen budget (${narrowLeftBudget}vp)`);
 });
 
 // 今日页自由选品与日课行共用润玉圆角轻卡与 cardRestFeedback 按压态。
@@ -302,7 +311,14 @@ test('history uses paper canvas, jade recorded card and hairline fog while stats
   assert.match(todayPage, /\.id\('today-lunar'\)[\s\S]*?\.padding\(\{ left: 8, right: 6, top: 6, bottom: 6 \}\)[\s\S]*?\.margin\(\{ left: -8, right: -6, top: -6, bottom: -6 \}\)/);
   assert.match(historyPage, /EdgeFog\(\{ edge: 'TOP', active: this\.topFog \}\)/);
   assert.match(historyPage, /\.height\(0\.5\)\s*\.backgroundColor\(\$r\('app\.color\.hairline'\)\)/);
-  assert.match(historyPage, /ink_border_soft/);
+  assert.match(historyPage, /\.id\('history-lunar'\)[\s\S]{0,600}?\.margin\(\{ bottom: SPACE_L \}\)/);
+  const freeAdd = historyPage.slice(historyPage.lastIndexOf('Button(', historyPage.indexOf(".id('history-free-add')")), historyPage.indexOf('.onClick((): void => this.openFree(null))'));
+  assert.match(freeAdd, /Button\(\{ type: ButtonType\.Capsule \}\)/);
+  assert.match(freeAdd, /\.height\(stackedAt\(this\.textScale\.fontScale\) \? undefined : MIN_TOUCH\)/);
+  assert.match(freeAdd, /\.constraintSize\(\{ minHeight: MIN_TOUCH \}\)/);
+  assert.match(freeAdd, /\.borderRadius\(RADIUS_PILL\)/);
+  assert.match(freeAdd, /\.border\(\{ width: 1, color: \$r\('app\.color\.ink_border_soft'\), radius: RADIUS_PILL \}\)/);
+  assert.doesNotMatch(freeAdd, /ButtonType\.Normal|RADIUS_CARD/);
 
   const historyRow = read('entry/src/main/ets/pages/history/HistoryRow.ets');
   assert.match(historyRow, /\.width\(2\)\s*\.height\(14\)\s*\.borderRadius\(RADIUS_PILL\)/);
@@ -382,22 +398,25 @@ test('settings page uses jade group cards, collapses dark mode under follow-syst
   const help = read('entry/src/main/ets/pages/settings/HelpPage.ets');
   assert.match(help, /color: this\.opened\[index\] \? \$r\('app\.color\.ink'\) : \$r\('app\.color\.muted'\)/);
   assert.match(help, /\.border\(\{ width: \{ left: 2 \}, color: \$r\('app\.color\.rule'\) \}\)/);
-  // 日界时间方案 A：宣纸通底 + 顶部纯文字等高动态演示（无竖线）+ 一整张静稳润玉圆角大卡（内缩细线、flatPressFeedback、右侧勾号淡入微绽点墨、无 enabled 灰闪）+ 边界提示默认隐藏并在切换时短暂淡出 + 顶雾。
+  // 日界时间方案 A：宣纸通底 + 顶部纯文字等高动态演示（无竖线、muted 辅助色、左右对称 16vp）+ 一整张静稳润玉圆角大卡（内缩细线、flatPressFeedback、选中项文字与勾号同以 ink 点墨、无 enabled 灰闪）+ 边界提示默认隐藏并在切换时短暂淡出 + 顶雾。
   const dayStart = read('entry/src/main/ets/pages/settings/DayStartPage.ets');
   assert.match(dayStart, /PageHeader\(\{[\s\S]*?fog:\s*true[\s\S]*?topFog:\s*this\.topFog/);
   assert.doesNotMatch(dayStart, /\.border\(\{ width: \{ left: 2 \}/);
   assert.doesNotMatch(dayStart, /\bDivider\(/);
-  assert.match(dayStart, /Stack\(\{ alignContent: Alignment\.TopStart \}\)[\s\S]*?dayStartExplanation\(DEFAULT_DAY_START_HOUR\)[\s\S]*?\.opacity\(0\)/);
+  assert.match(dayStart, /Stack\(\{ alignContent: Alignment\.TopStart \}\)[\s\S]*?dayStartExplanation\(DEFAULT_DAY_START_HOUR\)[\s\S]*?\.opacity\(0\)[\s\S]*?dayStartExplanation\(this\.selected\)[\s\S]*?\.fontColor\(\$r\('app\.color\.muted'\)\)[\s\S]*?\.padding\(\{ left: 16, right: 16 \}\)/);
   assert.match(dayStart, /\.backgroundColor\(\$r\('app\.color\.surface'\)\)\s*\.borderRadius\(RADIUS_CARD\)[\s\S]{0,120}?\.clip\(true\)/);
+  assert.match(dayStart, /\.fontColor\(this\.selected === hour \? \$r\('app\.color\.ink'\) : \$r\('app\.color\.text'\)\)/);
   assert.match(dayStart, /Icon\(\{ path: ICON_CHECK, color: \$r\('app\.color\.ink'\) \}\)[\s\S]*?\.opacity\(this\.selected === hour \? 1 : 0\)[\s\S]*?\.scale\(/);
   assert.doesNotMatch(dayStart, /\.enabled\(!this\.busy\)/);
   assert.match(dayStart, /if \(this\.changeNotice && this\.saveFailure === null\)[\s\S]*?Text\(DAY_START_NOTE\)[\s\S]{0,120}?\.fontSize\(FS_META\)/);
   assert.ok(dayStart.indexOf('day-start-${hour}') < dayStart.indexOf('Text(DAY_START_NOTE)'));
   assert.match(dayStart, /\.attributeModifier\(flatPressFeedback\)/);
   assert.doesNotMatch(dayStart, /ink_soft/);
-  // 日课管理页去掉“进行中”与“点一项编辑”，仅多于一项日课时轻示“长按拖动排序”。
+  // 日课管理页去掉“进行中”与“点一项编辑”，仅多于一项日课时轻示“长按拖动排序”，拖动把手退至 0.45 柔化，并经当日视图补全目标与经源摘要。
   const taskManage = read('entry/src/main/ets/pages/task/TaskManagePage.ets');
   assert.match(taskManage, /if \(this\.activeRows\.length > 1\)[\s\S]{0,80}?Text\('长按拖动排序'\)\.fontSize\(FS_META\)/);
+  assert.match(taskManage, /Icon\(\{ path: ICON_DRAG_HANDLE, color: \$r\('app\.color\.muted'\) \}\)\.opacity\(0\.45\)/);
+  assert.match(taskManage, /services\.days\.dayView\(today\)[\s\S]{0,80}?manageModel\(tasks, today, day\.tasks\)/);
   assert.doesNotMatch(taskManage, /进行中|点一项编辑/);
   // 第二批二级页按内容分治：经典管理态统一右箭头、关于页宣纸扉页加底部轻卡、反馈页柔化占位字。
   const scripturePick = read('entry/src/main/ets/pages/scripture/ScripturePickPage.ets');

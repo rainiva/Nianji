@@ -28,8 +28,9 @@ class Dot {
 }
 
 /**
- * 一组记数圈：每圈按填充比例自下而上填实（硬边，不是渐变）；未达标时填满的圈为 ink 实心、只填一部分为 ink_fill，
- * 已达标行整体柔化退后，满圈改用 ink_fill 实心与同色圈线，达标不转金；圈线一律 1、不随填充变粗细；段与段之间多留空隙；超出目标在末尾标“+N 声”。
+ * 一组记数圈：每圈按填充比例自下而上填实（硬边，不是渐变）；纯空圈（未填任何进度）圈线柔化为 ink_border_btn（68% 柔灰绿），
+ * 未达标时填满的圈为 ink 实心、只填一部分为 ink_fill 且圈线提为 ink，已达标行整体柔化退后，满圈改用 ink_fill 实心与同色圈线，
+ * 达标不转金；圈线一律 1、不随填充变粗细；段与段之间多留空隙；超出目标在末尾标“+N 声”。
  * 圈的分段不变时保留节点、只改各圈的 fill，高度变化带动画（animate 为真时依次填实，约 0.3 秒）；
  * 分段变了（如子任务改为直接填总量）整组重建：animate 为真时新圈从空出现，出现后（onAppear）再填到应有的值，同样依次填实。
  * 读屏不逐圈朗读，整句由外层的台账行给出。
@@ -100,7 +101,12 @@ export struct CountCirclesView {
         .height(CIRCLE)
         .borderRadius(CIRCLE / 2)
         .clip(true)
-        .border({ width: 1, color: this.reached && dot.fill >= 1 ? $r('app.color.ink_fill') : $r('app.color.ink') })
+        .border({
+          width: 1,
+          color: dot.fill <= 0
+            ? $r('app.color.ink_border_btn')
+            : (this.reached && dot.fill >= 1 ? $r('app.color.ink_fill') : $r('app.color.ink')),
+        })
         .margin({ left: dot.gapBefore ? CIRCLE_GAP * 2 : (dot.groupBefore ? CIRCLE_GAP : 0) })
         .onAppear((): void => {
           dot.fill = dot.target;

@@ -351,10 +351,10 @@ export struct HistoryPage {
         }
       }
       .width('100%')
-      .margin({ bottom: SPACE_M })
+      .margin({ bottom: SPACE_L })
 
       if (this.tasks.length === 0) {
-        Text('这一天还没有日课').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ top: SPACE_S, bottom: SPACE_M })
+        Text('这一天还没有日课').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ bottom: SPACE_M })
       } else {
         // 已记录一组润玉大卡（默认展示前 4 条，总数 <= 5 全展，>= 6 卡底单一展开/收起）。
         if (this.groups.recordedCount > 0) {
@@ -514,9 +514,9 @@ export struct HistoryPage {
         .margin({ bottom: SPACE_M })
       }
 
-      // 底部自由选品入口：实线极轻细描边圆角按钮（告别虚线草稿感，温润有器物感）。
+      // 底部自由选品入口：48vp 全圆胶囊极轻细描边按钮（“方为卡片、圆为按钮”，与全站通栏次要入口同源）。
       if (this.view.date <= this.today) {
-        Button({ type: ButtonType.Normal }) {
+        Button({ type: ButtonType.Capsule }) {
           Row({ space: SPACE_XS }) {
             Icon({ fixed: true, path: ICON_PLUS, iconSize: 16, color: $r('app.color.ink') })
             Text(this.view.date === this.today ? '记录自由选品' : '补记自由选品')
@@ -529,9 +529,9 @@ export struct HistoryPage {
         .width('100%')
         .height(stackedAt(this.textScale.fontScale) ? undefined : MIN_TOUCH)
         .constraintSize({ minHeight: MIN_TOUCH })
-        .borderRadius(RADIUS_CARD)
+        .borderRadius(RADIUS_PILL)
         .backgroundColor(Color.Transparent)
-        .border({ width: 1, color: $r('app.color.ink_border_soft'), radius: RADIUS_CARD })
+        .border({ width: 1, color: $r('app.color.ink_border_soft'), radius: RADIUS_PILL })
         .accessibilityGroup(true)
         .accessibilityText(this.view.date === this.today ? '记录自由选品' : '补记自由选品')
         .enabled(!this.busy)

@@ -125,7 +125,7 @@ export struct DayStartPage {
             }
             if (this.loaded) {
               Column({ space: SPACE_M }) {
-                // 顶部动态演示句：去掉多余竖线并与卡内选项文字同轴左对齐；用不可见最长句占位，切换 0 点与凌晨时不引起大卡上下跳动。
+                // 顶部动态演示句：退为辅助色 muted 并与卡内选项文字左右对称等宽；用不可见最长句占位，切换 0 点与凌晨时不引起大卡上下跳动。
                 Stack({ alignContent: Alignment.TopStart }) {
                   Text(dayStartExplanation(DEFAULT_DAY_START_HOUR))
                     .fontSize(FS_BODY)
@@ -136,13 +136,13 @@ export struct DayStartPage {
                   Text(dayStartExplanation(this.selected))
                     .fontSize(FS_BODY)
                     .lineHeight(FS_BODY * 1.55)
-                    .fontColor($r('app.color.text'))
+                    .fontColor($r('app.color.muted'))
                     .width('100%')
                 }
                 .width('100%')
-                .padding({ left: 16 })
+                .padding({ left: 16, right: 16 })
 
-                // 0～6 点：收进一张静稳润玉圆角大卡，大卡纹丝不动，仅文字提墨与右侧勾号微绽点墨。
+                // 0～6 点：收进一张静稳润玉圆角大卡，大卡纹丝不动，选中项文字与右侧勾号同以 ink 点墨。
                 Column() {
                   ForEach(this.hours, (hour: number, index: number): void => {
                     if (index > 0) {
@@ -153,7 +153,7 @@ export struct DayStartPage {
                         .fontFamily(FONT_SYSTEM)
                         .fontSize(FS_NAME)
                         .fontWeight(this.selected === hour ? FontWeight.Medium : FontWeight.Normal)
-                        .fontColor($r('app.color.text'))
+                        .fontColor(this.selected === hour ? $r('app.color.ink') : $r('app.color.text'))
                         .opacity(this.selected === hour ? 1 : 0.80)
                         .layoutWeight(1)
                       Icon({ path: ICON_CHECK, color: $r('app.color.ink') })
