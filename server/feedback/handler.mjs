@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { LIMITS } from './limits.mjs';
+import { DAILY_LIMIT } from './rules.mjs';
 import { siteResponse } from './site.mjs';
 
 const FIELDS = ['version', 'text', 'contact', 'shots', 'token', 'trap'];
@@ -110,7 +111,7 @@ export async function handleFeedback(request, deps) {
   const date = now.toISOString().slice(0, 10);
   const ipHash = deps.ipHash(request.sourceIp);
   if (!(await deps.limiter.takeBoth(`${date}/ip/${ipHash}`, `${date}/all`))) {
-    return reply(429, 'too many');
+    return reply(429, DAILY_LIMIT);
   }
   const record = { id: deps.newId(), date, receivedAt: now.toISOString(), ipHash, ...feedback };
   await deps.store.save(record);

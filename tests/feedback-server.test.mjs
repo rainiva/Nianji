@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleFeedback, issueToken, parseEvent, tokenAge } from '../server/feedback/handler.mjs';
 import { LIMITS } from '../server/feedback/limits.mjs';
+import { DAILY_LIMIT } from '../server/feedback/rules.mjs';
 import { readFileSync } from 'node:fs';
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
@@ -108,6 +109,7 @@ test('rate limits are checked per IP and for everyone together, before storing',
   const { deps, calls } = fakes({ allow: false });
   const response = await handleFeedback(request(valid), deps);
   assert.equal(response.statusCode, 429);
+  assert.equal(JSON.parse(response.body).message, DAILY_LIMIT, 'the page tells the daily limit apart from platform throttling');
   assert.equal(calls.stored.length, 0);
   assert.deepEqual(calls.counted, [['2026-11-21/ip/hash-of-7', '2026-11-21/all']]);
 });

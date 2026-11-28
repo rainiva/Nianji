@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LIMITS as FEEDBACK_LIMITS } from '../server/feedback/limits.mjs';
 import {
-  draftProblem, feedbackBody, sendOutcome, feedbackMessage, hasUnsent, fitWithin, problemField, versionFrom
+  DAILY_LIMIT, draftProblem, feedbackBody, sendOutcome, feedbackMessage, hasUnsent, fitWithin, problemField, versionFrom
 } from '../server/feedback/rules.mjs';
 
 const shot = (bytes) => ({ bytes, base64: 'QUJD' });
@@ -56,7 +56,10 @@ test('HTTP results map to what the page can tell the user', () => {
   assert.equal(sendOutcome(201), 'OK');
   assert.equal(sendOutcome(202), 'OK');
   assert.equal(sendOutcome(null), 'OFFLINE');
-  assert.equal(sendOutcome(429), 'RATE_LIMITED');
+  // 429 只有带服务端的每日限额说明才是“明天再试”；平台实例占满的 429 是“稍后再试”。
+  assert.equal(sendOutcome(429, DAILY_LIMIT), 'RATE_LIMITED');
+  assert.equal(sendOutcome(429), 'BUSY');
+  assert.equal(sendOutcome(429, 'ResourceThrottled'), 'BUSY');
   assert.equal(sendOutcome(410), 'EXPIRED');
   for (const status of [400, 413, 415]) assert.equal(sendOutcome(status), 'REJECTED');
   for (const status of [500, 502, 503, 404]) assert.equal(sendOutcome(status), 'SERVER');
@@ -64,7 +67,7 @@ test('HTTP results map to what the page can tell the user', () => {
 
 test('every failure message says the filled content is kept', () => {
   assert.equal(feedbackMessage('OK'), '反馈已收到，谢谢');
-  for (const outcome of ['OFFLINE', 'RATE_LIMITED', 'REJECTED', 'SERVER']) {
+  for (const outcome of ['OFFLINE', 'RATE_LIMITED', 'BUSY', 'REJECTED', 'SERVER']) {
     assert.match(feedbackMessage(outcome), /，已填的内容还在$/, outcome);
   }
   assert.equal(feedbackMessage('TEXT_EMPTY'), '先写下反馈内容');

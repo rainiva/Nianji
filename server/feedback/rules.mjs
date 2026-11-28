@@ -6,6 +6,12 @@ import { LIMITS } from './limits.mjs';
 
 const UNKNOWN_VERSION = '未知';
 
+/**
+ * 服务端每日限额拒收时回 429 并带这句说明。函数计算实例占满时平台也回 429（不排队），但不带它：
+ * 那种只需稍后再点发送，不能说成“明天再试”。
+ */
+export const DAILY_LIMIT = 'daily limit reached';
+
 /** draft: { text, contact, shots: [{ bytes, base64 }] }；返回第一处问题，没有问题返回 null。 */
 export function draftProblem(draft) {
   const text = draft.text.trim();
@@ -41,11 +47,11 @@ export function feedbackBody(draft, version, token, trap) {
   });
 }
 
-/** status 为 null 表示请求没有到达服务器（没网、超时）。 */
-export function sendOutcome(status) {
+/** status 为 null 表示请求没有到达服务器（没网、超时）；message 是回复正文里的 message，读不出为 null。 */
+export function sendOutcome(status, message = null) {
   if (status === null) return 'OFFLINE';
   if (status === 200 || status === 201 || status === 202) return 'OK';
-  if (status === 429) return 'RATE_LIMITED';
+  if (status === 429) return message === DAILY_LIMIT ? 'RATE_LIMITED' : 'BUSY';
   if (status === 410) return 'EXPIRED';
   if (status === 400 || status === 413 || status === 415) return 'REJECTED';
   return 'SERVER';
@@ -64,6 +70,7 @@ export function feedbackMessage(reason) {
     case 'OK': return '反馈已收到，谢谢';
     case 'OFFLINE': return `没有发出去，请检查网络后再试${KEPT}`;
     case 'RATE_LIMITED': return `今天发送的次数太多了，请明天再试${KEPT}`;
+    case 'BUSY': return `服务器正忙，请稍后再试${KEPT}`;
     case 'REJECTED': return `服务器没有接收这条反馈，请检查截图后再试${KEPT}`;
     case 'EXPIRED': return '这个页面打开太久了，请先复制已填的文字，刷新页面后再发';
     default: return `服务器暂时出错，请稍后再试${KEPT}`;

@@ -140,9 +140,11 @@ async function post(body) {
     const response = await fetch('/v1/feedback', {
       method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body,
     });
-    return response.status;
+    // 只有服务端自己的回复带 message；平台限流等回复读不出时为 null。
+    const message = await response.json().then(reply => reply?.message ?? null, () => null);
+    return { status: response.status, message };
   } catch {
-    return null;
+    return { status: null, message: null };
   }
 }
 
@@ -158,7 +160,8 @@ async function send() {
   showFailure(null);
   clearDone();
   setSending(true);
-  const outcome = sendOutcome(await post(feedbackBody(draft(), version, token, $('nj-extra').value)));
+  const { status, message } = await post(feedbackBody(draft(), version, token, $('nj-extra').value));
+  const outcome = sendOutcome(status, message);
   setSending(false);
   if (outcome !== 'OK') {
     showFailure(feedbackMessage(outcome));
