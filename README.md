@@ -96,7 +96,7 @@ tar -a -c -f ..\feedback.zip aliyun.mjs handler.mjs limits.mjs site.mjs rules.mj
 | `SMTP_PASS` | SMTP 密码 |
 | `MAIL_FROM` | 发信地址，与 `SMTP_USER` 相同 |
 | `MAIL_TO` | 收件邮箱 |
-| `IP_SALT` | 随机长串，用于给来源 IP 做哈希 |
+| `IP_SALT` | 随机长串，用于给来源 IP 做哈希，也作反馈网页令牌的签名密钥（更换后已打开的网页提交会被拒，刷新即可） |
 
 `SMTP_PASS`、`MAIL_TO`、`IP_SALT` 属敏感配置，只放在函数环境变量里，不进仓库、不进安装包。
 

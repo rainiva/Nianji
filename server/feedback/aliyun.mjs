@@ -39,6 +39,8 @@ export function realDeps(context, makeOss = (config) => new OSS(config), makeSmt
     now: () => new Date(),
     newId: () => randomUUID(),
     ipHash: (ip) => createHash('sha256').update(`${env('IP_SALT')}:${ip}`).digest('hex').slice(0, 16),
+    // 网页令牌的签名密钥沿用 IP_SALT（签名内容带 form: 前缀，与 IP 哈希分开），部署不必新增环境变量。
+    formKey: env('IP_SALT'),
     limiter: {
       // 计数存在 OSS，按天一个对象。先读出两个计数、都没满再各加一；并发时可能多放行一两条，可以接受。
       async takeBoth(ipKey, allKey) {

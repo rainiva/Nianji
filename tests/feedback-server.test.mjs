@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleFeedback, parseEvent } from '../server/feedback/handler.mjs';
+import { handleFeedback, issueToken, parseEvent, tokenAge } from '../server/feedback/handler.mjs';
 import { LIMITS } from '../server/feedback/limits.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -12,7 +12,8 @@ function fakes({ allow = true, mailFails = false } = {}) {
   return {
     calls,
     deps: {
-      now: () => new Date('2026-11-21T08:00:00Z'),
+      now: () => new Date(NOW),
+      formKey: KEY,
       newId: () => 'id-1',
       ipHash: (ip) => `hash-of-${ip.length}`,
       limiter: { takeBoth: async (ipKey, allKey) => { calls.counted.push([ipKey, allKey]); return allow; } },
@@ -26,7 +27,11 @@ const request = (payload, extra = {}) => ({
   method: 'POST', sourceIp: '1.2.3.4', contentType: 'application/json; charset=utf-8',
   body: Buffer.from(JSON.stringify(payload)), ...extra,
 });
-const valid = { version: '1.2.0', text: '保存后没有震动', contact: '微信 abc', shots: [jpeg64] };
+const NOW = Date.parse('2026-11-21T08:00:00Z');
+const KEY = 'test-salt';
+// 网页打开 10 秒后提交：令牌有效、超过最短填写时间。
+const valid = { version: '1.2.0', text: '保存后没有震动', contact: '微信 abc', shots: [jpeg64],
+  token: issueToken(NOW - 10_000, KEY), trap: '' };
 
 test('a valid feedback is stored first, then mailed with its shots attached', async () => {
   const { deps, calls } = fakes();
@@ -55,6 +60,41 @@ test('mail body keeps the text first, then a short divider before the details', 
   assert.equal(lines[5], '版本：1.2.0');
   assert.equal(lines[6], '编号：2026-11-21/id-1');
   assert.equal(lines.length, 7);
+});
+
+// 防机器人（2026-11-28 用户决定）：陷阱栏有字或打开网页不到最短时间就提交的，回 201 但不计数、不存、不发信，
+// 机器人既看不出被识破，也占不掉每天的额度；伪造令牌回 400，网页放太久回 410（网页提示刷新后再发）。
+test('bot-like submissions look accepted but are never counted, stored or mailed', async () => {
+  const cases = [
+    { ...valid, trap: 'https://spam.example' },
+    { ...valid, token: issueToken(NOW - (LIMITS.minFillMs - 1), KEY) },
+    { ...valid, token: issueToken(NOW + 5_000, KEY) }, // 多实例时钟偏差算作刚打开
+  ];
+  for (const payload of cases) {
+    const { deps, calls } = fakes();
+    assert.equal((await handleFeedback(request(payload), deps)).statusCode, 201);
+    assert.equal(calls.stored.length + calls.counted.length + calls.mailed.length, 0);
+  }
+  const { deps, calls } = fakes();
+  assert.equal((await handleFeedback(request({ ...valid, token: issueToken(NOW - LIMITS.minFillMs, KEY) }), deps)).statusCode, 201);
+  assert.equal(calls.stored.length, 1, 'exactly the minimum fill time is a real submission');
+  assert.equal('token' in calls.stored[0] || 'trap' in calls.stored[0], false);
+});
+
+test('forged or missing tokens are rejected and stale pages must be reloaded', async () => {
+  const forged = issueToken(NOW - 10_000, 'other-key');
+  const tampered = valid.token.replace(/^\d+/, String(NOW - 20_000));
+  const cases = [
+    [{ ...valid, token: forged }, 400], [{ ...valid, token: tampered }, 400], [{ ...valid, token: 'x' }, 400],
+    [{ ...valid, token: '' }, 400], [{ ...valid, token: issueToken(NOW - LIMITS.maxFormAgeMs - 1, KEY) }, 410],
+  ];
+  for (const [payload, status] of cases) {
+    const { deps, calls } = fakes();
+    assert.equal((await handleFeedback(request(payload), deps)).statusCode, status);
+    assert.equal(calls.stored.length + calls.counted.length, 0);
+  }
+  assert.equal(tokenAge(issueToken(NOW - 1234, KEY), NOW, KEY), 1234);
+  assert.equal(tokenAge(forged, NOW, KEY), null);
 });
 
 test('mail failure answers 202 and keeps the stored copy', async () => {
@@ -115,6 +155,11 @@ test('GET serves the feedback page and its scripts, nothing else, without storin
   assert.equal(page.statusCode, 200);
   assert.equal(page.headers['Content-Type'], 'text/html; charset=utf-8');
   assert.match(page.body, /<script type="module" src="\/form\.mjs"><\/script>/);
+  // 每次打开都带新签发的令牌（不缓存），以及真人看不见的陷阱栏。
+  const token = /<meta name="form-token" content="([^"]+)">/.exec(page.body)[1];
+  assert.equal(tokenAge(token, NOW, KEY), 0);
+  assert.equal(page.headers['Cache-Control'], 'no-store');
+  assert.match(page.body, /<div class="trap" aria-hidden="true">[\s\S]*?<input type="text" id="nj-extra" tabindex="-1" autocomplete="off">/);
   assert.match(page.body, new RegExp(`最多 ${LIMITS.maxShots} 张`));
   const csp = page.headers['Content-Security-Policy'];
   assert.match(csp, /default-src 'none'/);

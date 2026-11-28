@@ -29,13 +29,15 @@ export function versionFrom(search) {
   return value.length > 0 ? value : UNKNOWN_VERSION;
 }
 
-/** 调用前须已通过 draftProblem。 */
-export function feedbackBody(draft, version) {
+/** 调用前须已通过 draftProblem。token 是打开网页时服务端签发的令牌，trap 是陷阱栏的内容（真人留空）。 */
+export function feedbackBody(draft, version, token, trap) {
   return JSON.stringify({
     version,
     text: draft.text.trim(),
     contact: draft.contact.trim(),
     shots: draft.shots.map(shot => shot.base64),
+    token,
+    trap,
   });
 }
 
@@ -44,6 +46,7 @@ export function sendOutcome(status) {
   if (status === null) return 'OFFLINE';
   if (status === 200 || status === 201 || status === 202) return 'OK';
   if (status === 429) return 'RATE_LIMITED';
+  if (status === 410) return 'EXPIRED';
   if (status === 400 || status === 413 || status === 415) return 'REJECTED';
   return 'SERVER';
 }
@@ -62,6 +65,7 @@ export function feedbackMessage(reason) {
     case 'OFFLINE': return `没有发出去，请检查网络后再试${KEPT}`;
     case 'RATE_LIMITED': return `今天发送的次数太多了，请明天再试${KEPT}`;
     case 'REJECTED': return `服务器没有接收这条反馈，请检查截图后再试${KEPT}`;
+    case 'EXPIRED': return '这个页面打开太久了，请先复制已填的文字，刷新页面后再发';
     default: return `服务器暂时出错，请稍后再试${KEPT}`;
   }
 }

@@ -22,8 +22,8 @@ test('a draft needs non-blank text and stays within every limit', () => {
 });
 
 test('the request body carries only the text, contact, shots and version', () => {
-  const body = JSON.parse(feedbackBody(draft({ text: '  文字  ', contact: ' 微信 abc ', shots: [shot(3)] }), '1.2.0'));
-  assert.deepEqual(body, { version: '1.2.0', text: '文字', contact: '微信 abc', shots: ['QUJD'] });
+  const body = JSON.parse(feedbackBody(draft({ text: '  文字  ', contact: ' 微信 abc ', shots: [shot(3)] }), '1.2.0', 't.k', ''));
+  assert.deepEqual(body, { version: '1.2.0', text: '文字', contact: '微信 abc', shots: ['QUJD'], token: 't.k', trap: '' });
 });
 
 test('the version comes only from ?v= on the page address, trimmed and capped', () => {
@@ -57,6 +57,7 @@ test('HTTP results map to what the page can tell the user', () => {
   assert.equal(sendOutcome(202), 'OK');
   assert.equal(sendOutcome(null), 'OFFLINE');
   assert.equal(sendOutcome(429), 'RATE_LIMITED');
+  assert.equal(sendOutcome(410), 'EXPIRED');
   for (const status of [400, 413, 415]) assert.equal(sendOutcome(status), 'REJECTED');
   for (const status of [500, 502, 503, 404]) assert.equal(sendOutcome(status), 'SERVER');
 });
@@ -67,6 +68,7 @@ test('every failure message says the filled content is kept', () => {
     assert.match(feedbackMessage(outcome), /，已填的内容还在$/, outcome);
   }
   assert.equal(feedbackMessage('TEXT_EMPTY'), '先写下反馈内容');
+  assert.match(feedbackMessage('EXPIRED'), /刷新页面后再发$/);
   assert.equal(feedbackMessage('SHOT_TOO_LARGE'), '这张图太大或无法读取，请换一张');
 });
 

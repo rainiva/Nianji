@@ -6,6 +6,7 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const version = versionFrom(location.search);
+const token = document.querySelector('meta[name="form-token"]').content;
 let shots = [];   // { url, bytes, base64 }
 let sending = false;
 let picking = false;
@@ -157,7 +158,7 @@ async function send() {
   showFailure(null);
   clearDone();
   setSending(true);
-  const outcome = sendOutcome(await post(feedbackBody(draft(), version)));
+  const outcome = sendOutcome(await post(feedbackBody(draft(), version, token, $('nj-extra').value)));
   setSending(false);
   if (outcome !== 'OK') {
     showFailure(feedbackMessage(outcome));

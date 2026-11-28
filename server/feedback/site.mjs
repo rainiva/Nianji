@@ -13,13 +13,14 @@ const SECURITY = {
     "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
-  'Cache-Control': 'no-cache',
 };
 
-const PAGE = `<!doctype html>
+/** 表单页带本次打开时签发的令牌（只含数字、点与 base64url 字符，可直接写进属性）。 */
+const page = (token) => `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="form-token" content="${token}">
 <title>念迹 · 问题反馈</title>
 <style>
 :root { --paper: #F3EEE2; --surface: #F9F5EC; --ink: #4F7262; --ink-fill: #8AAA98; --on-ink: #1F2B25; --text: #2B2A27;
@@ -34,8 +35,7 @@ const PAGE = `<!doctype html>
 html, body { margin: 0; background: var(--paper); color: var(--text); }
 body { font: 15px/1.6 system-ui, -apple-system, "HarmonyOS Sans SC", "PingFang SC", sans-serif; }
 main { max-width: 560px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 20px 180px; }
-h1 { font-size: 20px; font-weight: 500; margin: 8px 0 4px; }
-.lead { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+h1 { font-size: 20px; font-weight: 500; margin: 8px 0 16px; }
 .notice { display: flex; gap: 8px; padding: 12px 14px; border-radius: 8px; background: var(--notice); margin-bottom: 16px; }
 .notice.fail { color: var(--danger); }
 .label { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin: 24px 0 8px; }
@@ -65,12 +65,13 @@ footer > * { max-width: 520px; margin-left: auto; margin-right: auto; }
   color: var(--on-ink); font: inherit; font-size: 17px; font-weight: 500; }
 button:disabled { opacity: .5; }
 [hidden] { display: none !important; }
+/* 防机器人的陷阱栏：真人看不见、读屏跳过、Tab 键不经过；程序自动填表会填它。 */
+.trap { position: absolute; left: -10000px; top: 0; width: 1px; height: 1px; overflow: hidden; }
 </style>
 <script type="module" src="/form.mjs"></script>
 </head><body>
 <main>
   <h1>问题反馈</h1>
-  <p class="lead">念迹 App 本身不联网；这一页把你填写的内容发给开发者。</p>
   <div class="notice fail" id="failure" role="alert" hidden></div>
   <div class="notice" id="done" role="status" hidden></div>
   <noscript><p class="notice fail">这一页需要开启 JavaScript 才能发送。</p></noscript>
@@ -88,6 +89,10 @@ button:disabled { opacity: .5; }
   <input type="file" id="shot-input" accept="image/*" multiple hidden>
   <p class="note" id="shot-note"></p>
   <p class="warn">截图会直接发送，含修习记录可先遮挡</p>
+  <div class="trap" aria-hidden="true">
+    <label for="nj-extra">这一栏请留空</label>
+    <input type="text" id="nj-extra" tabindex="-1" autocomplete="off">
+  </div>
 </main>
 <footer>
   <p class="ver" id="version">仅附带版本号，不收集设备信息</p>
@@ -96,11 +101,12 @@ button:disabled { opacity: .5; }
 </body></html>
 `;
 
-const respond = (statusCode, type, body) => ({ statusCode, headers: { ...SECURITY, 'Content-Type': type }, body });
+const respond = (statusCode, type, body, cache = 'no-cache') =>
+  ({ statusCode, headers: { ...SECURITY, 'Cache-Control': cache, 'Content-Type': type }, body });
 
-/** GET 请求：根路径给表单页，三个脚本按名给出，其余 404。 */
-export function siteResponse(path) {
-  if (path === '/' || path === '') return respond(200, 'text/html; charset=utf-8', PAGE);
+/** GET 请求：根路径给带令牌的表单页（每次新签，不缓存），三个脚本按名给出，其余 404。 */
+export function siteResponse(path, token) {
+  if (path === '/' || path === '') return respond(200, 'text/html; charset=utf-8', page(token), 'no-store');
   const script = SCRIPTS.get(path);
   if (script !== undefined) return respond(200, 'text/javascript; charset=utf-8', script);
   return respond(404, 'text/plain; charset=utf-8', 'not found');
