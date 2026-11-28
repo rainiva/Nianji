@@ -7,24 +7,36 @@
 .desk { position: absolute; inset: 0; background: #C9CFC8; padding: 72px 20px 0; display: flex; flex-wrap: wrap; gap: 18px 14px; align-content: flex-start; }
 :root[data-theme="dark"] .desk { background: #2B302E; }
 .card { background: var(--paper); color: var(--text); border-radius: 20px; }
-.small { width: 168px; height: 168px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; }
-.small .count { font-size: 28px; font-weight: 500; line-height: 1.1; }
-.small .count span { font-size: var(--fs-body); color: var(--muted); }
-.medium { width: 350px; height: 168px; padding: 10px 16px 0; }
-.medium .top { display: flex; align-items: center; gap: 8px; height: 34px; }
-.medium .rw { display: flex; justify-content: space-between; align-items: center; height: 44px; border-top: 1px solid var(--rule); }
+.small { width: 156px; height: 156px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; }
+.small .count { font-size: 26px; font-weight: 500; line-height: 1; }
+.small .count span { font-size: var(--fs-note); color: var(--muted); margin-left: 1px; }
+.small .p-top { display: flex; align-items: center; justify-content: space-between; }
+.small .p-bot { display: flex; flex-direction: column; gap: 7px; margin-bottom: 4px; }
+.small .p-num { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+.small .track { width: 100%; height: 3px; border-radius: 999px; background: var(--rule); overflow: hidden; }
+.small .fill { height: 100%; border-radius: 999px; background: var(--ink); }
+.small .fill.gold-bg { background: var(--gold-fill); }
+.medium { width: 350px; height: 156px; padding: 12px 15px 13px; display: flex; flex-direction: column; gap: 10px; }
+.medium .top { display: flex; align-items: center; gap: 6px; height: 22px; }
+.medium .slots { flex: 1; display: flex; align-items: center; min-height: 0; }
+.medium .slot { flex: 1; height: 100%; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.medium .slot.left { padding-right: 13px; }
+.medium .slot.right { padding-left: 13px; }
+.medium .slot-sep { width: 1px; height: 74%; background: var(--hairline); border-radius: 999px; flex-shrink: 0; }
+.medium .slot-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.medium .slot-name { font-size: var(--fs-body); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.medium .slot-sub { font-size: var(--fs-meta); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name { font-size: var(--fs-name); }
 /* 卡片在桌面进程里渲染，用不了应用注册的霞鹜文楷，名称与数字都用系统字体（产品规划“桌面卡片”） */
 .card .kai { font-family: inherit; }
 .small .next { display: flex; flex-direction: column; gap: 2px; }
 .small .btn, .medium .btn { justify-content: center; white-space: nowrap; }
-.small .btn { width: 100%; height: 36px; }
-.medium .btn { height: 32px; padding: 0 12px; font-size: var(--fs-note); }
+.small .btn { width: 100%; height: 32px; }
+.medium .btn { width: 100%; height: 30px; padding: 0 10px; font-size: var(--fs-note); }
 .card .btn.hollow { border-color: var(--ink-border-btn); }
-/* 撤销态：降噪轻描边，不抢刚记下的那一项 */
-.card .btn.undo { border-color: var(--card-border); color: var(--ink); }
-.medium .undo-end { display: flex; align-items: center; gap: 6px; }
-.medium .btn.undo { height: 30px; padding: 0 10px; }
+.card .btn.subtle { border-color: var(--card-border); color: var(--text); }
+.medium .undo-sep { width: 1px; height: 10px; background: var(--rule); margin: 0 4px; flex-shrink: 0; }
+.medium .undo-link { font-size: var(--fs-note); font-weight: 500; color: var(--ink); white-space: nowrap; }
 .note { font-size: var(--fs-meta); color: var(--muted); }
 .gold { color: var(--gold-text); }
 .label { width: 100%; font-size: var(--fs-meta); color: #3D3F3B; margin-top: -10px; }
@@ -34,35 +46,49 @@
 <div class="status"><span>07:12</span><span>5G 86%</span></div>
 <div class="desk">
   <div class="card small">
-    <div style="display:flex;justify-content:space-between"><span class="note">今日 1/3</span><span class="note">11月22日</span></div>
-    <div class="next"><span class="name">大悲咒</span><span class="note">未记录 · 目标 21 遍</span></div>
+    <div style="display:flex;justify-content:space-between"><span class="note">今日 1/3</span><span class="note">11月28日</span></div>
+    <div class="next"><span class="name" style="font-size:17px;font-weight:500">大悲咒</span><span class="note">目标 21 遍</span></div>
     <button class="btn hollow">记 21 遍</button>
   </div>
   <div class="card small">
-    <div style="display:flex;justify-content:space-between"><span class="note">今日 1/3</span><span class="note">11月22日</span></div>
-    <div class="next"><span class="name">大悲咒</span><span class="note" style="color:var(--ink)">已记 21 遍</span></div>
-    <button class="btn undo">撤销</button>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><span class="note" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">已记 大悲咒</span><span class="undo-sep"></span><span style="font-size:var(--fs-meta);font-weight:500;color:var(--ink);white-space:nowrap">撤销</span></div>
+    <div class="next"><span class="name" style="font-size:17px;font-weight:500">普门品</span><span class="note">目标 1 遍</span></div>
+    <button class="btn hollow">记 1 遍</button>
   </div>
-  <div class="label">小卡 2×2 · 下一项：按今日页顺序第一项能按目标记录的日课；点一下“记 N”即记下并轻震，约 4 秒内停在这一项（右：“已记 21 遍”与“撤销”），点“撤销”删回，之后换成下一项；点名称打开那项的记录面板</div>
-  <div class="card small" role="img" aria-label="今日日课，已记录 2 项，共 3 项，11月22日">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start"><span class="kai" style="font-size:var(--fs-name)">今日日课</span><svg width="30" height="31" viewBox="290 170 444 460" aria-hidden="true"><g><path fill="var(--sage)" d="M306.3 354.9C397.9 382.4 566.8 420.3 512 600C325.5 622.8 317.5 449.9 306.3 354.9Z"/><path fill="var(--sage)" d="M717.7 354.9C706.5 449.9 698.5 622.8 512 600C457.2 420.3 626.1 382.4 717.7 354.9Z"/><path fill="var(--ink)" d="M512 180C564.5 285 669.5 465.6 512 600C354.5 465.6 459.5 285 512 180Z"/></g></svg></div>
-    <div><div class="count">2<span>/3</span></div><div class="note" style="font-size:var(--fs-note)">还有 1 项未记录</div><div class="note">11月22日</div></div>
+  <div class="label">小卡 2×2 · 待办态（S3 三段悬浮）：顶栏轻显计数与日期，中部名称与精简目标居中悬浮，底部 32vp 胶囊“记 N”；一点即记并 0 秒切下一项，约 4 秒内顶栏变为“已记 名称 ｜ 撤销”（右）；点名称直达该项记录面板</div>
+  <div class="card small" role="img" aria-label="今日日课，已记录 7 项，共 11 项，11月28日">
+    <div class="p-top"><div><div style="font-size:14px;font-weight:500;line-height:1.25">今日日课</div><div class="note" style="font-size:11px;margin-top:2px">11月28日</div></div><svg width="26" height="22" viewBox="290 170 444 460" aria-hidden="true"><g><path fill="var(--sage)" d="M306.3 354.9C397.9 382.4 566.8 420.3 512 600C325.5 622.8 317.5 449.9 306.3 354.9Z"/><path fill="var(--sage)" d="M717.7 354.9C706.5 449.9 698.5 622.8 512 600C457.2 420.3 626.1 382.4 717.7 354.9Z"/><path fill="var(--ink)" d="M512 180C564.5 285 669.5 465.6 512 600C354.5 465.6 459.5 285 512 180Z"/></g></svg></div>
+    <div class="p-bot">
+      <div class="p-num"><div class="count">7<span>/11</span></div><span class="note" style="font-size:11px">达标 6/8</span></div>
+      <div class="track"><div class="fill" style="width:64%"></div></div>
+      <div class="note" style="font-size:11px">还有 4 项未记录</div>
+    </div>
   </div>
-  <div class="card small" role="img" aria-label="今日日课，全部达标，11月22日">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start"><span class="kai" style="font-size:var(--fs-name)">今日日课</span><svg width="30" height="31" viewBox="290 170 444 460" aria-hidden="true"><g fill="var(--gold-fill)"><path d="M306.3 354.9C397.9 382.4 566.8 420.3 512 600C325.5 622.8 317.5 449.9 306.3 354.9Z"/><path d="M717.7 354.9C706.5 449.9 698.5 622.8 512 600C457.2 420.3 626.1 382.4 717.7 354.9Z"/><path stroke="var(--paper)" stroke-width="14" d="M512 180C564.5 285 669.5 465.6 512 600C354.5 465.6 459.5 285 512 180Z"/></g></svg></div>
-    <div><div class="count">3<span>/3</span></div><div class="gold" style="font-size:var(--fs-note)">全部达标</div><div class="note">11月22日</div></div>
+  <div class="card small" role="img" aria-label="今日日课，全部达标，11月28日">
+    <div class="p-top"><div><div style="font-size:14px;font-weight:500;line-height:1.25">今日日课</div><div class="note" style="font-size:11px;margin-top:2px">11月28日</div></div><svg width="26" height="22" viewBox="290 170 444 460" aria-hidden="true"><g fill="var(--gold-fill)"><path d="M306.3 354.9C397.9 382.4 566.8 420.3 512 600C325.5 622.8 317.5 449.9 306.3 354.9Z"/><path d="M717.7 354.9C706.5 449.9 698.5 622.8 512 600C457.2 420.3 626.1 382.4 717.7 354.9Z"/><path stroke="var(--paper)" stroke-width="14" d="M512 180C564.5 285 669.5 465.6 512 600C354.5 465.6 459.5 285 512 180Z"/></g></svg></div>
+    <div class="p-bot">
+      <div class="p-num"><div class="count">11<span>/11</span></div><span class="gold" style="font-size:11px;font-weight:500">达标 8/8</span></div>
+      <div class="track"><div class="fill gold-bg" style="width:100%"></div></div>
+      <div class="gold" style="font-size:11px;font-weight:500">今日全部达标</div>
+    </div>
   </div>
-  <div class="label">没有能直接记的项时显示进度，点开今日页（左：剩顺序通读等只能进念迹记的；右：全部达标）</div>
+  <div class="label">小卡 2×2 · 进度态（S3 四象限平衡）：左上双行轻标题与日期配右上 26vp 莲花，下方左大数配右达标摘要 + 3vp 全宽竹墨／描金进度轨与单行状态；刚记完最后一项切入时，底行 4 秒内轻示“已记 名称 ｜ 撤销”不挡莲花</div>
   <div class="card medium">
-    <div class="top"><span style="font-size:var(--fs-body);font-weight:500">今日日课</span><span class="note">11月22日</span><span style="flex:1"></span><svg width="18" height="19" viewBox="290 170 444 460" aria-hidden="true"><path fill="var(--sage)" d="M306.3 354.9C397.9 382.4 566.8 420.3 512 600C325.5 622.8 317.5 449.9 306.3 354.9Z"/><path fill="var(--sage)" d="M717.7 354.9C706.5 449.9 698.5 622.8 512 600C457.2 420.3 626.1 382.4 717.7 354.9Z"/><path fill="var(--ink)" d="M512 180C564.5 285 669.5 465.6 512 600C354.5 465.6 459.5 285 512 180Z"/></svg><span style="font-size:var(--fs-note)">1/2 · 达标 0/2</span></div>
-    <div class="rw"><span class="name">念佛</span><span>1,800 <span class="note" style="font-size:var(--fs-note)">/ 3,000 声</span></span></div>
-    <div class="rw"><span class="name">大悲咒</span><button class="btn hollow">记 21 遍</button></div>
+    <div class="top"><span style="font-size:var(--fs-body);font-weight:500">今日日课</span><span class="note">11月28日</span><span style="flex:1"></span><svg width="16" height="17" viewBox="290 170 444 460" aria-hidden="true"><path fill="var(--sage)" d="M306.3 354.9C397.9 382.4 566.8 420.3 512 600C325.5 622.8 317.5 449.9 306.3 354.9Z"/><path fill="var(--sage)" d="M717.7 354.9C706.5 449.9 698.5 622.8 512 600C457.2 420.3 626.1 382.4 717.7 354.9Z"/><path fill="var(--ink)" d="M512 180C564.5 285 669.5 465.6 512 600C354.5 465.6 459.5 285 512 180Z"/></svg><span style="font-size:var(--fs-meta)">1/4 · 剩 3 项</span></div>
+    <div class="slots">
+      <div class="slot left"><div class="slot-meta"><span class="slot-name">大悲咒</span><span class="slot-sub">目标 21 遍</span></div><button class="btn hollow">记 21 遍</button></div>
+      <div class="slot-sep"></div>
+      <div class="slot right"><div class="slot-meta"><span class="slot-name">法华经</span><span class="slot-sub">下次第1品 序品</span></div><button class="btn subtle">记录品数</button></div>
+    </div>
   </div>
   <div class="card medium">
-    <div class="top"><span style="font-size:var(--fs-body);font-weight:500">今日日课</span><span class="note">11月22日</span><span style="flex:1"></span><svg width="18" height="19" viewBox="290 170 444 460" aria-hidden="true"><path fill="var(--sage)" d="M306.3 354.9C397.9 382.4 566.8 420.3 512 600C325.5 622.8 317.5 449.9 306.3 354.9Z"/><path fill="var(--sage)" d="M717.7 354.9C706.5 449.9 698.5 622.8 512 600C457.2 420.3 626.1 382.4 717.7 354.9Z"/><path fill="var(--ink)" d="M512 180C564.5 285 669.5 465.6 512 600C354.5 465.6 459.5 285 512 180Z"/></svg><span style="font-size:var(--fs-note)">2/2 · 达标 1/2</span></div>
-    <div class="rw"><span class="name">念佛</span><span>1,800 <span class="note" style="font-size:var(--fs-note)">/ 3,000 声</span></span></div>
-    <div class="rw"><span class="name">大悲咒</span><span class="undo-end"><span class="note">已记</span><button class="btn undo">撤销</button></span></div>
+    <div class="top"><span style="font-size:var(--fs-body);font-weight:500">今日日课</span><span style="flex:1"></span><span class="note" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">已记 大悲咒</span><span class="undo-sep"></span><span class="undo-link">撤销</span></div>
+    <div class="slots">
+      <div class="slot left"><div class="slot-meta"><span class="slot-name">普门品</span><span class="slot-sub">目标 1 遍</span></div><button class="btn hollow">记 1 遍</button></div>
+      <div class="slot-sep"></div>
+      <div class="slot right"><div class="slot-meta"><span class="slot-name">法华经</span><span class="slot-sub">下次第1品 序品</span></div><button class="btn subtle">记录品数</button></div>
+    </div>
   </div>
-  <div class="label">中卡 2×4：按今日页顺序最多列两项，行高 44；未记录、有目标的行尾是“记 N”，点一下即记，约 4 秒内行尾为“已记 撤销”（下），之后落定为当天数值，4 秒内可直接记另一行；其余点名称打开那项的记录面板，点页头打开今日页；放不下时末行写“另 3 项 · 1 项未记录”</div>
+  <div class="label">中卡 2×4（变体 B 纯宣纸悬空双栏）：零嵌套纯宣纸通底 + 22vp 精简眉栏（下方纯留白不画横线）+ 并排双栏配居中 74% 高发丝竖线，弹性撑满永不裁切；按“未记录可直记 → 其余未记录 → 已记录未达标”智能递补，点“记 N”后 0 秒递补下一项，约 4 秒内顶栏右侧轻示“已记 名称 ｜ 撤销”（下）；仅剩 1 项时右栏展示今日进度，全部达标/记完呈现纯宣纸圆满态</div>
 </div>
 </body></html>

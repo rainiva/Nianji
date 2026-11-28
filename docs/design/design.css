@@ -41,6 +41,9 @@
   --knob: #FFFFFF;
   --scrim: rgba(43, 42, 39, .38);
   --shadow: rgba(43, 42, 39, 0.16);
+  --undo-surface: rgba(250, 247, 240, 0.95); /* 撤销浮签素宣白玉底：较卡片微提半度 */
+  --undo-border: rgba(138, 130, 114, 0.34);  /* 撤销浮签极细暖墨边与短竖线 */
+  --undo-shadow: rgba(43, 42, 39, 0.11);     /* 撤销浮签收紧轻柔投影 */
   --float: 0 -6px 24px rgba(0, 0, 0, .10);
   color-scheme: light;
 
@@ -94,6 +97,9 @@
   --knob: #D9D4C8;
   --scrim: rgba(0, 0, 0, .55);
   --shadow: rgba(0, 0, 0, 0.32);
+  --undo-surface: #28312D;
+  --undo-border: rgba(233, 228, 216, 0.16);
+  --undo-shadow: rgba(0, 0, 0, 0.44);
   --float: 0 -6px 24px rgba(0, 0, 0, .40);
   color-scheme: dark;
 }

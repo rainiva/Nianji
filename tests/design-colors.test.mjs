@@ -166,7 +166,7 @@ test('today page uses paper canvas, jade cards, edge fog and three task fingerpr
   assert.match(page, /EdgeFog\(\{ edge: 'TOP', active: this\.topFog \}\)/);
   assert.match(page, /EdgeFog\(\{ edge: 'BOTTOM', active: this\.bottomFog \}\)/);
   assert.match(page, /\.id\('today-list'\)[\s\S]*?\.backgroundColor\(\$r\('app\.color\.paper'\)\)/);
-  assert.match(page, /LotusMark\(\{ state: 'EMPTY', label: '还没有日课', markSize: 64, brandSeam: true, seamColor: \$r\('app\.color\.paper'\) \}\)/);
+  assert.match(page, /LotusMark\(\{ state: 'EMPTY', label: '还没有日课', markSize: 64, seamColor: \$r\('app\.color\.paper'\) \}\)/);
   assert.match(page, /ICON_EDIT[\s\S]*?\.backgroundColor\(\$r\('app\.color\.ink_soft'\)\)/);
   assert.match(page, /ICON_ARCHIVE[\s\S]*?\.backgroundColor\(\$r\('app\.color\.surface'\)\)/);
   assert.match(page, /LIFTED_SURFACE_CARD/);
@@ -328,7 +328,7 @@ test('history uses paper canvas, jade recorded card and hairline fog while stats
   assert.match(statsPage, /\.id\('stats-list-scroll'\)[\s\S]*?\.backgroundColor\(this\.model !== null && this\.model\.empty \? \$r\('app\.color\.paper'\) : \$r\('app\.color\.surface'\)\)/);
   assert.match(statsPage, /EdgeFog\(\{ edge: 'BOTTOM', active: this\.bottomFog \}\)/);
   assert.match(statsPage, /PagodaMark\(\{ figure: this\.row\.pagoda, play: this\.play, delay: this\.delay, seamColor: \$r\('app\.color\.surface'\) \}\)/);
-  assert.match(statsPage, /LotusMark\(\{ state: 'EMPTY', markSize: 72, label: '', brandSeam: true, seamColor: \$r\('app\.color\.paper'\) \}\)/);
+  assert.match(statsPage, /LotusMark\(\{ state: 'EMPTY', markSize: 72, label: '', seamColor: \$r\('app\.color\.paper'\) \}\)/);
   assert.match(statsPage, /\.border\(\{ width: \{ bottom: this\.row\.kind === 'ARCHIVED' \? 0 : 1 \}, color: \$r\('app\.color\.rule'\) \}\)/);
   assert.match(statsPage, /if \(this\.row\.kind === 'ARCHIVED'\)/);
 });
@@ -461,16 +461,19 @@ test('settings page uses jade group cards, collapses dark mode under follow-syst
   assert.match(read('entry/src/main/ets/pages/history/DateStrip.ets'), /new ChoiceFrame\(this\.day\.selected, RADIUS_FIELD, false, true,\s*\$r\('app\.color\.paper'\), \$r\('app\.color\.control'\), 0\.75, 0\.5, \$r\('app\.color\.ink_border_btn'\)\)/);
 });
 
-// 今日页按目标记录后的撤销条：润玉小笺浮在底栏上方、淡入淡出；打开面板等操作时先收起。
+// 今日页按目标记录后的撤销条：C2 素宣白玉紧凑浮签居中浮在底栏上方、淡入淡出；打开面板等操作时先收起。
 test('today undo bar is a floating jade slip that fades and closes before other actions', () => {
   const bar = read('entry/src/main/ets/pages/today/QuickUndoBar.ets');
   assert.match(bar, /\.id\('today-undo-bar'\)/);
   assert.match(bar, /\.id\('today-undo-button'\)/);
-  assert.match(bar, /\.backgroundColor\(\$r\('app\.color\.surface'\)\)/);
-  assert.match(bar, /color: \$r\('app\.color\.ink_border_soft'\)/);
+  assert.match(bar, /\.backgroundColor\(\$r\('app\.color\.undo_surface'\)\)/);
+  assert.match(bar, /color: \$r\('app\.color\.undo_border'\)/);
+  assert.match(bar, /color: \$r\('app\.color\.undo_shadow'\)/);
+  assert.match(bar, /\.constraintSize\(\{ maxWidth: '100%'/);
+  assert.doesNotMatch(bar, /\n\s*\.width\('100%'\)/);
   assert.doesNotMatch(bar, /Divider\(/);
   const page = read('entry/src/main/ets/pages/today/TodayPage.ets');
-  assert.match(page, /QuickUndoBar\(\{ undo: this\.undoNotice[\s\S]*?\.hitTestBehavior\(HitTestMode\.Transparent\)\s*\.transition\(appearEffect\(\)\)/);
+  assert.match(page, /QuickUndoBar\(\{ undo: this\.undoNotice[\s\S]*?\.alignItems\(HorizontalAlign\.Center\)[\s\S]*?\.hitTestBehavior\(HitTestMode\.Transparent\)\s*\.transition\(appearEffect\(\)\)/);
   for (const method of ['openSheet', 'openFree', 'createTask', 'editTask', 'openMemorials', 'manageTasks', 'requestArchive']) {
     const start = page.indexOf(`private ${method}(`) >= 0 ? page.indexOf(`private ${method}(`) : page.indexOf(`private async ${method}(`);
     assert.ok(start >= 0, method);

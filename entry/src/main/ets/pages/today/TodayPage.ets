@@ -765,7 +765,7 @@ export struct TodayPage {
   @Builder
   emptyToday(): void {
     Column() {
-      LotusMark({ state: 'EMPTY', label: '还没有日课', markSize: 64, brandSeam: true, seamColor: $r('app.color.paper') })
+      LotusMark({ state: 'EMPTY', label: '还没有日课', markSize: 64, seamColor: $r('app.color.paper') })
       Text('从一项日课开始')
         .fontFamily(this.fonts.title).fontSize(FS_SECTION).fontColor($r('app.color.text'))
         .margin({ top: SPACE_L, bottom: SPACE_M })
@@ -985,6 +985,7 @@ export struct TodayPage {
           QuickUndoBar({ undo: this.undoNotice, onUndo: (): void => { this.undoQuickRecord(); } })
         }
         .width('100%')
+        .alignItems(HorizontalAlign.Center)
         .padding({ left: TAB_GUTTER, right: TAB_GUTTER })
         .position({ left: 0, bottom: tabBarHeight(TABBAR_HEIGHT, FS_META, this.textScale.fontScale) + this.safeArea.bottom + SPACE_S })
         .hitTestBehavior(HitTestMode.Transparent)

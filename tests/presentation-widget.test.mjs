@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
-  WIDGET_RECORD_METHOD, WIDGET_ROWS, WIDGET_UNDO_MAX_AGE_MS, WIDGET_UNDO_METHOD, canUndoCardRecord, cardRecordTask, widgetCard,
-  widgetLaunch, widgetParams, widgetRecordParams, widgetRecordRequest, widgetRowKey, widgetSmallKey, widgetUndoParams,
-  widgetUndoRequest, withUndo
+  WIDGET_RECORD_METHOD, WIDGET_ROWS, WIDGET_UNDO_MAX_AGE_MS, WIDGET_UNDO_METHOD, canUndoCardRecord, cardRecordTask,
+  widgetBindingPayload, widgetCard, widgetLaunch, widgetMediumKey, widgetParams, widgetProgressPercent,
+  widgetRecordParams, widgetRecordRequest, widgetRowKey, widgetSmallKey, widgetUndoParams, widgetUndoRequest, withUndo
 } from '../entry/src/main/ets/presentation/WidgetView.ts';
 import { taskRow } from '../entry/src/main/ets/presentation/TodayView.ts';
 
@@ -38,24 +39,64 @@ test('a day without tasks invites the first one', () => {
   assert.deepEqual(card.rows, []);
 });
 
-test('a partly recorded day shows counts, the small and medium summaries, and the first two rows as on the today page', () => {
+test('a partly recorded day prioritizes actionable unrecorded tasks on the medium card', () => {
   const tasks = [recorded('a', 1800), task('b'), recorded('c', 3000), task('d'), task('e'), recorded('f', 5, { target: null, status: 'RECORDED' })];
   const card = widgetCard(view(tasks, { recorded: 3, total: 6, reached: 1, targeted: 5 }));
   assert.equal(card.empty, false);
   assert.equal(card.countText, '3/6');
   assert.deepEqual([card.recorded, card.total], [3, 6]);
   assert.equal(card.smallSummary, '已记录 · 达标 1/5');
+  assert.equal(card.reachedSummary, '达标 1/5');
   assert.equal(card.mediumSummary, '3/6 · 达标 1/5');
+  assert.equal(card.mediumStatus, '3/6 · 剩 3 项');
   assert.equal(card.lotus, 'PARTIAL');
   assert.equal(card.allReached, false);
-  assert.deepEqual(card.rows.map(row => row.taskId), ['a', 'b']);
+  // 中卡智能递补：跳过已记录的 a/c/f，优先把前两项可一键记录的未记日课 b/d 推到台前
+  assert.deepEqual(card.rows.map(row => row.taskId), ['b', 'd']);
   for (const row of card.rows) {
     const today = taskRow(tasks.find(item => item.taskId === row.taskId));
     assert.deepEqual([row.name, row.valueText, row.valueSuffix, row.tone, row.accessibilityText],
       [today.name, today.valueText, today.valueSuffix, today.valueTone, today.accessibilityText]);
+    assert.equal(row.subtitle, '目标 3,000 声');
+    assert.equal(row.recordLabel, '记 3,000 声');
   }
-  assert.equal(card.overflowText, '另 4 项 · 2 项未记录');
+  assert.equal(card.overflowText, '另 4 项 · 1 项未记录');
   assert.equal(card.accessibilityText, '今日日课，已记录 3 项，共 6 项，达标 1 项，共 5 项，11月22日');
+});
+
+test('medium card queue falls through from one-tap unrecorded to other unrecorded, then partial, and empties when all settled', () => {
+  const seq = task('s', {
+    kind: 'SEQUENTIAL', target: 2, unit: '品',
+    sequence: { totalBooks: 0, progressChapters: 0, chapterCount: 28, nextChapter: 1, nextChapterTitle: '序品', conflicts: [], day: null, baselineBooks: 0 },
+  });
+  const noGoal = task('n', { target: null });
+  const partial = recorded('p', 1200, { target: 3000 });
+  const done = recorded('r', 3000, { target: 3000 });
+
+  // 第一梯队 1 项（可一键记）+ 第二梯队（顺序未记）补齐两张卡
+  const oneTapPlusSeq = widgetCard(view([done, seq, task('t', { unit: '遍', target: 21 }), noGoal], { recorded: 1, total: 4, reached: 1, targeted: 3 }));
+  assert.deepEqual(oneTapPlusSeq.rows.map(r => [r.taskId, r.subtitle, r.recordLabel, r.actionLabel]), [
+    ['t', '目标 21 遍', '记 21 遍', '记 21 遍'],
+    ['s', '下次第1品 序品', null, '记录品数'],
+  ]);
+
+  // 无一键记时：未记无目标 + 部分记录未达标
+  const fallback = widgetCard(view([done, partial, noGoal], { recorded: 2, total: 3, reached: 1, targeted: 2 }));
+  assert.deepEqual(fallback.rows.map(r => [r.taskId, r.subtitle, r.recordLabel, r.actionLabel]), [
+    ['n', '未记录', null, '记录'],
+    ['p', '已记 1,200 / 3,000 声', null, '继续记录'],
+  ]);
+
+  // 仅剩 1 项待办时只产出 1 行（右卡自然展示今日进度）
+  const onlyOne = widgetCard(view([done, partial], { recorded: 2, total: 2, reached: 1, targeted: 2 }));
+  assert.deepEqual(onlyOne.rows.map(r => r.taskId), ['p']);
+  assert.equal(onlyOne.mediumStatus, '2/2 · 达标 1/2');
+
+  // 全部达标/已记完时 rows 为空，中卡自动切换为圆满进度态
+  const settled = widgetCard(view([done, recorded('f', 5, { target: null, status: 'RECORDED' })], { recorded: 2, total: 2, reached: 1, targeted: 1 }));
+  assert.deepEqual(settled.rows, []);
+  assert.equal(settled.overflowText, null);
+  assert.equal(settled.mediumStatus, '2/2 · 全部达标');
 });
 
 test('when every targeted task is reached the lotus turns gold and the small card says so', () => {
@@ -73,6 +114,7 @@ test('a day with no targets leaves out the reached count', () => {
   const tasks = [recorded('a', 5, { target: null, status: 'RECORDED' }), task('b', { target: null })];
   const card = widgetCard(view(tasks, { recorded: 1, total: 2, reached: 0, targeted: 0 }));
   assert.equal(card.smallSummary, '已记录');
+  assert.equal(card.reachedSummary, null);
   assert.equal(card.mediumSummary, '1/2');
   assert.equal(card.accessibilityText, '今日日课，已记录 1 项，共 2 项，11月22日');
 });
@@ -122,6 +164,8 @@ test('app and card read the same card through the today query, and a just-commit
 test('only rows the today page records by goal get a record button on the card, with the same label', () => {
   const tasks = [task('a'), recorded('b', 10), task('c', { target: null })];
   const card = widgetCard(view(tasks, { recorded: 1, total: 3, reached: 0, targeted: 2 }));
+  // 智能递补：先放未记录可一键记的 a，再放未记录无目标的 c，跳过已记录的 b
+  assert.deepEqual(card.rows.map(row => row.taskId), ['a', 'c']);
   assert.deepEqual(card.rows.map(row => row.recordLabel), [taskRow(tasks[0]).primaryLabel, null]);
   assert.equal(card.rows[0].recordLabel, '记 3,000 声');
   assert.equal(card.date, '2026-11-22');
@@ -173,22 +217,84 @@ test('a card undo deletes only the record just made there, within the undo windo
   assert.equal(canUndoCardRecord(pending, request, 999), false);
 });
 
-test('the small card redraws when it enters or leaves the undo state, or its next task or count changes', () => {
+test('the small card redraws when undo state, next task, count or reached summary changes', () => {
   const card = widgetCard(view([recorded('a', 3000), task('b')], { recorded: 1, total: 2, reached: 1, targeted: 2 }));
-  const key = widgetSmallKey(card);
-  assert.notEqual(widgetSmallKey(withUndo(card, quick('a'))), key);
-  assert.notEqual(widgetSmallKey(withUndo(card, quick('a'))), widgetSmallKey(withUndo(card, quick('b'))));
-  assert.notEqual(widgetSmallKey({ ...card, countText: '2/2' }), key);
-  assert.notEqual(widgetSmallKey({ ...card, next: null }), key);
-  assert.equal(widgetSmallKey({ ...card }), key);
+  const key = widgetSmallKey(card, '', '');
+  assert.notEqual(widgetSmallKey(card, 'a', '大悲咒'), key);
+  assert.notEqual(widgetSmallKey(card, 'a', '大悲咒'), widgetSmallKey(card, 'b', '普门品'));
+  assert.notEqual(widgetSmallKey({ ...card, countText: '2/2' }, '', ''), key);
+  assert.notEqual(widgetSmallKey({ ...card, reachedSummary: '达标 2/2' }, '', ''), key);
+  assert.notEqual(widgetSmallKey({ ...card, remainingText: '还有 1 项未记录' }, '', ''), key);
+  assert.notEqual(widgetSmallKey({ ...card, next: null }, '', ''), key);
+  assert.equal(widgetSmallKey({ ...card }, '', ''), key);
 });
 
-test('the small card offers the first task the today page records by goal, then what is left', () => {
+test('widgetProgressPercent clamps ratios to 0..100 for small and medium progress tracks', () => {
+  assert.equal(widgetProgressPercent(0, 0), 0);
+  assert.equal(widgetProgressPercent(0, 5), 0);
+  assert.equal(widgetProgressPercent(7, 11), 64);
+  assert.equal(widgetProgressPercent(11, 11), 100);
+  assert.equal(widgetProgressPercent(15, 11), 100);
+  assert.equal(widgetProgressPercent(-1, 5), 0);
+});
+
+test('widget binding pushes flat non-null undo strings and small card never blocks the next task', () => {
+  const card = widgetCard(view([recorded('a', 3000), task('b')], { recorded: 1, total: 2, reached: 1, targeted: 2 }));
+  const active = widgetBindingPayload(withUndo(card, quick('a')), 1);
+  assert.equal(active.undoTaskId, 'a');
+  assert.equal(active.undoName, '大悲咒');
+  assert.equal(active.undoAmount, '21 遍');
+  assert.equal(active.undoSeq, 1);
+
+  const cleared = widgetBindingPayload(card, 2);
+  assert.equal(cleared.undoTaskId, '');
+  assert.equal(cleared.undoName, '');
+  assert.equal(cleared.undoAmount, '');
+  assert.equal(cleared.undoSeq, 2);
+
+  const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  assert.match(read('entry/src/main/ets/infrastructure/WidgetCards.ets'), /widgetBindingPayload\(/);
+  for (const file of ['entry/src/main/ets/widget/pages/TodaySmallCard.ets', 'entry/src/main/ets/widget/pages/TodayMediumCard.ets']) {
+    const src = read(file);
+    assert.match(src, /@LocalStorageProp\('undoTaskId'\)/);
+    assert.doesNotMatch(src, /this\.card\.undo\b/);
+  }
+  const small = read('entry/src/main/ets/widget/pages/TodaySmallCard.ets');
+  assert.match(small, /@LocalStorageProp\('undoName'\)/);
+  assert.match(small, /widgetProgressPercent\(/);
+  assert.match(small, /this\.card\.reachedSummary/);
+  assert.match(small, /markSize: 26/);
+  assert.doesNotMatch(small, /undoTask\(/);
+  const medium = read('entry/src/main/ets/widget/pages/TodayMediumCard.ets');
+  assert.match(medium, /@LocalStorageProp\('undoName'\)/);
+  assert.match(medium, /widgetMediumKey\(/);
+  assert.match(medium, /widgetProgressPercent\(/);
+  assert.match(medium, /\.height\('74%'\)/);
+  assert.match(medium, /\.backgroundColor\(\$r\('app\.color\.hairline'\)\)/);
+  assert.doesNotMatch(medium, /app\.color\.surface/);
+  assert.doesNotMatch(medium, /OVERFLOW_HEIGHT/);
+
+  const strings = read('entry/src/main/resources/base/element/string.json');
+  assert.doesNotMatch(strings, /点两下|前两项|列表/);
+  assert.match(strings, /一点按目标记下/);
+  assert.match(strings, /自动递补两项待办/);
+});
+
+test('the medium card redraws when undo state, visible slots or progress summary change', () => {
+  const card = widgetCard(view([task('a'), task('b')], { recorded: 0, total: 2, reached: 0, targeted: 2 }));
+  const key = widgetMediumKey(card, '', '');
+  assert.notEqual(widgetMediumKey(card, 'a', '日课a'), key);
+  assert.notEqual(widgetMediumKey(card, 'a', '日课a'), widgetMediumKey(card, 'b', '日课b'));
+  assert.notEqual(widgetMediumKey({ ...card, mediumStatus: '1/2 · 剩 1 项' }, '', ''), key);
+  assert.equal(widgetMediumKey({ ...card }, '', ''), key);
+});
+
+test('the small card offers the first task the today page records by goal with a compact target subtitle, then what is left', () => {
   const tasks = [recorded('a', 10), task('b', { kind: 'SEQUENTIAL', target: 2, unit: '品', sequence: { totalBooks: 0, progressChapters: 0, chapterCount: 3, nextChapter: 1, nextChapterTitle: '甲', conflicts: [], day: null, baselineBooks: 0 } }), task('c', { unit: '遍', target: 21 })];
   const card = widgetCard(view(tasks, { recorded: 1, total: 3, reached: 0, targeted: 3 }));
   assert.equal(card.next.taskId, 'c');
   assert.equal(card.next.recordLabel, '记 21 遍');
-  assert.equal(card.nextNote, '未记录 · 目标 21 遍');
+  assert.equal(card.nextNote, '目标 21 遍');
   assert.equal(card.remainingText, null);
   const onlySequential = widgetCard(view(tasks.slice(0, 2), { recorded: 1, total: 2, reached: 0, targeted: 2 }));
   assert.equal(onlySequential.next, null);

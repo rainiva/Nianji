@@ -46,7 +46,7 @@ export struct AboutPage {
             Column({ space: SPACE_M }) {
               // 扉页：竖版组合（莲花、名称、口号）居中，下面是版本号。莲花用应用内同一组花瓣与主色。
               Column({ space: SPACE_XS }) {
-                LotusMark({ state: 'PARTIAL', markSize: ABOUT_LOTUS_SIZE, label: '', brandSeam: true }).accessibilityLevel('no')
+                LotusMark({ state: 'PARTIAL', markSize: ABOUT_LOTUS_SIZE, label: '' }).accessibilityLevel('no')
                 Text('念迹').fontFamily(this.fonts.title).fontSize(FS_TITLE).fontColor($r('app.color.ink'))
                   .margin({ top: SPACE_S })
                 Text('念念有迹，久久成章').fontFamily(this.fonts.title).fontSize(FS_NOTE).fontColor($r('app.color.muted'))

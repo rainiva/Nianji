@@ -2,7 +2,7 @@
   { "name": "module_desc", "value": "念迹，日课登记" },
   { "name": "widget_ability_label", "value": "今日日课" },
   { "name": "widget_small_name", "value": "今日日课" },
-  { "name": "widget_small_desc", "value": "下一项日课，点两下按目标记下；全部记完显示今天的进度" },
-  { "name": "widget_medium_name", "value": "今日日课 · 列表" },
-  { "name": "widget_medium_desc", "value": "今天的前两项日课与当天数值，点两下按目标记下，点名称打开记录面板" }
+  { "name": "widget_small_desc", "value": "显示下一项日课，一点按目标记下；全部记完显示今日进度" },
+  { "name": "widget_medium_name", "value": "今日日课 · 双栏" },
+  { "name": "widget_medium_desc", "value": "自动递补两项待办，一点按目标记下，点名称打开记录面板" }
 ] }

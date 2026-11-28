@@ -248,7 +248,7 @@ export struct StatsPage {
     if (this.model !== null) {
       if (this.model.empty) {
         Column({ space: SPACE_L }) {
-          LotusMark({ state: 'EMPTY', markSize: 72, label: '', brandSeam: true, seamColor: $r('app.color.paper') })
+          LotusMark({ state: 'EMPTY', markSize: 72, label: '', seamColor: $r('app.color.paper') })
             .accessibilityLevel('no')
           Text('记下第一笔日课，点滴修习便会在此汇集。')
             .fontSize(FS_BODY).fontColor($r('app.color.muted')).textAlign(TextAlign.Center)

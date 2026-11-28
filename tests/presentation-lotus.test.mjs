@@ -25,24 +25,62 @@ test('logo lotus is five petals drawn back to front with the center petal last',
   assert.ok(Number.isInteger(LOTUS_BOX_HEIGHT) && LOTUS_BOX_HEIGHT < LOTUS_BOX_WIDTH);
 });
 
-// 关于页扉页的莲花与品牌标志同缝：中瓣四周的缝按 gen_logo.py 的 CENTER_SEAM 加宽；今日页仍统一缝宽（2026-11-22 用户提出）。
-test('display lotuses widen the center seam like the brand mark, the small header lotus does not', async () => {
+// 全站莲花统一规则（2026-11-28 用户选定）：
+// 实心两态（部分记录/全部达标，含今日页、关于页与桌面卡片）统一用品牌宽中缝（LOTUS_CENTER_SEAM）；
+// 空心线描态（未记录与空状态）仅用底色内遮罩（不外扩白缝，五瓣线条顺滑搭接），大尺寸线宽封顶 LOTUS_EMPTY_MAX_STROKE_VP，小尺寸保持原比例不发虚。
+test('solid lotuses unify on the widened center seam and empty lotuses use seamless inner mask with capped stroke', async () => {
   const { readFileSync } = await import('node:fs');
   const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-  const { LOTUS_SEAM, LOTUS_CENTER_SEAM } = await import('../entry/src/main/ets/presentation/Lotus.ts');
+  const {
+    LOTUS_BOX_WIDTH, LOTUS_STROKE, LOTUS_SEAM, LOTUS_CENTER_SEAM, LOTUS_CENTER,
+    LOTUS_EMPTY_MAX_STROKE_VP, lotusSeamPx, lotusEmptyStrokePx,
+  } = await import('../entry/src/main/ets/presentation/Lotus.ts');
+
   const py = read('品牌/gen_logo.py');
   const seam = Number(py.match(/^SEAM = ([\d.]+)/m)[1]);
   const center = Number(py.match(/^CENTER_SEAM = ([\d.]+)/m)[1]);
   assert.ok(Math.abs(LOTUS_CENTER_SEAM - LOTUS_SEAM * center / seam) < 0.1);
   assert.ok(LOTUS_CENTER_SEAM > LOTUS_SEAM);
+  assert.equal(LOTUS_EMPTY_MAX_STROKE_VP, 1.8);
+
+  // 实心状态：中瓣用加宽缝，其余四瓣用常规缝
+  const scale18 = (18 * 3) / LOTUS_BOX_WIDTH;
+  for (let i = 0; i < 4; i++) {
+    assert.ok(Math.abs(lotusSeamPx(false, i, scale18) - LOTUS_SEAM * scale18) < 1e-9);
+  }
+  assert.ok(Math.abs(lotusSeamPx(false, LOTUS_CENTER, scale18) - LOTUS_CENTER_SEAM * scale18) < 1e-9);
+
+  // 空心状态：五瓣均不外扩白缝（0px），避免中瓣处切出断口
+  for (let i = 0; i <= LOTUS_CENTER; i++) {
+    assert.equal(lotusSeamPx(true, i, scale18), 0);
+  }
+
+  // 空心线宽：小图（18vp/30vp）按比例走不被截断，大图（64vp/72vp）封顶在 1.8vp 避免底部汇交结块
+  const dpi = 3;
+  const maxPx = LOTUS_EMPTY_MAX_STROKE_VP * dpi;
+  const scale30 = (30 * dpi) / LOTUS_BOX_WIDTH;
+  const scale64 = (64 * dpi) / LOTUS_BOX_WIDTH;
+  const scale72 = (72 * dpi) / LOTUS_BOX_WIDTH;
+  assert.ok(Math.abs(lotusEmptyStrokePx(scale18, maxPx) - LOTUS_STROKE * scale18) < 1e-9);
+  assert.ok(Math.abs(lotusEmptyStrokePx(scale30, maxPx) - LOTUS_STROKE * scale30) < 1e-9);
+  assert.equal(lotusEmptyStrokePx(scale64, maxPx), maxPx);
+  assert.equal(lotusEmptyStrokePx(scale72, maxPx), maxPx);
+
+  // 应用内与桌面卡片共用同一规则，彻底移除 brandSeam 分裂开关
   const mark = read('entry/src/main/ets/pages/today/LotusMark.ets');
-  assert.match(mark, /@Param brandSeam: boolean = false;/);
-  assert.match(mark, /this\.brandSeam && index === LOTUS_CENTER \? LOTUS_CENTER_SEAM : LOTUS_SEAM/);
-  // 作展示图案的大莲花（关于页、今日与统计的空状态）用品牌缝；今日页头的小状态莲花保持统一缝宽（2026-11-22 用户选定）。
-  assert.match(read('entry/src/main/ets/pages/settings/AboutPage.ets'), /LotusMark\(\{[^}]*brandSeam: true/);
-  assert.match(read('entry/src/main/ets/pages/stats/StatsPage.ets'), /LotusMark\(\{ state: 'EMPTY', markSize: 72,[^}]*brandSeam: true/);
-  const today = read('entry/src/main/ets/pages/today/TodayPage.ets');
-  assert.match(today, /LotusMark\(\{ state: 'EMPTY',[^}]*markSize: 64,[^}]*brandSeam: true/);
-  assert.match(today, /LotusMark\(\{ state: this\.header\.lotus, label: [^}]*\}\)/);
-  assert.doesNotMatch(today.match(/LotusMark\(\{ state: this\.header\.lotus[^}]*\}\)/)[0], /brandSeam/);
+  const widget = read('entry/src/main/ets/widget/WidgetLotus.ets');
+  for (const src of [mark, widget]) {
+    assert.doesNotMatch(src, /brandSeam/);
+    assert.match(src, /lotusSeamPx\(/);
+    assert.match(src, /lotusEmptyStrokePx\(/);
+    assert.match(src, /LOTUS_EMPTY_MAX_STROKE_VP/);
+  }
+  for (const file of [
+    'entry/src/main/ets/pages/settings/AboutPage.ets',
+    'entry/src/main/ets/pages/stats/StatsPage.ets',
+    'entry/src/main/ets/pages/today/TodayPage.ets',
+    'entry/src/main/ets/pages/settings/FontPage.ets',
+  ]) {
+    assert.doesNotMatch(read(file), /brandSeam/);
+  }
 });

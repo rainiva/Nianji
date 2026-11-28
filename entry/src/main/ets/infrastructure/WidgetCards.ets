@@ -1,15 +1,17 @@
 import { formBindingData, formProvider } from '@kit.FormKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import type { WidgetSnapshot } from '../presentation/WidgetView';
+import { widgetBindingPayload, type WidgetSnapshot } from '../presentation/WidgetView';
 
 /** form_config.json 里两张卡的名称。 */
 export const SMALL_CARD: string = 'today_small';
 export const MEDIUM_CARD: string = 'today_medium';
 
-/** 卡片页面经 LocalStorageProp('card') 取内容。 */
+let bindingSeq: number = 0;
+
+/** 卡片页面经 LocalStorageProp 取内容与顶层非空撤销字段，避免嵌套 null 更新被忽略。 */
 export function cardBinding(snapshot: WidgetSnapshot): formBindingData.FormBindingData {
-  const data: Record<string, Object> = { 'card': snapshot.card };
-  return formBindingData.createFormBindingData(data);
+  bindingSeq++;
+  return formBindingData.createFormBindingData(widgetBindingPayload(snapshot.card, bindingSeq));
 }
 
 /**

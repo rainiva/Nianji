@@ -1,11 +1,15 @@
 import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { quickUndoText, type QuickUndo } from '../../presentation/TodayView';
-import { FS_NOTE, MIN_TOUCH, RADIUS_CARD, RADIUS_PILL, SPACE_S, SPACE_XS } from '../Theme';
+import { FS_NOTE, MIN_TOUCH, RADIUS_CARD, RADIUS_PILL, SPACE_XS } from '../Theme';
+
+const UNDO_BAR_HEIGHT: number = 40;
+const UNDO_TOUCH_REGION: Rectangle = { x: 0, y: -4, width: '100%', height: MIN_TOUCH };
 
 /**
- * 今日页“按目标记录”之后浮在底栏上方的撤销条（产品规划“今日页”）：润玉小笺，左说明刚记下的一项，右“撤销”。
- * 常规字号只截日课名、不截数量；大字号整句最多折两行。停留与收起由今日页负责。
+ * 今日页“按目标记录”之后浮在底栏上方的撤销浮签（产品规划“今日页”）：
+ * 素宣白玉紧凑浮签（C2），常规字号随内容居中收紧、高 40vp（撤销热区外扩到 48vp），超长日课名撑满留白后只截名称；
+ * 大字号撑宽并切 12vp 圆角、左侧整句最多折两行。停留与收起由今日页负责。
  */
 @ComponentV2
 export struct QuickUndoBar {
@@ -14,11 +18,12 @@ export struct QuickUndoBar {
   @Event onUndo: () => void = (): void => {};
 
   build() {
-    Row({ space: SPACE_S }) {
+    Row() {
       if (stackedAt(this.textScale.fontScale)) {
         Text(quickUndoText(this.undo))
           .fontSize(FS_NOTE).fontColor($r('app.color.text'))
           .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+          .padding({ top: 10, bottom: 10, right: 12 })
           .layoutWeight(1)
       } else {
         Row({ space: SPACE_XS }) {
@@ -27,11 +32,13 @@ export struct QuickUndoBar {
             .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
           Text(this.undo.amountText).fontSize(FS_NOTE).fontColor($r('app.color.text')).maxLines(1).flexShrink(0)
         }
-        .layoutWeight(1)
+        .padding({ right: 12 })
+        .flexShrink(1)
         .accessibilityGroup(true)
         .accessibilityText(quickUndoText(this.undo))
       }
-      Row().width(1).height(14).backgroundColor($r('app.color.rule')).flexShrink(0)
+      Row().width(1).height(stackedAt(this.textScale.fontScale) ? 16 : 12)
+        .backgroundColor($r('app.color.undo_border')).flexShrink(0)
       Button('撤销')
         .id('today-undo-button')
         .fontSize(FS_NOTE)
@@ -39,20 +46,24 @@ export struct QuickUndoBar {
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.ink'))
         .backgroundColor(Color.Transparent)
-        .constraintSize({ minWidth: MIN_TOUCH, minHeight: MIN_TOUCH })
+        .padding({ left: 12, right: 16 })
+        .height(stackedAt(this.textScale.fontScale) ? undefined : UNDO_BAR_HEIGHT)
+        .constraintSize({ minHeight: stackedAt(this.textScale.fontScale) ? MIN_TOUCH : UNDO_BAR_HEIGHT })
+        .responseRegion(stackedAt(this.textScale.fontScale) ? undefined : UNDO_TOUCH_REGION)
         .flexShrink(0)
         .onClick((): void => this.onUndo())
     }
     .id('today-undo-bar')
-    .width('100%')
-    .padding({ left: 16, right: SPACE_XS })
+    .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
+    .constraintSize({ maxWidth: '100%', minHeight: UNDO_BAR_HEIGHT })
+    .padding({ left: 16, right: 0 })
     .alignItems(VerticalAlign.Center)
-    .backgroundColor($r('app.color.surface'))
+    .backgroundColor($r('app.color.undo_surface'))
     .border({
-      width: 1, color: $r('app.color.ink_border_soft'),
+      width: 0.75, color: $r('app.color.undo_border'),
       radius: stackedAt(this.textScale.fontScale) ? RADIUS_CARD : RADIUS_PILL,
     })
     .borderRadius(stackedAt(this.textScale.fontScale) ? RADIUS_CARD : RADIUS_PILL)
-    .shadow({ radius: 16, color: $r('app.color.shadow'), offsetX: 0, offsetY: 4 })
+    .shadow({ radius: 14, color: $r('app.color.undo_shadow'), offsetX: 0, offsetY: 5 })
   }
 }

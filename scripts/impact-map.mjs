@@ -39,7 +39,7 @@ export const NODE_TEXT_SCANS = {
   'tests/scrollbars.test.mjs': ['entry/src/main/ets/pages/**'],
   'tests/large-font-rules.test.mjs': ['entry/src/main/ets/pages/**', 'entry/src/main/ets/presentation/**'],
   'tests/save-bar-spacing.test.mjs': ['entry/src/main/ets/pages/**'],
-  'tests/presentation-lotus.test.mjs': ['品牌/gen_logo.py', 'entry/src/main/ets/pages/**'],
+  'tests/presentation-lotus.test.mjs': ['品牌/gen_logo.py', 'entry/src/main/ets/pages/**', 'entry/src/main/ets/widget/WidgetLotus.ets'],
   'tests/page-builders.test.mjs': ['entry/src/main/ets/pages/**'],
   'tests/design-colors.test.mjs': ['docs/design/design.css', 'entry/src/main/resources/*/element/color.json', 'entry/src/main/ets/pages/**'],
   'tests/motion.test.mjs': ['entry/src/main/ets/pages/Motion.ets', 'entry/src/main/ets/pages/Icon.ets', 'entry/src/main/ets/pages/Theme.ets',
@@ -67,4 +67,5 @@ export const NODE_TEXT_SCANS = {
   'tests/presentation-font-prefs.test.mjs': ['entry/src/main/ets/presentation/FontPrefs.ts'],
   'tests/presentation-help.test.mjs': ['entry/src/main/ets/pages/settings/HelpPage.ets'],
   'tests/history-ui-dates.test.mjs': ['entry/src/ohosTest/ets/test/HistoryDates.ts'],
+  'tests/presentation-widget.test.mjs': ['entry/src/main/ets/infrastructure/WidgetCards.ets', 'entry/src/main/ets/widget/pages/TodaySmallCard.ets', 'entry/src/main/ets/widget/pages/TodayMediumCard.ets', 'entry/src/main/resources/base/element/string.json'],
 };

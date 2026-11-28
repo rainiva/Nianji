@@ -17,11 +17,13 @@ export const WIDGET_ROWS: number = 2;
 export interface WidgetRow {
   taskId: string;
   name: string;
+  subtitle: string;             // 中卡玉牌副标题：目标 10,000 声 / 下次第1品 序品 / 未记录 / 已记 1,800 / 3,000 声
   valueText: string;
   valueSuffix: string | null;
   tone: ValueTone;
   accessibilityText: string;
-  recordLabel: string | null;  // 能在卡片上直接按目标记录时为“记 450 声”，与今日页行尾按钮同一判断；否则 null
+  recordLabel: string | null;   // 能在卡片上直接按目标记录时为“记 450 声”，与今日页行尾按钮同一判断；否则 null
+  actionLabel: string;          // 中卡玉牌底部按钮文案：可直记时同 recordLabel，否则为“记录品数”“继续记录”“记录”
 }
 
 /** 中卡行 ForEach 键：包含名称、数值、后缀、按钮文案与撤销态，任一变化时触发重画。 */
@@ -57,12 +59,14 @@ export interface WidgetCard {
   countText: string;           // “4/6”
   recorded: number;            // 小卡大字“4”
   total: number;               // 小卡小字“/6”
+  reachedSummary: string | null; // 小卡进度态右端：“达标 1/5”；无目标日课时为 null
   smallSummary: string;        // 小卡：“已记录 · 达标 1/5”或“全部达标”
-  mediumSummary: string;       // 中卡页头：“4/6 · 达标 1/5”
-  rows: WidgetRow[];
-  overflowText: string | null; // “另 3 项 · 1 项未记录”
+  mediumSummary: string;       // 中卡达标摘要：“4/6 · 达标 1/5”
+  mediumStatus: string;        // 中卡顶栏右端：有未记项时“4/6 · 剩 2 项”，全记完达标时“6/6 · 全部达标”，否则同 mediumSummary
+  rows: WidgetRow[];           // 中卡智能递补的最多 2 项待办（可直记未记 → 其余未记 → 部分记录未达标）；全完成为空
+  overflowText: string | null; // 其余隐藏项摘要：“另 3 项 · 1 项未记录”
   next: WidgetRow | null;      // 小卡：按今日页顺序第一项能按目标记录的；没有为 null
-  nextNote: string | null;     // 小卡：“未记录 · 目标 21 遍”
+  nextNote: string | null;     // 小卡：“目标 21 遍”（精简避免窄卡裁掉单位）
   remainingText: string | null; // 小卡：没有能直接记的、但还有未记录的时为“还有 2 项未记录”
   accessibilityText: string;
 }
@@ -73,21 +77,50 @@ function placeholder(unavailable: boolean, emptyText: string, date: LocalDate | 
   const card: WidgetCard = {
     date: date, undo: null,
     unavailable: unavailable, empty: true, emptyText: emptyText, title: TITLE, dateText: dateText, lotus: null,
-    allReached: false, countText: '', recorded: 0, total: 0, smallSummary: '', mediumSummary: '', rows: [], overflowText: null,
-    next: null, nextNote: null, remainingText: null,
+    allReached: false, countText: '', recorded: 0, total: 0, reachedSummary: null, smallSummary: '', mediumSummary: '', mediumStatus: '', rows: [],
+    overflowText: null, next: null, nextNote: null, remainingText: null,
     accessibilityText: spoken,
   };
   return card;
 }
 
+function rowSubtitle(task: DayTask, today: TaskRowModel): string {
+  if (today.primaryAction === 'RECORD_TARGET') return `目标 ${amount(task.target as number, task.unit)}`;
+  if (task.kind === 'SEQUENTIAL' && task.actual === null) return today.note ?? '顺序通读';
+  if (task.actual === null) return '未记录';
+  return today.valueSuffix === null ? `已记 ${today.valueText}` : `已记 ${today.valueText} ${today.valueSuffix}`;
+}
+
+function rowActionLabel(task: DayTask, today: TaskRowModel): string {
+  if (today.primaryAction === 'RECORD_TARGET' && today.primaryLabel !== null) return today.primaryLabel;
+  if (task.kind === 'SEQUENTIAL') return '记录品数';
+  if (task.actual !== null) return '继续记录';
+  return '记录';
+}
+
 function rowOf(task: DayTask): WidgetRow {
   const today: TaskRowModel = taskRow(task);
+  const recordLabel: string | null = today.primaryAction === 'RECORD_TARGET' ? today.primaryLabel : null;
   const row: WidgetRow = {
-    taskId: today.taskId, name: today.name, valueText: today.valueText, valueSuffix: today.valueSuffix,
+    taskId: today.taskId, name: today.name, subtitle: rowSubtitle(task, today),
+    valueText: today.valueText, valueSuffix: today.valueSuffix,
     tone: today.valueTone, accessibilityText: today.accessibilityText,
-    recordLabel: today.primaryAction === 'RECORD_TARGET' ? today.primaryLabel : null,
+    recordLabel: recordLabel, actionLabel: rowActionLabel(task, today),
   };
   return row;
+}
+
+/** 中卡智能递补队列：未记录可直记 → 其余未记录 → 已记录未达标，每梯队保持今日页顺序，最多取 WIDGET_ROWS 项。 */
+function mediumSlots(tasks: DayTask[]): DayTask[] {
+  const oneTap: DayTask[] = [];
+  const otherUnrecorded: DayTask[] = [];
+  const partial: DayTask[] = [];
+  for (const task of tasks) {
+    if (taskRow(task).primaryAction === 'RECORD_TARGET') oneTap.push(task);
+    else if (task.actual === null) otherUnrecorded.push(task);
+    else if (task.target !== null && task.status !== 'REACHED') partial.push(task);
+  }
+  return oneTap.concat(otherUnrecorded, partial).slice(0, WIDGET_ROWS);
 }
 
 function overflowOf(hidden: DayTask[]): string | null {
@@ -110,19 +143,27 @@ export function widgetCard(view: DayView | null): WidgetCard {
     const reachedSpoken = reachedText === null ? '' : `，达标 ${summary.reached} 项，共 ${summary.targeted} 项`;
     spoken = `${TITLE}，已记录 ${summary.recorded} 项，共 ${summary.total} 项${reachedSpoken}，${dateText}`;
   }
-  // 小卡的“下一项”与行尾“记 N”同一判断（今日页的按目标记录）。
+  // 小卡的“下一项”与中卡“记 N”同一判断（今日页的按目标记录）。
   const nextTask = view.tasks.find((task: DayTask): boolean => taskRow(task).primaryAction === 'RECORD_TARGET');
   const unrecorded = view.tasks.filter((task: DayTask): boolean => task.actual === null).length;
+  const shownTasks = mediumSlots(view.tasks);
+  const shownIds = new Set<string>(shownTasks.map((task: DayTask): string => task.taskId));
+  const hiddenTasks = view.tasks.filter((task: DayTask): boolean => !shownIds.has(task.taskId));
+  const mediumSummary = reachedText === null ? countText : `${countText} · ${reachedText}`;
+  const mediumStatus = unrecorded > 0 ? `${countText} · 剩 ${unrecorded} 项`
+    : (allReached ? `${countText} · 全部达标` : mediumSummary);
   const card: WidgetCard = {
     date: view.date, undo: null,
     unavailable: false, empty: false, emptyText: null, title: TITLE, dateText: dateText, lotus: lotus,
     allReached: allReached, countText: countText, recorded: summary.recorded, total: summary.total,
+    reachedSummary: reachedText,
     smallSummary: allReached ? '全部达标' : reachedText === null ? '已记录' : `已记录 · ${reachedText}`,
-    mediumSummary: reachedText === null ? countText : `${countText} · ${reachedText}`,
-    rows: view.tasks.slice(0, WIDGET_ROWS).map(rowOf),
-    overflowText: overflowOf(view.tasks.slice(WIDGET_ROWS)),
+    mediumSummary: mediumSummary,
+    mediumStatus: mediumStatus,
+    rows: shownTasks.map(rowOf),
+    overflowText: shownTasks.length === 0 ? null : overflowOf(hiddenTasks),
     next: nextTask === undefined ? null : rowOf(nextTask),
-    nextNote: nextTask === undefined ? null : `未记录 · 目标 ${amount(nextTask.target as number, nextTask.unit)}`,
+    nextNote: nextTask === undefined ? null : `目标 ${amount(nextTask.target as number, nextTask.unit)}`,
     remainingText: nextTask === undefined && unrecorded > 0 ? `还有 ${unrecorded} 项未记录` : null,
     accessibilityText: spoken,
   };
@@ -197,18 +238,45 @@ export function withUndo(card: WidgetCard, undo: QuickUndo | null): WidgetCard {
   const marked: WidgetCard = {
     unavailable: card.unavailable, date: card.date, undo: shown, empty: card.empty, emptyText: card.emptyText,
     title: card.title, dateText: card.dateText, lotus: card.lotus, allReached: card.allReached, countText: card.countText,
-    recorded: card.recorded, total: card.total, smallSummary: card.smallSummary, mediumSummary: card.mediumSummary,
-    rows: card.rows, overflowText: card.overflowText, accessibilityText: card.accessibilityText,
+    recorded: card.recorded, total: card.total, reachedSummary: card.reachedSummary, smallSummary: card.smallSummary, mediumSummary: card.mediumSummary,
+    mediumStatus: card.mediumStatus, rows: card.rows, overflowText: card.overflowText, accessibilityText: card.accessibilityText,
     next: card.next, nextNote: card.nextNote, remainingText: card.remainingText,
   };
   return marked;
 }
 
-/** 小卡的重画键：撤销态、下一项与计数任一变化时重画。 */
-export function widgetSmallKey(card: WidgetCard): string {
-  const undo = card.undo === null ? '' : `${card.undo.taskId}|${card.undo.name}|${card.undo.amountText}`;
+/** 卡片极细进度轨填充百分比（0～100），供小卡 S3 与中卡右格进度卡共用。 */
+export function widgetProgressPercent(recorded: number, total: number): number {
+  if (total <= 0 || recorded <= 0) return 0;
+  return Math.min(100, Math.round(recorded * 100 / total));
+}
+
+/** 小卡的重画键：撤销态、下一项、计数、达标摘要与剩余提示任一变化时重画。 */
+export function widgetSmallKey(card: WidgetCard, undoTaskId: string = '', undoName: string = ''): string {
   const next = card.next === null ? '' : `${card.next.taskId}|${card.next.name}|${card.next.recordLabel}`;
-  return `${undo}|${next}|${card.countText}|${card.dateText}`;
+  return `${undoTaskId}|${undoName}|${next}|${card.countText}|${card.reachedSummary ?? ''}|${card.remainingText ?? ''}|${card.dateText}|${card.allReached}`;
+}
+
+/** 中卡的重画键：撤销态、可见玉牌列表、进度状态或空态任一变化时触发整卡重画。 */
+export function widgetMediumKey(card: WidgetCard, undoTaskId: string = '', undoName: string = ''): string {
+  const slots = card.rows
+    .map((row: WidgetRow): string => `${row.taskId}:${row.name}:${row.subtitle}:${row.recordLabel ?? ''}:${row.actionLabel}`)
+    .join(';');
+  return `${undoTaskId}|${undoName}|${card.empty}|${card.mediumStatus}|${card.allReached}|${card.dateText}|${slots}`;
+}
+
+/**
+ * 推送给卡片的顶层绑定数据：把撤销态拆成顶层非空基础字段（空串表示无撤销）并附递增序号，
+ * 避免跨进程 LocalStorage 更新时忽略嵌套对象中的 null 字段而残留旧的“撤销”按钮。
+ */
+export function widgetBindingPayload(card: WidgetCard, seq: number): Record<string, Object> {
+  const data: Record<string, Object> = {};
+  data['card'] = card;
+  data['undoTaskId'] = card.undo === null ? '' : card.undo.taskId;
+  data['undoName'] = card.undo === null ? '' : card.undo.name;
+  data['undoAmount'] = card.undo === null ? '' : card.undo.amountText;
+  data['undoSeq'] = seq;
+  return data;
 }
 
 /** 应用记下的、等待卡片撤销的那一笔；recordedAtMs 为写入时刻。 */

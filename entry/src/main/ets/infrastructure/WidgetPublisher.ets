@@ -67,6 +67,7 @@ export class WidgetPublisher {
       const shown: WidgetSnapshot = undo === null ? snapshot
         : { card: withUndo(snapshot.card, undo), refreshMinutes: WIDGET_MIN_REFRESH_MINUTES };
       await pushCards(forms.map((form: formInfo.RunningFormInfo): string => form.formId), shown);
+      hilog.info(0x0000, 'Nianji', 'cards pushed: count=%{public}d undo=%{public}s', forms.length, undo === null ? 'none' : undo.taskId);
     } catch (error) {
       hilog.error(0x0000, 'Nianji', 'cards not pushed: %{public}s', (error as Error).message);
     }
