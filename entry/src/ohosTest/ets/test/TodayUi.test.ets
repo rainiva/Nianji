@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from '@ohos/hypium';
-import { abilityDelegatorRegistry, Driver, ON } from '@kit.TestKit';
+import { abilityDelegatorRegistry, Component, Driver, ON } from '@kit.TestKit';
 import { common, Want } from '@kit.AbilityKit';
 import { widgetParams } from '../../../main/ets/presentation/WidgetView';
-import { seedCountTask } from './Seed';
+import { refresh, seedCountTask } from './Seed';
 import {
   backToToday, byId, closeKeyboard, createUiScripture, formField, initializeUiDatabase,
   gone, openPanel, requireTestDatabase, saveTask, settled, shows, tapText, type
@@ -129,6 +129,36 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await tapText(driver, '记 1 遍');
       expect(await shows(driver, '1 遍')).assertTrue();
       expect(await shows(driver, '· 已达标')).assertTrue();
+    });
+
+    // 按目标记录后底部撤销条：点撤销删回未记录；再记一次后打开面板，撤销条立即收起、记录保留。
+    it('quickTargetRecordCanBeUndoneFromTheFloatingBar', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      await backToToday(driver);
+      await seedCountTask('撤销测试念佛', 777);
+      await refresh(driver, ON.text('记 777 声'));
+      await tapText(driver, '记 777 声');
+      await byId(driver, 'today-undo-bar');
+      expect(await shows(driver, '撤销测试念佛')).assertTrue();
+      await (await byId(driver, 'today-undo-button')).click();
+      await gone(driver, ON.id('today-undo-bar'), 'undo bar after undo');
+      expect(await shows(driver, '记 777 声')).assertTrue();
+      await tapText(driver, '记 777 声');
+      const bar = await (await byId(driver, 'today-undo-bar')).getBounds();
+      // 撤销条里也有日课名：点列表行里的那一个打开面板。
+      let rowName: Component | null = null;
+      for (const found of await driver.findComponents(ON.text('撤销测试念佛'))) {
+        const bounds = await found.getBounds();
+        if (bounds.bottom <= bar.top || bounds.top >= bar.bottom) rowName = found;
+      }
+      if (rowName === null) throw new Error('Task row name not found outside the undo bar');
+      await rowName.click();
+      await gone(driver, ON.id('today-undo-bar'), 'undo bar after opening the panel');
+      await settled(driver, ON.id('record-close'), 4500);
+      expect(await shows(driver, '已记 777 声')).assertTrue();
+      await (await byId(driver, 'record-close')).click();
+      await gone(driver, ON.id('record-close'));
     });
 
     // 与桌面卡片点一行、点页头发出的参数同形：JSON 字符串放在 want 的 params 里（卡片 router 事件）。

@@ -255,7 +255,9 @@ export default function servicesTests(context: common.UIAbilityContext): void {
       expect(await rowsText(opened, recordSql, ['mode', 'actual_quantity', 'row_revision'])).assertEqual('SUBTASK/null/2');
       expect(await rowsText(opened, detailSql, ['title_snapshot', 'actual_quantity'])).assertEqual('晚课/120;早课/200');
 
-      const stale = await violationCode((): Promise<void> => records.setDailyQuantity(recordTarget(id, firstVersion), 600));
+      const stale = await violationCode(async (): Promise<void> => {
+        await records.setDailyQuantity(recordTarget(id, firstVersion), 600);
+      });
       expect(stale).assertEqual('STALE_RECORD');
 
       const second = await records.getDailyRecord(id, '2026-11-05');

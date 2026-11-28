@@ -4,8 +4,9 @@
  */
 import type { DayTask, DayView, SequenceStateView, SubtaskLine } from '../application/DayQueryService';
 import type { SubtaskValue } from '../application/DailyRecordService';
+import type { RowVersion } from '../application/RowVersion';
 import { dailyCircles, subtaskCircles, type CircleSegment, type DailyCircles } from '../domain/CountCircles';
-import { practiceDate } from '../domain/LocalDate';
+import { practiceDate, type LocalDate } from '../domain/LocalDate';
 import { amount, chapterLabel, grouped, monthDay, weekday } from './Format';
 import { LatestRead } from './LatestRead';
 import type { LunarLines } from './LunarText';
@@ -420,4 +421,33 @@ export function targetRecord(task: DayTask): TargetRecord {
   });
   const record: TargetRecord = { mode: values.length > 0 ? 'SUBTASK' : 'DIRECT', quantity: target, values: values };
   return record;
+}
+
+/**
+ * “按目标记录”之后的撤销（产品规划“今日页”“桌面卡片”）：今日页底部撤销条与桌面卡片共用这一时长与这份内容。
+ * version 是这一下新建的那一行，撤销时原样带回删除；期间被别处改过或删掉时由版本守卫拒绝。
+ */
+export const QUICK_UNDO_MS: number = 4000;
+/** 读屏开着时停留更久，方便聚焦到“撤销”。 */
+export const QUICK_UNDO_ACCESSIBLE_MS: number = 8000;
+
+export interface QuickUndo {
+  taskId: string;
+  date: LocalDate;
+  version: RowVersion;
+  name: string;
+  amountText: string; // “21 遍”
+}
+
+export function quickUndoOf(task: DayTask, date: LocalDate, version: RowVersion): QuickUndo {
+  if (task.target === null) throw new Error('Recording the goal needs a daily goal');
+  const undo: QuickUndo = {
+    taskId: task.taskId, date: date, version: version, name: task.name, amountText: amount(task.target, task.unit),
+  };
+  return undo;
+}
+
+/** 撤销条的整句：大字号折行显示与读屏都用它。 */
+export function quickUndoText(undo: QuickUndo): string {
+  return `已记 ${undo.name} ${undo.amountText}`;
 }

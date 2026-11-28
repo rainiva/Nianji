@@ -8,8 +8,11 @@ import { systemRestoreNoticeText } from '../presentation/BackupView';
 import { SystemBackupDir } from './SystemBackupDir';
 import { DayQueryService, type DayTask } from '../application/DayQueryService';
 import type { RecordTarget } from '../application/DailyRecordService';
-import { targetRecord } from '../presentation/TodayView';
-import { cardRecordTask } from '../presentation/WidgetView';
+import type { RowVersion } from '../application/RowVersion';
+import { RuleViolation } from '../domain/DailyRecord';
+import { quickUndoOf, targetRecord } from '../presentation/TodayView';
+import { canUndoCardRecord, cardRecordTask, type PendingCardUndo } from '../presentation/WidgetView';
+import { saveVibration } from './Feedback';
 import { FreeChapterService } from '../application/FreeChapterService';
 import { ScriptureService } from '../application/ScriptureService';
 import { SequenceService } from '../application/SequenceService';
@@ -42,6 +45,8 @@ export class AppServices {
   readonly widgets: WidgetPublisher | null;
   private readonly systemBackup: SystemBackup | null;
   private exportTimer: number | null = null;
+  /** 桌面卡片上刚记下、还能撤销的那一笔；只在内存里，应用进程结束即作废。 */
+  private pendingCardUndo: PendingCardUndo | null = null;
 
   constructor(db: SqlDatabase, filesDir: string, systemFilesDir: string | null = null, publishWidgets: boolean = false) {
     const ids = new UuidGenerator();
@@ -70,19 +75,23 @@ export class AppServices {
     await this.refreshSystemExport();
   }
 
-  /** 行上的“按目标记录”：今日页的按钮与桌面卡片的确认共用这一处，都走记录服务的规范用例。 */
-  async recordTarget(task: DayTask, date: string): Promise<void> {
+  /**
+   * 行上的“按目标记录”：今日页的按钮与桌面卡片共用这一处，都走记录服务的规范用例。
+   * 返回这一下新建那一行的版本，供撤销带回删除；没有新建行时为 null，不提供撤销。
+   */
+  recordTarget(task: DayTask, date: string): Promise<RowVersion | null> {
     const target: RecordTarget = { taskId: task.taskId, date: date, expected: task.version };
     const record = targetRecord(task);
-    if (record.mode === 'SUBTASK') await this.records.replaceDailySubtasks(target, record.values);
-    else await this.records.setDailyQuantity(target, record.quantity);
+    if (record.mode === 'SUBTASK') return this.records.replaceDailySubtasks(target, record.values);
+    return this.records.setDailyQuantity(target, record.quantity);
   }
 
   /**
-   * 桌面卡片上点两下记目标（产品规划“桌面卡片”）。只在卡片显示的仍是今天、那项今天仍是“按目标记录”时写入；
-   * 否则（刚过日界、已被记过、已归档）不写，只把最新内容推回卡片。写入后由写入通知推送卡片。
+   * 桌面卡片上一点即记（产品规划“桌面卡片”）。只在卡片显示的仍是今天、那项今天仍是“按目标记录”时写入；
+   * 否则（刚过日界、已被记过、已归档）不写，只把最新内容推回卡片。写入后卡片约 4 秒内显示“撤销”。
    */
   async recordTargetFromCard(taskId: string, date: string): Promise<void> {
+    this.pendingCardUndo = null;
     const today = await this.settings.today();
     const view = today === date ? await this.days.dayView(today) : null;
     const task = cardRecordTask(today, date, view, taskId);
@@ -91,9 +100,40 @@ export class AppServices {
       if (this.widgets !== null) await this.widgets.pushNow();
       return;
     }
-    await this.recordTarget(task, today);
+    const version = await this.recordTarget(task, today);
+    saveVibration();
+    if (this.widgets === null) return;
     // 写完立即推一次，不等合并的定时推送：卡片上点完马上看到当天数值。
-    if (this.widgets !== null) await this.widgets.pushNow();
+    if (version === null) {
+      await this.widgets.pushNow();
+      return;
+    }
+    const pending: PendingCardUndo = { undo: quickUndoOf(task, today, version), recordedAtMs: Date.now() };
+    this.pendingCardUndo = pending;
+    await this.widgets.pushUndo(pending.undo, (): void => {
+      if (this.pendingCardUndo === pending) this.pendingCardUndo = null;
+    });
+  }
+
+  /**
+   * 卡片上点“撤销”：只删应用刚记下的那一笔（同一项、同一天、未超时），带回它的行版本经规范用例删除；
+   * 期间在别处改过时版本对不上，不删。无论删没删，都立即推一份不带撤销的卡片。
+   */
+  async undoTargetFromCard(taskId: string, date: string): Promise<void> {
+    const pending = this.pendingCardUndo;
+    this.pendingCardUndo = null;
+    try {
+      if (pending !== null && canUndoCardRecord(pending, { taskId: taskId, date: date }, Date.now())) {
+        await this.records.deleteDailyRecord({ taskId: taskId, date: date, expected: pending.undo.version });
+      } else {
+        hilog.info(0x0000, 'Nianji', 'card undo skipped: card=%{public}s', date);
+      }
+    } catch (error) {
+      if (!(error instanceof RuleViolation && (error as RuleViolation).code === 'STALE_RECORD')) throw error as Error;
+      hilog.info(0x0000, 'Nianji', 'card undo refused: record changed meanwhile');
+    } finally {
+      if (this.widgets !== null) await this.widgets.pushNow();
+    }
   }
 
   /** 写通知只重排计时器，避免在数据库排队回调中重新进入数据库。 */

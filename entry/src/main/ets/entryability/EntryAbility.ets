@@ -9,7 +9,9 @@ import { applyColorMode } from '../infrastructure/Appearance';
 import { applyFontStyle } from '../infrastructure/FontSignal';
 import { applyFontScale, captureSystemFontScale, updateFontScale } from '../infrastructure/FontScaleAdapter';
 import { rpc } from '@kit.IPCKit';
-import { WIDGET_RECORD_METHOD, widgetLaunch, widgetRecordRequest } from '../presentation/WidgetView';
+import {
+  WIDGET_RECORD_METHOD, WIDGET_UNDO_METHOD, widgetLaunch, widgetRecordRequest, widgetUndoRequest
+} from '../presentation/WidgetView';
 
 // 卡片 call 事件要求回一个 Parcelable；写入在后台异步进行，这里只回一个空应答。
 class CardCallReply implements rpc.Parcelable {
@@ -24,7 +26,7 @@ class CardCallReply implements rpc.Parcelable {
   }
 }
 
-// 桌面中卡上点第二下：卡片在后台拉起本 Ability 调用此方法（卡片 call 事件），由应用按规范用例写入。
+// 桌面卡片上点“记 N”：卡片在后台拉起本 Ability 调用此方法（卡片 call 事件），由应用按规范用例写入。
 function takeCardRecord(data: rpc.MessageSequence): rpc.Parcelable {
   const raw = data.readString();
   const request = widgetRecordRequest(raw);
@@ -34,6 +36,19 @@ function takeCardRecord(data: rpc.MessageSequence): rpc.Parcelable {
     appServices().then((services: AppServices): Promise<void> => services.recordTargetFromCard(request.taskId, request.date))
       .catch((error: Error): void => {
         hilog.error(0x0000, 'Nianji', 'card record failed: %{public}s', error.message);
+      });
+  }
+  return new CardCallReply();
+}
+
+// 桌面卡片上点“撤销”：同样经 call 事件，由应用核对刚记下的那一笔后删除。
+function takeCardUndo(data: rpc.MessageSequence): rpc.Parcelable {
+  const request = widgetUndoRequest(data.readString());
+  hilog.info(0x0000, 'Nianji', 'card undo request: %{public}s', request === null ? 'ignored' : request.taskId);
+  if (request !== null) {
+    appServices().then((services: AppServices): Promise<void> => services.undoTargetFromCard(request.taskId, request.date))
+      .catch((error: Error): void => {
+        hilog.error(0x0000, 'Nianji', 'card undo failed: %{public}s', error.message);
       });
   }
   return new CardCallReply();
@@ -58,6 +73,7 @@ export default class EntryAbility extends UIAbility {
     takeWidgetLaunch(want);
     try {
       this.callee.on(WIDGET_RECORD_METHOD, takeCardRecord);
+      this.callee.on(WIDGET_UNDO_METHOD, takeCardUndo);
     } catch (error) {
       hilog.error(0x0000, 'Nianji', 'card record handler not registered: %{public}s', (error as Error).message);
     }
@@ -114,6 +130,7 @@ export default class EntryAbility extends UIAbility {
   onDestroy(): void {
     try {
       this.callee.off(WIDGET_RECORD_METHOD);
+      this.callee.off(WIDGET_UNDO_METHOD);
     } catch (error) {
       hilog.error(0x0000, 'Nianji', 'card record handler not removed: %{public}s', (error as Error).message);
     }

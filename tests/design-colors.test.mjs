@@ -460,3 +460,20 @@ test('settings page uses jade group cards, collapses dark mode under follow-syst
   assert.match(read('entry/src/main/ets/pages/record/DaySheetHost.ets'), /this\.active !== null && this\.active\.kind === 'FREE' \? \$r\('app\.color\.paper'\) : \$r\('app\.color\.surface'\)/);
   assert.match(read('entry/src/main/ets/pages/history/DateStrip.ets'), /new ChoiceFrame\(this\.day\.selected, RADIUS_FIELD, false, true,\s*\$r\('app\.color\.paper'\), \$r\('app\.color\.control'\), 0\.75, 0\.5, \$r\('app\.color\.ink_border_btn'\)\)/);
 });
+
+// 今日页按目标记录后的撤销条：润玉小笺浮在底栏上方、淡入淡出；打开面板等操作时先收起。
+test('today undo bar is a floating jade slip that fades and closes before other actions', () => {
+  const bar = read('entry/src/main/ets/pages/today/QuickUndoBar.ets');
+  assert.match(bar, /\.id\('today-undo-bar'\)/);
+  assert.match(bar, /\.id\('today-undo-button'\)/);
+  assert.match(bar, /\.backgroundColor\(\$r\('app\.color\.surface'\)\)/);
+  assert.match(bar, /color: \$r\('app\.color\.ink_border_soft'\)/);
+  assert.doesNotMatch(bar, /Divider\(/);
+  const page = read('entry/src/main/ets/pages/today/TodayPage.ets');
+  assert.match(page, /QuickUndoBar\(\{ undo: this\.undoNotice[\s\S]*?\.hitTestBehavior\(HitTestMode\.Transparent\)\s*\.transition\(appearEffect\(\)\)/);
+  for (const method of ['openSheet', 'openFree', 'createTask', 'editTask', 'openMemorials', 'manageTasks', 'requestArchive']) {
+    const start = page.indexOf(`private ${method}(`) >= 0 ? page.indexOf(`private ${method}(`) : page.indexOf(`private async ${method}(`);
+    assert.ok(start >= 0, method);
+    assert.match(page.slice(start, page.indexOf('\n  }\n', start)), /this\.clearUndo\(\)/, method);
+  }
+});

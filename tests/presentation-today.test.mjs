@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { circleParts, taskRow, targetRecord, todayHeader, todayLunarText } from '../entry/src/main/ets/presentation/TodayView.ts';
+import {
+  QUICK_UNDO_ACCESSIBLE_MS, QUICK_UNDO_MS, circleParts, quickUndoOf, quickUndoText, taskRow, targetRecord,
+  todayHeader, todayLunarText
+} from '../entry/src/main/ets/presentation/TodayView.ts';
 import * as todayView from '../entry/src/main/ets/presentation/TodayView.ts';
 import { dailyCircles } from '../entry/src/main/ets/domain/CountCircles.ts';
 
@@ -303,4 +306,17 @@ test('recording the goal sets the total, or every part to its own goal', () => {
     mode: 'SUBTASK', quantity: 49, values: [{ key: 'a', quantity: 21 }, { key: 'b', quantity: 28 }],
   });
   assert.throws(() => targetRecord(task({ target: null })), /goal/);
+});
+
+test('a goal tap can be undone for a few seconds, naming what was recorded', () => {
+  assert.equal(QUICK_UNDO_MS, 4000);
+  assert.ok(QUICK_UNDO_ACCESSIBLE_MS > QUICK_UNDO_MS);
+  const version = { id: 'r1', revision: 1 };
+  const undo = quickUndoOf(task(), '2026-11-06', version);
+  assert.deepEqual(undo, { taskId: 't1', date: '2026-11-06', version, name: '念佛', amountText: '3,000 声' });
+  assert.equal(quickUndoText(undo), '已记 念佛 3,000 声');
+  const fixed = task({ name: '乙品', unit: '遍', target: 1, fixedChapter: { scriptureTitle: '金刚经', segmentUnit: '品', ordinal: 2, title: '乙品' } });
+  assert.equal(quickUndoText(quickUndoOf(fixed, '2026-11-06', version)), '已记 乙品 1 遍');
+  assert.equal(quickUndoText(quickUndoOf(dabei(), '2026-11-06', version)), '已记 大悲咒 49 遍');
+  assert.throws(() => quickUndoOf(task({ target: null }), '2026-11-06', version));
 });

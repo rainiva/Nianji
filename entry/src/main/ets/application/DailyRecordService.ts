@@ -2,6 +2,7 @@
  * 数量任务（含固定品）日记录的唯一写者：按 SET 语义写当天总量或分项、删除当天记录。
  * 顺序任务的记录会重新解释之后各天的推定段落，只能经 SequenceService 预览后写入（计划 B3b）。
  * 修改或删除已有记录须带回读取时的行身份与版本；内容与已存相同的重复提交、删除已不存在的记录都视为成功。
+ * 写入返回本次新建那一行的版本，供“按目标记录”之后的撤销带回删除；没有新建行（修改、相同内容、清空）时为 null。
  */
 import { checkRecordDate, normalizeEntry, RuleViolation, sameEntry, type DailyEntry } from '../domain/DailyRecord';
 import { goalOn, type GoalVersion } from '../domain/Goals';
@@ -83,15 +84,15 @@ export class DailyRecordService {
   }
 
   /** 写当天实际总量（SET 语义）；“按目标记录”也走这里。当天原为分项时，分项被替换。 */
-  async setDailyQuantity(target: RecordTarget, quantity: number): Promise<void> {
+  setDailyQuantity(target: RecordTarget, quantity: number): Promise<RowVersion | null> {
     const entry: DailyEntry = { mode: 'DIRECT', quantity: quantity };
-    await this.save(target, entry);
+    return this.save(target, entry);
   }
 
   /** 整体替换当天分项；各项全为 0 等于当天没有记录，已有记录随之删除。 */
-  async replaceDailySubtasks(target: RecordTarget, values: SubtaskValue[]): Promise<void> {
+  replaceDailySubtasks(target: RecordTarget, values: SubtaskValue[]): Promise<RowVersion | null> {
     const entry: DailyEntry = { mode: 'SUBTASK', values: values };
-    await this.save(target, entry);
+    return this.save(target, entry);
   }
 
   /** 删除当天记录；已不存在时视为成功。 */
@@ -103,10 +104,11 @@ export class DailyRecordService {
     });
   }
 
-  private async save(target: RecordTarget, requested: DailyEntry): Promise<void> {
+  // 只有新建行才返回版本：撤销据此只删这一下写入的记录，不会删掉别处刚记的同样内容或改动前的原记录。
+  private async save(target: RecordTarget, requested: DailyEntry): Promise<RowVersion | null> {
     const today = await this.settings.today();
     const nowMs = this.clock.epochMs();
-    await this.db.transaction(async (tx): Promise<void> => {
+    return this.db.transaction(async (tx): Promise<RowVersion | null> => {
       const task = await requireCountTask(tx, target.taskId);
       const existing = await findRecord(tx, task.id, target.date);
       // 已有记录的日期当初已校验；日界改晚后原先那天会落在“明天”，那天已有的记录仍可修改或清空，只是不能新建。
@@ -115,20 +117,22 @@ export class DailyRecordService {
       const entry = normalizeEntry(windowOf(task), goal, requested);
       if (entry === null) {
         if (existing !== null) await removeRecord(tx, existing, target.expected);
-        return;
+        return null;
       }
       if (existing === null) {
         if (target.expected !== null) throw staleRecord();
         const id = this.ids.next();
         await insertCountRecord(tx, id, task.id, target.date, entry, nowMs);
         await insertSubtaskDetails(tx, id, detailsOf(entry, goal));
-        return;
+        const created: RowVersion = { id: id, revision: 1 };
+        return created;
       }
-      if (sameEntry(existing.entry, entry)) return;
+      if (sameEntry(existing.entry, entry)) return null;
       const version = readThisRow(target.expected, existing.id);
       if ((await updateCountRecord(tx, existing.id, entry, version.revision, nowMs)) === 0) throw staleRecord();
       await deleteSubtaskDetails(tx, existing.id);
       await insertSubtaskDetails(tx, existing.id, detailsOf(entry, goal));
+      return null;
     });
   }
 }

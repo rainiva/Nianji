@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { errorMessage, retryable } from '../entry/src/main/ets/presentation/Errors.ts';
+import { errorMessage, quickUndoFailure, retryable } from '../entry/src/main/ets/presentation/Errors.ts';
 import { RuleViolation } from '../entry/src/main/ets/domain/DailyRecord.ts';
 import { DAY_START_HOUR_MAX } from '../entry/src/main/ets/domain/LocalDate.ts';
 
@@ -108,4 +108,9 @@ test('scripture failures use their own safe fallback', () => {
   assert.equal(errorMessage(new Error('disk'), 'SCRIPTURE'), fallback);
   assert.equal(errorMessage(rule('UNKNOWN_CODE'), 'SCRIPTURE'), fallback);
   assert.equal(errorMessage(rule('STALE_PREVIEW'), 'SCRIPTURE'), fallback);
+});
+
+test('an undo refused because the record changed meanwhile says nothing was undone', () => {
+  assert.equal(quickUndoFailure(rule('STALE_RECORD')), '这条记录刚在别处改过，没有撤销，今日页已刷新');
+  assert.notEqual(quickUndoFailure(new Error('disk')), quickUndoFailure(rule('STALE_RECORD')));
 });

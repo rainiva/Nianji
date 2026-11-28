@@ -56,6 +56,46 @@ test('repeating the same save succeeds and changes nothing', async () => {
   assert.deepEqual(await recordRows(services.db), [{ local_date: D, mode: 'DIRECT', actual_quantity: 500, row_revision: 1 }]);
 });
 
+// “按目标记录”之后的撤销带回这一版本删除：只有这一下新建的行才给版本，别处的记录不会被撤掉。
+test('a write returns the version of a row it created, and nothing for edits, repeats or clears', async () => {
+  const services = await openServices();
+  const { records } = services;
+  const id = await countTask(services);
+  const created = await records.setDailyQuantity(at(id, D), 500);
+  assert.deepEqual(created, await versionOf(records, id, D));
+  assert.equal(created.revision, 1);
+  assert.equal(await records.setDailyQuantity(at(id, D), 500), null);
+  assert.equal(await records.setDailyQuantity(at(id, D, created), 700), null);
+  assert.deepEqual(await saved(records, id, D), { revision: 2, entry: { mode: 'DIRECT', quantity: 700 } });
+  const parts = await subtaskTask(services);
+  const split = await records.replaceDailySubtasks(at(parts.id, D), [{ key: parts.morning, quantity: 200 }, { key: parts.evening, quantity: 300 }]);
+  assert.deepEqual(split, await versionOf(records, parts.id, D));
+  assert.equal(await records.replaceDailySubtasks(at(parts.id, D, split), [{ key: parts.morning, quantity: 0 }, { key: parts.evening, quantity: 0 }]), null);
+  assert.equal(await records.getDailyRecord(parts.id, D), null);
+});
+
+test('undoing with the created version removes exactly that record, but not one changed since', async () => {
+  const services = await openServices();
+  const { records } = services;
+  const id = await countTask(services);
+  const created = await records.setDailyQuantity(at(id, D), 500);
+  await records.deleteDailyRecord(at(id, D, created));
+  assert.equal(await records.getDailyRecord(id, D), null);
+  const again = await records.setDailyQuantity(at(id, D), 500);
+  await records.setDailyQuantity(at(id, D, again), 800);
+  await assert.rejects(records.deleteDailyRecord(at(id, D, again)), stale);
+  assert.deepEqual(await saved(records, id, D), { revision: 2, entry: { mode: 'DIRECT', quantity: 800 } });
+});
+
+test('a goal tap on an old screen after the same record was made elsewhere offers nothing to undo', async () => {
+  const services = await openServices();
+  const { records } = services;
+  const id = await countTask(services);
+  await records.setDailyQuantity(at(id, D), 500);
+  assert.equal(await records.setDailyQuantity(at(id, D, null), 500), null);
+  assert.deepEqual(await saved(records, id, D), { revision: 1, entry: { mode: 'DIRECT', quantity: 500 } });
+});
+
 test('a save based on an outdated read is refused and leaves the record unchanged', async () => {
   const services = await openServices();
   const { records } = services;

@@ -124,6 +124,14 @@ export function backupContentReason(error: Error): string {
   return errorMessage(error, 'BACKUP').split('，原数据没有改动')[0];
 }
 
+/** “按目标记录”后撤销没成：记录期间在别处改过时说明没有撤销；其余同记录失败的提示。 */
+export function quickUndoFailure(error: Error): string {
+  if (error instanceof RuleViolation && (error as RuleViolation).code === 'STALE_RECORD') {
+    return '这条记录刚在别处改过，没有撤销，今日页已刷新';
+  }
+  return errorMessage(error, 'RECORD');
+}
+
 /** 规则拒绝通常须先改输入；编辑上下文未识别的错误与读写失败一样允许重试。 */
 export function retryable(error: Error, context: ErrorContext = 'RECORD'): boolean {
   if (!(error instanceof RuleViolation)) return true;

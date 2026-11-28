@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  WIDGET_RECORD_METHOD, WIDGET_ROWS, cardRecordTask, widgetCard, widgetConfirmParams, widgetConfirmRequest, widgetLaunch, widgetParams,
-  widgetRecordParams, widgetRecordRequest, widgetRowKey, withConfirm
+  WIDGET_RECORD_METHOD, WIDGET_ROWS, WIDGET_UNDO_MAX_AGE_MS, WIDGET_UNDO_METHOD, canUndoCardRecord, cardRecordTask, widgetCard,
+  widgetLaunch, widgetParams, widgetRecordParams, widgetRecordRequest, widgetRowKey, widgetSmallKey, widgetUndoParams,
+  widgetUndoRequest, withUndo
 } from '../entry/src/main/ets/presentation/WidgetView.ts';
 import { taskRow } from '../entry/src/main/ets/presentation/TodayView.ts';
 
@@ -124,25 +125,62 @@ test('only rows the today page records by goal get a record button on the card, 
   assert.deepEqual(card.rows.map(row => row.recordLabel), [taskRow(tasks[0]).primaryLabel, null]);
   assert.equal(card.rows[0].recordLabel, '记 3,000 声');
   assert.equal(card.date, '2026-11-22');
-  assert.equal(card.confirmTaskId, null);
+  assert.equal(card.undo, null);
   assert.equal(widgetCard(null).date, '');
 });
 
-test('a card waits for a second tap: confirm marks one row, record carries the shown day', () => {
-  const card = widgetCard(view([task('a')], { recorded: 0, total: 1, reached: 0, targeted: 1 }));
-  assert.equal(withConfirm(card, 'a').confirmTaskId, 'a');
-  assert.deepEqual({ ...withConfirm(card, 'a'), confirmTaskId: null }, card);
-  assert.equal(widgetConfirmRequest(JSON.stringify(widgetConfirmParams('a'))), 'a');
-  const params = widgetRecordParams('a', '2026-11-22');
-  assert.equal(params.method, WIDGET_RECORD_METHOD);
-  assert.deepEqual(widgetRecordRequest(JSON.stringify(params)), { taskId: 'a', date: '2026-11-22' });
-  assert.deepEqual(widgetRecordRequest(JSON.stringify({ params })), { taskId: 'a', date: '2026-11-22' });
-  assert.deepEqual(widgetRecordRequest(JSON.stringify({ params: JSON.stringify(params) })), { taskId: 'a', date: '2026-11-22' });
-  for (const bad of [undefined, '', 'x', JSON.stringify(widgetParams('a')), JSON.stringify({ nianji: 'record', task: 'a' })]) {
+const quick = (taskId, date = '2026-11-22') => ({ taskId, date, version: { id: 'r1', revision: 1 }, name: '大悲咒', amountText: '21 遍' });
+
+test('a recorded row shows undo only on the card of the same day', () => {
+  const card = widgetCard(view([recorded('a', 3000)], { recorded: 1, total: 1, reached: 1, targeted: 1 }));
+  assert.deepEqual(withUndo(card, quick('a')).undo, { taskId: 'a', name: '大悲咒', amountText: '21 遍' });
+  assert.deepEqual({ ...withUndo(card, quick('a')), undo: null }, card);
+  assert.equal(withUndo(card, quick('a', '2026-11-21')).undo, null);
+  assert.equal(withUndo(withUndo(card, quick('a')), null).undo, null);
+});
+
+test('record and undo taps carry the shown day and never pass for each other or for a launch', () => {
+  const record = widgetRecordParams('a', '2026-11-22');
+  const undo = widgetUndoParams('a', '2026-11-22');
+  assert.equal(record.method, WIDGET_RECORD_METHOD);
+  assert.equal(undo.method, WIDGET_UNDO_METHOD);
+  assert.notEqual(WIDGET_RECORD_METHOD, WIDGET_UNDO_METHOD);
+  for (const [params, read] of [[record, widgetRecordRequest], [undo, widgetUndoRequest]]) {
+    assert.deepEqual(read(JSON.stringify(params)), { taskId: 'a', date: '2026-11-22' });
+    assert.deepEqual(read(JSON.stringify({ params })), { taskId: 'a', date: '2026-11-22' });
+    assert.deepEqual(read(JSON.stringify({ params: JSON.stringify(params) })), { taskId: 'a', date: '2026-11-22' });
+  }
+  for (const bad of [undefined, '', 'x', '[]', JSON.stringify(widgetParams('a')), JSON.stringify({ nianji: 'record', task: 'a' }), JSON.stringify(undo)]) {
     assert.equal(widgetRecordRequest(bad), null, String(bad));
   }
-  assert.equal(widgetConfirmRequest(JSON.stringify(widgetRecordParams('a', '2026-11-22'))), null);
-  assert.equal(widgetLaunch(JSON.stringify(widgetConfirmParams('a'))), null);
+  for (const bad of [undefined, '', 'x', JSON.stringify(widgetParams('a')), JSON.stringify({ nianji: 'undo', task: 'a' }), JSON.stringify(record)]) {
+    assert.equal(widgetUndoRequest(bad), null, String(bad));
+  }
+  assert.equal(widgetLaunch(JSON.stringify(record)), null);
+  assert.equal(widgetLaunch(JSON.stringify(undo)), null);
+});
+
+test('a card undo deletes only the record just made there, within the undo window', () => {
+  const pending = { undo: quick('a'), recordedAtMs: 1000 };
+  const request = { taskId: 'a', date: '2026-11-22' };
+  assert.equal(canUndoCardRecord(pending, request, 1000), true);
+  assert.equal(canUndoCardRecord(pending, request, 1000 + WIDGET_UNDO_MAX_AGE_MS), true);
+  assert.equal(WIDGET_UNDO_MAX_AGE_MS, 10000);
+  assert.equal(canUndoCardRecord(null, request, 1000), false);
+  assert.equal(canUndoCardRecord(pending, { ...request, taskId: 'b' }, 1000), false);
+  assert.equal(canUndoCardRecord(pending, { ...request, date: '2026-11-21' }, 1000), false);
+  assert.equal(canUndoCardRecord(pending, request, 1001 + WIDGET_UNDO_MAX_AGE_MS), false);
+  assert.equal(canUndoCardRecord(pending, request, 999), false);
+});
+
+test('the small card redraws when it enters or leaves the undo state, or its next task or count changes', () => {
+  const card = widgetCard(view([recorded('a', 3000), task('b')], { recorded: 1, total: 2, reached: 1, targeted: 2 }));
+  const key = widgetSmallKey(card);
+  assert.notEqual(widgetSmallKey(withUndo(card, quick('a'))), key);
+  assert.notEqual(widgetSmallKey(withUndo(card, quick('a'))), widgetSmallKey(withUndo(card, quick('b'))));
+  assert.notEqual(widgetSmallKey({ ...card, countText: '2/2' }), key);
+  assert.notEqual(widgetSmallKey({ ...card, next: null }), key);
+  assert.equal(widgetSmallKey({ ...card }), key);
 });
 
 test('the small card offers the first task the today page records by goal, then what is left', () => {
@@ -159,7 +197,7 @@ test('the small card offers the first task the today page records by goal, then 
   assert.deepEqual([done.next, done.remainingText], [null, null]);
 });
 
-test('widgetRowKey changes when name, value, suffix, record label or confirm state changes', () => {
+test('widgetRowKey changes when name, value, suffix, record label or undo state changes', () => {
   const base = {
     taskId: 't1', name: '念佛', valueText: '未记录', valueSuffix: '/ 3,000 声',
     tone: 'MUTED', accessibilityText: '念佛', recordLabel: '记 3,000 声',

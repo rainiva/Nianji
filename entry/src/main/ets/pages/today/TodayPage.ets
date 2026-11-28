@@ -7,18 +7,19 @@ import type { common } from '@kit.AbilityKit';
 import type { DayTask, DayView, FreeDayLine } from '../../application/DayQueryService';
 import { defaultArchiveDate } from '../../domain/TaskRules';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
-import { motionReduced, saveVibration } from '../../infrastructure/Feedback';
+import { motionReduced, saveVibration, screenReaderOn } from '../../infrastructure/Feedback';
 import { clockReading } from '../../infrastructure/SystemClock';
 import { lunarDayOf } from '../../infrastructure/LunarCalendar';
 import { withLunar } from '../../presentation/LunarText';
 import type { LunarLines } from '../../presentation/LunarText';
-import { errorMessage } from '../../presentation/Errors';
+import { errorMessage, quickUndoFailure } from '../../presentation/Errors';
 import { freeSummaryLine, freeSummaryRows } from '../../presentation/FreePanel';
 import { archiveConfirm } from '../../presentation/TaskEditForm';
 import { rowSetChanged } from '../../presentation/RowSetChanged';
 import { moveItem, todayReorder } from '../../presentation/TaskManage';
 import {
-  taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader, todayLunarText, TodayRead, TodayReadPort
+  QUICK_UNDO_ACCESSIBLE_MS, QUICK_UNDO_MS, quickUndoOf, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader,
+  todayLunarText, TodayRead, TodayReadPort, type QuickUndo
 } from '../../presentation/TodayView';
 import { EdgeFog } from '../EdgeFog';
 import { Icon, ICON_ARCHIVE, ICON_CHEVRON, ICON_EDIT, ICON_PLUS, ICON_SETTINGS } from '../Icon';
@@ -30,6 +31,7 @@ import {
 import { appearEffect, expandAnimation, expandEffect, rowEnterExitEffect } from '../Motion';
 import { LotusMark } from './LotusMark';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
+import { QuickUndoBar } from './QuickUndoBar';
 import { TaskRow } from './TaskRow';
 import type { TaskEditParam } from '../task/TaskEditPage';
 import { openBackupRestore } from '../settings/BackupFlow';
@@ -154,6 +156,7 @@ export struct TodayPage {
   @Local systemRestoreNotice: string | null = null;
   @Local dismissingNotice: boolean = false;
   @Local animateTaskId: string = '';
+  @Local undoNotice: QuickUndo | null = null; // 刚按目标记下、还能撤销的那一项
   @Local menuShown: boolean = false;
   @Local sheetRequest: SheetRequest | null = null;
   @Local draggingId: string = '';
@@ -170,6 +173,7 @@ export struct TodayPage {
   private requestId: number = 0;
   private reader: TodayRead = new TodayRead();
   private noticeRead: number = 0;
+  private undoTimer: number | null = null;
 
   private rowIndex(taskId: string): number {
     return this.rows.findIndex((row: TaskRowModel): boolean => row.taskId === taskId);
@@ -242,6 +246,7 @@ export struct TodayPage {
     const events: ItemDragEventHandler = {
       onLongPress: (index: number): void => {
         if (this.busy) return;
+        this.clearUndo();
         this.menuShown = false;
         this.listScroller.closeAllSwipeActions();
         this.draggingId = this.rows[index].taskId;
@@ -264,6 +269,10 @@ export struct TodayPage {
     this.reload();
   }
 
+  aboutToDisappear(): void {
+    if (this.undoTimer !== null) { clearTimeout(this.undoTimer); this.undoTimer = null; }
+  }
+
   @Monitor('signals.foregrounds', 'signals.dataVersion', 'signals.widgetLaunches')
   onForeground(): void {
     this.reload();
@@ -281,6 +290,7 @@ export struct TodayPage {
   @Monitor('active')
   onActive(): void {
     if (this.active) this.reload();
+    else this.clearUndo();
   }
 
   private async reload(): Promise<void> {
@@ -364,19 +374,55 @@ export struct TodayPage {
     await this.reload();
   }
 
+  // 只有这一下新建了记录才给撤销；连续记另一项时撤销条原地换成最新一项、重新计时。
   private async recordTarget(task: DayTask, date: string): Promise<void> {
     this.busy = true;
+    let undo: QuickUndo | null = null;
     try {
-      await (await appServices()).recordTarget(task, date);
+      const version = await (await appServices()).recordTarget(task, date);
+      if (version !== null) undo = quickUndoOf(task, date, version);
       await this.saved(task.taskId);
     } catch (error) {
       this.toast(errorMessage(error as Error, 'RECORD'));
     } finally {
       this.busy = false;
     }
+    if (undo !== null) this.showUndo(undo);
+  }
+
+  private showUndo(undo: QuickUndo): void {
+    if (this.undoTimer !== null) clearTimeout(this.undoTimer);
+    this.undoNotice = undo;
+    this.undoTimer = setTimeout((): void => {
+      this.undoTimer = null;
+      this.undoNotice = null;
+    }, screenReaderOn() ? QUICK_UNDO_ACCESSIBLE_MS : QUICK_UNDO_MS);
+  }
+
+  /** 切走、打开面板或做别的操作时静默收起撤销条；已记下的记录不变。 */
+  private clearUndo(): void {
+    if (this.undoTimer !== null) { clearTimeout(this.undoTimer); this.undoTimer = null; }
+    this.undoNotice = null;
+  }
+
+  // 带回这一下新建那一行的版本经规范用例删除；期间在别处改过时版本对不上，不删，提示后重读。
+  private async undoQuickRecord(): Promise<void> {
+    const undo = this.undoNotice;
+    if (undo === null || this.busy) return;
+    this.clearUndo();
+    this.busy = true;
+    try {
+      await (await appServices()).records.deleteDailyRecord({ taskId: undo.taskId, date: undo.date, expected: undo.version });
+    } catch (error) {
+      this.toast(quickUndoFailure(error as Error));
+    }
+    this.animateTaskId = '';
+    await this.reload();
+    this.busy = false;
   }
 
   private openSheet(task: DayTask, date: string): void {
+    this.clearUndo();
     this.busy = true;
     const request: SheetRequest = {
       id: ++this.requestId, kind: 'TASK', date: date, task: task, scriptureId: null,
@@ -423,6 +469,7 @@ export struct TodayPage {
     const view = this.view;
     if (view === null || this.busy) return;
     if (!(await this.stillToday(view))) return;
+    this.clearUndo();
     this.busy = true;
     const request: SheetRequest = {
       id: ++this.requestId, kind: 'FREE', date: view.date, task: null, scriptureId: scriptureId,
@@ -439,6 +486,7 @@ export struct TodayPage {
   }
 
   private createTask(): void {
+    this.clearUndo();
     this.menuShown = false;
     // 第二个参数是传给目的页的参数（类型 Object），新建页不需要，传空字符串。
     this.stack.pushPathByName(this.createRoute, '', (info: PopInfo): void => {
@@ -462,6 +510,7 @@ export struct TodayPage {
 
   private editTask(taskId: string): void {
     if (this.busy) return;
+    this.clearUndo();
     const param: TaskEditParam = { taskId: taskId, expandMore: false };
     this.stack.pushPathByName('task-edit', param, (info: PopInfo): void => {
       this.listScroller.closeAllSwipeActions();
@@ -472,10 +521,12 @@ export struct TodayPage {
 
   private openMemorials(): void {
     if (this.view === null) return;
+    this.clearUndo();
     this.stack.pushPathByName('memorials', this.view.date);
   }
 
   private manageTasks(): void {
+    this.clearUndo();
     this.stack.pushPathByName('task-manage', '', (info: PopInfo): void => {
       this.listScroller.closeAllSwipeActions();
       this.reload();
@@ -485,6 +536,7 @@ export struct TodayPage {
 
   private async requestArchive(taskId: string): Promise<void> {
     if (this.busy) return;
+    this.clearUndo();
     this.listScroller.closeAllSwipeActions();
     this.busy = true;
     try {
@@ -636,6 +688,7 @@ export struct TodayPage {
         .accessibilityText('设置')
         .enabled(!this.busy)
         .onClick((): void => {
+          this.clearUndo();
           this.stack.pushPathByName('settings', '', (info: PopInfo): void => {
             this.listScroller.closeAllSwipeActions();
             this.reload();
@@ -925,6 +978,18 @@ export struct TodayPage {
       .height(tabBarHeight(TABBAR_HEIGHT, FS_META, this.textScale.fontScale) + this.safeArea.bottom + FOG_TAIL)
       .position({ left: 0, bottom: 0 })
       .hitTestBehavior(HitTestMode.None)
+
+      // 按目标记录后的撤销条：浮在底栏上方，不占列表高度、不打断记数圈动画；两侧留白不拦截列表点击。
+      if (this.undoNotice !== null) {
+        Column() {
+          QuickUndoBar({ undo: this.undoNotice, onUndo: (): void => { this.undoQuickRecord(); } })
+        }
+        .width('100%')
+        .padding({ left: TAB_GUTTER, right: TAB_GUTTER })
+        .position({ left: 0, bottom: tabBarHeight(TABBAR_HEIGHT, FS_META, this.textScale.fontScale) + this.safeArea.bottom + SPACE_S })
+        .hitTestBehavior(HitTestMode.Transparent)
+        .transition(appearEffect())
+      }
     }
     .width('100%')
     .height('100%')

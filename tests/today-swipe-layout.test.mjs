@@ -17,7 +17,9 @@ test('Today aligns cards, empty state and free-day cards to unified TAB_GUTTER w
   assert.match(list, /\.borderRadius\(RADIUS_CARD\)\s*\.clip\(true\)\s*\.attributeModifier\(this\.draggingId === row\.taskId \? LIFTED_SURFACE_CARD : RESTING_SURFACE_CARD\)\s*\}\s*\.width\('100%'\)\s*\.padding\(\{ left: TAB_GUTTER, right: TAB_GUTTER \}\)\s*\}\s*\.transition\(rowEnterExitEffect\(\)\)/);
   assert.doesNotMatch(list, /\.margin\(\{ left: TAB_GUTTER, right: TAB_GUTTER \}\)\s*\.borderRadius\(RADIUS_CARD\)\s*\.clip\(true\)/,
     'ListItem must stay screen-wide so swiped cards slide cleanly past the left screen edge instead of losing their left border');
-  assert.equal((list.match(/\.padding\(\{ left: TAB_GUTTER, right: TAB_GUTTER \}\)/g) ?? []).length, 3,
+  // 只数列表内的行；列表外的浮层（如撤销条）另有自己的边距。
+  const items = list.slice(0, list.indexOf(".id('today-list')"));
+  assert.equal((items.match(/\.padding\(\{ left: TAB_GUTTER, right: TAB_GUTTER \}\)/g) ?? []).length, 3,
     'task cards, load failure and empty state share TAB_GUTTER');
   assert.match(list, /\.padding\(\{ left: TAB_GUTTER, right: TAB_GUTTER, top: SPACE_M \}\)/);
 });

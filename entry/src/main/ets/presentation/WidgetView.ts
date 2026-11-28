@@ -7,7 +7,9 @@ import { readSettings } from '../application/SettingsService';
 import type { SqlReadDatabase } from '../application/SqlPort';
 import { minutesUntilNextDayStart, practiceDate, type LocalDate } from '../domain/LocalDate';
 import { amount, monthDay } from './Format';
-import { dayLotus, taskRow, type ClockReading, type LotusState, type TaskRowModel, type ValueTone } from './TodayView';
+import {
+  dayLotus, taskRow, type ClockReading, type LotusState, type QuickUndo, type TaskRowModel, type ValueTone
+} from './TodayView';
 
 /** 中卡最多列几项：行要高、点得准（2026-11-22 用户选定）。 */
 export const WIDGET_ROWS: number = 2;
@@ -22,12 +24,19 @@ export interface WidgetRow {
   recordLabel: string | null;  // 能在卡片上直接按目标记录时为“记 450 声”，与今日页行尾按钮同一判断；否则 null
 }
 
-/** 中卡行 ForEach 键：包含名称、数值、后缀、按钮文案与确认态，任一变化时触发重画。 */
-export function widgetRowKey(row: WidgetRow, confirmTaskId: string | null): string {
-  return `${row.taskId}|${row.name}|${row.valueText}|${row.valueSuffix}|${row.recordLabel}|${confirmTaskId === row.taskId}`;
+/** 中卡行 ForEach 键：包含名称、数值、后缀、按钮文案与撤销态，任一变化时触发重画。 */
+export function widgetRowKey(row: WidgetRow, undoTaskId: string | null): string {
+  return `${row.taskId}|${row.name}|${row.valueText}|${row.valueSuffix}|${row.recordLabel}|${undoTaskId === row.taskId}`;
 }
 
-/** 桌面卡片点两下写入前的守卫：卡片仍是今天且该项今天仍可按目标记录时才返回它。 */
+/** 卡片上刚按目标记下、还能撤销的那一项（只用于显示；撤销所需的行版本留在应用里）。 */
+export interface WidgetUndo {
+  taskId: string;
+  name: string;
+  amountText: string; // “21 遍”
+}
+
+/** 桌面卡片一点即记之前的守卫：卡片仍是今天且该项今天仍可按目标记录时才返回它。 */
 export function cardRecordTask(today: LocalDate, cardDate: LocalDate, view: DayView | null, taskId: string): DayTask | null {
   if (today !== cardDate || view === null) return null;
   const task = view.tasks.find((item: DayTask): boolean => item.taskId === taskId);
@@ -38,7 +47,7 @@ export function cardRecordTask(today: LocalDate, cardDate: LocalDate, view: DayV
 export interface WidgetCard {
   unavailable: boolean;        // 读不到数据（库不存在、版本不符、打开失败）：只显示“打开念迹”
   date: LocalDate | '';        // 卡片显示的修习日；占位为空。卡片上记录时带回，应用据此拒绝写进已过去的一天
-  confirmTaskId: string | null; // 点过第一下、等待确认的那一项
+  undo: WidgetUndo | null;     // 刚在卡片上记下、约 4 秒内可撤销的那一项
   empty: boolean;              // 今天没有日课
   emptyText: string | null;
   title: string;
@@ -62,7 +71,7 @@ const TITLE: string = '今日日课';
 
 function placeholder(unavailable: boolean, emptyText: string, date: LocalDate | '', dateText: string, spoken: string): WidgetCard {
   const card: WidgetCard = {
-    date: date, confirmTaskId: null,
+    date: date, undo: null,
     unavailable: unavailable, empty: true, emptyText: emptyText, title: TITLE, dateText: dateText, lotus: null,
     allReached: false, countText: '', recorded: 0, total: 0, smallSummary: '', mediumSummary: '', rows: [], overflowText: null,
     next: null, nextNote: null, remainingText: null,
@@ -105,7 +114,7 @@ export function widgetCard(view: DayView | null): WidgetCard {
   const nextTask = view.tasks.find((task: DayTask): boolean => taskRow(task).primaryAction === 'RECORD_TARGET');
   const unrecorded = view.tasks.filter((task: DayTask): boolean => task.actual === null).length;
   const card: WidgetCard = {
-    date: view.date, confirmTaskId: null,
+    date: view.date, undo: null,
     unavailable: false, empty: false, emptyText: null, title: TITLE, dateText: dateText, lotus: lotus,
     allReached: allReached, countText: countText, recorded: summary.recorded, total: summary.total,
     smallSummary: allReached ? '全部达标' : reachedText === null ? '已记录' : `已记录 · ${reachedText}`,
@@ -170,25 +179,42 @@ export async function loadWidget(db: SqlReadDatabase, now: ClockReading): Promis
   return snapshot;
 }
 
-/** 卡片上按目标记录：点第一下进入确认，这段时间内再点一下才写入（产品规划“桌面卡片”）。 */
-export const WIDGET_CONFIRM_LABEL: string = '再点一下确认';
-export const WIDGET_CONFIRM_MS: number = 3000;
-/** 第二下经卡片 call 事件在后台拉起 EntryAbility，由它注册的这个方法写入。 */
+/** 卡片上按目标记录：一点即记，约 4 秒内原地可撤销（产品规划“桌面卡片”，时长同今日页 QUICK_UNDO_MS）。 */
+export const WIDGET_UNDO_LABEL: string = '撤销';
+/** 卡片上残留的“撤销”超过这么久再点也不删，只刷新卡片（应用进程被冻结时 4 秒收起会延迟）。 */
+export const WIDGET_UNDO_MAX_AGE_MS: number = 10000;
+/** “记 N”与“撤销”都经卡片 call 事件在后台拉起 EntryAbility，由它注册的这两个方法处理。 */
 export const WIDGET_RECORD_METHOD: string = 'nianjiRecordTarget';
-const CONFIRM: string = 'confirm';
+export const WIDGET_UNDO_METHOD: string = 'nianjiUndoTarget';
 const RECORD: string = 'record';
+const UNDO: string = 'undo';
 const DATE_KEY: string = 'date';
 
-/** 同一份卡片内容，标出等待确认的那一项；null 为清除。 */
-export function withConfirm(card: WidgetCard, taskId: string | null): WidgetCard {
+/** 同一份卡片内容，标出刚记下、可撤销的那一项；不是卡片显示的那一天（已过日界）时不标。 */
+export function withUndo(card: WidgetCard, undo: QuickUndo | null): WidgetCard {
+  const shown: WidgetUndo | null = undo === null || undo.date !== card.date ? null
+    : { taskId: undo.taskId, name: undo.name, amountText: undo.amountText };
   const marked: WidgetCard = {
-    unavailable: card.unavailable, date: card.date, confirmTaskId: taskId, empty: card.empty, emptyText: card.emptyText,
+    unavailable: card.unavailable, date: card.date, undo: shown, empty: card.empty, emptyText: card.emptyText,
     title: card.title, dateText: card.dateText, lotus: card.lotus, allReached: card.allReached, countText: card.countText,
     recorded: card.recorded, total: card.total, smallSummary: card.smallSummary, mediumSummary: card.mediumSummary,
     rows: card.rows, overflowText: card.overflowText, accessibilityText: card.accessibilityText,
     next: card.next, nextNote: card.nextNote, remainingText: card.remainingText,
   };
   return marked;
+}
+
+/** 小卡的重画键：撤销态、下一项与计数任一变化时重画。 */
+export function widgetSmallKey(card: WidgetCard): string {
+  const undo = card.undo === null ? '' : `${card.undo.taskId}|${card.undo.name}|${card.undo.amountText}`;
+  const next = card.next === null ? '' : `${card.next.taskId}|${card.next.name}|${card.next.recordLabel}`;
+  return `${undo}|${next}|${card.countText}|${card.dateText}`;
+}
+
+/** 应用记下的、等待卡片撤销的那一笔；recordedAtMs 为写入时刻。 */
+export interface PendingCardUndo {
+  undo: QuickUndo;
+  recordedAtMs: number;
 }
 
 function parseRecord(json: string | undefined): Record<string, Object> | null {
@@ -203,39 +229,21 @@ function parseRecord(json: string | undefined): Record<string, Object> | null {
   return parsed as Record<string, Object>;
 }
 
-/** 第一下：卡片 message 事件的参数，卡片扩展在 onFormEvent 收到。 */
-export function widgetConfirmParams(taskId: string): Record<string, string> {
-  const params: Record<string, string> = {};
-  params[LAUNCH_KEY] = CONFIRM;
-  params[TASK_KEY] = taskId;
-  return params;
-}
-
-/** 解析第一下的参数，得到要确认的那一项；不是念迹卡片发来的返回 null。 */
-export function widgetConfirmRequest(message: string | undefined): string | null {
-  const record = parseRecord(message);
-  if (record === null || record[LAUNCH_KEY] !== CONFIRM) return null;
-  const task = record[TASK_KEY];
-  return typeof task === 'string' && task !== '' ? task as string : null;
-}
-
 export interface WidgetRecordRequest {
   taskId: string;
   date: LocalDate;
 }
 
-/** 第二下：卡片 call 事件的参数（method 必填）。带上卡片显示的修习日。 */
-export function widgetRecordParams(taskId: string, date: LocalDate): Record<string, string> {
+function cardCallParams(method: string, action: string, taskId: string, date: LocalDate): Record<string, string> {
   const params: Record<string, string> = {};
-  params['method'] = WIDGET_RECORD_METHOD;
-  params[LAUNCH_KEY] = RECORD;
+  params['method'] = method;
+  params[LAUNCH_KEY] = action;
   params[TASK_KEY] = taskId;
   params[DATE_KEY] = date;
   return params;
 }
 
-/** 解析 call 事件读到的参数串；格式不对一律返回 null，不写入。 */
-export function widgetRecordRequest(json: string | undefined): WidgetRecordRequest | null {
+function cardCallRequest(json: string | undefined, action: string): WidgetRecordRequest | null {
   let record = parseRecord(json);
   // 系统转交的参数串格式官方文档未写明：也接受包在 params 里一层的写法。
   const nested = record === null ? undefined : record['params'];
@@ -243,10 +251,40 @@ export function widgetRecordRequest(json: string | undefined): WidgetRecordReque
     record = typeof nested === 'string' ? parseRecord(nested as string)
       : typeof nested === 'object' && nested !== null ? nested as Record<string, Object> : null;
   }
-  if (record === null || record[LAUNCH_KEY] !== RECORD) return null;
+  if (record === null || record[LAUNCH_KEY] !== action) return null;
   const task = record[TASK_KEY];
   const date = record[DATE_KEY];
   if (typeof task !== 'string' || task === '' || typeof date !== 'string' || date === '') return null;
   const request: WidgetRecordRequest = { taskId: task as string, date: date as string };
   return request;
+}
+
+/** 点“记 N”：卡片 call 事件的参数（method 必填）。带上卡片显示的修习日。 */
+export function widgetRecordParams(taskId: string, date: LocalDate): Record<string, string> {
+  return cardCallParams(WIDGET_RECORD_METHOD, RECORD, taskId, date);
+}
+
+/** 解析 call 事件读到的参数串；格式不对一律返回 null，不写入。 */
+export function widgetRecordRequest(json: string | undefined): WidgetRecordRequest | null {
+  return cardCallRequest(json, RECORD);
+}
+
+/** 点“撤销”：卡片 call 事件的参数。 */
+export function widgetUndoParams(taskId: string, date: LocalDate): Record<string, string> {
+  return cardCallParams(WIDGET_UNDO_METHOD, UNDO, taskId, date);
+}
+
+/** 解析撤销请求；不是撤销参数一律返回 null，不删除。 */
+export function widgetUndoRequest(json: string | undefined): WidgetRecordRequest | null {
+  return cardCallRequest(json, UNDO);
+}
+
+/**
+ * 卡片上点“撤销”时的守卫：须是应用刚记下的那一笔（同一项、同一天）且未超过 WIDGET_UNDO_MAX_AGE_MS；
+ * 时钟倒拨也不删。删除本身仍由行版本守卫，期间被别处改过时拒绝。
+ */
+export function canUndoCardRecord(pending: PendingCardUndo | null, request: WidgetRecordRequest, nowMs: number): boolean {
+  if (pending === null || pending.undo.taskId !== request.taskId || pending.undo.date !== request.date) return false;
+  const age = nowMs - pending.recordedAtMs;
+  return age >= 0 && age <= WIDGET_UNDO_MAX_AGE_MS;
 }
