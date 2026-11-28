@@ -1,17 +1,19 @@
 import { LIMITS } from './limits.mjs';
+import { siteResponse } from './site.mjs';
 
 const FIELDS = ['version', 'text', 'contact', 'shots'];
 const reply = (statusCode, message) => ({
   statusCode, headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ message }),
 });
 
-/** 函数计算 HTTP 触发器事件 → { method, sourceIp, contentType, body: Buffer }。 */
+/** 函数计算 HTTP 触发器事件 → { method, path, sourceIp, contentType, body: Buffer }。 */
 export function parseEvent(event) {
   const data = JSON.parse(Buffer.isBuffer(event) ? event.toString('utf8') : event);
   const raw = data.body ?? '';
   const headers = data.headers ?? {};
   return {
     method: data.requestContext?.http?.method ?? '',
+    path: data.rawPath ?? data.requestContext?.http?.path ?? '/',
     sourceIp: data.requestContext?.http?.sourceIp ?? '',
     contentType: headers['content-type'] ?? headers['Content-Type'] ?? '',
     body: Buffer.from(raw, data.isBase64Encoded ? 'base64' : 'utf8'),
@@ -67,10 +69,11 @@ function mailOf(record) {
 
 /**
  * 处理一次提交。deps: now、newId、ipHash、limiter.takeBoth(ipKey, allKey) → 是否放行、store.save(record)、mailer.send(mail)。
- * 先限频，再存 OSS，最后发信；发信失败返回 202，已存的不删。
+ * GET 只给反馈网页（site.mjs），不限频、不存储。POST 先限频，再存 OSS，最后发信；发信失败返回 202，已存的不删。
  */
 export async function handleFeedback(request, deps) {
-  if (request.method !== 'POST') return reply(405, 'POST only');
+  if (request.method === 'GET') return siteResponse(request.path);
+  if (request.method !== 'POST') return reply(405, 'GET or POST only');
   if (!isJson(request.contentType)) return reply(415, 'JSON only');
   const checked = validate(request.body);
   if (checked.status) return reply(checked.status, 'rejected');

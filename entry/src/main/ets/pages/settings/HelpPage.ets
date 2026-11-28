@@ -1,12 +1,15 @@
+import { common } from '@kit.AbilityKit';
+import { openFeedbackPage } from '../../infrastructure/FeedbackLink';
 import { SafeAreaSignal, safeAreaSignal } from '../../infrastructure/SafeAreaSignal';
+import { FEEDBACK_OPEN_FAILED } from '../../presentation/Errors';
 import { FAQ, HelpItem } from '../../presentation/Help';
-import { OutlineWideButton } from '../form/FormParts';
+import { FieldNote, OutlineWideButton } from '../form/FormParts';
 import { PageHeader } from '../form/PageHeader';
 import { expandAnimation, ExpandChevron, expandEffect } from '../Motion';
 import { pressFeedback } from '../PressFeedback';
 import { FS_BODY, FS_NOTE, GUTTER, MIN_TOUCH, SPACE_L, SPACE_S, SPACE_XS } from '../Theme';
 
-/** 帮助与反馈页：常见问题全程离线展示；底部“问题反馈”通往联网提交页。 */
+/** 帮助与反馈页：常见问题全程离线展示；底部“问题反馈”用系统浏览器打开反馈网页，念迹本身不联网（ADR-031）。 */
 @ComponentV2
 export struct HelpPage {
   @Local safeArea: SafeAreaSignal = safeAreaSignal;
@@ -14,6 +17,7 @@ export struct HelpPage {
   @Local opened: boolean[] = FAQ.map((): boolean => false);
   @Local headerHeight: number = 60;
   @Local topFog: boolean = false;
+  @Local openFailed: boolean = false;
   private scroller: Scroller = new Scroller();
   private readonly items: HelpItem[] = FAQ.slice();
 
@@ -22,6 +26,15 @@ export struct HelpPage {
     if (offset === undefined) return;
     const next = offset.yOffset > 2;
     if (next !== this.topFog) this.topFog = next;
+  }
+
+  private async openFeedback(): Promise<void> {
+    this.openFailed = false;
+    try {
+      await openFeedbackPage(this.getUIContext().getHostContext() as common.UIAbilityContext);
+    } catch (_) {
+      this.openFailed = true;
+    }
   }
 
   private toggle(index: number): void {
@@ -87,14 +100,16 @@ export struct HelpPage {
               OutlineWideButton({
                 label: '问题反馈',
                 buttonId: 'help-feedback',
-                onTap: (): void => { this.stack.pushPathByName('feedback', ''); },
+                onTap: (): void => { this.openFeedback(); },
               }).margin({ top: SPACE_L })
-              Text('联网发送给开发者')
+              Text('在浏览器中填写，发送给开发者')
+                .id('help-feedback-note')
                 .fontSize(FS_NOTE)
                 .fontColor($r('app.color.muted'))
                 .width('100%')
                 .textAlign(TextAlign.Center)
                 .margin({ top: SPACE_S })
+              FieldNote({ text: this.openFailed ? FEEDBACK_OPEN_FAILED : null, tone: 'ERROR' }).width('100%')
             }
             .padding({ left: GUTTER, right: GUTTER, bottom: this.safeArea.bottom + 28 })
             .width('100%')

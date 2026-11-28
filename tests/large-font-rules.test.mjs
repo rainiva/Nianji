@@ -290,7 +290,7 @@ test('every NavDestination page uses the shared PageHeader with capped single-li
   assert.match(header, /\.maxLines\(1\)/);
   assert.match(header, /\.minFontSize\(FS_BODY\)/);
   const navPages = pages().filter(file => readFileSync(file, 'utf8').includes('NavDestination()'));
-  assert.equal(navPages.length, 15);
+  assert.equal(navPages.length, 14);
   for (const file of navPages) {
     const source = readFileSync(file, 'utf8');
     assert.match(source, /\bPageHeader\(/, file.pathname);

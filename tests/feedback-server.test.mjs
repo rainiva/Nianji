@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleFeedback, parseEvent } from '../server/feedback/handler.mjs';
 import { LIMITS } from '../server/feedback/limits.mjs';
+import { readFileSync } from 'node:fs';
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const jpeg64 = JPEG.toString('base64');
@@ -73,7 +74,7 @@ test('rate limits are checked per IP and for everyone together, before storing',
 
 test('bad requests are rejected without storing or counting', async () => {
   const cases = [
-    [request(valid, { method: 'GET' }), 405],
+    [request(valid, { method: 'PUT' }), 405],
     // 只接受 JSON：别的网页可以用 text/plain 发简单请求，不触发预检就借访客浏览器提交
     [request(valid, { contentType: 'text/plain' }), 415],
     [request(valid, { contentType: '' }), 415],
@@ -104,6 +105,33 @@ test('bad requests are rejected without storing or counting', async () => {
     assert.equal((await handleFeedback(req, deps)).statusCode, status);
     assert.equal(calls.stored.length + calls.counted.length, 0);
   }
+});
+
+// App 用系统浏览器打开 GET /?v=版本号；网页与脚本都由本函数给出，只允许连本站，GET 不限频、不存储。
+test('GET serves the feedback page and its scripts, nothing else, without storing or counting', async () => {
+  const { deps, calls } = fakes();
+  const get = (path) => handleFeedback({ method: 'GET', path, sourceIp: '1.2.3.4', contentType: '', body: Buffer.alloc(0) }, deps);
+  const page = await get('/');
+  assert.equal(page.statusCode, 200);
+  assert.equal(page.headers['Content-Type'], 'text/html; charset=utf-8');
+  assert.match(page.body, /<script type="module" src="\/form\.mjs"><\/script>/);
+  assert.match(page.body, new RegExp(`最多 ${LIMITS.maxShots} 张`));
+  const csp = page.headers['Content-Security-Policy'];
+  assert.match(csp, /default-src 'none'/);
+  assert.match(csp, /script-src 'self';/);
+  assert.match(csp, /connect-src 'self';/);
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.equal(page.headers['X-Content-Type-Options'], 'nosniff');
+  for (const name of ['form.mjs', 'rules.mjs', 'limits.mjs']) {
+    const script = await get(`/${name}`);
+    assert.equal(script.statusCode, 200, name);
+    assert.equal(script.headers['Content-Type'], 'text/javascript; charset=utf-8');
+    assert.equal(script.body, readFileSync(new URL(`../server/feedback/${name}`, import.meta.url), 'utf8'));
+  }
+  for (const path of ['/handler.mjs', '/aliyun.mjs', '/package.json', '/v1/feedback', '/../limits.mjs']) {
+    assert.equal((await get(path)).statusCode, 404, path);
+  }
+  assert.equal(calls.stored.length + calls.counted.length + calls.mailed.length, 0);
 });
 
 test('rotated function credentials rebuild the OSS client instead of reusing the old one', async () => {
@@ -190,10 +218,12 @@ test('parseEvent reads method, source IP, content type and a base64 or plain bod
   }));
   const parsed = parseEvent(event);
   assert.equal(parsed.method, 'POST');
+  assert.equal(parsed.path, '/');
   assert.equal(parsed.sourceIp, '5.6.7.8');
   assert.equal(parsed.contentType, 'application/json; charset=utf-8');
   assert.equal(parsed.body.toString(), '{"a":1}');
-  const plain = parseEvent(JSON.stringify({ body: 'hi', isBase64Encoded: false, requestContext: { http: { method: 'POST', sourceIp: 'x' } } }));
+  const plain = parseEvent(JSON.stringify({ body: 'hi', isBase64Encoded: false, rawPath: '/form.mjs', requestContext: { http: { method: 'POST', sourceIp: 'x' } } }));
+  assert.equal(plain.path, '/form.mjs');
   assert.equal(plain.body.toString(), 'hi');
   assert.equal(plain.contentType, '');
 });

@@ -68,7 +68,7 @@ export struct AboutPage {
               Column({ space: SPACE_M }) {
                 Text('无需账号，记录只保存在本机，不收集个人信息。')
                   .fontSize(FS_BODY).lineHeight(FS_BODY * 1.65).fontColor($r('app.color.text')).width('100%')
-                Text('只有提交“问题反馈”时才会联网，把你填写的内容、所选截图与版本号发送给开发者，不附带任何设备标识。')
+                Text('念迹本身不联网。“问题反馈”在浏览器中打开反馈网页，在网页上提交时，才会把你填写的内容、所选截图与版本号发送给开发者，不附带任何设备标识。')
                   .fontSize(FS_BODY).lineHeight(FS_BODY * 1.65).fontColor($r('app.color.muted')).width('100%')
               }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER - TAB_GUTTER, right: GUTTER - TAB_GUTTER })
 

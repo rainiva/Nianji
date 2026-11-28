@@ -22,7 +22,12 @@ test('FAQ contains ten unique questions ending with ？ and non-empty answers', 
 
 test('HelpPage stays offline without database, service or network imports', () => {
   const page = readFileSync(new URL('../entry/src/main/ets/pages/settings/HelpPage.ets', import.meta.url), 'utf8');
-  assert.doesNotMatch(page, /AppServices|FeedbackSender|@kit\.NetworkKit|@ohos\.net\.|application\/|domain\//);
+  assert.doesNotMatch(page, /AppServices|@kit\.NetworkKit|@ohos\.net\.|application\/|domain\//);
+  // “问题反馈”用系统浏览器打开反馈网页，失败时就地提示，不再进 App 内的表单页（ADR-031）。
+  assert.match(page, /onTap: \(\): void => \{ this\.openFeedback\(\); \}/);
+  assert.match(page, /await openFeedbackPage\(/);
+  assert.match(page, /FEEDBACK_OPEN_FAILED/);
+  assert.doesNotMatch(page, /pushPathByName\('feedback'/);
   assert.match(page, /PageHeader\(\{/);
   assert.match(page, /titleId: 'help-title'/);
   assert.match(page, /help-q-\$\{index \+ 1\}/);

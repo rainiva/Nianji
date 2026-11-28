@@ -100,8 +100,8 @@ const FALLBACKS: Map<ErrorContext, string> = new Map<ErrorContext, string>([
   ['BACKUP', '没有完成，原数据没有改动。请重试'],
 ]);
 
-/** 不涉及修习记录的读取失败（相册、版本号、许可全文），不说“记录没有改动”。 */
-export const PHOTO_PICK_FAILED: string = '没能打开相册，请重试';
+/** 不涉及修习记录的失败（打开反馈网页、版本号、许可全文），不说“记录没有改动”。 */
+export const FEEDBACK_OPEN_FAILED: string = '没能打开浏览器，请稍后再试';
 export const VERSION_READ_FAILED: string = '没能读出版本号，可以返回后重新进入';
 export const LICENSE_READ_FAILED: string = '没能读出许可全文，请重试';
 

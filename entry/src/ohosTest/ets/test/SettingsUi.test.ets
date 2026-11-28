@@ -1,8 +1,8 @@
 import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
-import { bundleManager, common } from '@kit.AbilityKit';
+import { bundleManager, common, Want } from '@kit.AbilityKit';
 import { KeyCode } from '@kit.InputKit';
-import { Component, Driver, MatchPattern, ON, On, Rect } from '@kit.TestKit';
-import { answerFeedbackLocally } from '../../../main/ets/infrastructure/FeedbackSender';
+import { abilityDelegatorRegistry, Component, Driver, MatchPattern, ON, On, Rect } from '@kit.TestKit';
+import { FEEDBACK_OPEN_FAILED } from '../../../main/ets/presentation/Errors';
 import { refresh, seedFreeDay, seedScripture, seedSequenceTask, seedToday } from './Seed';
 import { DEFAULT_DAY_START_HOUR } from '../../../main/ets/domain/LocalDate';
 import { dayStartExplanation, dayStartLabel } from '../../../main/ets/presentation/SettingsView';
@@ -427,56 +427,22 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await backToToday(driver);
     });
 
-    it('feedbackFormChecksTextAndAsksBeforeLeaving', 0, async (): Promise<void> => {
+    // 念迹本身不联网（ADR-031）：点“问题反馈”用系统浏览器打开反馈网页，念迹退到后台；不核对网页内容，网页由浏览器联网加载。
+    it('feedbackOpensTheBrowserAndReturnsToHelp', 0, async (): Promise<void> => {
       requireTestDatabase();
       const driver = Driver.create();
       await openSettings(driver);
       await (await settingsField(driver, 'settings-help')).click();
+      expect(await (await formField(driver, 'help-feedback-note', 'help-list')).getText()).assertEqual('在浏览器中填写，发送给开发者');
       await (await formField(driver, 'help-feedback', 'help-list')).click();
-      expect(await (await byId(driver, 'feedback-title')).getText()).assertEqual('问题反馈');
-      const versionText = await (await byId(driver, 'feedback-version')).getText();
-      expect(versionText.startsWith('仅附带版本号 ') && versionText.endsWith('，不收集设备信息')).assertTrue();
-      // 不联网、不发送：空文字点发送只提示。
-      await (await byId(driver, 'feedback-send')).click();
-      await bySelector(driver, ON.text('先写下反馈内容'));
-      // 填了内容再返回：先确认；取消后内容仍在。
-      await (await byId(driver, 'feedback-text')).inputText('测试');
-      await backUntilShown(driver, 'feedback-leave-cancel');
-      await (await byId(driver, 'feedback-leave-cancel')).click();
-      expect(await (await byId(driver, 'feedback-text')).getText()).assertEqual('测试');
-      // 确认放弃后回到帮助与反馈，再退回设置。
-      await backUntilShown(driver, 'feedback-leave-confirm');
-      await (await byId(driver, 'feedback-leave-confirm')).click();
-      await gone(driver, ON.id('feedback-title'));
+      await gone(driver, ON.id('help-title'), 'browser should cover Nianji');
+      const want: Want = { bundleName: 'com.app.nianji', moduleName: 'entry', abilityName: 'EntryAbility' };
+      await abilityDelegatorRegistry.getAbilityDelegator().startAbility(want);
+      // 回到念迹仍停在帮助页，没有“打不开浏览器”的提示。
       await byId(driver, 'help-title');
+      expect(await driver.findComponent(ON.text(FEEDBACK_OPEN_FAILED))).assertNull();
       await backUntilShown(driver, 'settings-help');
       await settingsField(driver, 'settings-help');
-    });
-
-    // 发送不联网：测试与应用同进程，直接让发送器答 201。核对清空后成功提示仍在、在屏幕上，几秒后自己消失。
-    it('feedbackSuccessShowsThanksAfterClearing', 0, async (): Promise<void> => {
-      requireTestDatabase();
-      answerFeedbackLocally(201);
-      const driver = Driver.create();
-      await openSettings(driver);
-      await (await settingsField(driver, 'settings-help')).click();
-      await (await formField(driver, 'help-feedback', 'help-list')).click();
-      await (await byId(driver, 'feedback-text')).inputText('测试');
-      await (await byId(driver, 'feedback-send')).click();
-      expect(await (await byId(driver, 'feedback-done')).getText()).assertEqual('反馈已收到，谢谢');
-      expect(await (await byId(driver, 'feedback-text')).getText()).assertEqual('');
-      // 清空引起的重排之后提示仍在，并且整条在屏幕内。
-      await settled(driver, ON.id('feedback-done'));
-      const rect: Rect = await (await byId(driver, 'feedback-done')).getBounds();
-      const size = await driver.getDisplaySize();
-      expect(rect.top >= 0 && rect.bottom <= size.y && rect.bottom > rect.top).assertTrue();
-      // 几秒后自己淡出，不常驻（2026-11-22 用户选定）。
-      await gone(driver, ON.id('feedback-done'));
-      // 已清空，返回不再确认放弃（键盘若还在，第一次返回只收起键盘），先回帮助页再回设置页。
-      await backUntilShown(driver, 'help-title');
-      await gone(driver, ON.id('feedback-title'));
-      await backUntilShown(driver, 'settings-help');
-      answerFeedbackLocally(null);
     });
 
     it('aboutShowsVersionAndLicense', 0, async (): Promise<void> => {

@@ -71,10 +71,10 @@ test('TestAbility registration-only edits do not trigger full; other edits retai
 
 test('tsc, compile.main and compile.test follow the computer-side rules', () => {
   // Pure layers trigger tsc and compile.main; a pure file outside ohosTest transitive closure does not trigger compile.test.
-  const feedback = select(change(`${main}presentation/Feedback.ts`, 'export const fake = 1;', 'export const fake = 2;'));
+  const feedback = select(change(`${main}presentation/FeedbackLink.ts`, 'export const fake = 1;', 'export const fake = 2;'));
   assert.equal(feedback.tsc, true);
   assert.deepEqual(feedback.compile, { main: true, test: false });
-  assert.ok(feedback.nodeTests.includes('tests/presentation-feedback.test.mjs'));
+  assert.ok(feedback.nodeTests.includes('tests/feedback-boundary.test.mjs'));
 
   // A main file transitively imported by ohosTest triggers compile.test.
   const stats = select(change(`${main}domain/Stats.ts`, 'export const fake = 1;', 'export const fake = 2;'));

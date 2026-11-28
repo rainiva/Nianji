@@ -363,14 +363,6 @@ export default function shotsUiTests(context: common.UIAbilityContext): void {
       await (await formField(driver, 'help-q-1', 'help-list')).click();
       await capturePair(context, driver, 'help', 'help-a-1', 'help-list');
     });
-    it('feedback', 0, async (): Promise<void> => {
-      const driver: Driver = Driver.create();
-      await settingsPage(driver, 'settings-help', 'help-title');
-      await (await formField(driver, 'help-feedback', 'help-list')).click();
-      await byId(driver, 'feedback-title');
-      // 只截当前加载/失败/表单状态；不保证网络表单成功，不提交内容。
-      await capturePair(context, driver, 'feedback', 'feedback-title');
-    });
     it('about', 0, async (): Promise<void> => {
       const driver: Driver = Driver.create();
       await settingsPage(driver, 'settings-about', 'about-list');

@@ -22,7 +22,4 @@ test('other save bars also leave a group gap between their notes and the button'
   const create = read('task/TaskCreatePage');
   const failure = create.slice(create.indexOf('if (this.failure !== null)', create.indexOf('SAVE_BAR') - 2000), create.indexOf(".id('task-save')"));
   assert.match(failure, /\.margin\(\{ bottom: SPACE_M \}\)/);
-  const feedback = read('settings/FeedbackPage');
-  const version = feedback.slice(feedback.indexOf(".id('feedback-version')"), feedback.indexOf(".id('feedback-send')"));
-  assert.match(version, /\.margin\(\{ bottom: SPACE_M \}\)/);
 });

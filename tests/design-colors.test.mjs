@@ -82,8 +82,8 @@ test('header and navigation icons do not take the main color', () => {
   assert.match(readFileSync(join(pages, 'Icon.ets'), 'utf8'), /@Param color: ResourceColor = \$r\('app\.color\.text'\)/);
   for (const file of etsFiles(pages)) {
     for (const arg of callArguments(readFileSync(file, 'utf8'), 'Icon')) {
-      // 例外：反馈页虚线“添加”格、历史未记行“＋ 记录／补记”与历史底部“＋ 补记自由选品”是内容区 ink 次要操作入口，不是页头导航图标。
-      if ((file.endsWith('FeedbackPage.ets') || file.endsWith('HistoryRow.ets') || file.endsWith('HistoryPage.ets')) && /ICON_PLUS\b/.test(arg)) continue;
+      // 例外：历史未记行“＋ 记录／补记”与历史底部“＋ 补记自由选品”是内容区 ink 次要操作入口，不是页头导航图标。
+      if ((file.endsWith('HistoryRow.ets') || file.endsWith('HistoryPage.ets')) && /ICON_PLUS\b/.test(arg)) continue;
       if (/ICON_(BACK|SETTINGS|PLUS)\b/.test(arg)) assert.doesNotMatch(arg, /app\.color\.ink'/, `${file}: Icon(${arg})`);
     }
   }
@@ -351,7 +351,6 @@ test('secondary browse and form pages share PageHeader top fog while memorial pa
     'entry/src/main/ets/pages/task/TaskManagePage.ets',
     'entry/src/main/ets/pages/task/TaskCreatePage.ets',
     'entry/src/main/ets/pages/task/TaskEditPage.ets',
-    'entry/src/main/ets/pages/settings/FeedbackPage.ets',
   ]) {
     const source = read(path);
     assert.match(source, /PageHeader\(\{[\s\S]*?fog:\s*true[\s\S]*?topFog:\s*this\.topFog/, path);
@@ -373,7 +372,6 @@ test('secondary browse and form pages share PageHeader top fog while memorial pa
     'entry/src/main/ets/pages/task/TaskCreatePage.ets',
     'entry/src/main/ets/pages/task/TaskEditPage.ets',
     'entry/src/main/ets/pages/scripture/ScriptureEditPage.ets',
-    'entry/src/main/ets/pages/settings/FeedbackPage.ets',
   ]) {
     assert.doesNotMatch(read(formPath), /EdgeFog/, formPath);
   }
@@ -432,14 +430,11 @@ test('settings page uses jade group cards, collapses dark mode under follow-syst
   assert.match(about, /PageHeader\(\{[\s\S]*?fog:\s*true[\s\S]*?topFog:\s*this\.topFog/);
   assert.match(about, /rowId: 'about-license'[\s\S]*?inCard: true/);
   assert.doesNotMatch(about, /\bDivider\(/);
-  const feedback = read('entry/src/main/ets/pages/settings/FeedbackPage.ets');
-  assert.match(feedback, /\.placeholderColor\(\$r\('app\.color\.placeholder'\)\)/);
   assert.match(read('entry/src/main/ets/pages/form/FormParts.ets'), /\.placeholderColor\(\$r\('app\.color\.placeholder'\)\)/);
   assert.match(read('entry/src/main/ets/pages/scripture/ScriptureEditPage.ets'), /\.placeholderColor\(\$r\('app\.color\.placeholder'\)\)/);
   assert.match(read('entry/src/main/ets/pages/today/RecordSheet.ets'), /\.placeholderColor\(\$r\('app\.color\.placeholder'\)\)/);
   for (const inputPath of [
     'entry/src/main/ets/pages/form/FormParts.ets',
-    'entry/src/main/ets/pages/settings/FeedbackPage.ets',
     'entry/src/main/ets/pages/scripture/ScriptureEditPage.ets',
     'entry/src/main/ets/pages/today/RecordSheet.ets',
     'entry/src/main/ets/pages/today/SequenceSheet.ets',

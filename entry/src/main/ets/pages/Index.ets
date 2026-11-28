@@ -25,7 +25,6 @@ import { RestoreConfirmPage } from './settings/RestoreConfirmPage';
 import { DayStartPage } from './settings/DayStartPage';
 import { FontPage } from './settings/FontPage';
 import { AboutPage } from './settings/AboutPage';
-import { FeedbackPage } from './settings/FeedbackPage';
 import { HelpPage } from './settings/HelpPage';
 import { LicensePage } from './settings/LicensePage';
 import { MemorialPage } from './today/MemorialPage';
@@ -99,8 +98,6 @@ struct Index {
       FontPage({ stack: this.stack })
     } else if (name === 'help') {
       HelpPage({ stack: this.stack })
-    } else if (name === 'feedback') {
-      FeedbackPage({ stack: this.stack })
     } else if (name === 'about') {
       AboutPage({ stack: this.stack })
     } else if (name === 'license') {
