@@ -18,6 +18,19 @@ test('record deletes keep the one-tap confirm', () => {
   }
 });
 
+// 右上角垃圾桶与关闭 × 同尺寸，不单独缩小（2026-11-28 用户真机反馈“删除按钮太小”）。
+test('record sheet trash icon matches the close icon size', () => {
+  const iconSize = (source, icon) => {
+    const call = source.match(new RegExp(`Icon\\(\\{[^}]*path: ${icon}[^}]*\\}\\)`));
+    assert.ok(call, icon);
+    return call[0].match(/iconSize: (\w+)/)?.[1] ?? 'default';
+  };
+  for (const page of ['pages/today/RecordSheet.ets', 'pages/today/FreeSheet.ets', 'pages/today/SequenceSheet.ets']) {
+    const source = read(page);
+    assert.equal(iconSize(source, 'ICON_TRASH'), iconSize(source, 'ICON_CLOSE'), page);
+  }
+});
+
 test('a hold button ignores plain taps unless the screen reader is on, warns on early release, and fires only when completed', () => {
   const sheet = read('pages/form/ConfirmSheet.ets');
   assert.match(sheet, /\.onClick\(\(\): void => \{ if \(screenReaderOn\(\)\) this\.onConfirm\(\); \}\)/);

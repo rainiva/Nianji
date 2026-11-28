@@ -231,7 +231,7 @@ export struct SequenceSheet {
       Row() {
         if (this.task.actual !== null && this.view === 'EDIT') {
           Button({ type: ButtonType.Circle }) {
-            Icon({ fixed: true, path: ICON_TRASH, iconSize: 20, color: $r('app.color.muted') })
+            Icon({ fixed: true, path: ICON_TRASH, color: $r('app.color.muted') })
           }
           .id('record-delete-trigger')
           .width(MIN_TOUCH)
