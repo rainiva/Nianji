@@ -21,6 +21,8 @@ export const ICON_ALERT: string ='M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 M12 7 L
 export const ICON_EDIT: string = 'M15.5 4.5 L19.5 8.5 L8.5 19.5 L4.5 19.5 L4.5 15.5 Z M13 7 L17 11';
 export const ICON_ARCHIVE: string = 'M3.5 5.5 L20.5 5.5 L20.5 9 L3.5 9 Z '
   + 'M5 9 L5 18 A1.5 1.5 0 0 0 6.5 19.5 L17.5 19.5 A1.5 1.5 0 0 0 19 18 L19 9 M10 13.5 L14 13.5';
+export const ICON_TRASH: string = 'M4.5 7 L19.5 7 M9 7 L9 5 A1 1 0 0 1 10 4 L14 4 A1 1 0 0 1 15 5 L15 7 '
+  + 'M6.5 7 L7.5 18.5 A1.5 1.5 0 0 0 9 20 L15 20 A1.5 1.5 0 0 0 16.5 18.5 L17.5 7 M10 11 L10 16 M14 11 L14 16';
 export const ICON_TODAY: string = 'M5.4 8 A2.6 2.6 0 1 0 10.6 8 A2.6 2.6 0 1 0 5.4 8 '
   + 'M13.4 8 A2.6 2.6 0 1 0 18.6 8 A2.6 2.6 0 1 0 13.4 8 '
   + 'M5.4 16 A2.6 2.6 0 1 0 10.6 16 A2.6 2.6 0 1 0 5.4 16 '

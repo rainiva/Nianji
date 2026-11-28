@@ -300,7 +300,9 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await scriptureListBottom(driver);
       await tapText(driver, removable);
       await (await formField(driver, 'scripture-delete', 'scripture-form')).click();
-      await holdToDelete(driver, 'scripture-delete-confirm', 'scripture-form');
+      await byId(driver, 'scripture-delete-confirm');
+      expect(await (await byId(driver, 'scripture-delete-confirm')).getText()).assertEqual('确认删除');
+      await (await byId(driver, 'scripture-delete-confirm')).click();
       await gone(driver, ON.id('scripture-form'), 'delete-removable');
       await byId(driver, 'scripture-list');
       await scriptureListBottom(driver);
@@ -324,7 +326,7 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       expect(await (await byId(driver, 'scripture-delete-blocked')).getText())
         .assertEqual(`被「${referenced}」引用，归档并删除那项日课后才能删除这部经典`);
 
-      // 只剩自由选品引用：连同自由选品记录一起删除。
+      // 只剩自由选品引用：有历史记录须在轻确认面板按住删除。
       const freeOnly = `设置自由选品经${suffix}`;
       await backToToday(driver);
       const freeId: string = await seedScripture(freeOnly);
@@ -334,8 +336,9 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await tapText(driver, freeOnly);
       await bySelector(driver, ON.id('scripture-save').enabled(true));
       await (await formField(driver, 'scripture-delete', 'scripture-form')).click();
-      expect(await shows(driver, '1 天的自由选品记录会一起删除，不能恢复')).assertTrue();
-      await holdToDelete(driver, 'scripture-delete-confirm', 'scripture-form');
+      expect(await shows(driver, '1 天的自由选品记录将一并删除，无法恢复')).assertTrue();
+      expect(await shows(driver, '按住删除')).assertTrue();
+      await holdToDelete(driver, 'scripture-delete-confirm');
       await gone(driver, ON.id('scripture-form'), 'delete-freeOnly');
       await byId(driver, 'scripture-list');
       await scriptureListBottom(driver);
@@ -354,10 +357,11 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await scriptureListBottom(driver);
       await tapText(driver, name);
       await (await formField(driver, 'scripture-delete', 'scripture-form')).click();
-      await formField(driver, 'scripture-delete-confirm', 'scripture-form');
-      // 删除确认只对应刚才那一下：改名称就收回。
-      await type(await formField(driver, 'scripture-title', 'scripture-form'), `${name}改`);
-      await goneFromForm(driver, 'scripture-delete-confirm', 'scripture-form');
+      await byId(driver, 'scripture-delete-confirm');
+      // 轻确认面板点取消即可收起，编辑页内容完好。
+      await (await byId(driver, 'scripture-delete-cancel')).click();
+      await gone(driver, ON.id('scripture-delete-confirm'));
+      await byId(driver, 'scripture-form');
       await backToToday(driver);
     });
 
@@ -387,9 +391,12 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       expect(await (await formField(driver, 'scripture-count', 'scripture-form')).getText()).assertEqual('7');
       expect(await (await formField(driver, 'chapter-title-0', 'scripture-form')).getText())
         .assertEqual(fahuaJuan.chapterTitles[0]);
-      // 改了名称，提示消失；用独有名称保存，避免与前几次运行留下的同名经典混淆。
-      await type(await formField(driver, 'scripture-title', 'scripture-form'), name);
+      // 改了名称，提示消失；先滚回顶部让标题栏露出在悬浮页头下方，再用独有名称保存。
+      await (await byId(driver, 'scripture-form')).scrollToTop(FAST_SCROLL);
+      await settled(driver, ON.id('scripture-title'));
+      await type(await byId(driver, 'scripture-title'), name);
       await closeKeyboard(driver, 'scripture-save');
+      expect(await (await byId(driver, 'scripture-title')).getText()).assertEqual(name);
       await goneFromForm(driver, 'scripture-builtin-hint', 'scripture-form');
       await (await byId(driver, 'scripture-save')).click();
       await gone(driver, ON.id('scripture-form'));
@@ -478,7 +485,7 @@ export default function settingsUiTests(context: common.UIAbilityContext): void 
       await openSettings(driver);
       await (await settingsField(driver, 'settings-about')).click();
       const version = bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT).versionName;
-      expect(await shows(driver, version)).assertTrue();
+      expect(await shows(driver, `版本 ${version}`)).assertTrue();
       await (await byId(driver, 'about-license')).click();
       const license = await byId(driver, 'license-text');
       expect((await license.getText()).includes('SIL OPEN FONT LICENSE')).assertTrue();

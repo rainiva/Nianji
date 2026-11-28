@@ -135,9 +135,13 @@ export function lockHint(locked: boolean): string | null {
   return locked ? '已有日课或记录引用：分段单位与段数已锁定，只能改名称' : null;
 }
 
+export function scriptureDeleteTitle(title: string): string {
+  return `删除「${title}」？`;
+}
+
 export function scriptureDeleteConfirm(freeDays: number): string {
-  if (freeDays === 0) return '没有日课或记录引用，不能恢复';
-  return `${grouped(freeDays)} 天的自由选品记录会一起删除，不能恢复`;
+  if (freeDays === 0) return '尚无日课或记录引用，删除后无法恢复';
+  return `${grouped(freeDays)} 天的自由选品记录将一并删除，无法恢复`;
 }
 
 /** 删除行说明直接写这次删除带走什么，与日课的删除行一致。 */

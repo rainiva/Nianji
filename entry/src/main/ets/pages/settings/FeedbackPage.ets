@@ -13,7 +13,8 @@ import { grouped } from '../../presentation/Format';
 import { compressShot } from '../../infrastructure/ShotCompressor';
 import { sendFeedback } from '../../infrastructure/FeedbackSender';
 import {
-  ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, FieldNote, FormField, LoadFailure, SAVE_BAR_FLAT, SAVE_BAR_RAISED
+  ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, FieldLabel, FieldNote, FormField, LoadFailure, SAVE_BAR_FLAT,
+  SAVE_BAR_RAISED
 } from '../form/FormParts';
 import { PageHeader } from '../form/PageHeader';
 import { appearEffect } from '../Motion';
@@ -29,22 +30,6 @@ const SHOT_HEIGHT: number = 154;
 interface ShownShot {
   uri: string;      // 只用于显示缩略图
   shot: FeedbackShot;
-}
-
-/** 字段标题与右侧计数；计数会随输入变，所以用子组件而不是带参数的 @Builder。 */
-@ComponentV2
-struct FieldLabel {
-  @Require @Param title: string;
-  @Param count: string = '';
-
-  build() {
-    Row() {
-      Text(this.title).fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
-      if (this.count !== '') {
-        Text(this.count).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-      }
-    }.width('100%').margin({ bottom: SPACE_S })
-  }
 }
 
 /** 问题反馈（产品“设置 · 关于”，ADR-031）：规则在 presentation/Feedback，联网只经 FeedbackSender。 */
@@ -65,10 +50,13 @@ export struct FeedbackPage {
   @Local confirmingLeave: boolean = false;
   @Local textFocused: boolean = false;
   @Local barRaised: boolean = false;
+  @Local headerHeight: number = 60;
+  @Local topFog: boolean = false;
   private formScroller: Scroller = new Scroller();
   private doneTimer: number | null = null;
 
   aboutToAppear(): void {
+    this.headerHeight = 60 + safeAreaSignal.top;
     try {
       this.version = bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT).versionName;
     } catch (_) {
@@ -90,8 +78,12 @@ export struct FeedbackPage {
     this.done = null;
   }
 
-  private raiseBar(): void {
+  private updateScrollChrome(): void {
     this.barRaised = !this.formScroller.isAtEnd();
+    const offset = this.formScroller.currentOffset();
+    if (offset === undefined) return;
+    const next = offset.yOffset > 2;
+    if (next !== this.topFog) this.topFog = next;
   }
 
   private draft(): FeedbackDraft {
@@ -202,99 +194,106 @@ export struct FeedbackPage {
   build() {
     NavDestination() {
       Column() {
-        PageHeader({
-          title: '问题反馈',
-          backId: 'feedback-back',
-          titleId: 'feedback-title',
-          onBack: (): void => this.back(),
-        })
-
-        Scroll(this.formScroller) {
-          Column() {
-            if (this.failure !== null) {
-              LoadFailure({ message: this.failure, retryId: 'feedback-retry', canRetry: !this.sending && this.version !== '',
-                onRetry: (): void => { this.send(); } })
-                .margin({ bottom: SPACE_M })
-            }
-            if (this.done !== null) {
-              Row({ space: SPACE_S }) {
-                Text(this.done).id('feedback-done').fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
-              }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 })
-                .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
-                .margin({ bottom: SPACE_M }).transition(appearEffect())
-            }
-
-            FieldLabel({ title: '反馈内容', count:
-              this.text.length > 0 ? `${grouped(this.text.trim().length)} / ${grouped(FEEDBACK_LIMITS.maxTextChars)}` : '' })
-            TextArea({ text: this.text, placeholder: '遇到的问题或建议，都可以写在这里\n如遇异常，写明在哪个页面、做了什么，方便排查' })
-              .id('feedback-text').width('100%').constraintSize({ minHeight: 132 })
-              .barState(BarState.Off)
-              .fontSize(FS_BODY).fontColor($r('app.color.text')).placeholderColor($r('app.color.placeholder'))
-              .backgroundColor(Color.Transparent)
-              .attributeModifier(this.textFocused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
-              .onFocus((): void => {
-                this.textFocused = true;
-              })
-              .onBlur((): void => { this.textFocused = false; })
-              .onChange((value: string): void => this.editText(value))
-            FieldNote({ text: this.textNote, tone: 'ERROR' }).width('100%')
-
+        Stack({ alignContent: Alignment.Top }) {
+          Scroll(this.formScroller) {
             Column() {
-              FieldLabel({ title: '联系方式（选填）' })
-              FormField({ fieldId: 'feedback-contact', text: this.contact, placeholder: '邮箱或微信号，方便进一步沟通',
-                onInput: (value: string): void => this.editContact(value) })
-                .width('100%')
-              FieldNote({ text: this.contactNote, tone: 'ERROR' }).width('100%')
-            }.width('100%').margin({ top: SPACE_L })
+              Column().width('100%').height(this.headerHeight).accessibilityLevel('no')
+              if (this.failure !== null) {
+                LoadFailure({ message: this.failure, retryId: 'feedback-retry', canRetry: !this.sending && this.version !== '',
+                  onRetry: (): void => { this.send(); } })
+                  .margin({ bottom: SPACE_M })
+              }
+              if (this.done !== null) {
+                Row({ space: SPACE_S }) {
+                  Text(this.done).id('feedback-done').fontSize(FS_BODY).fontColor($r('app.color.text')).layoutWeight(1)
+                }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 })
+                  .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
+                  .margin({ bottom: SPACE_M }).transition(appearEffect())
+              }
 
-            Column() {
-              FieldLabel({ title: `截图（选填，最多 ${FEEDBACK_LIMITS.maxShots} 张）`, count:
-                this.shots.length > 0 ? `${this.shots.length} / ${FEEDBACK_LIMITS.maxShots}` : '' })
-              Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(SPACE_M), cross: LengthMetrics.vp(SPACE_M) } }) {
-                ForEach(this.shots, (item: ShownShot, index: number): void => {
-                  Stack({ alignContent: Alignment.TopEnd }) {
-                    Image(item.uri).width(SHOT_WIDTH).height(SHOT_HEIGHT).objectFit(ImageFit.Cover)
-                      .accessibilityText(`第 ${index + 1} 张截图`)
-                    Button({ type: ButtonType.Circle }) {
-                      Icon({ path: ICON_CLOSE, iconSize: 14, color: Color.White })
+              FieldLabel({ title: '反馈内容', bottomGap: SPACE_S, count:
+                this.text.length > 0 ? `${grouped(this.text.trim().length)} / ${grouped(FEEDBACK_LIMITS.maxTextChars)}` : '' })
+              TextArea({ text: this.text, placeholder: '遇到的问题或建议，都可以写在这里\n如遇异常，写明在哪个页面、做了什么，方便排查' })
+                .id('feedback-text').width('100%').constraintSize({ minHeight: 132 })
+                .barState(BarState.Off)
+                .fontSize(FS_BODY).fontColor($r('app.color.text')).caretColor($r('app.color.ink'))
+                .placeholderColor($r('app.color.placeholder'))
+                .backgroundColor(Color.Transparent)
+                .attributeModifier(this.textFocused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
+                .onFocus((): void => {
+                  this.textFocused = true;
+                })
+                .onBlur((): void => { this.textFocused = false; })
+                .onChange((value: string): void => this.editText(value))
+              FieldNote({ text: this.textNote, tone: 'ERROR' }).width('100%')
+
+              Column() {
+                FieldLabel({ title: '联系方式', optional: true, bottomGap: SPACE_S })
+                FormField({ fieldId: 'feedback-contact', text: this.contact, placeholder: '邮箱或微信号，方便进一步沟通',
+                  onInput: (value: string): void => this.editContact(value) })
+                  .width('100%')
+                FieldNote({ text: this.contactNote, tone: 'ERROR' }).width('100%')
+              }.width('100%').margin({ top: SPACE_L })
+
+              Column() {
+                FieldLabel({ title: '截图', detail: `（选填，最多 ${FEEDBACK_LIMITS.maxShots} 张）`, bottomGap: SPACE_S, count:
+                  this.shots.length > 0 ? `${this.shots.length} / ${FEEDBACK_LIMITS.maxShots}` : '' })
+                Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(SPACE_M), cross: LengthMetrics.vp(SPACE_M) } }) {
+                  ForEach(this.shots, (item: ShownShot, index: number): void => {
+                    Stack({ alignContent: Alignment.TopEnd }) {
+                      Image(item.uri).width(SHOT_WIDTH).height(SHOT_HEIGHT).objectFit(ImageFit.Cover)
+                        .accessibilityText(`第 ${index + 1} 张截图`)
+                      Button({ type: ButtonType.Circle }) {
+                        Icon({ path: ICON_CLOSE, iconSize: 14, color: Color.White })
+                      }
+                      .id(`feedback-shot-remove-${index}`).width(22).height(22).margin(SPACE_XS)
+                      .backgroundColor($r('app.color.scrim'))
+                      .responseRegion({ x: -13, y: -13, width: MIN_TOUCH, height: MIN_TOUCH })
+                      .accessibilityText(`移除第 ${index + 1} 张截图`)
+                      .enabled(!this.sending)
+                      .onClick((): void => this.removeShot(index))
                     }
-                    .id(`feedback-shot-remove-${index}`).width(22).height(22).margin(SPACE_XS)
-                    .backgroundColor($r('app.color.scrim'))
-                    .responseRegion({ x: -13, y: -13, width: MIN_TOUCH, height: MIN_TOUCH })
-                    .accessibilityText(`移除第 ${index + 1} 张截图`)
-                    .enabled(!this.sending)
-                    .onClick((): void => this.removeShot(index))
+                    .width(SHOT_WIDTH).height(SHOT_HEIGHT).borderRadius(RADIUS_FIELD).clip(true)
+                    .backgroundColor($r('app.color.surface'))
+                    .border({ width: 0.5, color: $r('app.color.control'), radius: RADIUS_FIELD })
+                  }, (item: ShownShot): string => item.uri)
+                  if (this.shots.length < FEEDBACK_LIMITS.maxShots) {
+                    // 加号与“添加”分两行：格子固定 74 宽，最大字号下一行放不下。
+                    Column({ space: SPACE_XS }) {
+                      Icon({ path: ICON_PLUS, iconSize: OUTLINE_ICON_SIZE, color: $r('app.color.ink') })
+                      Text('添加').fontSize(FS_NOTE).fontColor($r('app.color.ink'))
+                    }
+                    .id('feedback-add-shot').width(SHOT_WIDTH).height(SHOT_HEIGHT).justifyContent(FlexAlign.Center)
+                    .border({ width: 1, style: BorderStyle.Dashed, color: $r('app.color.ink'), radius: RADIUS_FIELD })
+                    .accessibilityGroup(true).accessibilityText('添加截图')
+                    .enabled(!this.sending && !this.picking)
+                    .onClick((): void => { this.pickShots(); })
                   }
-                  .width(SHOT_WIDTH).height(SHOT_HEIGHT).borderRadius(RADIUS_FIELD).clip(true)
-                  .backgroundColor($r('app.color.surface'))
-                  .border({ width: 0.5, color: $r('app.color.control'), radius: RADIUS_FIELD })
-                }, (item: ShownShot): string => item.uri)
-                if (this.shots.length < FEEDBACK_LIMITS.maxShots) {
-                  // 加号与“添加”分两行：格子固定 74 宽，最大字号下一行放不下。
-                  Column({ space: SPACE_XS }) {
-                    Icon({ path: ICON_PLUS, iconSize: OUTLINE_ICON_SIZE, color: $r('app.color.ink') })
-                    Text('添加').fontSize(FS_NOTE).fontColor($r('app.color.ink'))
-                  }
-                  .id('feedback-add-shot').width(SHOT_WIDTH).height(SHOT_HEIGHT).justifyContent(FlexAlign.Center)
-                  .border({ width: 1, style: BorderStyle.Dashed, color: $r('app.color.ink'), radius: RADIUS_FIELD })
-                  .accessibilityGroup(true).accessibilityText('添加截图')
-                  .enabled(!this.sending && !this.picking)
-                  .onClick((): void => { this.pickShots(); })
-                }
-              }.width('100%')
-              FieldNote({ text: this.shotNote, tone: 'ERROR' }).width('100%')
-              Text('截图会直接发送，含修习记录可先遮挡')
-                .fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%')
-                .padding({ left: SPACE_S }).margin({ top: SPACE_S })
-                .border({ width: { left: 2 }, color: $r('app.color.control') })
-            }.width('100%').margin({ top: SPACE_L })
+                }.width('100%')
+                FieldNote({ text: this.shotNote, tone: 'ERROR' }).width('100%')
+                Text('截图会直接发送，含修习记录可先遮挡')
+                  .fontSize(FS_NOTE).fontColor($r('app.color.muted')).width('100%')
+                  .padding({ left: SPACE_S }).margin({ top: SPACE_S })
+                  .border({ width: { left: 2 }, color: $r('app.color.control') })
+              }.width('100%').margin({ top: SPACE_L })
+            }
+            .width('100%').alignItems(HorizontalAlign.Start)
+            .padding({ left: GUTTER, right: GUTTER, bottom: SPACE_M })
+            .onAreaChange((): void => this.updateScrollChrome())
           }
-          .width('100%').alignItems(HorizontalAlign.Start)
-          .padding({ left: GUTTER, right: GUTTER, bottom: SPACE_M })
-          .onAreaChange((): void => this.raiseBar())
-        }
-        .id('feedback-form').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
-        .onDidScroll((): void => this.raiseBar()).onAreaChange((): void => this.raiseBar())
+          .id('feedback-form').width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.Top)
+          .onDidScroll((): void => this.updateScrollChrome()).onAreaChange((): void => this.updateScrollChrome())
+
+          PageHeader({
+            title: '问题反馈',
+            backId: 'feedback-back',
+            titleId: 'feedback-title',
+            fog: true,
+            topFog: this.topFog,
+            onHeaderHeight: (height: number): void => { this.headerHeight = height; },
+            onBack: (): void => this.back(),
+          })
+        }.layoutWeight(1).width('100%')
 
         Column() {
           if (this.confirmingLeave) {

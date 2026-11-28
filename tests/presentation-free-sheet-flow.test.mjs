@@ -14,8 +14,7 @@ test('future sheets offer only recorded scriptures and allow versioned edits and
   assert.equal(s.flow.state.scriptureId, 'a');
   s.flow.toggle('a1'); await s.flow.primary();
   assert.deepEqual(s.writes[0][1], { scriptureId: 'a', date: '2026-11-08', expected: day().version });
-  s.flow.toggle('a1'); s.flow.toggle('a2');
-  await s.flow.primary(); await s.flow.confirmDelete();
+  s.flow.requestDelete(); await s.flow.confirmDelete();
   assert.equal(s.writes[1][0], 'delete');
 });
 
@@ -114,13 +113,20 @@ test('toggle and step publish copied counts, totals and versioned save inputs in
   fresh.flow.toggle('b1'); await fresh.flow.primary(); assert.equal(fresh.writes[0][1].expected, null);
 });
 
-test('clearing requires inline deletion confirmation and cancellation preserves the draft', async () => {
-  const s = sheet(); await s.flow.start(); s.flow.toggle('a2');
-  assert.equal(s.flow.state.action.danger, true); await s.flow.primary();
+test('clearing disables save instead of deleting, while requestDelete enters confirmation and cancellation preserves draft', async () => {
+  const s = sheet(); await s.flow.start();
+  assert.equal(s.flow.state.existingInstances, 3);
+  s.flow.toggle('a2');
+  assert.equal(s.flow.state.action.enabled, false);
+  assert.equal(s.flow.state.action.danger, false);
+  await s.flow.primary();
+  assert.equal(s.flow.state.view, 'EDIT'); assert.deepEqual(s.writes, []);
+  s.flow.requestDelete();
   assert.equal(s.flow.state.view, 'CONFIRM_DELETE'); assert.deepEqual(s.writes, []);
   s.flow.cancelDelete(); assert.equal(s.flow.state.view, 'EDIT');
+  assert.equal(s.flow.state.counts.size, 0);
   await s.flow.confirmDelete(); assert.deepEqual(s.writes, []);
-  await s.flow.primary(); await s.flow.confirmDelete();
+  s.flow.requestDelete(); await s.flow.confirmDelete();
   assert.deepEqual(s.writes, [['delete', { scriptureId: 'a', date: D, expected: day().version }]]);
   assert.deepEqual(s.done, [[true, 7]]);
 });
@@ -144,7 +150,7 @@ test('read and write failures expose retry only for operational errors and retry
 
 for (const deletion of [false, true]) test(`stale ${deletion ? 'delete' : 'save'} rereads the version and clears unsaved choices`, async () => {
   const s = sheet(); await s.flow.start(); s.flow.toggle('a1');
-  if (deletion) { s.flow.toggle('a1'); s.flow.toggle('a2'); await s.flow.primary(); }
+  if (deletion) s.flow.requestDelete();
   s.services[deletion ? 'deleteFreeChapterDay' : 'replaceFreeChapterDay'] = async () => { throw new RuleViolation('STALE_RECORD', 'stale'); };
   s.services.getFreeChapterDay = async () => day('a', 2);
   await (deletion ? s.flow.confirmDelete() : s.flow.primary());
@@ -184,7 +190,7 @@ test('closing drops startup and selection reads, including errors, without more 
 
 for (const deletion of [false, true]) test(`closing during ${deletion ? 'delete' : 'save'} still refreshes original session without closing a new sheet`, async () => {
   const p = deferred(); const s = sheet(); await s.flow.start();
-  if (deletion) { s.flow.toggle('a2'); await s.flow.primary(); }
+  if (deletion) s.flow.requestDelete();
   s.services[deletion ? 'deleteFreeChapterDay' : 'replaceFreeChapterDay'] = () => p.promise;
   const writing = deletion ? s.flow.confirmDelete() : s.flow.primary();
   s.flow.toggle('a1'); await s.flow.selectScripture('b');
@@ -205,9 +211,7 @@ test('busy text says reading, saving or deleting by the running operation', asyn
   await starting;
   let release;
   s.services.deleteFreeChapterDay = () => new Promise(resolve => { release = resolve; });
-  s.flow.toggle('a2');
-  assert.equal(s.flow.state.action.danger, true);
-  await s.flow.primary();
+  s.flow.requestDelete();
   const removing = s.flow.confirmDelete();
   assert.equal(s.flow.state.busyText, '正在删除…');
   release(); await removing;

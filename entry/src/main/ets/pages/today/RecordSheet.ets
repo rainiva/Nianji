@@ -1,4 +1,5 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
+import { motionReduced } from '../../infrastructure/Feedback';
 import { LengthMetrics, window } from '@kit.ArkUI';
 import type { DayTask, SubtaskLine } from '../../application/DayQueryService';
 import type { RecordTarget } from '../../application/DailyRecordService';
@@ -7,25 +8,25 @@ import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { errorMessage, retryable } from '../../presentation/Errors';
 import {
-  afterSaveText, deleteWarning, EntryMode, panelPrefill, panelTitle, panelTitleSegments, parseQuantity, partTarget, previousText,
-  quantitySaveAction, SaveAction, subtaskSaveAction, subtaskSum, subtaskTotalParts, subtaskValues,
-  SWITCH_PENDING_HINT, switchWarning, targetShortcut
+  afterSaveText, allSubtasksAtTarget, EntryMode, panelPrefill, panelTitle, panelTitleSegments, parseQuantity,
+  partTarget, previousText, quantityPlaceholder, quantitySaveAction, recordDeleteNote, recordDeleteTitle, SaveAction,
+  subtaskProgress, subtaskSaveAction, subtaskSum, subtaskValues, switchReplaceHint, targetShortcut
 } from '../../presentation/RecordPanel';
-import type { TextPart } from '../../presentation/TodayView';
-import { Icon, ICON_CLOSE } from '../Icon';
-import { ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, LoadFailure, SegmentLine, SegmentSwitch } from '../form/FormParts';
-import { appearEffect, expandAnimation, expandEffect } from '../Motion';
+import { Icon, ICON_CLOSE, ICON_TRASH } from '../Icon';
+import { SheetDeleteConfirm } from '../form/ConfirmSheet';
+import { FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, FieldNote, LoadFailure, SegmentLine, SegmentSwitch } from '../form/FormParts';
+import { expandAnimation, expandEffect } from '../Motion';
 import {
-  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_INPUT, FS_NAME, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
+  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_INPUT, FS_META, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
   RADIUS_FIELD, RADIUS_PILL, SPACE_M, SPACE_S, SPACE_XS, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
 type Write = 'SAVE' | 'DELETE';
 
 /**
- * 数量与子任务的记录面板（底部半屏，只有一层）。写的是当天总量（SET），按钮直接写结果。
- * 清空已有数量后主按钮改为删除，展开就地确认，说明累计减少的量。成功后由今日页关闭面板并重读。
- * date 是打开面板时的那天，之后不变；today 是当前的修习日，跨过日界会变，按钮随之写出日期而不是“今日”。
+ * 数量与子项的记录面板（底部半屏，只有一层）。写的是当天总量（SET），按钮直接写结果。
+ * 已有记录时右上角 × 左侧静置线性垃圾桶图标，点击后锁定高度零跳动切换为素面删除确认；
+ * 分项与直接填总量之间无阻塞自由切换、双草稿互不丢失。成功后由今日页关闭面板并重读。
  */
 @ComponentV2
 export struct RecordSheet {
@@ -41,8 +42,8 @@ export struct RecordSheet {
   @Local quantityText: string = '';
   @Local focusedInput: string | null = null;
   @Local subtaskTexts: string[] = [];
-  @Local pendingMode: EntryMode | null = null;
   @Local confirmDelete: boolean = false;
+  @Local stageMinHeight: number = 0;
   @Local busy: boolean = false;
   @Local failure: string | null = null;
   @Local canRetry: boolean = false;
@@ -93,7 +94,7 @@ export struct RecordSheet {
   }
 
   private canSave(): boolean {
-    return this.saveAction().enabled && !this.busy && this.pendingMode === null && !this.confirmDelete;
+    return this.saveAction().enabled && !this.busy && !this.confirmDelete;
   }
 
   private newDayTotal(): number | null {
@@ -101,12 +102,34 @@ export struct RecordSheet {
     return total > 0 ? total : null;
   }
 
-  private requestMode(mode: EntryMode): void {
-    if (mode === this.mode) return;
-    // 输入区整块换掉或提示条插入时，下方内容随面板平滑让位。
+  /** 无阻塞自由切换：两份草稿互不丢失；首次切到直接填总量时若为空则带入当前分项合计。 */
+  private switchMode(next: EntryMode): void {
+    if (next === this.mode || this.busy || this.confirmDelete) return;
+    if (next === 'DIRECT' && this.quantityText.trim() === '') {
+      const sum = subtaskSum(this.subtaskTexts);
+      if (sum.error === null && sum.total > 0) this.quantityText = String(sum.total);
+    }
     this.getUIContext().animateTo(expandAnimation(), (): void => {
-      if (switchWarning(this.task.mode, mode, this.date, this.today) === null) this.mode = mode;
-      else this.pendingMode = mode;
+      this.mode = next;
+    });
+  }
+
+  private openDeleteConfirm(): void {
+    if (this.busy || this.task.actual === null || this.confirmDelete) return;
+    this.focusedInput = null;
+    this.failure = null;
+    this.canRetry = false;
+    this.getUIContext().animateTo(expandAnimation(), (): void => {
+      this.confirmDelete = true;
+    });
+  }
+
+  private closeDeleteConfirm(): void {
+    if (this.busy || !this.confirmDelete) return;
+    this.failure = null;
+    this.canRetry = false;
+    this.getUIContext().animateTo(expandAnimation(), (): void => {
+      this.confirmDelete = false;
     });
   }
 
@@ -150,35 +173,22 @@ export struct RecordSheet {
     else this.save();
   }
 
-  @Builder
-  chip(label: string, id: string, action: () => void): void {
-    Button(label)
-      .id(id)
-      .type(ButtonType.Capsule)
-      .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
-      .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
-      .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? WIDE_BUTTON_HEIGHT : BUTTON_HEIGHT })
-      .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
-      .padding({ left: 14, right: 14, top: stackedAt(textScaleSignal.fontScale) ? 12 : 0,
-        bottom: stackedAt(textScaleSignal.fontScale) ? 12 : 0 })
-      .fontSize(FS_BODY)
-      .fontColor($r('app.color.text'))
-      .backgroundColor($r('app.color.surface'))
-      .border({ width: 0.5, color: $r('app.color.control'), radius: RADIUS_PILL })
-      .responseRegion(stackedAt(textScaleSignal.fontScale)
-        ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
-      .onClick(action)
+  private showTargetShortcut(): boolean {
+    if (this.task.target === null) return false;
+    return parseQuantity(this.quantityText).value !== this.task.target;
   }
 
   @Builder
   directInput(): void {
     Row() {
-      TextInput({ text: this.quantityText, placeholder: '当天累计总量' })
+      TextInput({ text: this.quantityText, placeholder: quantityPlaceholder(this.date, this.today) })
         .id('record-input')
         .type(InputType.Number)
-        .defaultFocus(true)
+        .defaultFocus(this.task.subtasks.length === 0)
         .fontSize(FS_INPUT)
         .fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.text'))
+        .caretColor($r('app.color.ink'))
         .placeholderColor($r('app.color.placeholder'))
         .placeholderFont({ size: FS_VALUE })
         .backgroundColor(Color.Transparent)
@@ -202,41 +212,74 @@ export struct RecordSheet {
       Text(parseQuantity(this.quantityText, this.task.actual !== null).error ?? '')
         .fontSize(FS_NOTE).fontColor($r('app.color.danger')).margin({ top: SPACE_XS })
     }
-    Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.RowReverse,
-      alignItems: stackedAt(textScaleSignal.fontScale) ? ItemAlign.Start : ItemAlign.Center,
-      space: { main: LengthMetrics.vp(SPACE_S) } }) {
-      if (this.task.target !== null) {
-        this.chip(targetShortcut(this.task.target), 'record-target', (): void => {
-          this.quantityText = String(this.task.target);
-        })
+    FieldNote({ text: switchReplaceHint(this.task.mode, this.mode, this.date, this.today), tone: 'INFO' })
+    if (this.showTargetShortcut() || previousText(this.task) !== null) {
+      Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+        alignItems: stackedAt(textScaleSignal.fontScale) ? ItemAlign.Start : ItemAlign.Center,
+        justifyContent: FlexAlign.SpaceBetween,
+        space: { main: LengthMetrics.vp(SPACE_S) } }) {
+        if (previousText(this.task) !== null) {
+          Text(previousText(this.task) ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+            .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
+            .textAlign(TextAlign.Start)
+        } else if (!stackedAt(textScaleSignal.fontScale)) {
+          Row().layoutWeight(1)
+        }
+        if (this.showTargetShortcut() && this.task.target !== null) {
+          Button(targetShortcut(this.task.target))
+            .id('record-target')
+            .type(ButtonType.Capsule)
+            .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
+            .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
+            .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? WIDE_BUTTON_HEIGHT : BUTTON_HEIGHT })
+            .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
+            .padding({ left: 14, right: 14, top: stackedAt(textScaleSignal.fontScale) ? 12 : 0,
+              bottom: stackedAt(textScaleSignal.fontScale) ? 12 : 0 })
+            .fontSize(FS_BODY)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.ink'))
+            .backgroundColor(Color.Transparent)
+            .border({ width: 1, color: $r('app.color.ink_border_btn'), radius: RADIUS_PILL })
+            .responseRegion(stackedAt(textScaleSignal.fontScale)
+              ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
+            .onClick((): void => {
+              this.quantityText = String(this.task.target);
+            })
+        }
       }
-      if (previousText(this.task) !== null) {
-        Text(previousText(this.task) ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-          .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
-          .textAlign(TextAlign.Start)
-      }
+      .width('100%')
+      .margin({ top: SPACE_M })
     }
-    .width('100%')
-    .margin({ top: SPACE_M })
   }
 
   @Builder
   subtaskInputs(): void {
     ForEach(this.task.subtasks, (line: SubtaskLine, index: number): void => {
       Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
-        alignItems: ItemAlign.Center }) {
-        Text(line.name).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
-          .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
-        Text(partTarget(line.target)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-          .margin({ left: stackedAt(textScaleSignal.fontScale) ? 0 : SPACE_S, right: stackedAt(textScaleSignal.fontScale) ? 0 : SPACE_S })
-        TextInput({ text: this.subtaskTexts[index], placeholder: '未填' })
+        alignItems: stackedAt(textScaleSignal.fontScale) ? ItemAlign.Start : ItemAlign.Center,
+        space: { main: LengthMetrics.vp(SPACE_S) } }) {
+        Column({ space: SPACE_XS }) {
+          Text(line.name)
+            .fontSize(FS_BODY)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.text'))
+          Text(partTarget(line.target, this.task.unit))
+            .fontSize(FS_META)
+            .fontColor($r('app.color.muted'))
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
+        .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
+        TextInput({ text: this.subtaskTexts[index], placeholder: '0' })
           .id(`record-subtask-${index}`)
           .type(InputType.Number)
-          .width(104)
+          .width(stackedAt(textScaleSignal.fontScale) ? '100%' : 112)
           .height(FIELD_HEIGHT)
           .textAlign(TextAlign.End)
           .fontSize(FS_VALUE)
           .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.text'))
+          .caretColor($r('app.color.ink'))
           .placeholderColor($r('app.color.placeholder'))
           .borderRadius(RADIUS_FIELD)
           .backgroundColor(Color.Transparent)
@@ -254,19 +297,37 @@ export struct RecordSheet {
       .padding({ top: 10, bottom: 10 })
       .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
     }, (line: SubtaskLine): string => line.key)
-    Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row }) {
-      Row() {
-        ForEach(subtaskTotalParts(subtaskSum(this.subtaskTexts), this.task.unit), (part: TextPart): void => {
-          Text(part.text)
-            .fontSize(FS_BODY)
-            .fontColor($r('app.color.text'))
-            .fontWeight(part.strong ? FontWeight.Medium : FontWeight.Normal)
-        }, (part: TextPart, index: number): string => `${index}-${part.text}`)
+    FieldNote({ text: switchReplaceHint(this.task.mode, this.mode, this.date, this.today), tone: 'INFO' })
+    Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+      alignItems: stackedAt(textScaleSignal.fontScale) ? ItemAlign.Start : ItemAlign.Center,
+      space: { main: LengthMetrics.vp(SPACE_S) } }) {
+      Text(subtaskProgress(subtaskSum(this.subtaskTexts), this.task.target, this.task.unit, this.date, this.today).text)
+        .fontSize(FS_NOTE)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(subtaskProgress(subtaskSum(this.subtaskTexts), this.task.target, this.task.unit, this.date, this.today).reached
+          ? $r('app.color.ink') : $r('app.color.label'))
+        .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
+      if (!allSubtasksAtTarget(this.task.subtasks, this.subtaskTexts)) {
+        Button('全部按目标')
+          .id('record-all-target')
+          .type(ButtonType.Capsule)
+          .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
+          .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
+          .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? WIDE_BUTTON_HEIGHT : BUTTON_HEIGHT })
+          .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
+          .padding({ left: 14, right: 14, top: stackedAt(textScaleSignal.fontScale) ? 12 : 0,
+            bottom: stackedAt(textScaleSignal.fontScale) ? 12 : 0 })
+          .fontSize(FS_BODY)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.ink'))
+          .backgroundColor(Color.Transparent)
+          .border({ width: 1, color: $r('app.color.ink_border_btn'), radius: RADIUS_PILL })
+          .responseRegion(stackedAt(textScaleSignal.fontScale)
+            ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
+          .onClick((): void => {
+            this.subtaskTexts = this.task.subtasks.map((line: SubtaskLine): string => String(line.target));
+          })
       }
-      .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
-      this.chip('全部按目标', 'record-all-target', (): void => {
-        this.subtaskTexts = this.task.subtasks.map((line: SubtaskLine): string => String(line.target));
-      })
     }
     .width('100%')
     .margin({ top: SPACE_M })
@@ -277,36 +338,52 @@ export struct RecordSheet {
 
   @Builder
   header(): void {
-      Row() {
-        Column() {
-          if (stackedAt(textScaleSignal.fontScale)) {
-            SegmentLine({ segments: panelTitleSegments(this.date), fontSize: FS_NOTE, fontColor: $r('app.color.muted') })
-          } else {
-            Text(panelTitle(this.date)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-          }
-          Text(this.task.name)
-            .id('record-title')
-            .fontFamily(this.fonts.name).fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ top: SPACE_XS, bottom: SPACE_M })
+    Row() {
+      Column() {
+        if (stackedAt(textScaleSignal.fontScale)) {
+          SegmentLine({ segments: panelTitleSegments(this.date), fontSize: FS_NOTE, fontColor: $r('app.color.muted') })
+        } else {
+          Text(panelTitle(this.date)).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         }
-        .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
+        Text(this.task.name)
+          .id('record-title')
+          .fontFamily(this.fonts.name).fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ top: SPACE_XS, bottom: SPACE_M })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      Row() {
+        if (this.task.actual !== null && !this.confirmDelete) {
+          Button({ type: ButtonType.Circle }) {
+            Icon({ fixed: true, path: ICON_TRASH, iconSize: 20, color: $r('app.color.muted') })
+          }
+          .id('record-delete-trigger')
+          .width(MIN_TOUCH)
+          .height(MIN_TOUCH)
+          .backgroundColor(Color.Transparent)
+          .accessibilityText('删除当天记录')
+          .enabled(!this.busy)
+          .onClick((): void => this.openDeleteConfirm())
+        }
         Button({ type: ButtonType.Circle }) {
           Icon({ fixed: true, path: ICON_CLOSE, color: $r('app.color.text') })
         }
         .id('record-close')
         .width(MIN_TOUCH)
         .height(MIN_TOUCH)
-        .margin({ top: -12, right: -12 })
         .backgroundColor(Color.Transparent)
         .accessibilityText('关闭')
         .onClick((): void => { this.focusedInput = null; this.onDone(false, this.session, this.task.taskId); })
       }
-      .width('100%')
-      .alignItems(VerticalAlign.Top)
+      .margin({ top: -12, right: -12 })
+      .flexShrink(0)
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Top)
   }
 
   @Builder
-  body(): void {
+  editorContent(): void {
+    Column() {
       if (this.task.subtasks.length > 0) {
         SegmentSwitch({
           options: [
@@ -314,34 +391,10 @@ export struct RecordSheet {
             { label: '直接填总量', value: 'DIRECT', id: 'record-mode-direct' }
           ],
           selected: this.mode, canSelect: !this.busy && !this.confirmDelete,
-          onSelect: (value: string): void => this.requestMode(value as EntryMode)
+          onSelect: (value: string): void => this.switchMode(value as EntryMode)
         })
-        if (this.pendingMode !== null) {
-          Row({ space: SPACE_S }) {
-            Column({ space: SPACE_S }) {
-              Text(switchWarning(this.task.mode, this.pendingMode, this.date, this.today) ?? '')
-                .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
-              ConfirmActions({ confirmLabel: '切换', confirmId: 'record-mode-confirm',
-                onCancel: (): void => {
-                  this.getUIContext().animateTo(expandAnimation(), (): void => { this.pendingMode = null; });
-                }, onConfirm: (): void => {
-                  this.getUIContext().animateTo(expandAnimation(), (): void => {
-                    this.mode = this.pendingMode as EntryMode;
-                    this.pendingMode = null;
-                  });
-                } })
-            }.width('100%').alignItems(HorizontalAlign.Start)
-          }
-          .width('100%')
-          .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-          .margin({ top: SPACE_M, bottom: SPACE_XS })
-          .borderRadius(RADIUS_FIELD)
-          .backgroundColor($r('app.color.notice'))
-          .transition(appearEffect())
-        }
       }
 
-      // 切换或删除待确认时冻结输入，避免确认期间保存另一份尚未确认的内容。
       Column() {
         if (this.mode === 'DIRECT') {
           Column() { this.directInput() }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())
@@ -351,16 +404,22 @@ export struct RecordSheet {
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
-      .margin({ top: this.task.subtasks.length > 0 ? SPACE_S : 0 })
-      .opacity(this.pendingMode === null && !this.confirmDelete ? 1 : 0.6)
-      .enabled(this.pendingMode === null && !this.confirmDelete && !this.busy)
+      .margin({ top: this.task.subtasks.length > 0 ? SPACE_M : 0 })
+      .constraintSize({ minHeight: this.task.subtasks.length > 0 && !stackedAt(textScaleSignal.fontScale) ? this.stageMinHeight : 0 })
+      .onAreaChange((_oldArea: Area, newArea: Area): void => {
+        if (this.task.subtasks.length > 0 && !stackedAt(textScaleSignal.fontScale)) {
+          const height = Number(newArea.height);
+          if (height > this.stageMinHeight) this.stageMinHeight = height;
+        }
+      })
+      .enabled(!this.confirmDelete && !this.busy)
 
-      if (this.failure !== null) {
+      if (this.failure !== null && !this.confirmDelete) {
         LoadFailure({
           message: this.failure,
           retryId: 'record-retry',
           showRetry: this.canRetry,
-          canRetry: !this.busy && this.pendingMode === null && (!this.confirmDelete || this.lastWrite === 'DELETE'),
+          canRetry: !this.busy,
           onRetry: (): void => this.retry(),
         }).margin({ top: SPACE_M })
       }
@@ -368,7 +427,6 @@ export struct RecordSheet {
       Button(this.saveAction().label)
         .id('record-save')
         .width('100%')
-        // 大字号保留单行标签并放开高度，避免放大的文字被裁掉。
         .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
         .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
         .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE })
@@ -377,43 +435,45 @@ export struct RecordSheet {
         .borderRadius(RADIUS_PILL)
         .fontSize(FS_VALUE)
         .fontWeight(FontWeight.Medium)
-        .fontColor(this.saveAction().danger ? $r('app.color.danger')
-          : (this.canSave() ? $r('app.color.on_ink') : $r('app.color.muted')))
-        .backgroundColor(this.saveAction().danger ? Color.Transparent
-          : (this.canSave() ? $r('app.color.ink_fill') : $r('app.color.rule')))
-        .border({ width: this.saveAction().danger ? 1.2 : 0, color: $r('app.color.danger'), radius: RADIUS_PILL })
+        .fontColor(this.canSave() ? $r('app.color.on_ink') : $r('app.color.text'))
+        .backgroundColor(this.canSave() ? $r('app.color.ink_fill') : $r('app.color.soft_btn'))
         .enabled(this.canSave())
-        .onClick((): void => {
-          if (this.saveAction().danger) this.getUIContext().animateTo(expandAnimation(), (): void => { this.confirmDelete = true; });
-          else this.save();
-        })
-      Text(this.pendingMode === null
-        ? afterSaveText(this.savedTotal, this.task.actual, this.newDayTotal(), this.task.unit, this.saveAction().danger)
-        : SWITCH_PENDING_HINT)
+        .onClick((): void => this.save())
+
+      Text(afterSaveText(this.savedTotal, this.task.actual, this.newDayTotal(), this.task.unit, false))
         .width('100%')
         .textAlign(TextAlign.Center)
         .fontSize(FS_NOTE)
         .fontColor($r('app.color.muted'))
         .margin({ top: SPACE_S })
-      if (this.task.actual !== null) {
-        if (this.confirmDelete) {
-          Row({ space: SPACE_S }) {
-            Column({ space: SPACE_S }) {
-              Text(deleteWarning(this.date, this.today, this.task.actual, this.task.unit))
-                .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
-              ConfirmActions({ confirmLabel: '删除', confirmId: 'record-delete-confirm', danger: true, canAct: !this.busy,
-                onCancel: (): void => { this.getUIContext().animateTo(expandAnimation(), (): void => { this.confirmDelete = false; }); },
-                onConfirm: (): void => this.remove() })
-            }.width('100%').alignItems(HorizontalAlign.Start)
-          }
-          .width('100%')
-          .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-          .margin({ top: SPACE_M })
-          .borderRadius(RADIUS_FIELD)
-          .backgroundColor($r('app.color.notice'))
-          .transition(appearEffect())
-        }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .opacity(this.confirmDelete ? 0 : 1)
+    .animation({ duration: motionReduced() ? 0 : 180, curve: Curve.FastOutSlowIn })
+    .hitTestBehavior(this.confirmDelete ? HitTestMode.None : HitTestMode.Default)
+    .enabled(!this.confirmDelete)
+  }
+
+  @Builder
+  body(): void {
+    // 方案 2 零跳动整面淡切：删除确认叠放在锁定高度的 Stack 中央，不撑高也不塌缩面板。
+    Stack({ alignContent: Alignment.Center }) {
+      this.editorContent()
+      if (this.confirmDelete && this.task.actual !== null) {
+        SheetDeleteConfirm({
+          title: recordDeleteTitle(this.date, this.today, this.task.actual, this.task.unit),
+          note: recordDeleteNote(this.task.actual, this.task.unit),
+          confirmId: 'record-delete-confirm',
+          cancelId: 'record-delete-cancel',
+          canAct: !this.busy,
+          failure: this.failure,
+          onCancel: (): void => this.closeDeleteConfirm(),
+          onConfirm: (): void => this.remove(),
+        })
       }
+    }
+    .width('100%')
   }
 
   build() {

@@ -1,6 +1,6 @@
 /**
- * 数量与子任务记录面板的文案与输入：按钮写结果（“今日记为 700 声”），输入解析为正整数，
- * 保存后累计按拟保存的值换算，切换填写方式前提示会替换已有内容。写入一律经 DailyRecordService。
+ * 数量与子项记录面板的文案与输入：按钮写结果（“今日记为 700 声”），输入解析为正整数，
+ * 保存后总计按拟保存的值换算；删除统一由右上角垃圾桶触发，清空输入不再把主按钮变成删除。写入一律经 DailyRecordService。
  */
 import type { DayTask, RecordMode, SubtaskLine } from '../application/DayQueryService';
 import type { SubtaskValue } from '../application/DailyRecordService';
@@ -34,9 +34,10 @@ export interface PanelPrefill {
   subtaskTexts: string[];
 }
 
-const WAITING_LABEL: string = '填写数量后保存';
-/** 切换提示条出现期间，保存按钮下方的说明。 */
-export const SWITCH_PENDING_HINT: string = '先选“取消”或“切换”';
+export interface SubtaskProgress {
+  text: string;
+  reached: boolean;
+}
 
 function dayName(date: LocalDate, today: LocalDate): string {
   return date === today ? '今日' : monthDay(date);
@@ -46,19 +47,23 @@ export function panelTitle(date: LocalDate): string {
   return panelTitleSegments(date).join(' ');
 }
 
-/** 日期与累计说明各自成段，避免放大后只剩一个尾字。 */
+/** 日期与总量说明各自成段，避免放大后只剩一个尾字。 */
 export function panelTitleSegments(date: LocalDate): string[] {
-  return [`${monthDay(date)} ·`, '当天累计总量'];
+  return [`${monthDay(date)} ·`, '当天总量'];
 }
 
-export function parseQuantity(text: string, hasRecord: boolean = false): ParsedQuantity {
+export function quantityPlaceholder(date: LocalDate, today: LocalDate): string {
+  return date === today ? '输入今日总数' : '输入当天总数';
+}
+
+export function parseQuantity(text: string, _hasRecord: boolean = false): ParsedQuantity {
   const trimmed = text.trim();
   let parsed: ParsedQuantity = { value: null, error: null };
   if (trimmed === '') return parsed;
   if (!/^\d+$/.test(trimmed)) {
     parsed = { value: null, error: '请填写整数' };
   } else if (Number(trimmed) === 0) {
-    parsed = { value: null, error: hasRecord ? '0 不算记录；清空数字即可删除' : '0 不算记录' };
+    parsed = { value: null, error: '0 不算记录' };
   } else if (Number(trimmed) > MAX_DAILY_QUANTITY) {
     parsed = { value: null, error: `单日最多 ${grouped(MAX_DAILY_QUANTITY)}` };
   } else {
@@ -67,13 +72,12 @@ export function parseQuantity(text: string, hasRecord: boolean = false): ParsedQ
   return parsed;
 }
 
-export function quantitySaveAction(date: LocalDate, today: LocalDate, parsed: ParsedQuantity, unit: string, hasRecord: boolean): SaveAction {
-  if (parsed.value === null && parsed.error === null && hasRecord) {
-    return { label: clearLabel(date, today), enabled: true, danger: true };
-  }
+/** 清空输入框时主按钮安全停留在禁用态，删除统一由右上角垃圾桶触发。 */
+export function quantitySaveAction(date: LocalDate, today: LocalDate, parsed: ParsedQuantity, unit: string, _hasRecord: boolean = false): SaveAction {
   const value = parsed.value;
+  const waiting = date === today ? '请输入今日总数' : '请输入当天总数';
   const action: SaveAction = value === null
-    ? { label: WAITING_LABEL, enabled: false, danger: false }
+    ? { label: waiting, enabled: false, danger: false }
     : { label: `${dayName(date, today)}记为 ${amount(value, unit)}`, enabled: true, danger: false };
   return action;
 }
@@ -82,9 +86,19 @@ export function clearLabel(date: LocalDate, today: LocalDate): string {
   return date === today ? '删除今日记录' : `删除${monthDay(date)}的记录`;
 }
 
+/** 素面零跳动删除确认标题（使用已保存的量，不取未保存草稿）。 */
+export function recordDeleteTitle(date: LocalDate, today: LocalDate, actual: number, unit: string): string {
+  return `删除${dayName(date, today)} ${amount(actual, unit)}记录？`;
+}
+
+/** 素面零跳动删除确认副句。 */
+export function recordDeleteNote(actual: number, unit: string): string {
+  return `总计将减少 ${amount(actual, unit)}`;
+}
+
 /** 删除前说明影响的是已保存的量，不使用输入框中尚未保存的数量。 */
 export function deleteWarning(date: LocalDate, today: LocalDate, actual: number, unit: string): string {
-  return `${clearLabel(date, today)}？累计减少 ${amount(actual, unit)}`;
+  return `${clearLabel(date, today)}？总计将减少 ${amount(actual, unit)}`;
 }
 
 /** 顺序通读删除会重排之后的进度；具体影响天数要预览后才知道，有变化时进入影响预览。 */
@@ -110,7 +124,7 @@ export function previousText(task: DayTask): string | null {
 
 /** savedDay 为这天已保存的量（没有记录为 null），newDay 为保存后这天的量（保存后不再有记录为 null）。 */
 export function afterSaveText(savedTotal: number, savedDay: number | null, newDay: number | null, unit: string, danger: boolean = false): string {
-  return `${danger ? '删除' : '保存'}后累计 ${amount(totalAfterSave(savedTotal, savedDay, danger ? null : newDay), unit)}`;
+  return `${danger ? '删除' : '保存'}后总计 ${amount(totalAfterSave(savedTotal, savedDay, danger ? null : newDay), unit)}`;
 }
 
 /** 子项的空格算 0；有一项不是整数就报错，合计只加能解析的项。 */
@@ -132,11 +146,12 @@ export function subtaskSum(texts: string[]): SubtaskSum {
   return sum;
 }
 
-/** 各子项全为 0 时，已有记录的保存即删除这天的记录，没有记录则不可保存。 */
-export function subtaskSaveAction(date: LocalDate, today: LocalDate, sum: SubtaskSum, unit: string, hasRecord: boolean): SaveAction {
-  let action: SaveAction = { label: WAITING_LABEL, enabled: false, danger: false };
-  if (sum.error === null && sum.total > 0) action = { label: `${dayName(date, today)}记为 ${amount(sum.total, unit)}`, enabled: true, danger: false };
-  else if (sum.error === null && hasRecord) action = { label: clearLabel(date, today), enabled: true, danger: true };
+/** 各子项全空或为 0 时主按钮安全禁用；删除统一由右上角垃圾桶触发。 */
+export function subtaskSaveAction(date: LocalDate, today: LocalDate, sum: SubtaskSum, unit: string, _hasRecord: boolean = false): SaveAction {
+  const waiting = date === today ? '填写分项后保存' : '填写当天分项后保存';
+  const action: SaveAction = sum.error === null && sum.total > 0
+    ? { label: `${dayName(date, today)}记为 ${amount(sum.total, unit)}`, enabled: true, danger: false }
+    : { label: waiting, enabled: false, danger: false };
   return action;
 }
 
@@ -149,15 +164,15 @@ export function subtaskValues(lines: SubtaskLine[], texts: string[]): SubtaskVal
   });
 }
 
-/** 这天已有另一种方式的记录时，切换前提示保存会替换它；没有记录或方式相同为 null。 */
-export function switchWarning(existing: RecordMode | null, to: EntryMode, date: LocalDate, today: LocalDate): string | null {
-  const day = date === today ? '今天' : '这天';
-  if (existing === 'SUBTASK' && to === 'DIRECT') return `切换会替换${day}已填的分项`;
-  if (existing === 'DIRECT' && to === 'SUBTASK') return `切换会替换${day}已填的总量`;
+/** 无阻塞自由切换方式后，若当天已有另一种方式的记录，给出单行轻注。 */
+export function switchReplaceHint(existing: RecordMode | null, current: EntryMode, date: LocalDate, today: LocalDate): string | null {
+  const day = date === today ? '今日' : '这天';
+  if (existing === 'SUBTASK' && current === 'DIRECT') return `保存后将替换${day}分项记录`;
+  if (existing === 'DIRECT' && current === 'SUBTASK') return `保存后将替换${day}总量记录`;
   return null;
 }
 
-/** 打开面板时的预填：有子任务且这天不是直接填总量时用分项，其余用总量。 */
+/** 打开面板时的预填：有子项且这天不是直接填总量时用分项，其余用总量。 */
 export function panelPrefill(task: DayTask): PanelPrefill {
   const subtaskMode = task.subtasks.length > 0 && task.mode !== 'DIRECT';
   const prefill: PanelPrefill = {
@@ -168,9 +183,33 @@ export function panelPrefill(task: DayTask): PanelPrefill {
   return prefill;
 }
 
-/** 子项行右侧的“目标 21”。 */
-export function partTarget(target: number): string {
-  return `目标 ${grouped(target)}`;
+/** 子项行名称下方的“目标 500 声”。 */
+export function partTarget(target: number, unit: string = ''): string {
+  const suffix = unit.trim();
+  return suffix === '' ? `目标 ${grouped(target)}` : `目标 ${amount(target, suffix)}`;
+}
+
+/** 分项汇总行：增量进度；达标后明确反馈并供界面收起“全部按目标”胶囊。 */
+export function subtaskProgress(sum: SubtaskSum, dailyTarget: number | null, unit: string, date: LocalDate, today: LocalDate): SubtaskProgress {
+  if (dailyTarget !== null && sum.error === null && sum.total >= dailyTarget) {
+    const day = date === today ? '今日' : '当天';
+    const text = sum.total === dailyTarget
+      ? `已达${day}目标 ${amount(dailyTarget, unit)}`
+      : `已填 ${amount(sum.total, unit)}（目标 ${grouped(dailyTarget)}）`;
+    return { text: text, reached: true };
+  }
+  if (dailyTarget !== null) {
+    return { text: `已填 ${grouped(sum.total)} / ${amount(dailyTarget, unit)}`, reached: false };
+  }
+  return { text: `已填 ${amount(sum.total, unit)}`, reached: false };
+}
+
+/** 所有子项是否都已按各自目标填齐（用于收起“全部按目标”死胶囊）。 */
+export function allSubtasksAtTarget(lines: SubtaskLine[], texts: string[]): boolean {
+  return lines.length > 0 && lines.every((line: SubtaskLine, index: number): boolean => {
+    const trimmed = (texts[index] ?? '').trim();
+    return /^\d+$/.test(trimmed) && Number(trimmed) >= line.target;
+  });
 }
 
 /** 子项下方的合计行“合计 21 遍”，数字加粗。 */

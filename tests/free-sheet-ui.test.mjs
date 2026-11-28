@@ -19,7 +19,7 @@ test('plus menu items share padding and a start-aligned parent', () => {
 
 test('empty and deletion copy are bound to the presentation layer', () => {
   assert.match(free, /Text\(FREE_EMPTY_LIBRARY\)/);
-  assert.match(free, /Text\(freeDeleteWarning\(this.date, this.today\)\)/);
+  assert.match(free, /SheetDeleteConfirm\(\{[\s\S]*?title: freeDeleteTitle\(this\.date, this\.today, this\.existingInstances\)[\s\S]*?note: freeDeleteNote\(this\.existingInstances\)/);
 });
 
 test('chapter names and accessibility use the shared label with the selected unit', () => {
@@ -31,7 +31,7 @@ test('chapter names and accessibility use the shared label with the selected uni
 test('scripture tabs align left, chapter grid locks max-library rows and selected rows breathe cleanly', () => {
   const chips = section(free, '  scriptureChoices(): void {', '  chapterChoices(): void {');
   assert.match(chips, /\.align\(Alignment.Start\)/);
-  const choices = section(free, '  chapterChoices(): void {', '  deleteConfirmation(): void {');
+  const choices = section(free, '  chapterChoices(): void {', '  editorContent(): void {');
   assert.match(choices, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : this\.gridHeight\(\)\)/);
   assert.doesNotMatch(choices, /\.height\(CHIP_GRID_HEIGHT\)/);
   assert.match(choices, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : SELECTED_LIST_HEIGHT\)/);
@@ -80,7 +80,7 @@ test('pending requests win over create navigation and a dead host does nothing',
   assert.deepEqual(sheets.finishClose(next, true, null, pending, () => {}), { open: null, create: null });
 });
 
-// 不画滚动条时，靠边缘渐隐提示还能滑：方块网格、已选列表与顺序面板的方块网格都开渐隐；
+// 不画滚动条时，靠边缘渐隐提示还能滑：方块网格、已选列表与顺序面板（超过 15 品或展开下一部时）开渐隐；
 // 点在渐隐区里的方块会滚进清晰区，新点的一品出现在已选列表后也滚进来；列表结尾不画分隔线，行增减淡入淡出。
 test('chapter grids and the selected list fade at a scrollable edge and reveal what was just picked', () => {
   const fade = /\.fadingEdge\(!stackedAt\(textScaleSignal.fontScale\), \{ fadingEdgeLength: LengthMetrics.vp\(SPACE_L\) \}\)/g;
@@ -90,8 +90,8 @@ test('chapter grids and the selected list fade at a scrollable edge and reveal w
   assert.match(free, /\.width\(20\)\s*\.height\(2\)\s*\.borderRadius\(RADIUS_PILL\)\s*\.backgroundColor\(\$r\('app\.color\.ink'\)\)/);
   assert.match(free, /Span\(this\.totalText\)\.fontColor\(\$r\('app\.color\.text'\)\)\.fontWeight\(FontWeight\.Medium\)/);
   const sequence = read('today/SequenceSheet');
-  assert.match(sequence, /\.id\('sequence-grid'\)[^\n]*\n[^\n]*\n\s*\.fadingEdge\(true, \{ fadingEdgeLength: LengthMetrics.vp\(SPACE_L\) \}\)/);
-  assert.match(sequence, /this\.flow\?\.selectChapter\(chip\);[\s\S]{0,160}revealInScroll\(this\.getUIContext\(\), this\.chapterScroller, 'sequence-grid', chip\.id, CHIP_GRID_HEIGHT\)/);
+  assert.match(sequence, /\.id\('sequence-grid'\)[\s\S]{0,360}\.fadingEdge\(this\.gridNeedsFade\(\), \{ fadingEdgeLength: LengthMetrics\.vp\(SPACE_L\) \}\)/);
+  assert.match(sequence, /this\.flow\?\.selectChapter\(chip\);[\s\S]{0,160}revealInScroll\(this\.getUIContext\(\), this\.chapterScroller, 'sequence-grid', chip\.id, this\.gridHeight\(\)\)/);
   assert.match(free, /if \(!this\.counts\.has\(chapter\.id\)\) this\.revealId = chapter\.id;\s*this\.flow\?\.toggle\(chapter\.id\);/);
   assert.match(free, /revealInScroll\(this\.getUIContext\(\), this\.gridScroller, 'free-chapter-grid', `free-chapter-\$\{chapter\.ordinal\}`,\s*this\.gridHeight\(\)\)/);
   assert.match(free, /Scroll\(this\.gridScroller\)[\s\S]*\.id\('free-chapter-grid'\)/);

@@ -27,13 +27,15 @@
   --gold-fill: #AD7E14;    /* 金色圈与花瓣，对纸色 3.14 */
   --gold-text: #86630F;    /* 金色文字，对纸色 4.77 */
   --text: #2B2A27;         /* 墨色 */
+  --label: #4E4A42;        /* 中阶墨：表单字段标题与核对提醒，对纸色约 7.6 */
   --muted: #6F6A60;        /* 次要文字，对纸色 4.6 */
   --placeholder: #9B9486;  /* 输入框占位提示字：比次要文字再轻一档，对纸色 2.6 */
   --rule: #E2DCCD;         /* 分隔线 */
   --control: #8F8774;      /* 控件边框，对面板 3.4 */
-  /* 分段切换的轨道与选中滑块 */
-  --seg-track: #E2DCCD;
+  /* 分段切换的轨道、选中滑块与无框浅实底次按钮 */
+  --seg-track: #EAE4D6;
   --seg-thumb: #F9F5EC;
+  --soft-btn: #EAE4D6;
   --lotus-empty: #C9C0AC;  /* 莲花未填花瓣：只作底纹，进度以文字为准 */
   --danger: #A2412F;
   --danger-wash: rgba(162, 65, 47, .16); /* “按住删除”的进度底色 */
@@ -83,13 +85,15 @@
   --gold-fill: #D2AE5E;
   --gold-text: #D2AE5E;
   --text: #E9E4D8;
+  --label: #C7C1B5;
   --muted: #A7A196;
   --placeholder: #6B6860;
   --rule: #2C3431;
   --control: #66736D;
-  /* 分段切换的轨道与选中滑块 */
+  /* 分段切换的轨道、选中滑块与无框浅实底次按钮 */
   --seg-track: #1C2220;
   --seg-thumb: #34403B;
+  --soft-btn: #262E2B;
   --lotus-empty: #4E5853;
   --danger: #E08A76;
   --danger-wash: rgba(224, 138, 118, .16);
@@ -204,7 +208,7 @@ svg.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-w
 .big-input .unit { font-size: var(--fs-value); color: var(--muted); margin-left: 8px; font-weight: 400; }
 .big-input .caret { width: 2px; height: 30px; background: var(--ink); margin-left: 2px; }
 .field { margin-bottom: 16px; }
-.field label { display: block; font-size: var(--fs-note); color: var(--muted); margin-bottom: 6px; }
+.field label { display: block; font-size: var(--fs-note); font-weight: 500; color: var(--label); margin-bottom: 6px; }
 .input { height: 48px; border-radius: var(--r-field); background: var(--surface); border: 1px solid var(--control); display: flex; align-items: center; padding: 0 14px; font-size: var(--fs-value); }
 .input.focus { border-color: var(--ink); border-width: 1.5px; }
 .input .ph { color: var(--placeholder); }

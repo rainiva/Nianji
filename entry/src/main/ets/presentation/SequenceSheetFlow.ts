@@ -7,7 +7,8 @@ import { errorMessage, retryable } from './Errors';
 import { busyText, type BusyKind, type SaveAction } from './RecordPanel';
 import {
   CONFLICT_READ_FAILURE, conflictLines, impactView, type ImpactView, parseChapters, previewFits,
-  sequencePrefill, sequenceSaveAction, showsBookChange, sequencePicker, type SequencePicker, type SequenceChapterChip
+  sequenceDeleteNote, sequencePrefill, sequenceSaveAction, showsBookChange, sequencePicker, stepChapters,
+  type SequencePicker, type SequenceChapterChip
 } from './SequencePanel';
 
 export type SheetView = 'EDIT' | 'CONFIRM_DELETE' | 'IMPACT' | 'STALE' | 'CONFLICT';
@@ -42,6 +43,7 @@ export interface SequenceSheetState {
   action: SaveAction;
   impact: ImpactView | null;
   picker: SequencePicker | null;
+  deleteNote: string;
 }
 
 export class SequenceSheetFlow {
@@ -85,6 +87,7 @@ export class SequenceSheetFlow {
       conflicts: this.conflicts, busy: this.busy, busyText: busyText(this.busyKind), failure: this.failure, canRetry: this.canRetry,
       value: this.value(), action: this.saveAction(), impact: this.impact(),
       picker: this.picker(),
+      deleteNote: sequenceDeleteNote(this.startPoint, this.context.task.actual ?? 0, this.context.titles.length, this.context.task.unit),
     };
   }
 
@@ -144,6 +147,22 @@ export class SequenceSheetFlow {
 
   selectChapter(chip: SequenceChapterChip): void {
     if (chip.state !== 'READ') this.changeQuantity(String(chip.quantity));
+  }
+
+  step(delta: number): void {
+    if (this.busy || this.view !== 'EDIT') return;
+    const current = this.value() ?? 0;
+    const next = current === 0 ? (delta > 0 ? 1 : 1) : stepChapters(current, delta);
+    this.changeQuantity(String(next));
+  }
+
+  requestDelete(): void {
+    if (this.busy || this.view !== 'EDIT' || this.context.task.actual === null) return;
+    this.invalidate();
+    this.failure = null;
+    this.canRetry = false;
+    this.view = 'CONFIRM_DELETE';
+    this.changed();
   }
 
   previewCurrent(): void {
@@ -223,11 +242,7 @@ export class SequenceSheetFlow {
 
   async save(): Promise<void> {
     if (this.busy || this.view !== 'EDIT' || !this.saveAction().enabled) return;
-    if (this.saveAction().danger) {
-      this.invalidate();
-      this.view = 'CONFIRM_DELETE';
-      this.changed();
-    } else await this.run('SAVE');
+    await this.run('SAVE');
   }
 
   async remove(): Promise<void> {

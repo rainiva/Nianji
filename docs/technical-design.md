@@ -41,7 +41,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 顺序记录、补记、删除、改基线 | `SequenceService.previewDay`（某日段数，0 即删除该日）、`previewBaseline` → `confirmEdit` | 一律先预览，确认执行的正是预览里的修改；见[历史更正与影响预览](#历史更正与影响预览) |
 | 自由选品 | `FreeChapterService.replaceFreeChapterDay` / `deleteFreeChapterDay` | 同经同日整体替换 |
 | 任务创建、改资料、排序、改目标、改开始日期、归档、取消归档、删除 | `TaskService.createTask`、`updateDetails`、`reorderTasks`、`changeGoal`、`changeActiveFrom`、`archiveTask`、`unarchiveTask`、`deleteTask` | 规则见[目标、基线、开始日期与归档](#目标基线开始日期与归档)；编辑页所需读取（`getTask`、`listTasks`）也由该服务提供 |
-| 编辑日课（一次保存） | `TaskService.editTask` | 详情、开始日期、新目标在同一事务内依次写入，任一步被拒整笔回滚；与上一行的单项方法共用事务内函数，规则不另写。顺序通读的使用前进度不在此事务内，写者仍是 `SequenceService.confirmEdit`（编辑页单独预览并确认） |
+| 编辑日课（一次保存） | `TaskService.editTask` | 详情、开始日期、新目标在同一事务内依次写入，任一步被拒整笔回滚；与上一行的单项方法共用事务内函数，规则不另写。顺序通读的使用前进度同样收口在编辑页底部“保存”触发，写者仍是 `SequenceService.previewBaseline` → `confirmEdit`（仅改已完成部数且无连锁变化时直接确认写入；引发变化时经半屏影响预览确认后写入） |
 | 经典与分段 | `ScriptureService` | 有引用后锁定结构；没有日课引用时可删除，连同这部经的自由选品；读取（`getScripture`、`listScriptures`，删除判断用的 `getUsage`）也由该服务提供 |
 | 日界时间 | `SettingsService.setDayStartHour` | 只影响之后的新记录；“今天”是哪个修习日由 `SettingsService.today`（即 `practiceToday`）求得 |
 | 农历与斋日开关 | `SettingsService.setLunarMarks` | 见 ADR-033 |

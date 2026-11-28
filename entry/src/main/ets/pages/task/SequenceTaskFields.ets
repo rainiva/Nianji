@@ -3,14 +3,14 @@ import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScale
 import { stackedAt } from '../../presentation/TextScale';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import {
-  duplicateNameHint, FieldError, SequenceForm, startDateText, targetHint, TaskField
+  duplicateNameHint, FieldError, largeNumberHint, SequenceForm, startDateText, targetHint, TaskField
 } from '../../presentation/TaskForm';
 import { Icon, ICON_CHEVRON } from '../Icon';
-import { FieldNote, FormField, MoreSettingsRow, OutlineWideButton } from '../form/FormParts';
-import { appearEffect, expandEffect } from '../Motion';
+import { FieldLabel, FieldNote, FormField, MoreSettingsRow } from '../form/FormParts';
+import { expandEffect } from '../Motion';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
 import {
-  FIELD_HEIGHT, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, SPACE_M, SPACE_S, SPACE_XS
+  FIELD_HEIGHT, FS_NOTE, FS_VALUE, RADIUS_FIELD, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
 
 /** 顺序表单只展示输入；经典选择、自动名称与进度状态都由新建页持有。 */
@@ -27,7 +27,6 @@ export struct SequenceTaskFields {
   @Param editMode: boolean = false;
   @Param baselineDirty: boolean = false;
   @Param startNote: string | null = null;
-  @Event onBaselinePreview: () => void = (): void => {};
   @Event onInput: (field: string, value: string) => void = (field: string, value: string): void => {};
   @Event onPick: () => void = (): void => {};
   @Event onMore: () => void = (): void => {};
@@ -39,28 +38,24 @@ export struct SequenceTaskFields {
   }
 
   @Builder
-  label(text: string): void {
-    Text(text).fontSize(FS_NOTE).fontWeight(FontWeight.Medium).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
-  }
-
-  @Builder
   moreSettings(): void {
     Column() {
-      this.label('长期目标（选填）')
+      FieldLabel({ title: '长期目标', optional: true })
       FormField({ fieldId: 'task-long-goal', text: this.form.longGoal, placeholder: '如 3', numeric: true, suffix: '部', onInput: (value: string): void => {
         this.onInput('longGoal', value);
       } })
+      FieldNote({ text: this.errorFor('longGoal') === null ? largeNumberHint(this.form.longGoal, '部') : null, tone: 'HELP' })
       FieldNote({ text: this.errorFor('longGoal'), tone: 'ERROR' })
     }
     .alignItems(HorizontalAlign.Start)
     .margin({ bottom: SPACE_M })
 
     Column() {
-      Text('使用前进度').fontSize(FS_NOTE).fontColor($r('app.color.text')).margin({ bottom: SPACE_S })
+      FieldLabel({ title: '使用前进度', bottomGap: SPACE_S })
       Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
         alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_M) } }) {
         Column() {
-          this.label('已完成')
+          Text('已完成').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
           FormField({ fieldId: 'task-baseline-books', text: this.form.baselineBooks, placeholder: '0', numeric: true, suffix: '部', onInput: (value: string): void => {
             this.onInput('baselineBooks', value);
           } })
@@ -69,7 +64,7 @@ export struct SequenceTaskFields {
         .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
         .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
         Column() {
-          this.label('这一轮已读')
+          Text('这一轮已读').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
           FormField({ fieldId: 'task-baseline-progress', text: this.form.baselineProgress, placeholder: '0', numeric: true, suffix: this.form.segmentUnit, onInput: (value: string): void => {
             this.onInput('baselineProgress', value);
           } })
@@ -80,16 +75,15 @@ export struct SequenceTaskFields {
       }.width('100%')
       FieldNote({ text: `这一轮还没开始填 0（从第1${this.form.segmentUnit}起）`, tone: 'HELP' })
       FieldNote({ text: this.errorFor('baseline'), tone: 'ERROR' })
-      if (this.editMode && this.baselineDirty) {
-        OutlineWideButton({ label: '预览进度影响', buttonId: 'task-baseline-preview',
-          onTap: (): void => this.onBaselinePreview() }).margin({ top: SPACE_M }).transition(appearEffect())
+      if (this.editMode && this.baselineDirty && this.errorFor('baseline') === null) {
+        FieldNote({ text: '点底部“保存”时将核对对已有记录的影响', tone: 'INFO' })
       }
     }
     .alignItems(HorizontalAlign.Start)
     .margin({ bottom: SPACE_M })
 
     Column() {
-      this.label('开始日期')
+      FieldLabel({ title: '开始日期' })
       Row({ space: SPACE_S }) {
         Text(this.form.activeFrom === '' ? '' : startDateText(this.form.activeFrom, this.today))
           .fontSize(FS_VALUE).fontColor($r('app.color.text'))
@@ -114,7 +108,7 @@ export struct SequenceTaskFields {
   build() {
     Column() {
       Column() {
-        this.label('经典')
+        FieldLabel({ title: '经典' })
         Row({ space: SPACE_S }) {
           Text(this.selection === null ? '选择经典' : `${this.selection.title} · ${this.form.chapterCount} ${this.form.segmentUnit}`)
             .fontSize(FS_VALUE)
@@ -137,18 +131,18 @@ export struct SequenceTaskFields {
       .margin({ bottom: SPACE_M })
 
       Column() {
-        this.label('名称')
+        FieldLabel({ title: '名称' })
         FormField({ fieldId: 'task-name', text: this.form.name, placeholder: '选经典后自动填入，可修改', numeric: false, suffix: '', onInput: (value: string): void => {
           this.onInput('name', value);
         } })
         FieldNote({ text: this.errorFor('name'), tone: 'ERROR' })
-        FieldNote({ text: duplicateNameHint(this.form.name, this.names), tone: 'HELP' })
+        FieldNote({ text: duplicateNameHint(this.form.name, this.names), tone: 'INFO' })
       }
       .alignItems(HorizontalAlign.Start)
       .margin({ bottom: SPACE_M })
 
       Column() {
-        this.label('每日目标（选填）')
+        FieldLabel({ title: '每日目标', optional: true })
         FormField({ fieldId: 'task-target', text: this.form.dailyTarget, placeholder: '不填则不设目标', numeric: true, suffix: this.form.segmentUnit, onInput: (value: string): void => {
           this.onInput('dailyTarget', value);
         } })

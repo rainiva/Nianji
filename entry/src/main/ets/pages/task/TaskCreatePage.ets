@@ -6,7 +6,7 @@ import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
 import { localDate } from '../../presentation/Format';
 import {
-  buildNewTask, buildSequenceTask, buildFixedTask, FIXED_DEFAULTS, FieldError, kindHint, SequenceForm,
+  buildNewTask, buildSequenceTask, buildFixedTask, DEFAULT_COUNT_UNIT, FIXED_DEFAULTS, FieldError, kindHint, SequenceForm,
   TaskField, taskErrorField
 } from '../../presentation/TaskForm';
 import { CountTaskFields, CountFieldsForm, CountFormRow } from './CountTaskFields';
@@ -92,18 +92,26 @@ export struct TaskCreatePage {
   @Local errors: FieldError[] = [];
   @Local failure: string | null = null;
   @Local busy: boolean = false;
-  // 表单内容是否还压在保存栏下：决定保存栏是否浮起投影。
+  // 表单内容是否还压在保存栏下：决定保存栏是否浮起投影；顶部滚动时开启渐进柔雾。
   @Local barRaised: boolean = false;
+  @Local headerHeight: number = 60;
+  @Local topFog: boolean = false;
   private formScroller: Scroller = new Scroller();
 
-  private raiseBar(): void {
+  private updateScrollChrome(): void {
     this.barRaised = !this.formScroller.isAtEnd();
+    const offset = this.formScroller.currentOffset();
+    if (offset === undefined) return;
+    const next = offset.yOffset > 2;
+    if (next !== this.topFog) this.topFog = next;
   }
   private nextRowId: number = 0;
   private sequenceAutoName: string = '';
   private fixedAutoName: string = '';
 
   aboutToAppear(): void {
+    this.headerHeight = 60 + safeAreaSignal.top;
+    this.count.unit = DEFAULT_COUNT_UNIT;
     this.fixed.unit = FIXED_DEFAULTS.unit;
     this.fixed.dailyTarget = FIXED_DEFAULTS.dailyTarget;
     this.load();
@@ -203,72 +211,78 @@ export struct TaskCreatePage {
   build() {
     NavDestination() {
       Column() {
-        PageHeader({
-          title: '新建日课',
-          onBack: (): void => { this.stack.pop(); },
-        })
-        Scroll(this.formScroller) {
-          Column() {
-            SegmentSwitch({
-              options: [
-                { label: '普通日课', value: 'COUNT', id: 'task-kind-count' },
-                { label: '顺序通读', value: 'SEQUENTIAL', id: 'task-kind-sequence' },
-                { label: '固定品', value: 'FIXED', id: 'task-kind-fixed' }
-              ],
-              selected: this.kind, canSelect: !this.busy,
-              onSelect: (value: string): void => {
-                this.getUIContext().animateTo(expandAnimation(), (): void => {
-                  this.kind = value as CreateKind; this.errors = []; this.failure = null;
-                });
+        Stack({ alignContent: Alignment.Top }) {
+          Scroll(this.formScroller) {
+            Column() {
+              Column().width('100%').height(this.headerHeight).accessibilityLevel('no')
+              SegmentSwitch({
+                options: [
+                  { label: '普通日课', value: 'COUNT', id: 'task-kind-count' },
+                  { label: '顺序通读', value: 'SEQUENTIAL', id: 'task-kind-sequence' },
+                  { label: '固定品', value: 'FIXED', id: 'task-kind-fixed' }
+                ],
+                selected: this.kind, canSelect: !this.busy,
+                onSelect: (value: string): void => {
+                  this.getUIContext().animateTo(expandAnimation(), (): void => {
+                    this.kind = value as CreateKind; this.errors = []; this.failure = null;
+                  });
+                }
+              }).margin({ bottom: kindHint(this.kind) === null ? SPACE_L : SPACE_S })
+              // 顺序通读与固定品的一行说明，分两个分支：换类型时随下方表单在同一个动画里淡出旧的、淡入新的。
+              if (this.kind === 'SEQUENTIAL') {
+                this.kindHintLine()
+              } else if (this.kind === 'FIXED') {
+                this.kindHintLine()
               }
-            }).margin({ bottom: kindHint(this.kind) === null ? SPACE_L : SPACE_S })
-            // 顺序通读与固定品的一行说明，分两个分支：换类型时随下方表单在同一个动画里淡出旧的、淡入新的。
-            if (this.kind === 'SEQUENTIAL') {
-              this.kindHintLine()
-            } else if (this.kind === 'FIXED') {
-              this.kindHintLine()
-            }
-            if (this.kind === 'COUNT') {
-              Column() {
-              CountTaskFields({ form: this.count, today: this.today, names: this.names, errors: this.errors,
-                customUnit: this.count.customUnit, more: this.count.more,
-                onInput: (field: TaskField, value: string): void => this.count.set(field, value),
-                onUnit: (custom: boolean, unit: string): void => { this.count.customUnit = custom; this.count.unit = unit; },
-                onMore: (): void => { this.count.more = !this.count.more; },
-                onAddRow: (): void => { this.count.subtasks = this.count.subtasks.concat([new FormRow(this.nextRowId++)]); },
-                onRemoveRow: (id: number): void => {
-                  this.count.subtasks = this.count.subtasks.filter((row: FormRow): boolean => row.id !== id);
-                },
-                onRowInput: (id: number, field: string, value: string): void => {
-                  const row = this.count.subtasks.find((item: FormRow): boolean => item.id === id);
-                  if (row !== undefined) {
-                    if (field === 'name') row.name = value;
-                    else row.target = value;
-                  }
-                }, onStartDate: (): void => this.pickStartDate() })
-              }.width('100%').transition(expandEffect())
-            } else if (this.kind === 'SEQUENTIAL') {
-              Column() {
-              SequenceTaskFields({ form: this.sequence, selection: this.sequencePick, today: this.today,
-                names: this.names, errors: this.errors, more: this.sequence.more,
-                onInput: (field: string, value: string): void => this.sequence.set(field, value),
-                onPick: (): void => this.pickScripture(false), onMore: (): void => { this.sequence.more = !this.sequence.more; },
-                onStartDate: (): void => this.pickStartDate() })
-              }.width('100%').transition(expandEffect())
-            } else {
-              Column() {
-              FixedTaskFields({ form: this.fixed, selection: this.fixedPick, today: this.today,
-                names: this.names, errors: this.errors, customUnit: this.fixed.customUnit, more: this.fixed.more,
-                onInput: (field: TaskField, value: string): void => this.fixed.set(field, value),
-                onUnit: (custom: boolean, unit: string): void => { this.fixed.customUnit = custom; this.fixed.unit = unit; },
-                onPick: (): void => this.pickScripture(true), onMore: (): void => { this.fixed.more = !this.fixed.more; },
-                onStartDate: (): void => this.pickStartDate() })
-              }.width('100%').transition(expandEffect())
-            }
-          }.alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, top: 4, bottom: 16 })
-            .onAreaChange((): void => this.raiseBar())
-        }.id('task-form').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
-          .onDidScroll((): void => this.raiseBar()).onAreaChange((): void => this.raiseBar())
+              if (this.kind === 'COUNT') {
+                Column() {
+                CountTaskFields({ form: this.count, today: this.today, names: this.names, errors: this.errors,
+                  customUnit: this.count.customUnit, more: this.count.more,
+                  onInput: (field: TaskField, value: string): void => this.count.set(field, value),
+                  onUnit: (custom: boolean, unit: string): void => { this.count.customUnit = custom; this.count.unit = unit; },
+                  onMore: (): void => { this.count.more = !this.count.more; },
+                  onAddRow: (): void => { this.count.subtasks = this.count.subtasks.concat([new FormRow(this.nextRowId++)]); },
+                  onRemoveRow: (id: number): void => {
+                    this.count.subtasks = this.count.subtasks.filter((row: FormRow): boolean => row.id !== id);
+                  },
+                  onRowInput: (id: number, field: string, value: string): void => {
+                    const row = this.count.subtasks.find((item: FormRow): boolean => item.id === id);
+                    if (row !== undefined) {
+                      if (field === 'name') row.name = value;
+                      else row.target = value;
+                    }
+                  }, onStartDate: (): void => this.pickStartDate() })
+                }.width('100%').transition(expandEffect())
+              } else if (this.kind === 'SEQUENTIAL') {
+                Column() {
+                SequenceTaskFields({ form: this.sequence, selection: this.sequencePick, today: this.today,
+                  names: this.names, errors: this.errors, more: this.sequence.more,
+                  onInput: (field: string, value: string): void => this.sequence.set(field, value),
+                  onPick: (): void => this.pickScripture(false), onMore: (): void => { this.sequence.more = !this.sequence.more; },
+                  onStartDate: (): void => this.pickStartDate() })
+                }.width('100%').transition(expandEffect())
+              } else {
+                Column() {
+                FixedTaskFields({ form: this.fixed, selection: this.fixedPick, today: this.today,
+                  names: this.names, errors: this.errors, customUnit: this.fixed.customUnit, more: this.fixed.more,
+                  onInput: (field: TaskField, value: string): void => this.fixed.set(field, value),
+                  onUnit: (custom: boolean, unit: string): void => { this.fixed.customUnit = custom; this.fixed.unit = unit; },
+                  onPick: (): void => this.pickScripture(true), onMore: (): void => { this.fixed.more = !this.fixed.more; },
+                  onStartDate: (): void => this.pickStartDate() })
+                }.width('100%').transition(expandEffect())
+              }
+            }.alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, top: 4, bottom: 16 })
+              .onAreaChange((): void => this.updateScrollChrome())
+          }.id('task-form').width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.Top)
+            .onDidScroll((): void => this.updateScrollChrome()).onAreaChange((): void => this.updateScrollChrome())
+          PageHeader({
+            title: '新建日课',
+            fog: true,
+            topFog: this.topFog,
+            onHeaderHeight: (height: number): void => { this.headerHeight = height; },
+            onBack: (): void => { this.stack.pop(); },
+          })
+        }.layoutWeight(1).width('100%')
         Column() {
           if (this.failure !== null) {
             Text(this.failure).fontSize(FS_BODY).fontColor($r('app.color.danger')).margin({ bottom: SPACE_M })

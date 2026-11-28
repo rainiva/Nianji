@@ -3,13 +3,16 @@ import { stackedAt } from '../../presentation/TextScale';
 import { LengthMetrics } from '@kit.ArkUI';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import {
-  duplicateNameHint, FieldError, startDateText, SubtaskRow, subtaskSumHint, targetHint, TaskField, TaskForm, UNIT_CHOICES
+  duplicateNameHint, FieldError, largeNumberHint, startDateText, SubtaskRow, SubtaskSumState, subtaskSumState,
+  targetHint, TaskField, TaskForm, UNIT_CHOICES
 } from '../../presentation/TaskForm';
 import { Icon, ICON_CHEVRON, ICON_CLOSE, ICON_PLUS } from '../Icon';
 import { expandAnimation, expandEffect } from '../Motion';
-import { FieldNote, FormField, MoreSettingsRow, OutlineWideButton, UnitChip } from '../form/FormParts';
 import {
-  FIELD_HEIGHT, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, SPACE_M, SPACE_S, SPACE_XS
+  FieldLabel, FieldNote, FormField, MoreSettingsRow, NoteTone, OutlineCompactButton, UnitChip
+} from '../form/FormParts';
+import {
+  FIELD_HEIGHT, FS_VALUE, MIN_TOUCH, RADIUS_FIELD, SPACE_M, SPACE_S
 } from '../Theme';
 
 export interface CountFormRow extends SubtaskRow {
@@ -47,9 +50,11 @@ export struct CountTaskFields {
     return found === undefined ? null : found.message;
   }
 
-  @Builder
-  label(text: string): void {
-    Text(text).fontSize(FS_NOTE).fontWeight(FontWeight.Medium).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
+  private subtaskTone(state: SubtaskSumState | null): NoteTone {
+    if (state === null) return 'HELP';
+    if (state.tone === 'MATCH') return 'INK';
+    if (state.tone === 'OVER') return 'ERROR';
+    return 'INFO';
   }
 
   @Builder
@@ -57,20 +62,22 @@ export struct CountTaskFields {
     Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
       alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_M) } }) {
       Column() {
-        this.label('长期目标（选填）')
+        FieldLabel({ title: '长期目标', optional: true })
         FormField({ fieldId: 'task-long-goal', text: this.form.longGoal, placeholder: this.fixed ? '如 100' : '如 10000', numeric: true, suffix: this.form.unit, onInput: (value: string): void => {
           this.onInput('longGoal', value);
         } })
+        FieldNote({ text: this.errorFor('longGoal') === null ? largeNumberHint(this.form.longGoal, this.form.unit) : null, tone: 'HELP' })
         FieldNote({ text: this.errorFor('longGoal'), tone: 'ERROR' })
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
       .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
       Column() {
-        this.label('使用前累计')
+        FieldLabel({ title: '使用前累计' })
         FormField({ fieldId: 'task-baseline', text: this.form.baseline, placeholder: '0', numeric: true, suffix: this.form.unit, onInput: (value: string): void => {
           this.onInput('baseline', value);
         } })
+        FieldNote({ text: this.errorFor('baseline') === null ? largeNumberHint(this.form.baseline, this.form.unit) : null, tone: 'HELP' })
         FieldNote({ text: this.errorFor('baseline'), tone: 'ERROR' })
       }
       .alignItems(HorizontalAlign.Start)
@@ -80,7 +87,7 @@ export struct CountTaskFields {
     .margin({ bottom: SPACE_M })
 
     Column() {
-      this.label('开始日期')
+      FieldLabel({ title: '开始日期' })
       Row({ space: SPACE_S }) {
         Text(this.form.activeFrom === '' ? '' : startDateText(this.form.activeFrom, this.today))
           .fontSize(FS_VALUE).fontColor($r('app.color.text'))
@@ -103,7 +110,7 @@ export struct CountTaskFields {
 
     if (!this.fixed) {
       Column() {
-        this.label('子任务（选填）') // 合计须等于每日目标的规则由加子项后的实时核对给出
+        FieldLabel({ title: '子项', optional: true }) // 合计须等于每日目标的规则由加子项后的实时核对给出
         ForEach(this.form.subtasks, (row: CountFormRow, index: number): void => {
           Flex({ direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
             alignItems: ItemAlign.Start, space: { main: LengthMetrics.vp(SPACE_M) } }) {
@@ -115,11 +122,11 @@ export struct CountTaskFields {
             .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
             .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
             Column() {
-              FormField({ fieldId: `subtask-target-${index}`, text: row.target, placeholder: '目标', numeric: true, suffix: '', onInput: (value: string): void => {
+              FormField({ fieldId: `subtask-target-${index}`, text: row.target, placeholder: '目标', numeric: true, suffix: this.form.unit, onInput: (value: string): void => {
                 this.onRowInput(row.id, 'target', value);
               } })
             }
-            .width(stackedAt(this.textScale.fontScale) ? '100%' : 96)
+            .width(stackedAt(this.textScale.fontScale) ? '100%' : 112)
             Button({ type: ButtonType.Circle }) {
               Icon({ path: ICON_CLOSE, color: $r('app.color.muted') })
             }
@@ -133,11 +140,14 @@ export struct CountTaskFields {
           .margin({ bottom: SPACE_S })
           .transition(expandEffect())
         }, (row: CountFormRow): string => `${row.id}`)
-        FieldNote({ text: subtaskSumHint(this.form.dailyTarget, this.form.subtasks), tone: 'HELP' })
+        FieldNote({
+          text: subtaskSumState(this.form.dailyTarget, this.form.subtasks)?.text ?? null,
+          tone: this.subtaskTone(subtaskSumState(this.form.dailyTarget, this.form.subtasks)),
+        })
         FieldNote({ text: this.errorFor('subtasks'), tone: 'ERROR' })
-        OutlineWideButton({ label: '添加子项', icon: ICON_PLUS, buttonId: 'subtask-add',
+        OutlineCompactButton({ label: '添加子项', icon: ICON_PLUS, buttonId: 'subtask-add',
           onTap: (): void => { this.getUIContext().animateTo(expandAnimation(), (): void => this.onAddRow()); } })
-          .margin({ top: SPACE_M })
+          .margin({ top: SPACE_S })
       }
       .alignItems(HorizontalAlign.Start)
       .margin({ bottom: SPACE_M })
@@ -147,18 +157,18 @@ export struct CountTaskFields {
   build() {
     Column() {
       Column() {
-        this.label('名称')
+        FieldLabel({ title: '名称' })
         FormField({ fieldId: 'task-name', text: this.form.name, placeholder: this.fixed ? '选品后自动填入，可修改' : '如：念佛', numeric: false, suffix: '', onInput: (value: string): void => {
           this.onInput('name', value);
         } })
         FieldNote({ text: this.errorFor('name'), tone: 'ERROR' })
-        FieldNote({ text: duplicateNameHint(this.form.name, this.names), tone: 'HELP' })
+        FieldNote({ text: duplicateNameHint(this.form.name, this.names), tone: 'INFO' })
       }
       .alignItems(HorizontalAlign.Start)
       .margin({ bottom: SPACE_M })
 
       Column() {
-        this.label('单位')
+        FieldLabel({ title: '单位' })
         Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(SPACE_S), cross: LengthMetrics.vp(8) } }) {
           ForEach(UNIT_CHOICES, (choice: string, index: number): void => {
             UnitChip({ label: choice, chipId: `task-unit-${index}`, selected: !this.customUnit && this.form.unit === choice, onSelect: (): void => {
@@ -180,7 +190,7 @@ export struct CountTaskFields {
       .margin({ bottom: SPACE_M })
 
       Column() {
-        this.label('每日目标（选填）')
+        FieldLabel({ title: '每日目标', optional: true })
         FormField({ fieldId: 'task-target', text: this.form.dailyTarget, placeholder: '不填则不设目标', numeric: true, suffix: this.form.unit, onInput: (value: string): void => {
           this.onInput('dailyTarget', value);
         } })
@@ -190,7 +200,7 @@ export struct CountTaskFields {
       .alignItems(HorizontalAlign.Start)
       .margin({ bottom: SPACE_M })
 
-      MoreSettingsRow({ expanded: this.more, note: this.fixed ? '长期目标、使用前累计、开始日期' : '长期目标、使用前累计、开始日期、子任务', onToggle: (): void => this.onMore() })
+      MoreSettingsRow({ expanded: this.more, note: this.fixed ? '长期目标、使用前累计、开始日期' : '长期目标、使用前累计、开始日期、子项', onToggle: (): void => this.onMore() })
 
       if (this.more) {
         Column() { this.moreSettings() }.width('100%').alignItems(HorizontalAlign.Start).transition(expandEffect())

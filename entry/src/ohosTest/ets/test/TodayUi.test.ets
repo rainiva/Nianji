@@ -36,7 +36,8 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       expect(await shows(driver, '+200 声')).assertTrue();
       await openPanel(driver, 'today-row-0');
       await (await byId(driver, 'record-input')).clearText();
-      await (await byId(driver, 'record-save')).click();
+      expect(await (await byId(driver, 'record-save')).isEnabled()).assertFalse();
+      await (await byId(driver, 'record-delete-trigger')).click();
       await (await byId(driver, 'record-delete-confirm')).click();
       expect(await shows(driver, '记 500 声')).assertTrue();
       await gone(driver, ON.id('record-close'));
@@ -93,8 +94,8 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       expect(await shows(driver, '第 1 部 0/3')).assertTrue();
       await tapText(driver, '记录品数');
       await settled(driver, ON.id('sequence-count'), 4500);
-      expect(await shows(driver, '第1～2品')).assertTrue();
-      expect(await shows(driver, '甲品 → 乙品')).assertTrue();
+      expect(await shows(driver, '第 1～2 品')).assertTrue();
+      expect(await shows(driver, '甲品 至 乙品')).assertTrue();
       await tapText(driver, '今日记为 2 品');
       expect(await shows(driver, '第1～2品')).assertTrue();
       expect(await shows(driver, '第 1 部 2/3')).assertTrue();

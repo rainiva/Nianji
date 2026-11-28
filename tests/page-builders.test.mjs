@@ -15,9 +15,6 @@ const PAGES = join(ROOT, 'entry', 'src', 'main', 'ets', 'pages');
 const ALLOWED = {
   'Index.ets: destinations': '导航目的页的路由名，由 Navigation 调用',
   'Index.ets: tabItem': '标签名、图标与序号固定；选中态在方法内读 this.tab',
-  'task/CountTaskFields.ets: label': '固定的字段标题',
-  'task/SequenceTaskFields.ets: label': '固定的字段标题',
-  'today/RecordSheet.ets: chip': '文字在面板打开期间不变（目标在打开时固定）',
   'history/DateStrip.ets: weekRow': '参数是按格子内容做键的一周，内容一变整行重建；展开状态在方法内读取，透明度才能落在拉开收起的同一动画里',
   'today/TodayPage.ets: rowActions': '参数仅是稳定 taskId；序号、高度与忙碌状态在方法内读取并传入响应式子组件',
 };

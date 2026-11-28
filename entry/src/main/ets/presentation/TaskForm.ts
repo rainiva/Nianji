@@ -14,6 +14,8 @@ import { circleParts } from './TodayView';
 
 export const UNIT_CHOICES: string[] = ['声', '遍', '部', '次'];
 
+export const DEFAULT_COUNT_UNIT: string = '声';
+
 export const FIXED_DEFAULTS: FixedDefaults = { unit: '遍', dailyTarget: '1' };
 
 /** 新建日课类型切换下方的一行说明；普通日课不加。 */
@@ -196,20 +198,47 @@ function failedForm(field: TaskField, message: string): FormResult {
   return failed;
 }
 
-/** 子项逐行实时核对：“子项合计 450，还差 50”。没有填子项为 null。 */
-export function subtaskSumHint(dailyTarget: string, rows: SubtaskRow[]): string | null {
+export type SubtaskSumTone = 'MISSING_TARGET' | 'UNDER' | 'MATCH' | 'OVER';
+
+export interface SubtaskSumState {
+  text: string;
+  tone: SubtaskSumTone;
+}
+
+/** 子项逐行实时核对与色板三态（还差：中阶墨 + ⓘ；齐平：灰绿；超额：赤红；绝不借用金色）。 */
+export function subtaskSumState(dailyTarget: string, rows: SubtaskRow[]): SubtaskSumState | null {
   const filled = filledRows(rows);
   if (filled.length === 0) return null;
   const target = parseOptional(dailyTarget);
-  if (target === null || target === undefined) return '设子任务须先填每日目标';
+  if (target === null || target === undefined) return { text: '设子项须先填每日目标', tone: 'MISSING_TARGET' };
   let sum = 0;
   filled.forEach((row: SubtaskRow): void => {
     const value = parseOptional(row.target);
     if (value !== null && value !== undefined) sum += value;
   });
-  if (sum < target) return `子项合计 ${grouped(sum)}，还差 ${grouped(target - sum)}`;
-  if (sum > target) return `子项合计 ${grouped(sum)}，多了 ${grouped(sum - target)}`;
-  return `子项合计 ${grouped(sum)}，与每日目标一致`;
+  if (sum < target) return { text: `子项合计 ${grouped(sum)}，还差 ${grouped(target - sum)}`, tone: 'UNDER' };
+  if (sum > target) return { text: `子项合计 ${grouped(sum)}，多了 ${grouped(sum - target)}`, tone: 'OVER' };
+  return { text: `子项合计 ${grouped(sum)}，与每日目标一致`, tone: 'MATCH' };
+}
+
+/** 子项逐行实时核对：“子项合计 450，还差 50”。没有填子项为 null。 */
+export function subtaskSumHint(dailyTarget: string, rows: SubtaskRow[]): string | null {
+  const state = subtaskSumState(dailyTarget, rows);
+  return state === null ? null : state.text;
+}
+
+/** 大数字（≥ 10,000）的易读换算轻注，如“10 万声”，避免多敲或漏敲零。 */
+export function largeNumberHint(text: string, unit: string): string | null {
+  const value = parseOptional(text);
+  if (value === null || value === undefined || value < 10000) return null;
+  const suffix = unit.trim();
+  const formatScaled = (scaled: number, label: string): string => {
+    const rounded = Math.round(scaled * 100) / 100;
+    const num = Number.isInteger(rounded) ? grouped(rounded) : String(rounded);
+    return `${num} ${label}${suffix}`;
+  };
+  if (value >= 100000000) return formatScaled(value / 100000000, '亿');
+  return formatScaled(value / 10000, '万');
 }
 
 /** 每日目标下方的实时提示：“49 遍 · 7 圈，每圈 7 遍”。子项已填齐且合计等于目标时按分段换算；目标空、为 1、不是正整数或超过单日上限为 null。 */
@@ -235,7 +264,7 @@ export function targetHint(dailyTarget: string, unit: string, rows: SubtaskRow[]
 export function duplicateNameHint(name: string, existing: string[]): string | null {
   const trimmed = name.trim();
   if (trimmed === '') return null;
-  return existing.some((other: string): boolean => other.trim() === trimmed) ? `已有同名日课「${trimmed}」，仍可保存` : null;
+  return existing.some((other: string): boolean => other.trim() === trimmed) ? '已有同名日课，仍可保存' : null;
 }
 
 export function startDateText(activeFrom: LocalDate, today: LocalDate): string {

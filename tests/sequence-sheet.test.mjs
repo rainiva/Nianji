@@ -87,16 +87,21 @@ test('opening reads the start once; edits before and after that read project imm
   assert.equal(s.timers.size, 0);
   assert.equal(s.instance.state.picker, null);
   requests[0][1].resolve(preview(2)); await tick();
-  assert.equal(s.instance.state.picker.range, '第1品～下一部第1品');
+  assert.equal(s.instance.state.picker.range, '第 1 品～第 2 部第 1 品');
   s.instance.changeQuantity('4');
-  assert.equal(s.instance.state.picker.range, '第1品～下一部第2品');
+  assert.equal(s.instance.state.picker.range, '第 1 品～第 2 部第 2 品');
   assert.equal(requests.length, 1);
   s.instance.selectChapter(s.instance.state.picker.books[1].chapters[0]);
   assert.equal(s.instance.state.value, 3);
   s.instance.selectChapter(s.instance.state.picker.books[0].chapters[0]);
   assert.equal(s.instance.state.value, 1);
+  s.instance.step(1);
+  assert.equal(s.instance.state.value, 2);
+  s.instance.step(-5);
+  assert.equal(s.instance.state.value, 1);
   s.instance.changeQuantity('0');
   assert.equal(s.instance.state.picker.books.flatMap(b => b.chapters).some(c => c.selected), false);
+  assert.equal(s.instance.state.action.enabled, false);
   s.instance.dispose();
   assert.equal(s.instance.preview, null);
 });
@@ -123,6 +128,8 @@ test('cancel deletion before the initial start arrives reloads that start and ke
   s.instance.start();
   s.instance.changeQuantity('');
   await s.instance.save();
+  assert.equal(s.instance.view, 'EDIT', 'clearing input never triggers delete');
+  s.instance.requestDelete();
   assert.equal(s.instance.view, 'CONFIRM_DELETE');
   s.instance.back();
   assert.equal(requests.length, 2);
@@ -135,14 +142,13 @@ test('cancel deletion before the initial start arrives reloads that start and ke
   assert.equal(s.instance.preview.edit.quantity, 1);
 });
 
-test('book-only impact saves without reaffirmation; deletion requires its inline confirmation', async () => {
+test('book-only impact saves without reaffirmation; deletion enters via explicit requestDelete', async () => {
   const s = sheet({ previewDay: async (_id, _date, n) => preview(n, false, true) });
   s.instance.quantityText = '3'; await s.instance.save();
   assert.equal(s.instance.view, 'IMPACT');
   await s.instance.confirmImpact(); assert.equal(s.confirms[0][1], false);
-  const del = sheet(); del.instance.changeQuantity(''); await del.flush();
-  assert.equal(del.instance.preview, null);
-  await del.instance.save(); assert.equal(del.instance.view, 'CONFIRM_DELETE');
+  const del = sheet(); del.instance.requestDelete();
+  assert.equal(del.instance.view, 'CONFIRM_DELETE');
   assert.equal(del.confirms.length, 0);
   await del.instance.remove(); assert.equal(del.confirms[0][0].edit.quantity, 0);
   assert.equal(del.confirms[0][1], false);
@@ -159,7 +165,7 @@ test('completing a book only today saves directly with one tap', async () => {
   assert.deepEqual(s.done, [[true, 7, 't']]);
 });
 
-test('the v4 impact preview omits table headers and keeps title and buttons outside the scroll body', () => {
+test('the impact preview omits table headers, shows subtitle and keeps title and buttons outside the scroll body', () => {
   const sheet = readFileSync(new URL('../entry/src/main/ets/pages/today/SequenceSheet.ets', import.meta.url), 'utf8');
   const preview = readFileSync(new URL('../entry/src/main/ets/pages/record/ImpactPreview.ets', import.meta.url), 'utf8');
   assert.doesNotMatch(preview, /所改|只有这些日子确实是按新的顺序读的/);
@@ -167,8 +173,8 @@ test('the v4 impact preview omits table headers and keeps title and buttons outs
   assert.match(preview, /export struct ImpactPreview/);
   assert.match(preview, /accessibilityText\(row\.accessibility\)/);
   assert.match(preview, /accessibilityText\(item\.accessibility\)/);
-  assert.match(sheet, /ImpactTitle\(\{ title: \(this\.renderedImpact as ImpactView\)\.title \}\)/);
-  assert.match(sheet, /ImpactPreview\(\{\s*impact: this\.renderedImpact as ImpactView,\s*dimmed: this\.view === 'STALE'\s*\}\)/);
+  assert.match(sheet, /ImpactTitle\(\{ title: \(this\.renderedImpact as ImpactView\)\.title, subtitle: \(this\.renderedImpact as ImpactView\)\.subtitle \}\)/);
+  assert.match(sheet, /ImpactPreview\(\{\s*impact: this\.renderedImpact as ImpactView,\s*dimmed: this\.view === 'STALE',\s*summaryBg: \$r\('app\.color\.surface'\)\s*\}\)/);
 });
 
 test('stale confirmation refreshes the frozen quantity and conflict re-reads the day', async () => {
@@ -186,7 +192,7 @@ test('stale confirmation refreshes the frozen quantity and conflict re-reads the
 
 test('delete impact requires reaffirmation; refresh without impact returns to editing without writing', async () => {
   const s = sheet({ previewDay: async (_id, _date, n) => preview(n, true) });
-  s.instance.changeQuantity('0'); await s.instance.save(); await s.instance.remove();
+  s.instance.requestDelete(); await s.instance.remove();
   assert.equal(s.instance.view, 'IMPACT');
   assert.equal(s.instance.snapshot.edit.quantity, 0);
   assert.equal(s.confirms.length, 0);
@@ -229,8 +235,7 @@ test('confirmation and refresh conflicts share day re-reading, including failed 
 test('deleting a full book shows later book-only impact and confirms without reaffirmation', async () => {
   const chosen = preview(0, false, true);
   const s = sheet({ previewDay: async () => chosen });
-  s.instance.changeQuantity('0');
-  await s.instance.save();
+  s.instance.requestDelete();
   assert.equal(s.instance.view, 'CONFIRM_DELETE');
   await s.instance.remove();
   assert.equal(s.instance.view, 'IMPACT');
@@ -259,7 +264,7 @@ test('three chapters and two recorded days: deleting the first preserves the lat
     confirmEdit: async (...args) => { writes.push(args); await services.sequences.confirmEdit(...args); },
     dayView: date => services.days.dayView(date), schedule: () => 1, cancel: () => {},
   }, () => {}, () => {}, () => {});
-  flow.changeQuantity('0'); await flow.save(); await flow.remove();
+  flow.requestDelete(); await flow.remove();
   assert.equal(flow.state.view, 'IMPACT');
   const later = flow.state.snapshot.impact.changedDays.find(day => day.date === '2026-11-02');
   assert.equal(later.oldStart, later.newStart);
@@ -321,8 +326,7 @@ test('closing ignores late preview errors but reports an already successful writ
 test('a pending delete reads as deleting, not saving', async () => {
   const pending = deferred();
   const s = sheet({ previewDay: () => pending.promise });
-  s.instance.changeQuantity('0');
-  await s.instance.save();
+  s.instance.requestDelete();
   assert.equal(s.states.at(-1).view, 'CONFIRM_DELETE');
   const removing = s.instance.remove();
   assert.equal(s.states.at(-1).busyText, '正在删除…');

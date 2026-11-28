@@ -27,10 +27,14 @@ test('long volume libraries use two-line layout uniformly and grid rows lock to 
   assert.equal(panel.chapterRowCount(28), 3);
 });
 
-test('free deletion names today or the original calendar date', () => {
+test('free deletion names today or the original calendar date and counts removed instances', () => {
   assert.equal(typeof panel.freeDeleteWarning, 'function');
   assert.equal(panel.freeDeleteWarning('2026-11-07', '2026-11-07'), '删除今日的自由选品？');
   assert.equal(panel.freeDeleteWarning('2026-11-06', '2026-11-07'), '删除11月6日的自由选品？');
+  assert.equal(panel.freeDeleteTitle('2026-11-07', '2026-11-07', 4), '删除今日 4 品次记录？');
+  assert.equal(panel.freeDeleteTitle('2026-11-06', '2026-11-07', 1200), '删除11月6日 1,200 品次记录？');
+  assert.equal(panel.freeDeleteNote(4), '统计将减少 4 品次');
+  assert.equal(panel.freeDeleteNote(1200), '统计将减少 1,200 品次');
 });
 
 test('scriptures of the day come first, then recently used, then the rest in creation order', () => {
@@ -58,11 +62,11 @@ test('an existing day prefills its counts', () => {
   assert.deepEqual([...prefillCounts(null)], []);
 });
 
-test('the button saves the day, deletes it when everything is cleared, or waits for a choice', () => {
+test('the button saves selected chapters and disables safely instead of turning into delete when cleared', () => {
   assert.deepEqual(freeSaveAction(D, D, 3, false), { label: '保存今日自由选品', enabled: true, danger: false });
   assert.deepEqual(freeSaveAction('2026-11-05', D, 3, false), { label: '保存11月5日自由选品', enabled: true, danger: false });
-  assert.deepEqual(freeSaveAction(D, D, 0, true), { label: '删除今日自由选品', enabled: true, danger: true });
-  assert.deepEqual(freeSaveAction('2026-11-05', D, 0, true), { label: '删除11月5日自由选品', enabled: true, danger: true });
+  assert.deepEqual(freeSaveAction(D, D, 0, true), { label: '选择品目后保存', enabled: false, danger: false });
+  assert.deepEqual(freeSaveAction('2026-11-05', D, 0, true), { label: '选择品目后保存', enabled: false, danger: false });
   assert.deepEqual(freeSaveAction(D, D, 0, false), { label: '选择品目后保存', enabled: false, danger: false });
 });
 
@@ -70,7 +74,7 @@ test('future saves require an existing record, including when chapters are selec
   assert.deepEqual(freeSaveAction('2026-11-07', D, 1, false), { label: '只能修改已有记录', enabled: false, danger: false });
   assert.equal(freeSaveAction('2026-11-07', D, 0, false).enabled, false);
   assert.equal(freeSaveAction('2026-11-07', D, 1, true).enabled, true);
-  assert.equal(freeSaveAction('2026-11-07', D, 0, true).danger, true);
+  assert.deepEqual(freeSaveAction('2026-11-07', D, 0, true), { label: '选择品目后保存', enabled: false, danger: false });
 });
 
 test('the day summary names the scripture, the total and each chapter', () => {
@@ -111,11 +115,11 @@ test('unit and chapter choices use soft selected frames while free scriptures us
   const frame = parts.slice(parts.indexOf('export class ChoiceFrame'), parts.indexOf('@ComponentV2', parts.indexOf('export class ChoiceFrame')));
   assert.match(frame, /implements AttributeModifier<CommonAttribute>/);
   assert.match(frame, /app.color.ink_soft/);
-  assert.match(frame, /this.end \? 2 : this.selectedBorderWidth/);
+  assert.match(frame, /this.end \? 1\.4 : this.selectedBorderWidth/);
   assert.match(frame, /app.color.ink/);
   assert.match(parts.slice(parts.indexOf('export struct UnitChip')), /new ChoiceFrame\(this.selected, RADIUS_PILL\)/);
   const full = read('today/FreeSheet');
-  const free = full.slice(full.indexOf('  scriptureChoices()'), full.indexOf('  deleteConfirmation()'));
+  const free = full.slice(full.indexOf('  scriptureChoices()'), full.indexOf('  editorContent()'));
   assert.match(free, /\.width\(20\)\s*\.height\(2\)\s*\.borderRadius\(RADIUS_PILL\)\s*\.backgroundColor\(\$r\('app\.color\.ink'\)\)/);
   assert.match(free, /new ChoiceFrame\(this\.counts\.has\(chapter\.id\), RADIUS_FIELD, false, false,\s*\$r\('app\.color\.surface'\), \$r\('app\.color\.card_border'\), 0\.75, 0\.75, \$r\('app\.color\.ink_border_btn'\)\)/);
   assert.doesNotMatch(free, /app.color.on_ink/);

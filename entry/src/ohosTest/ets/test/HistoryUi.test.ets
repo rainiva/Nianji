@@ -8,7 +8,7 @@ import { refresh, seedScripture, seedSequenceDay, seedSequenceTask } from './See
 import { historyDates, HistoryDates } from './HistoryDates';
 import {
   backToToday, byId, closeKeyboard, gone, historyDayTitle, initializeUiDatabase,
-  openPanel, requireTestDatabase, shows, tapText, type
+  openPanel, requireTestDatabase, settled, shows, tapText, type
 } from './UiHelpers';
 
 let practiceToday: string = '';
@@ -111,9 +111,9 @@ async function previewOldEdit(driver: Driver, name: string): Promise<void> {
   expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('1');
   await (await byId(driver, 'sequence-save')).click();
   await byId(driver, 'impact-back');
-  expect(await shows(driver, '之后 1 天的起始品会变')).assertTrue();
+  expect(await shows(driver, '影响 1 天已有记录')).assertTrue();
   expect(await shows(driver, '第3品 → 第2品')).assertTrue();
-  expect(await (await byId(driver, 'impact-confirm')).getText()).assertEqual('确认调整');
+  expect(await (await byId(driver, 'impact-confirm')).getText()).assertEqual('仍然保存');
 }
 
 async function newestFreeChoice(driver: Driver, name: string = ''): Promise<Component> {
@@ -183,7 +183,9 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
         await (await scrolledTo(driver, 'history-free-add')).click();
         await (await newestFreeChoice(driver, name)).click();
         await (await byId(driver, 'free-chapter-1')).click();
-        expect(await shows(driver, `第1品 ${name}甲品`)).assertTrue();
+        // 长品名（>10 字）在已选列表采用上行“第1品”+ 下行品名两层排版。
+        expect(await shows(driver, '第1品')).assertTrue();
+        expect(await shows(driver, `${name}甲品`)).assertTrue();
         await saveSheet(driver, 'free-save');
         saved = true;
         const line = await scrolledTo(driver, 'history-free-0');
@@ -202,11 +204,15 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
         await byId(driver, `history-dot-${recorded}`);
         expect(await driver.findComponent(ON.id(`history-dot-${empty}`)) === null).assertTrue();
       } finally {
+        const openClose = await driver.findComponent(ON.id('record-close'));
+        if (openClose !== null && openClose !== undefined) {
+          await openClose.click();
+          await gone(driver, ON.id('record-close'));
+        }
         if (saved) {
           await scrolledTo(driver, 'history-free-0');
           await openPanel(driver, 'history-free-0');
-          await (await byId(driver, 'free-chapter-1')).click();
-          await (await byId(driver, 'free-save')).click();
+          await (await byId(driver, 'record-delete-trigger')).click();
           await saveSheet(driver, 'record-delete-confirm');
           await scrolledTo(driver, 'history-free-add');
           await gone(driver, ON.id('history-free-0'));
@@ -216,12 +222,14 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
           await (await byId(driver, 'history-month')).click();
           await byId(driver, 'history-prev-week');
           await gone(driver, ON.text('正在读取…'));
+          await settled(driver, ON.id('history-next-week'));
         }
         for (let step = 0; step < shifted; step++) {
           await (await byId(driver, 'history-next-week')).click();
           const targetWeek = weekRange(addDays(day.today, -7 * (shifted - step - 1))).from;
           await byId(driver, `history-day-${targetWeek}`);
           await gone(driver, ON.text('正在读取…'));
+          await settled(driver, ON.id('history-next-week'));
         }
         await selectDayRaw(driver, day.today, day.today);
       }
@@ -298,8 +306,9 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       expect(await (await byId(driver, 'free-count-3')).getText()).assertEqual('2');
       await (await byId(driver, 'free-chapter-1')).click();
       await (await byId(driver, 'free-chapter-3')).click();
-      expect(await (await byId(driver, 'free-save')).getText()).assertEqual('删除今日自由选品');
-      await (await byId(driver, 'free-save')).click();
+      expect(await (await byId(driver, 'free-save')).getText()).assertEqual('选择品目后保存');
+      expect(await (await byId(driver, 'free-save')).isEnabled()).assertFalse();
+      await (await byId(driver, 'record-delete-trigger')).click();
       await saveSheet(driver, 'record-delete-confirm');
       await scrolledTo(driver, 'history-free-add');
       await gone(driver, ON.id('history-free-0'));
@@ -348,8 +357,7 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       // 清理自由记录，避免快捷项的最近使用顺序影响后续用例。
       await scrolledTo(driver, 'history-free-0');
       await openPanel(driver, 'history-free-0');
-      await (await byId(driver, 'free-chapter-1')).click();
-      await (await byId(driver, 'free-save')).click();
+      await (await byId(driver, 'record-delete-trigger')).click();
       await saveSheet(driver, 'record-delete-confirm');
       await scrolledTo(driver, 'history-free-add');
       await gone(driver, ON.id('history-free-0'));
@@ -381,10 +389,10 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       expect(await driver.waitForComponent(ON.text('第 1 部 2/3', MatchPattern.CONTAINS), 5000) !== null).assertTrue();
       await openTask(driver, name);
       expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('1');
-      expect(await shows(driver, '第2品')).assertTrue();
-      // 只读一品时品名只写一次，不写“乙品 → 乙品”。
+      expect(await shows(driver, '第 2 品')).assertTrue();
+      // 只读一品时品名只写一次，不写“乙品 至 乙品”。
       expect(await shows(driver, `${name}乙品`)).assertTrue();
-      expect(await shows(driver, `${name}乙品 → ${name}乙品`)).assertFalse();
+      expect(await shows(driver, `${name}乙品 至 ${name}乙品`)).assertFalse();
       await (await byId(driver, 'record-close')).click();
       await gone(driver, ON.id('record-close'));
     });

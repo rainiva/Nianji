@@ -198,6 +198,8 @@ export struct DaySheetHost {
 
   private optionsFor(session: number): SheetOptions {
     // 回调捕获本次会话，不能在回调执行时再读取可能已经更新的 sheetSession。
+    const paperSheet = this.active !== null
+      && (this.active.kind === 'FREE' || (this.active.task !== null && this.active.task.kind === 'SEQUENTIAL'));
     const options: SheetOptions = {
       // 大字号以系统面板的实际高度约束正文，避免 FIT_CONTENT 封顶后裁掉保存按钮。
       height: stackedAt(textScaleSignal.fontScale) ? SheetSize.LARGE : SheetSize.FIT_CONTENT,
@@ -205,8 +207,8 @@ export struct DaySheetHost {
       showClose: false,
       // 面板自行按键盘高度留白，保留今日页原有避让方式。
       keyboardAvoidMode: SheetKeyboardAvoidMode.NONE,
-      // 自由选品采用宣纸通底托起润玉品目浮牌（与今日页、设置页同源），其余记录面板沿用润玉底。
-      backgroundColor: this.active !== null && this.active.kind === 'FREE' ? $r('app.color.paper') : $r('app.color.surface'),
+      // 自由选品与顺序通读均采用宣纸通底托起 5 列均分润玉品目浮牌，数量与分项面板沿用润玉底。
+      backgroundColor: paperSheet ? $r('app.color.paper') : $r('app.color.surface'),
       radius: LengthMetrics.vp(RADIUS_SHEET),
       maskColor: $r('app.color.scrim'),
       onDisappear: (): void => this.disappeared(session),

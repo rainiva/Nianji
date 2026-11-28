@@ -1,17 +1,18 @@
 import { LengthMetrics } from '@kit.ArkUI';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import {
-  ChapterChoice, ScriptureChoice, FREE_EMPTY_LIBRARY, chapterHeadLabel, chapterRowCount, freeDeleteWarning,
-  freeDateSegments, freeCaptionSegments, isLongChapterLibrary
+  ChapterChoice, ScriptureChoice, FREE_EMPTY_LIBRARY, chapterHeadLabel, chapterRowCount, freeDeleteNote,
+  freeDeleteTitle, freeDateSegments, freeCaptionSegments, isLongChapterLibrary
 } from '../../presentation/FreePanel';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { FreeSheetFlow, FreeSheetState, FreeSheetView } from '../../presentation/FreeSheetFlow';
 import { chapterLabel } from '../../presentation/Format';
 import { SaveAction } from '../../presentation/RecordPanel';
-import { ChoiceFrame, ConfirmActions, LoadFailure, OutlineWideButton, revealInScroll, SegmentLine } from '../form/FormParts';
-import { appearEffect, rowEnterExitEffect } from '../Motion';
-import { Icon, ICON_CLOSE, ICON_PLUS } from '../Icon';
+import { SheetDeleteConfirm } from '../form/ConfirmSheet';
+import { ChoiceFrame, LoadFailure, OutlineWideButton, revealInScroll, SegmentLine } from '../form/FormParts';
+import { expandAnimation, rowEnterExitEffect } from '../Motion';
+import { Icon, ICON_CLOSE, ICON_PLUS, ICON_TRASH } from '../Icon';
 import {
   BUTTON_HEIGHT, CHIP_GRID_HEIGHT, CHIP_PITCH, FS_BODY, FS_META, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL,
   SPACE_L, SPACE_M, SPACE_S, SPACE_XS, STEPPER_LARGE, TOUCH_REGION, WIDE_BUTTON_HEIGHT
@@ -23,7 +24,7 @@ import { ROW_ENTER_EXIT_MS } from '../Theme';
 // 已选品目列表的可视高度（普通字号）：跨短品名与长卷名两层轻注保持恒定高度，完整容纳 3 项且切经零跳高；大字号不限高，由面板正文滚动
 const SELECTED_LIST_HEIGHT: number = 156;
 
-/** 自由选品只绑定流程状态；读取、草稿、保存与删除确认均由 FreeSheetFlow 持有。 */
+/** 自由选品只绑定流程状态；读取、草稿、保存与素面删除确认均由 FreeSheetFlow 持有。 */
 @ComponentV2
 export struct FreeSheet {
   @Local fonts: FontSignal = fontSignal;
@@ -42,6 +43,8 @@ export struct FreeSheet {
   @Local longTitles: boolean = false;
   @Local selectedChapters: ChapterChoice[] = [];
   @Local counts: Map<string, number> = new Map<string, number>();
+  @Local hasExisting: boolean = false;
+  @Local existingInstances: number = 0;
   @Local totalText: string = '共 0 品次';
   @Local action: SaveAction = { label: '选择品目后保存', enabled: false, danger: false };
   @Local busy: boolean = true;
@@ -72,6 +75,8 @@ export struct FreeSheet {
     this.maxChapters = state.maxChapters;
     this.longTitles = isLongChapterLibrary(state.chapters);
     this.counts = state.counts;
+    this.hasExisting = state.existing !== null;
+    this.existingInstances = state.existingInstances;
     const selected = state.chapters.filter((chapter: ChapterChoice): boolean => state.counts.has(chapter.id));
     // 点一品加入或移出已选列表时，被移出行极速淡出、其余行跟手补位、新行柔和淡入；只改次数时直接更新。
     if (this.listShown && !motionReduced() && rowSetChanged(this.selectedChapters.map((chapter: ChapterChoice): string => chapter.id),
@@ -116,6 +121,10 @@ export struct FreeSheet {
     return blanks;
   }
 
+  private canSave(): boolean {
+    return this.action.enabled && this.view === 'EDIT';
+  }
+
   @Builder
   header(): void {
     Row() {
@@ -131,12 +140,30 @@ export struct FreeSheet {
           Text(freeDateSegments(this.date).join(' ')).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         }.alignItems(VerticalAlign.Bottom).layoutWeight(1)
       }
-      Button({ type: ButtonType.Circle }) {
-        Icon({ fixed: true, path: ICON_CLOSE, color: $r('app.color.text') })
+      Row() {
+        if (this.hasExisting && this.view === 'EDIT') {
+          Button({ type: ButtonType.Circle }) {
+            Icon({ fixed: true, path: ICON_TRASH, iconSize: 20, color: $r('app.color.muted') })
+          }
+          .id('record-delete-trigger')
+          .width(MIN_TOUCH)
+          .height(MIN_TOUCH)
+          .backgroundColor(Color.Transparent)
+          .accessibilityText('删除当天自由选品')
+          .enabled(!this.busy)
+          .onClick((): void => {
+            this.getUIContext().animateTo(expandAnimation(), (): void => { this.flow?.requestDelete(); });
+          })
+        }
+        Button({ type: ButtonType.Circle }) {
+          Icon({ fixed: true, path: ICON_CLOSE, color: $r('app.color.text') })
+        }
+        .id('record-close').width(MIN_TOUCH).height(MIN_TOUCH)
+        .backgroundColor(Color.Transparent).accessibilityText('关闭')
+        .onClick((): void => { this.flow?.close(); })
       }
-      .id('record-close').width(MIN_TOUCH).height(MIN_TOUCH).margin({ top: -12, right: -12 })
-      .backgroundColor(Color.Transparent).accessibilityText('关闭')
-      .onClick((): void => { this.flow?.close(); })
+      .margin({ top: -12, right: -12 })
+      .flexShrink(0)
     }.width('100%').alignItems(VerticalAlign.Top).margin({ bottom: SPACE_S })
   }
 
@@ -174,7 +201,7 @@ export struct FreeSheet {
                 .fontColor(this.selectedScriptureId === scripture.id ? $r('app.color.text') : $r('app.color.muted'))
                 .fontWeight(this.selectedScriptureId === scripture.id ? FontWeight.Medium : FontWeight.Normal)
                 .accessibilityText(`${scripture.title}，${this.selectedScriptureId === scripture.id ? '已选中' : '未选'}`)
-                .enabled(!this.busy)
+                .enabled(!this.busy && this.view === 'EDIT')
                 .onClick((): void => { this.flow?.selectScripture(scripture.id); })
               Row()
                 .width(20)
@@ -341,23 +368,8 @@ export struct FreeSheet {
   }
 
   @Builder
-  deleteConfirmation(): void {
-    if (this.view === 'CONFIRM_DELETE') {
-      Row({ space: SPACE_S }) {
-        Column({ space: SPACE_S }) {
-          Text(freeDeleteWarning(this.date, this.today)).fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
-          ConfirmActions({ confirmLabel: '删除', cancelId: 'record-delete-cancel', confirmId: 'record-delete-confirm',
-            danger: true, canAct: !this.busy,
-            onCancel: (): void => { this.flow?.cancelDelete(); }, onConfirm: (): void => { this.flow?.confirmDelete(); } })
-        }.width('100%').alignItems(HorizontalAlign.Start)
-      }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 }).margin({ top: SPACE_M })
-        .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
-        .transition(appearEffect())
-    }
-  }
-
-  @Builder
-  body(): void {
+  editorContent(): void {
+    Column() {
       // 切经本机读取极快，不在已有经典列表上方闪插一行「正在读取…」顶跳布局；仅首次加载或保存/删除时显示。
       if (this.busy && (this.scriptures.length === 0 || this.busyLabel !== '正在读取…')) {
         Text(this.busyLabel).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_S })
@@ -388,15 +400,13 @@ export struct FreeSheet {
           .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
           .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE })
           .padding(stackedAt(textScaleSignal.fontScale) ? { left: 16, right: 16, top: 12, bottom: 12 } : undefined)
-          .fontSize(FS_VALUE).borderRadius(RADIUS_PILL)
-          .fontColor(this.action.danger ? $r('app.color.danger') : $r('app.color.on_ink'))
-          .backgroundColor(this.action.danger ? Color.Transparent : $r('app.color.ink_fill'))
-          .border({ width: this.action.danger ? 1 : 0, color: $r('app.color.danger'), radius: RADIUS_PILL })
-          .enabled(this.action.enabled && this.view === 'EDIT')
+          .fontSize(FS_VALUE).fontWeight(FontWeight.Medium).borderRadius(RADIUS_PILL)
+          .fontColor(this.canSave() ? $r('app.color.on_ink') : $r('app.color.text'))
+          .backgroundColor(this.canSave() ? $r('app.color.ink_fill') : $r('app.color.soft_btn'))
+          .enabled(this.canSave())
           .onClick((): void => { this.flow?.primary(); })
-        this.deleteConfirmation()
       }
-      if (this.failure !== null) {
+      if (this.failure !== null && this.view !== 'CONFIRM_DELETE') {
         LoadFailure({
           message: this.failure,
           retryId: 'record-retry',
@@ -405,6 +415,34 @@ export struct FreeSheet {
           onRetry: (): void => { this.flow?.retry(); },
         }).margin({ top: SPACE_M })
       }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .opacity(this.view === 'CONFIRM_DELETE' ? 0 : 1)
+    .animation({ duration: motionReduced() ? 0 : 180, curve: Curve.FastOutSlowIn })
+    .hitTestBehavior(this.view === 'CONFIRM_DELETE' ? HitTestMode.None : HitTestMode.Default)
+    .enabled(this.view === 'EDIT')
+  }
+
+  @Builder
+  body(): void {
+    // 方案 2 零跳动整面淡切：删除确认叠放在锁定高度的 Stack 中央。
+    Stack({ alignContent: Alignment.Center }) {
+      this.editorContent()
+      if (this.view === 'CONFIRM_DELETE') {
+        SheetDeleteConfirm({
+          title: freeDeleteTitle(this.date, this.today, this.existingInstances),
+          note: freeDeleteNote(this.existingInstances),
+          confirmId: 'record-delete-confirm',
+          cancelId: 'record-delete-cancel',
+          canAct: !this.busy,
+          failure: this.failure,
+          onCancel: (): void => { this.flow?.cancelDelete(); },
+          onConfirm: (): void => { this.flow?.confirmDelete(); },
+        })
+      }
+    }
+    .width('100%')
   }
 
   build() {

@@ -1,5 +1,5 @@
 /**
- * 顺序记录面板：品数解析、读到哪品的方块与区间、保存或删除按钮、影响与冲突说明。
+ * 顺序记录面板：品数解析、读到哪品的方块与区间、保存与素面删除确认、半屏影响预览与冲突说明。
  * 当天起点来自服务；选择后的区间委托领域单日投影，历史影响仍由服务计算。
  */
 import type { SequencePreview } from '../application/SequenceService';
@@ -9,11 +9,11 @@ import {
   type AnchorConflict, type ChangedDay, type DayProjection, type SequentialProjection
 } from '../domain/Sequential';
 import { amount, chapterLabel, grouped, monthDay } from './Format';
-import { clearLabel, type ParsedQuantity, type SaveAction } from './RecordPanel';
+import { type ParsedQuantity, type SaveAction } from './RecordPanel';
 
-/** 日期与顺序阅读说明各自成段，默认字号仍用空格拼接的完整文案。 */
-export function sequenceTitleSegments(date: LocalDate, today: LocalDate, unit: string): string[] {
-  return [`${monthDay(date)} ·`, `${date === today ? '今天' : '当天'}读到第几${unit}`];
+/** 日期与顺序阅读说明各自成段，今日与历史通用“读到第几品”。 */
+export function sequenceTitleSegments(date: LocalDate, _today: LocalDate, unit: string): string[] {
+  return [`${monthDay(date)} ·`, `读到第几${unit}`];
 }
 
 export interface SequenceChapterChip {
@@ -29,10 +29,16 @@ export interface SequenceChapterChip {
 
 export interface SequencePickerBook {
   heading: string;
+  bookNumber: number;
   chapters: SequenceChapterChip[];
 }
 
 export interface SequencePicker {
+  startBook: number;
+  startChapter: number;
+  nextBookNumber: number;
+  chapterCount: number;
+  spansNextBook: boolean;
   books: SequencePickerBook[];
   range: string;
   titles: string;
@@ -59,16 +65,25 @@ export function sequencePicker(start: SequenceStart, quantity: number, titles: s
         accessibility: `${chapterText(ordinal, titles, unit)}，${read ? '已读' : (selected ? '已选' : '未选')}`,
       });
     }
-    books.push({ heading: book === 0 ? `第 ${start.book} 部` : '下一部', chapters });
+    const bookNumber = start.book + book;
+    books.push({ heading: `第 ${bookNumber} 部`, bookNumber: bookNumber, chapters: chapters });
   }
   const endPrefix = reach === null || reach.endBook === start.book ? ''
-    : (reach.endBook === start.book + 1 ? '下一部' : `第${reach.endBook}部`);
+    : `第 ${reach.endBook} 部`;
   const range = reach === null ? '' : (endPrefix === ''
-    ? `${start.chapter === reach.endChapter ? `第${start.chapter}` : `第${start.chapter}～${reach.endChapter}`}${unit}`
-    : `第${start.chapter}${unit}～${endPrefix}第${reach.endChapter}${unit}`);
+    ? `${start.chapter === reach.endChapter ? `第 ${start.chapter} ` : `第 ${start.chapter}～${reach.endChapter} `}${unit}`
+    : `第 ${start.chapter} ${unit}～${endPrefix}第 ${reach.endChapter} ${unit}`);
+  const spansNextBook = quantity > count - start.chapter + 1;
   return {
-    books, range, titles: reach === null ? '' : (endPrefix === '' && start.chapter === reach.endChapter
-      ? titles[start.chapter - 1] : `${titles[start.chapter - 1]} → ${titles[reach.endChapter - 1]}`),
+    startBook: start.book,
+    startChapter: start.chapter,
+    nextBookNumber: start.book + 1,
+    chapterCount: count,
+    spansNextBook: spansNextBook,
+    books: books,
+    range: range,
+    titles: reach === null ? '' : (endPrefix === '' && start.chapter === reach.endChapter
+      ? titles[start.chapter - 1] : `${titles[start.chapter - 1]} 至 ${titles[reach.endChapter - 1]}`),
     after: reach === null ? '' : reachAfter(reach, count, unit),
     next: reach === null ? '' : `下次${chapterText(reach.nextChapterAfterDay, titles, unit)}`,
     finished: reach === null ? null : reachFinished(reach),
@@ -81,7 +96,7 @@ function reachAfter(day: SequentialReach | DayProjection, count: number, unit: s
 
 function reachFinished(day: SequentialReach | DayProjection): string | null {
   return day.booksCompletedOnDay === 0 ? null
-    : (day.booksCompletedOnDay === 1 ? '这天读完一部' : `这天读完 ${day.booksCompletedOnDay} 部`);
+    : (day.booksCompletedOnDay === 1 ? '读完一部' : `读完 ${day.booksCompletedOnDay} 部`);
 }
 
 export interface SequenceTaskBrief {
@@ -94,7 +109,7 @@ export interface ReadingLines {
   chapters: string[];      // “第3品 譬喻品”，按顺序列出当天全部品目
   after: string;           // “读完后 第 6 部 · 4/8 品”
   next: string;            // “下次第5品 药草喻品”
-  finished: string | null; // 这天读完一部或多部时“这天读完 2 部”
+  finished: string | null; // 这天读完一部或多部时“读完一部”或“读完 2 部”
 }
 
 export interface ImpactRow {
@@ -105,20 +120,22 @@ export interface ImpactRow {
 }
 
 export interface ImpactTotal {
-  label: string;         // 如“完整部数”“第 5 部完成”“下次”
-  from: string | null;   // 旧值；无旧值（如新增完成、下次）为 null
+  label: string;         // 如“完整部数”“第 5 部完成”
+  from: string | null;   // 旧值；无旧值（如新增完成）为 null
   to: string;            // 新值
   accessibility: string; // 读屏整句
 }
 
 export interface ImpactView {
-  title: string;
+  title: string;         // “累计部数会变”或“影响 N 天已有记录”
+  subtitle: string;      // “已记品目不变”或“每天品数不变”
   rows: ImpactRow[];
   totals: ImpactTotal[];
+  nextText: string;      // 卡外轻注“下次续读”的内容，如“第 2 品 · 分身集会品”
   needsReaffirmation: boolean; // 之后的起始品会变，须用户确认；为 false 时只展示部数变化
 }
 
-export type ImpactButtonTone = 'SOLID' | 'OUTLINE' | 'TEXT';
+export type ImpactButtonTone = 'SOLID' | 'OUTLINE' | 'SOFT';
 
 export interface ImpactAction {
   label: string;
@@ -137,6 +154,12 @@ function chapterText(ordinal: number, titles: string[], unit: string): string {
   return chapterLabel(ordinal, titles[ordinal - 1], unit);
 }
 
+function nextChapterSummary(ordinal: number, titles: string[], unit: string): string {
+  const title = titles[ordinal - 1] ?? '';
+  const head = `第 ${ordinal} ${unit}`;
+  return title === '' ? head : `${head} · ${title}`;
+}
+
 function dayName(date: LocalDate, today: LocalDate): string {
   return date === today ? '今日' : monthDay(date);
 }
@@ -146,15 +169,15 @@ export function sequencePrefill(task: SequenceTaskBrief): string {
   return String(task.target ?? 1);
 }
 
-/** 空与 0 在已有记录时表示删除（值为 0）；没有记录时 0 不算记录、空为待填。 */
-export function parseChapters(text: string, hasRecord: boolean): ParsedQuantity {
+/** 0 不算记录，空为待填；删除统一由右上角垃圾桶触发。 */
+export function parseChapters(text: string, _hasRecord: boolean = false): ParsedQuantity {
   const trimmed = text.trim();
   let parsed: ParsedQuantity = { value: null, error: null };
-  if (trimmed === '' || trimmed === '0') {
-    if (hasRecord) parsed = { value: 0, error: null };
-    else if (trimmed === '0') parsed = { value: null, error: '0 不算记录' };
-  } else if (!/^\d+$/.test(trimmed)) {
+  if (trimmed === '') return parsed;
+  if (!/^\d+$/.test(trimmed)) {
     parsed = { value: null, error: '请填写整数' };
+  } else if (Number(trimmed) === 0) {
+    parsed = { value: null, error: '0 不算记录' };
   } else if (Number(trimmed) > MAX_DAILY_QUANTITY) {
     parsed = { value: null, error: `单日最多 ${grouped(MAX_DAILY_QUANTITY)}` };
   } else {
@@ -164,17 +187,27 @@ export function parseChapters(text: string, hasRecord: boolean): ParsedQuantity 
 }
 
 export function stepChapters(current: number, delta: number): number {
-  return Math.max(0, current + delta);
+  return Math.min(MAX_DAILY_QUANTITY, Math.max(1, current + delta));
 }
 
-export function sequenceSaveAction(date: LocalDate, today: LocalDate, value: number | null, unit: string, hasRecord: boolean): SaveAction {
-  let action: SaveAction = { label: `填写${unit}数后保存`, enabled: false, danger: false };
+export function sequenceSaveAction(date: LocalDate, today: LocalDate, value: number | null, unit: string, _hasRecord: boolean = false): SaveAction {
   if (value !== null && value > 0) {
-    action = { label: `${dayName(date, today)}记为 ${amount(value, unit)}`, enabled: true, danger: false };
-  } else if (value === 0 && hasRecord) {
-    action = { label: clearLabel(date, today), enabled: true, danger: true };
+    return { label: `${dayName(date, today)}记为 ${amount(value, unit)}`, enabled: true, danger: false };
   }
-  return action;
+  return { label: `填写${unit}数后保存`, enabled: false, danger: false };
+}
+
+/** 顺序通读素面删除确认标题。 */
+export function sequenceDeleteTitle(date: LocalDate, today: LocalDate, actual: number, unit: string): string {
+  return `删除${dayName(date, today)} ${amount(actual, unit)}记录？`;
+}
+
+/** 顺序通读素面删除确认副句：直接告诉用户进度将退回第几品（若恰撤回当天成部则一并点出）。 */
+export function sequenceDeleteNote(start: SequenceStart | null, actual: number, chapterCount: number, unit: string): string {
+  if (start === null) return '删除后将重新推算进度';
+  const completed = chapterCount > 0 ? projectSequentialDay(chapterCount, start, actual).booksCompletedOnDay : 0;
+  if (completed > 0) return `累计减少 ${completed} 部，退回第 ${start.chapter} ${unit}`;
+  return `进度将退回第 ${start.chapter} ${unit}`;
 }
 
 export function chapterCountText(value: number, unit: string): string {
@@ -200,9 +233,7 @@ function bookDates(projection: SequentialProjection): Map<number, LocalDate> {
   return dates;
 }
 
-function impactTotals(
-  before: SequentialProjection, after: SequentialProjection, hasRows: boolean, titles: string[], unit: string
-): ImpactTotal[] {
+function impactTotals(before: SequentialProjection, after: SequentialProjection): ImpactTotal[] {
   const totals: ImpactTotal[] = [];
   if (before.totalBooks !== after.totalBooks) {
     totals.push({
@@ -242,10 +273,6 @@ function impactTotals(
       });
     }
   });
-  if (!hasRows) {
-    const nextText = chapterText(after.nextChapter, titles, unit);
-    totals.push({ label: '下次', from: null, to: nextText, accessibility: `下次从${nextText}起` });
-  }
   return totals;
 }
 
@@ -264,18 +291,18 @@ export function impactView(preview: SequencePreview, titles: string[], unit: str
   return impactDetails(preview, titles, unit, preview.edit.date as LocalDate);
 }
 
-/** 需要重新确认时主按钮给“返回修改”、确认描边；仅部数变化时“确认调整”为实心、“返回修改”为无边文字按钮。 */
+/** 右侧“返回修改”统一为无框浅实底胶囊；起始品变化时左“仍然保存”（描边），仅部数变化时左“确认保存”（实心）。 */
 export function impactActions(needsReaffirmation: boolean): ImpactActions {
   if (needsReaffirmation) {
     const actions: ImpactActions = {
-      confirm: { label: '确认调整', accessibility: '确认调整', tone: 'OUTLINE' },
-      back: { label: '返回修改', accessibility: '返回修改', tone: 'SOLID' },
+      confirm: { label: '仍然保存', accessibility: '仍然保存', tone: 'OUTLINE' },
+      back: { label: '返回修改', accessibility: '返回修改', tone: 'SOFT' },
     };
     return actions;
   }
   const actions: ImpactActions = {
-    confirm: { label: '确认调整', accessibility: '确认调整', tone: 'SOLID' },
-    back: { label: '返回修改', accessibility: '返回修改', tone: 'TEXT' },
+    confirm: { label: '确认保存', accessibility: '确认保存', tone: 'SOLID' },
+    back: { label: '返回修改', accessibility: '返回修改', tone: 'SOFT' },
   };
   return actions;
 }
@@ -295,11 +322,14 @@ function impactDetails(preview: SequencePreview, titles: string[], unit: string,
     const to = `第${day.newStart}${unit}`;
     rows.push({ date: dayText, from: from, to: to, accessibility: `${dayText}，起始${unit}从${from}改为${to}` });
   });
-  const title = rows.length > 0 ? `之后 ${rows.length} 天的起始${unit}会变` : '完整部数会变';
+  const title = rows.length > 0 ? `影响 ${rows.length} 天已有记录` : '累计部数会变';
+  const subtitle = rows.length > 0 ? `每天${unit}数不变` : '已记品目不变';
   const view: ImpactView = {
     title: title,
+    subtitle: subtitle,
     rows: rows,
-    totals: impactTotals(impact.before, impact.after, rows.length > 0, titles, unit),
+    totals: impactTotals(impact.before, impact.after),
+    nextText: nextChapterSummary(impact.after.nextChapter, titles, unit),
     needsReaffirmation: impact.requiresReaffirmation,
   };
   return view;

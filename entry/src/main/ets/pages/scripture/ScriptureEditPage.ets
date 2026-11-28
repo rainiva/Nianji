@@ -9,19 +9,19 @@ import { errorMessage } from '../../presentation/Errors';
 import { BuiltinScripture, BUILTIN_SCRIPTURES } from '../../domain/BuiltinScriptures';
 import {
   buildScriptureSpec, builtinFilledHint, builtinForm, builtinRowLabel, builtinSize, ChapterDraft, lockHint,
-  pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteBlocked, scriptureDeleteConfirm, scriptureDeleteNote, shownUnit, ScriptureField, ScriptureFieldError,
-  ScriptureFormFill, SEGMENT_UNITS
+  pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteBlocked, scriptureDeleteConfirm, scriptureDeleteNote,
+  scriptureDeleteTitle, shownUnit, ScriptureField, ScriptureFieldError, ScriptureFormFill, SEGMENT_UNITS
 } from '../../presentation/ScriptureForm';
 import { pressFeedback } from '../PressFeedback';
+import { ActionRow, ConfirmSheetBody } from '../form/ConfirmSheet';
 import {
-  ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, FieldNote, FormField, LinkRow, LoadFailure, OutlineExpandButton,
-  OutlineWideButton,
-  SAVE_BAR_FLAT, SAVE_BAR_RAISED, UnitChip
+  FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, FieldLabel, FieldNote, FormField, LoadFailure, OutlineExpandButton,
+  OutlineWideButton, SAVE_BAR_FLAT, SAVE_BAR_RAISED, UnitChip
 } from '../form/FormParts';
 import { PageHeader } from '../form/PageHeader';
 import {
-  BUTTON_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, SPACE_M, SPACE_S,
-  SPACE_XS, TOUCH_REGION, WIDE_BUTTON_HEIGHT
+  BUTTON_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, RADIUS_SHEET, SPACE_L, SPACE_M,
+  SPACE_S, SPACE_XS, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import { appearEffect, expandAnimation, expandEffect } from '../Motion';
 
@@ -45,12 +45,18 @@ export struct ScriptureEditPage {
   @Local freeDays: number = 0;
   @Local ready: boolean = false;
   @Local busy: boolean = false;
-  // 表单内容是否还压在保存栏下：决定保存栏是否浮起投影。
+  // 表单内容是否还压在保存栏下：决定保存栏是否浮起投影；顶部滚动时开启渐进柔雾。
   @Local barRaised: boolean = false;
+  @Local headerHeight: number = 60;
+  @Local topFog: boolean = false;
   private formScroller: Scroller = new Scroller();
 
-  private raiseBar(): void {
+  private updateScrollChrome(): void {
     this.barRaised = !this.formScroller.isAtEnd();
+    const offset = this.formScroller.currentOffset();
+    if (offset === undefined) return;
+    const next = offset.yOffset > 2;
+    if (next !== this.topFog) this.topFog = next;
   }
   @Local pasteShown: boolean = false;
   @Local pasteText: string = '';
@@ -59,6 +65,8 @@ export struct ScriptureEditPage {
   @Local fieldError: ScriptureFieldError | null = null;
   @Local failure: string | null = null;
   @Local deleteShown: boolean = false;
+  @Local deleteOptions: SheetOptions = {};
+  private deleteSession: number = 0;
   // 只在新建时出现：内置名单是否展开，以及填入后名称下方的提示（改名称即消失）。
   @Local builtinShown: boolean = false;
   @Local builtinHint: string | null = null;
@@ -166,10 +174,27 @@ export struct ScriptureEditPage {
     }
   }
 
-  /** 删除确认只对应刚才那一下点击：转去改别的就按“取消”的样子收回（滚动不算）。 */
+  private openDeleteSheet(): void {
+    const session = ++this.deleteSession;
+    this.failure = null;
+    const options: SheetOptions = {
+      height: SheetSize.FIT_CONTENT,
+      dragBar: true,
+      showClose: false,
+      backgroundColor: $r('app.color.surface'),
+      radius: LengthMetrics.vp(RADIUS_SHEET),
+      maskColor: $r('app.color.scrim'),
+      onDisappear: (): void => {
+        if (session === this.deleteSession) this.deleteShown = false;
+      },
+    };
+    this.deleteOptions = options;
+    this.deleteShown = true;
+  }
+
   private dismissDelete(): void {
     if (!this.deleteShown) return;
-    this.getUIContext().animateTo(expandAnimation(), (): void => { this.deleteShown = false; });
+    this.deleteShown = false;
   }
 
   private async deleteScripture(): Promise<void> {
@@ -181,6 +206,7 @@ export struct ScriptureEditPage {
       const services = await appServices();
       // 可见性只是界面提示；服务在删除事务里复查引用，防止列表载入后新增的引用被漏掉。
       await services.scriptures.deleteScripture(id);
+      this.deleteShown = false;
       this.stack.pop('deleted');
     } catch (error) {
       this.failure = errorMessage(error as Error, 'SCRIPTURE');
@@ -189,197 +215,213 @@ export struct ScriptureEditPage {
     }
   }
 
+  @Builder
+  deleteConfirmSheet(): void {
+    ConfirmSheetBody({
+      title: scriptureDeleteTitle(this.title),
+      note: scriptureDeleteConfirm(this.freeDays),
+      confirmLabel: '确认删除',
+      confirmId: 'scripture-delete-confirm',
+      cancelId: 'scripture-delete-cancel',
+      danger: true,
+      hold: this.freeDays > 0,
+      canAct: !this.busy,
+      failure: this.failure,
+      onCancel: (): void => this.dismissDelete(),
+      onConfirm: (): void => { this.deleteScripture(); },
+    })
+  }
+
   build() {
     NavDestination() {
       Column() {
-        PageHeader({
-          title: this.scriptureId === null ? '新建经典' : '编辑经典',
-          onBack: (): void => { this.stack.pop(); },
-        })
-
-        Scroll(this.formScroller) {
-          Column() {
-            if (this.locked) {
-              Text(lockHint(this.locked) as string)
-                .fontSize(FS_BODY).fontColor($r('app.color.muted')).width('100%')
-                .padding({ left: 10, top: 2, bottom: 2 })
-                .border({ width: { left: 2 }, color: $r('app.color.control') }).margin({ bottom: SPACE_M })
-            }
-            if (this.scriptureId === null) {
-              Column() {
-                OutlineExpandButton({ label: '从常用经典填入', buttonId: 'scripture-builtin', expanded: this.builtinShown,
-                  onTap: (): void => {
-                    this.getUIContext().animateTo(expandAnimation(), (): void => { this.builtinShown = !this.builtinShown; });
-                  } })
-                if (this.builtinShown) {
-                  Column() {
-                    ForEach(BUILTIN_SCRIPTURES, (item: BuiltinScripture, index: number): void => {
-                      Row({ space: SPACE_S }) {
-                        Text(item.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
-                          .layoutWeight(1)
-                        Text(builtinSize(item)).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(0)
-                      }
-                      .id(`scripture-builtin-${index}`)
-                      .width('calc(100% + 20vp)').margin({ left: -10, right: -10 })
-                      .constraintSize({ minHeight: MIN_TOUCH }).padding({ left: 10, right: 10, top: 10, bottom: 10 })
-                      .accessibilityGroup(true).accessibilityText(builtinRowLabel(item))
-                      .onClick((): void => this.fillBuiltin(item))
-                      .attributeModifier(pressFeedback)
-                    }, (item: BuiltinScripture): string => item.id)
-                  }.width('100%').margin({ top: SPACE_XS }).transition(expandEffect())
-                }
-              }.width('100%').margin({ bottom: SPACE_M })
-            }
+        Stack({ alignContent: Alignment.Top }) {
+          Scroll(this.formScroller) {
             Column() {
-              Text('名称').fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
-              FormField({ fieldId: 'scripture-title', text: this.title, placeholder: '如：法华经', onInput: (value: string): void => {
-                this.dismissDelete();
-                // 程序填入名称也会触发 onChange（2026-11-20 真机实测）；只有用户改成别的名称才收起提示。
-                if (value !== this.title) this.builtinHint = null;
-                this.title = value;
-              } })
-              if (this.builtinHint !== null) {
-                Text(this.builtinHint).id('scripture-builtin-hint').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-                  .margin({ top: SPACE_XS }).transition(appearEffect())
+              Column().width('100%').height(this.headerHeight).accessibilityLevel('no')
+              if (this.locked) {
+                Text(lockHint(this.locked) as string)
+                  .fontSize(FS_BODY).fontColor($r('app.color.muted')).width('100%')
+                  .padding({ left: 10, top: 2, bottom: 2 })
+                  .border({ width: { left: 2 }, color: $r('app.color.control') }).margin({ bottom: SPACE_M })
               }
-              FieldNote({ text: this.errorFor('title'), tone: 'ERROR' })
-            }.alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_M })
+              if (this.scriptureId === null) {
+                Column() {
+                  OutlineExpandButton({ label: '从常用经典填入', buttonId: 'scripture-builtin', expanded: this.builtinShown,
+                    onTap: (): void => {
+                      this.getUIContext().animateTo(expandAnimation(), (): void => { this.builtinShown = !this.builtinShown; });
+                    } })
+                  if (this.builtinShown) {
+                    Column() {
+                      ForEach(BUILTIN_SCRIPTURES, (item: BuiltinScripture, index: number): void => {
+                        Row({ space: SPACE_S }) {
+                          Text(item.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
+                            .layoutWeight(1)
+                          Text(builtinSize(item)).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(0)
+                        }
+                        .id(`scripture-builtin-${index}`)
+                        .width('calc(100% + 20vp)').margin({ left: -10, right: -10 })
+                        .constraintSize({ minHeight: MIN_TOUCH }).padding({ left: 10, right: 10, top: 10, bottom: 10 })
+                        .accessibilityGroup(true).accessibilityText(builtinRowLabel(item))
+                        .onClick((): void => this.fillBuiltin(item))
+                        .attributeModifier(pressFeedback)
+                      }, (item: BuiltinScripture): string => item.id)
+                    }.width('100%').margin({ top: SPACE_XS }).transition(expandEffect())
+                  }
+                }.width('100%').margin({ bottom: SPACE_M })
+              }
+              Column() {
+                FieldLabel({ title: '名称' })
+                FormField({ fieldId: 'scripture-title', text: this.title, placeholder: '如：法华经', onInput: (value: string): void => {
+                  this.dismissDelete();
+                  // 程序填入名称也会触发 onChange（2026-11-20 真机实测）；只有用户改成别的名称才收起提示。
+                  if (value !== this.title) this.builtinHint = null;
+                  this.title = value;
+                } })
+                if (this.builtinHint !== null) {
+                  Text(this.builtinHint).id('scripture-builtin-hint').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                    .margin({ top: SPACE_XS }).transition(appearEffect())
+                }
+                FieldNote({ text: this.errorFor('title'), tone: 'ERROR' })
+              }.alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_M })
 
-            Column() {
-              Text(this.locked ? '分段单位 · 已锁定' : '分段单位')
-                .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
-              Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(SPACE_S), cross: LengthMetrics.vp(8) } }) {
-                ForEach(SEGMENT_UNITS, (choice: string, index: number): void => {
-                  UnitChip({ label: choice, chipId: `scripture-unit-${index}`, selected: !this.customUnit && this.unit === choice,
+              Column() {
+                FieldLabel({ title: '分段单位', detail: this.locked ? ' · 已锁定' : '' })
+                Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(SPACE_S), cross: LengthMetrics.vp(8) } }) {
+                  ForEach(SEGMENT_UNITS, (choice: string, index: number): void => {
+                    UnitChip({ label: choice, chipId: `scripture-unit-${index}`, selected: !this.customUnit && this.unit === choice,
+                      onSelect: (): void => {
+                        this.dismissDelete();
+                        this.getUIContext().animateTo(expandAnimation(), (): void => {
+                          this.customUnit = false;
+                          this.unit = choice;
+                          this.resize();
+                        });
+                      } })
+                  }, (choice: string): string => choice)
+                  UnitChip({ label: '自填', chipId: 'scripture-unit-choice-custom', selected: this.customUnit,
                     onSelect: (): void => {
                       this.dismissDelete();
                       this.getUIContext().animateTo(expandAnimation(), (): void => {
-                        this.customUnit = false;
-                        this.unit = choice;
+                        this.customUnit = true;
+                        this.unit = '';
                         this.resize();
                       });
                     } })
-                }, (choice: string): string => choice)
-                UnitChip({ label: '自填', chipId: 'scripture-unit-choice-custom', selected: this.customUnit,
-                  onSelect: (): void => {
+                }.margin({ bottom: SPACE_S })
+                if (this.customUnit) {
+                  FormField({ fieldId: 'scripture-unit-custom', text: this.unit, placeholder: '填写单位', onInput: (value: string): void => {
                     this.dismissDelete();
-                    this.getUIContext().animateTo(expandAnimation(), (): void => {
-                      this.customUnit = true;
-                      this.unit = '';
-                      this.resize();
-                    });
-                  } })
-              }.margin({ bottom: SPACE_S })
-              if (this.customUnit) {
-                FormField({ fieldId: 'scripture-unit-custom', text: this.unit, placeholder: '填写单位', onInput: (value: string): void => {
-                  this.dismissDelete();
-                  this.unit = value;
-                  this.resize();
-                } }).transition(expandEffect())
-              }
-              FieldNote({ text: this.errorFor('unit'), tone: 'ERROR' })
-            }
-            .alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_M }).enabled(!this.locked).opacity(this.locked ? 0.7 : 1)
-
-            Column() {
-              Text(this.locked ? '段数 · 已锁定' : '段数')
-                .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
-              FormField({ fieldId: 'scripture-count', text: this.count, placeholder: '填写段数', numeric: true,
-                onInput: (value: string): void => {
-                  this.dismissDelete();
-                  this.count = value;
-                  this.resize();
-                } })
-              FieldNote({ text: this.errorFor('count'), tone: 'ERROR' })
-            }
-            .alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_M }).enabled(!this.locked).opacity(this.locked ? 0.7 : 1)
-
-            Row() {
-              Text(`各${shownUnit(this.unit)}名称，可逐个修改`).fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
-              Button(`粘贴${shownUnit(this.unit)}名`).id('scripture-paste').height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
-                .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT })
-                .fontSize(FS_BODY).padding({ left: SPACE_S, right: 0 })
-                .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-                .responseRegion(stackedAt(textScaleSignal.fontScale)
-                  ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
-                .onClick((): void => {
-                  this.dismissDelete();
-                  this.getUIContext().animateTo(expandAnimation(), (): void => { this.pasteShown = !this.pasteShown; });
-                })
-            }.width('100%').margin({ bottom: SPACE_XS })
-            if (this.pasteShown) {
-              Column() {
-                TextArea({ text: this.pasteText, placeholder: `一行一个${shownUnit(this.unit)}名，空行会忽略` })
-                  .id('scripture-paste-input').width('100%').height(160)
-                  .barState(BarState.Off)
-                  .fontSize(FS_VALUE).fontColor($r('app.color.text')).placeholderColor($r('app.color.placeholder')).backgroundColor(Color.Transparent)
-                  .attributeModifier(this.pasteFocused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
-                  .onFocus((): void => {
-                    this.pasteFocused = true;
-                  })
-                  .onBlur((): void => { this.pasteFocused = false; })
-                  .onDisAppear((): void => { this.pasteFocused = false; })
-                  .onChange((value: string): void => { this.dismissDelete(); this.pasteText = value; })
-                FieldNote({ text: this.pasteError, tone: 'ERROR' })
-                OutlineWideButton({ label: '填入', buttonId: 'scripture-paste-apply',
-                  onTap: (): void => this.applyPaste() }).margin({ top: SPACE_M })
-              }.width('100%').alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_S }).transition(expandEffect())
-            }
-            FieldNote({ text: this.errorFor('chapters'), tone: 'ERROR' })
-            ForEach(this.draft.titles, (title: string, index: number): void => {
-              // 并排时标签与输入框上下居中；大字号改上下排列时标签顶左。
-              Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
-                alignItems: stackedAt(textScaleSignal.fontScale) ? ItemAlign.Start : ItemAlign.Center,
-                space: { main: LengthMetrics.vp(SPACE_S) } }) {
-                Text(`第${index + 1}${shownUnit(this.unit)}`).width(stackedAt(textScaleSignal.fontScale) ? '100%' : 56).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-                FormField({ fieldId: `chapter-title-${index}`, text: this.draft.titles[index], onInput: (value: string): void => {
-                  this.dismissDelete();
-                  this.rename(index, value);
-                } })
-                  .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
-                  .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
-              }.width('100%').margin({ bottom: SPACE_S })
-            }, (title: string, index: number): string => `${index}`)
-            if (this.scriptureId !== null && this.ready) {
-              Column() {
-                if (this.deleteBlocked === null) {
-                  LinkRow({ rowId: 'scripture-delete', danger: true, title: '删除这部经典',
-                    note: this.deleteShown ? scriptureDeleteConfirm(this.freeDays) : scriptureDeleteNote(this.freeDays),
-                    onOpen: (): void => {
-                      this.getUIContext().animateTo(expandAnimation(), (): void => { this.deleteShown = true; });
-                    } })
-                  if (this.deleteShown) {
-                    Column() {
-                      ConfirmActions({ confirmLabel: '确认', confirmId: 'scripture-delete-confirm', danger: true, hold: true, canAct: !this.busy,
-                        onCancel: (): void => this.dismissDelete(), onConfirm: (): void => { this.deleteScripture(); } })
-                    }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: SPACE_M }).transition(expandEffect())
-                      // 删除确认长在表单最底端，展开完成首帧布局后自动滚到底部露出按住删除与取消按钮。
-                      .onAreaChange((oldArea: Area, newArea: Area): void => {
-                        if (Number(oldArea.height) === 0 && Number(newArea.height) > 0) this.formScroller.scrollEdge(Edge.Bottom);
-                      })
-                  }
-                } else {
-                  Text(this.deleteBlocked as string).id('scripture-delete-blocked')
-                    .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ top: SPACE_M, bottom: SPACE_M })
+                    this.unit = value;
+                    this.resize();
+                  } }).transition(expandEffect())
                 }
+                FieldNote({ text: this.errorFor('unit'), tone: 'ERROR' })
               }
-              .width('100%').alignItems(HorizontalAlign.Start).margin({ top: SPACE_M })
-              .border({ width: { top: 1 }, color: $r('app.color.rule') })
+              .alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_M }).enabled(!this.locked).opacity(this.locked ? 0.7 : 1)
+
+              Column() {
+                FieldLabel({ title: '段数', detail: this.locked ? ' · 已锁定' : '' })
+                FormField({ fieldId: 'scripture-count', text: this.count, placeholder: '填写段数', numeric: true,
+                  onInput: (value: string): void => {
+                    this.dismissDelete();
+                    this.count = value;
+                    this.resize();
+                  } })
+                FieldNote({ text: this.errorFor('count'), tone: 'ERROR' })
+              }
+              .alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_M }).enabled(!this.locked).opacity(this.locked ? 0.7 : 1)
+
+              Row() {
+                Text(`各${shownUnit(this.unit)}名称，可逐个修改`)
+                  .fontSize(FS_NOTE).fontWeight(FontWeight.Medium).fontColor($r('app.color.label')).layoutWeight(1)
+                Button(`粘贴${shownUnit(this.unit)}名`).id('scripture-paste').height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
+                  .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT })
+                  .fontSize(FS_BODY).padding({ left: SPACE_S, right: 0 })
+                  .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+                  .responseRegion(stackedAt(textScaleSignal.fontScale)
+                    ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
+                  .onClick((): void => {
+                    this.dismissDelete();
+                    this.getUIContext().animateTo(expandAnimation(), (): void => { this.pasteShown = !this.pasteShown; });
+                  })
+              }.width('100%').margin({ bottom: SPACE_XS })
+              if (this.pasteShown) {
+                Column() {
+                  TextArea({ text: this.pasteText, placeholder: `一行一个${shownUnit(this.unit)}名，空行会忽略` })
+                    .id('scripture-paste-input').width('100%').height(160)
+                    .barState(BarState.Off)
+                    .fontSize(FS_VALUE).fontColor($r('app.color.text')).caretColor($r('app.color.ink'))
+                    .placeholderColor($r('app.color.placeholder')).backgroundColor(Color.Transparent)
+                    .attributeModifier(this.pasteFocused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
+                    .onFocus((): void => {
+                      this.pasteFocused = true;
+                    })
+                    .onBlur((): void => { this.pasteFocused = false; })
+                    .onDisAppear((): void => { this.pasteFocused = false; })
+                    .onChange((value: string): void => { this.dismissDelete(); this.pasteText = value; })
+                  FieldNote({ text: this.pasteError, tone: 'ERROR' })
+                  OutlineWideButton({ label: '填入', buttonId: 'scripture-paste-apply',
+                    onTap: (): void => this.applyPaste() }).margin({ top: SPACE_M })
+                }.width('100%').alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_S }).transition(expandEffect())
+              }
+              FieldNote({ text: this.errorFor('chapters'), tone: 'ERROR' })
+              ForEach(this.draft.titles, (title: string, index: number): void => {
+                // 并排时标签与输入框上下居中；大字号改上下排列时标签顶左。
+                Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+                  alignItems: stackedAt(textScaleSignal.fontScale) ? ItemAlign.Start : ItemAlign.Center,
+                  space: { main: LengthMetrics.vp(SPACE_S) } }) {
+                  Text(`第${index + 1}${shownUnit(this.unit)}`).width(stackedAt(textScaleSignal.fontScale) ? '100%' : 56).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                  FormField({ fieldId: `chapter-title-${index}`, text: this.draft.titles[index], onInput: (value: string): void => {
+                    this.dismissDelete();
+                    this.rename(index, value);
+                  } })
+                    .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
+                    .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
+                }.width('100%').margin({ bottom: SPACE_S })
+              }, (title: string, index: number): string => `${index}`)
+              if (this.scriptureId !== null && this.ready) {
+                Column() {
+                  if (this.deleteBlocked === null) {
+                    ActionRow({
+                      rowId: 'scripture-delete',
+                      title: '删除这部经典',
+                      note: scriptureDeleteNote(this.freeDays),
+                      danger: true,
+                      onOpen: (): void => this.openDeleteSheet(),
+                    })
+                  } else {
+                    Text(this.deleteBlocked as string).id('scripture-delete-blocked')
+                      .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ top: SPACE_M, bottom: SPACE_M })
+                  }
+                }
+                .width('100%').alignItems(HorizontalAlign.Start).margin({ top: SPACE_L })
+                .padding({ top: SPACE_S })
+                .border({ width: { top: 1 }, color: $r('app.color.rule') })
+              }
             }
+            .width('100%').alignItems(HorizontalAlign.Start)
+            .enabled(this.ready && !this.busy)
+            .padding({ left: GUTTER, right: GUTTER, top: 4, bottom: 16 })
+            .onAreaChange((): void => this.updateScrollChrome())
           }
-          .width('100%').alignItems(HorizontalAlign.Start)
-          .enabled(this.ready && !this.busy)
-          .padding({ left: GUTTER, right: GUTTER, top: 4, bottom: 16 })
-          .onAreaChange((): void => this.raiseBar())
-        }
-        .id('scripture-form').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
-        .onDidScroll((): void => this.raiseBar()).onAreaChange((): void => this.raiseBar())
+          .id('scripture-form').width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.Top)
+          .onDidScroll((): void => this.updateScrollChrome()).onAreaChange((): void => this.updateScrollChrome())
+
+          PageHeader({
+            title: this.scriptureId === null ? '新建经典' : '编辑经典',
+            fog: true,
+            topFog: this.topFog,
+            onHeaderHeight: (height: number): void => { this.headerHeight = height; },
+            onBack: (): void => { this.stack.pop(); },
+          })
+        }.layoutWeight(1).width('100%')
 
         Column() {
           if (!this.ready && this.failure !== null) {
             LoadFailure({ message: this.failure, onRetry: (): void => { this.load(); } })
           } else {
-            FieldNote({ text: this.failure, tone: 'ERROR' })
+            FieldNote({ text: this.deleteShown ? null : this.failure, tone: 'ERROR' })
           }
           Button('保存').id('scripture-save').width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
           .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
@@ -394,12 +436,19 @@ export struct ScriptureEditPage {
         .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 20 + safeAreaSignal.bottom })
         .attributeModifier(this.barRaised ? SAVE_BAR_RAISED : SAVE_BAR_FLAT)
       }.width('100%').height('100%')
+      .bindSheet(this.deleteShown, this.deleteConfirmSheet(), this.deleteOptions)
     }
     .hideTitleBar(true).backgroundColor($r('app.color.paper'))
     .onReady((context: NavDestinationContext): void => {
+      this.headerHeight = 60 + safeAreaSignal.top;
       const param = context.pathInfo.param as ScriptureEditParam;
       this.scriptureId = param.scriptureId;
       this.load();
+    })
+    .onBackPressed((): boolean => {
+      if (this.deleteShown) { this.deleteShown = false; return true; }
+      this.stack.pop();
+      return true;
     })
   }
 }

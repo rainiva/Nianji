@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
 import { common } from '@kit.AbilityKit';
+import { KeyCode } from '@kit.InputKit';
 import { Component, Driver, MatchPattern, ON, On } from '@kit.TestKit';
 import { addDays } from '../../../main/ets/domain/LocalDate';
 import { monthDay } from '../../../main/ets/presentation/Format';
@@ -7,7 +8,7 @@ import { startDateText } from '../../../main/ets/presentation/TaskForm';
 import { historyDates, HistoryDates } from './HistoryDates';
 import { refresh, seedArchive, seedArchivedRecordedTask, seedCountTask, seedQuantity, seedToday } from './Seed';
 import {
-  backToToday, byId, closeKeyboard, FAST_SCROLL, formField, gone, goneFromForm, historyDayTitle, initializeUiDatabase,
+  backToToday, byId, closeKeyboard, FAST_SCROLL, formField, gone, historyDayTitle, initializeUiDatabase,
   openPanel, holdToDelete, requireTestDatabase, saveTask, settled, shows, tapText, type
 } from './UiHelpers';
 
@@ -287,8 +288,8 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await closeKeyboard(driver, 'task-save');
       await type(await formField(driver, 'task-target'), '800');
       await closeKeyboard(driver, 'task-save');
-      expect(await (await byId(driver, 'task-goal-start-tomorrow')).getText()).assertEqual('从明天起');
-      expect(await (await byId(driver, 'task-goal-start-today')).getText()).assertEqual('从今天起');
+      expect(await (await byId(driver, 'task-goal-start-tomorrow')).getText()).assertEqual('明天起');
+      expect(await (await byId(driver, 'task-goal-start-today')).getText()).assertEqual('今天起');
       // 不点选项，靠保存后今天仍为 500 证明默认从明天生效。
       await saveTask(driver);
       const row = await taskRow(driver, 'today-row-', '编辑-改名后');
@@ -364,16 +365,16 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       const name = '编辑-确认行收回用例';
       await countTask(driver, name);
       await edit(driver, name);
-      // 确认行只对应刚才那一下：展开“更多设置”就收回。
+      // 归档/删除确认以底部轻确认面板承载：点取消与按返回键都先收起面板且留在编辑页。
       await (await formField(driver, 'task-edit-archive')).click();
-      await formField(driver, 'task-edit-confirm');
-      await (await formField(driver, 'task-more')).click();
-      await goneFromForm(driver, 'task-edit-confirm');
-      // 改任何一项也收回。
+      await byId(driver, 'task-edit-confirm');
+      await (await byId(driver, 'task-edit-cancel')).click();
+      await gone(driver, ON.id('task-edit-confirm'));
       await (await formField(driver, 'task-edit-archive')).click();
-      await formField(driver, 'task-edit-confirm');
-      await type(await formField(driver, 'task-name'), `${name}改`);
-      await goneFromForm(driver, 'task-edit-confirm');
+      await byId(driver, 'task-edit-confirm');
+      await driver.triggerKey(KeyCode.KEYCODE_BACK);
+      await gone(driver, ON.id('task-edit-confirm'));
+      await byId(driver, 'task-form');
       // 不保存离开，日课保持原名。
       await backToToday(driver);
       await taskRow(driver, 'today-row-', name);
@@ -386,10 +387,10 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await countTask(driver, name);
       await edit(driver, name);
       await (await formField(driver, 'task-edit-delete')).click();
-      await formField(driver, 'task-edit-confirm');
-      expect(await shows(driver, '不能恢复')).assertTrue();
-      expect(await shows(driver, '按住删除')).assertTrue();
-      await holdToDelete(driver, 'task-edit-confirm');
+      await byId(driver, 'task-edit-confirm');
+      expect(await shows(driver, '尚无记录，删除后无法恢复')).assertTrue();
+      expect(await (await byId(driver, 'task-edit-confirm')).getText()).assertEqual('确认删除');
+      await (await byId(driver, 'task-edit-confirm')).click();
       await gone(driver, ON.id('task-form'));
       await byId(driver, 'today-add');
       await gone(driver, rowSelector('today-row-', name));
@@ -410,7 +411,7 @@ export default function editUiTests(context: common.UIAbilityContext): void {
       await edit(driver, recorded);
       await formField(driver, 'task-edit-unarchive');
       expect(await driver.findComponent(ON.id('task-edit-delete')) === null).assertTrue();
-      // 归档已生效的：从日课管理页进入，连同记录一起删除。
+      // 归档已生效的：从日课管理页进入，有历史记录须在轻确认面板按住删除。
       await backToToday(driver);
       const archivedName = '编辑-已归档可删除用例';
       // 昨天记一条、今天起归档：归档已生效。
@@ -426,7 +427,8 @@ export default function editUiTests(context: common.UIAbilityContext): void {
         .assertEqual(`${monthDay(addDays(today, -1))}开始 · ${monthDay(today)}起归档 · 记录 1 天`);
       expect(await driver.findComponent(ON.id('task-more')) === null).assertTrue();
       await (await formField(driver, 'task-edit-delete')).click();
-      expect(await shows(driver, '1 天的记录会一起删除，不能恢复')).assertTrue();
+      expect(await shows(driver, '1 天的记录将一并删除，无法恢复')).assertTrue();
+      expect(await shows(driver, '按住删除')).assertTrue();
       await holdToDelete(driver, 'task-edit-confirm');
       await gone(driver, ON.id('task-form'));
       await (await byId(driver, 'task-manage-list')).scrollToBottom(FAST_SCROLL);

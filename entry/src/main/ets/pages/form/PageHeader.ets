@@ -76,6 +76,7 @@ export struct PageHeader {
         this.headerRow()
       }
       .width('100%')
+      .hitTestBehavior(HitTestMode.Transparent)
     } else {
       this.headerRow()
     }

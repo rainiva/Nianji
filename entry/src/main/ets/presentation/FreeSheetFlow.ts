@@ -41,6 +41,7 @@ export interface FreeSheetState {
   maxChapters: number;
   counts: Map<string, number>;
   existing: FreeDayView | null;
+  existingInstances: number;
   totalText: string;
   action: SaveAction;
   busy: boolean;
@@ -94,6 +95,8 @@ export class FreeSheetFlow {
       segmentUnit: this.all.find((item: ScriptureChoiceWithChapters): boolean => item.id === this.scriptureId)?.segmentUnit ?? '',
       // ArkUI 接收替换对象；旧发布状态的 Map 不随后续编辑改变。
       counts: new Map<string, number>(this.counts), existing: this.existing,
+      existingInstances: this.existing === null ? 0
+        : this.existing.items.reduce((sum: number, item: FreeItemInput): number => sum + item.repeatCount, 0),
       totalText: freeTotalText(this.counts), action: action, busy: this.busy,
       busyText: busyText(this.operation === 'DELETE' ? 'DELETE' : (this.operation === 'SAVE' ? 'SAVE' : 'READ')),
       failure: this.failure, canRetry: this.canRetry, empty: this.loaded && this.all.length === 0,
@@ -218,10 +221,15 @@ export class FreeSheetFlow {
 
   async primary(): Promise<void> {
     if (!this.alive || this.view !== 'EDIT' || !this.state.action.enabled) return;
-    if (this.state.action.danger) {
-      this.view = 'CONFIRM_DELETE';
-      this.changed();
-    } else await this.write(false);
+    await this.write(false);
+  }
+
+  requestDelete(): void {
+    if (!this.alive || this.busy || !this.ready || this.view !== 'EDIT' || this.existing === null) return;
+    this.view = 'CONFIRM_DELETE';
+    this.failure = null;
+    this.canRetry = false;
+    this.changed();
   }
 
   cancelDelete(): void {

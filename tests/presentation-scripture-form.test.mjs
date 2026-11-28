@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SEGMENT_UNITS, buildScriptureSpec, builtinFilledHint, builtinForm, builtinRowLabel, builtinSize, lockHint, pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteBlocked, scriptureDeleteConfirm
+  SEGMENT_UNITS, buildScriptureSpec, builtinFilledHint, builtinForm, builtinRowLabel, builtinSize, lockHint,
+  pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteBlocked, scriptureDeleteConfirm, scriptureDeleteTitle
 } from '../entry/src/main/ets/presentation/ScriptureForm.ts';
 import { BUILTIN_SCRIPTURES } from '../entry/src/main/ets/domain/BuiltinScriptures.ts';
 import { openServices } from './support/fixture.mjs';
@@ -42,10 +43,11 @@ test('the segment shortcuts are the four common units', () => {
   assert.deepEqual(SEGMENT_UNITS, ['品', '卷', '分', '章']);
 });
 
-test('deleting a scripture states the free-chapter days that go with it without repeating its name', () => {
-  assert.equal(scriptureDeleteConfirm(0), '没有日课或记录引用，不能恢复');
-  assert.equal(scriptureDeleteConfirm(12), '12 天的自由选品记录会一起删除，不能恢复');
-  assert.equal(scriptureDeleteConfirm(1200), '1,200 天的自由选品记录会一起删除，不能恢复');
+test('deleting a scripture states its title and the free-chapter days that go with it', () => {
+  assert.equal(scriptureDeleteTitle('法华经'), '删除「法华经」？');
+  assert.equal(scriptureDeleteConfirm(0), '尚无日课或记录引用，删除后无法恢复');
+  assert.equal(scriptureDeleteConfirm(12), '12 天的自由选品记录将一并删除，无法恢复');
+  assert.equal(scriptureDeleteConfirm(1200), '1,200 天的自由选品记录将一并删除，无法恢复');
 });
 
 test('a scripture used by tasks names them instead of offering deletion', () => {

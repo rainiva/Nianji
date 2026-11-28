@@ -25,6 +25,7 @@ export interface EditDraft {
 
 export interface EditResult {
   edit: TaskEdit | null;
+  baseline: Baseline | null; // 顺序日课改了使用前进度且合法时返回拟议基线，由保存入口统一预览与提交
   errors: FieldError[];
   unitConfirmLine: string | null;
   showGoalStart: boolean;
@@ -77,24 +78,14 @@ function sameGoal(left: GoalInput, right: GoalInput): boolean {
 
 export function buildTaskEdit(draft: EditDraft, today: LocalDate): EditResult {
   // 生效日由服务按最新日界决定；此处只收集用户所选 TODAY/TOMORROW，避免复制日期校验。
-  // 基线另走预览确认；未保存的基线输入（包括尚未填完的数字）不参与详情保存。
-  const savedSequence = draft.initial.sequence;
-  const baseline: Baseline = {
-    completedBooks: savedSequence === null ? 0 : Number(savedSequence.baselineBooks),
-    progressChapters: savedSequence === null ? 0 : Number(savedSequence.baselineProgress),
-  };
+  // 顺序基线统一在这里校验并在保存时一并交由 SequenceService 预览与提交。
   const parsed: FormResult = draft.count !== null ? parseCountForm(draft.count)
-    : parseSequenceForm(withBaseline(draft.sequence as SequenceForm, baseline));
+    : parseSequenceForm(draft.sequence as SequenceForm);
   const original: FormResult = draft.initial.count !== null ? parseCountForm(draft.initial.count) : parseSequenceForm(draft.initial.sequence as SequenceForm);
   const errors: FieldError[] = parsed.errors.slice();
-  const unconfirmedBaseline: boolean = baselineChanged(draft);
-  if (unconfirmedBaseline) {
-    errors.push({ field: 'baseline', message: '使用前进度还没确认，先点预览进度影响' });
-  }
-  const result: EditResult = { edit: null, errors: errors, unitConfirmLine: null, showGoalStart: false };
+  const result: EditResult = { edit: null, baseline: null, errors: errors, unitConfirmLine: null, showGoalStart: false };
   if (parsed.task === null || original.task === null) return result;
   result.showGoalStart = !sameGoal(parsed.task.goal, original.task.goal);
-  if (unconfirmedBaseline) return result;
   if (draft.count !== null && draft.initial.count !== null && draft.initial.recordCount > 0
     && draft.count.unit.trim() !== draft.initial.count.unit.trim() && !draft.unitConfirmed) {
     result.unitConfirmLine = `已有 ${grouped(draft.initial.recordCount)} 天记录，单位从「${draft.initial.count.unit}」改为「${draft.count.unit}」只改显示，不换算数量`;
@@ -107,6 +98,9 @@ export function buildTaskEdit(draft: EditDraft, today: LocalDate): EditResult {
     goal: result.showGoalStart ? { goal: parsed.task.goal, start: draft.goalStart } : null,
   };
   result.edit = edit;
+  if (draft.sequence !== null && baselineChanged(draft)) {
+    result.baseline = { completedBooks: definition.baselineBooks, progressChapters: definition.baselineProgress };
+  }
   return result;
 }
 
@@ -137,11 +131,27 @@ export function unarchiveNote(view: TaskView, today: LocalDate): string {
   return `${monthDay(view.task.archivedFrom as LocalDate)}起归档，那天起可以删除`;
 }
 
+export function editConfirmTitle(action: EditConfirmAction, name: string): string {
+  if (action === 'DELETE') return `删除「${name}」？`;
+  if (action === 'UNARCHIVE') return `取消归档「${name}」？`;
+  return `归档「${name}」？`;
+}
+
+export function editConfirmButton(action: EditConfirmAction): string {
+  if (action === 'DELETE') return '确认删除';
+  if (action === 'UNARCHIVE') return '确认恢复';
+  return '确认归档';
+}
+
+export function deleteRequiresHold(recordCount: number): boolean {
+  return recordCount > 0;
+}
+
 export function editConfirmNote(action: EditConfirmAction, view: TaskView, archiveDate: LocalDate, today: LocalDate): string {
   if (action === 'DELETE') {
-    return view.recordCount === 0 ? '不能恢复' : `${grouped(view.recordCount)} 天的记录会一起删除，不能恢复`;
+    return view.recordCount === 0 ? '尚无记录，删除后无法恢复' : `${grouped(view.recordCount)} 天的记录将一并删除，无法恢复`;
   }
-  if (action === 'UNARCHIVE') return '恢复后出现在今日页';
+  if (action === 'UNARCHIVE') return '恢复后将重新出现在今日页';
   const when = archiveDate === today ? '今天起' : (archiveDate === addDays(today, 1) ? '明天起' : `${monthDay(archiveDate)}起`);
   return `${when}不再出现在今日页，历史与统计保留`;
 }

@@ -3,7 +3,7 @@ import type { FreeDayLine, FreeItemLine } from '../application/DayQueryService';
 import type { FreeDayView, FreeItemInput } from '../application/FreeChapterService';
 import type { LocalDate } from '../domain/LocalDate';
 import type { SaveAction } from './RecordPanel';
-import { monthDay } from './Format';
+import { grouped, monthDay } from './Format';
 
 export const FREE_EMPTY_LIBRARY: string = '还没有经典。先新建一部，再回来选品目。';
 
@@ -104,10 +104,8 @@ function dayName(date: LocalDate, today: LocalDate): string {
 export function freeSaveAction(date: LocalDate, today: LocalDate, selected: number, hasRecord: boolean): SaveAction {
   if (date > today && !hasRecord) return { label: '只能修改已有记录', enabled: false, danger: false };
   const day = dayName(date, today);
-  let action: SaveAction = { label: '选择品目后保存', enabled: false, danger: false };
-  if (selected > 0) action = { label: `保存${day}自由选品`, enabled: true, danger: false };
-  else if (hasRecord) action = { label: `删除${day}自由选品`, enabled: true, danger: true };
-  return action;
+  if (selected > 0) return { label: `保存${day}自由选品`, enabled: true, danger: false };
+  return { label: '选择品目后保存', enabled: false, danger: false };
 }
 
 export interface FreeSummaryRows {
@@ -132,6 +130,14 @@ export function freeSummaryRows(line: FreeDayLine): FreeSummaryRows {
 export function freeSummaryLine(line: FreeDayLine): string {
   const rows = freeSummaryRows(line);
   return rows.detail === '' ? rows.title : `${rows.title} · ${rows.detail}`;
+}
+
+export function freeDeleteTitle(date: LocalDate, today: LocalDate, instances: number): string {
+  return `删除${dayName(date, today)} ${grouped(instances)} 品次记录？`;
+}
+
+export function freeDeleteNote(instances: number): string {
+  return `统计将减少 ${grouped(instances)} 品次`;
 }
 
 export function freeDeleteWarning(date: LocalDate, today: LocalDate): string {

@@ -4,7 +4,7 @@ import { CHROME_MAX_FONT_SCALE, stackedAt } from '../../presentation/TextScale';
 import { AnimatorResult, LengthMetrics } from '@kit.ArkUI';
 import { motionReduced, screenReaderOn } from '../../infrastructure/Feedback';
 import { TextPart } from '../../presentation/TodayView';
-import { Icon, ICON_ALERT, ICON_CHEVRON } from '../Icon';
+import { Icon, ICON_ALERT, ICON_CHEVRON, ICON_INFO } from '../Icon';
 import { flatPressFeedback, pressFeedback } from '../PressFeedback';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_META, FS_NAME, FS_NOTE, FS_VALUE, HOLD_DELETE_MS, MIN_TOUCH,
@@ -12,7 +12,40 @@ import {
 } from '../Theme';
 import { appearEffect, expandAnimation, ExpandChevron, expandEffect } from '../Motion';
 
-type NoteTone = 'HELP' | 'INK' | 'ERROR';
+export type NoteTone = 'HELP' | 'INFO' | 'INK' | 'ERROR';
+
+/** 全站表单字段主标题：中阶墨 label + Medium；“（选填）”与次要附注退为 muted，右侧可附字数计数。 */
+@ComponentV2
+export struct FieldLabel {
+  @Require @Param title: string;
+  @Param optional: boolean = false;
+  @Param detail: string = '';
+  @Param count: string = '';
+  @Param bottomGap: number = SPACE_XS;
+
+  build() {
+    Row() {
+      Text() {
+        Span(this.title)
+        if (this.optional) {
+          Span('（选填）').fontColor($r('app.color.muted')).fontWeight(FontWeight.Normal)
+        }
+        if (this.detail !== '') {
+          Span(this.detail).fontColor($r('app.color.muted')).fontWeight(FontWeight.Normal)
+        }
+      }
+      .fontSize(FS_NOTE)
+      .fontWeight(FontWeight.Medium)
+      .fontColor($r('app.color.label'))
+      .layoutWeight(1)
+      if (this.count !== '') {
+        Text(this.count).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+      }
+    }
+    .width('100%')
+    .margin({ bottom: this.bottomGap })
+  }
+}
 
 /** 优先整段换行；单段超过可用宽度时允许段内换行，避免放大文字被裁切。 */
 @ComponentV2
@@ -353,6 +386,7 @@ export struct SegmentSwitch {
   @Require @Param options: SegmentOption[];
   @Require @Param selected: string;
   @Param canSelect: boolean = true;
+  @Param compact: boolean = false;
   @Event onSelect: (value: string) => void = (value: string): void => {};
   @Local innerWidth: number = 0;
 
@@ -364,11 +398,15 @@ export struct SegmentSwitch {
     return this.innerWidth === 0 || motionReduced() ? 0 : 220;
   }
 
+  private itemHeight(): number {
+    return this.compact ? 32 : 42;
+  }
+
   build() {
     Row() {
       Stack({ alignContent: Alignment.Start }) {
         Row()
-          .width(`${100 / this.options.length}%`).height(42).borderRadius(RADIUS_PILL)
+          .width(`${100 / this.options.length}%`).height(this.itemHeight()).borderRadius(RADIUS_PILL)
           .backgroundColor($r('app.color.seg_thumb'))
           .shadow({ radius: 6, color: $r('app.color.shadow'), offsetY: 1 })
           // 百分比位移以滑块自身宽度为基准，首帧就落在选中格；测量后几何位置保持一致。
@@ -379,20 +417,21 @@ export struct SegmentSwitch {
           ForEach(this.options, (option: SegmentOption): void => {
             Row() {
               Text(option.label).id(option.id).width('100%').textAlign(TextAlign.Center)
-                .fontSize(FS_BODY)
-                .maxFontScale(CHROME_MAX_FONT_SCALE).maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
+                .fontSize(this.compact ? FS_NOTE : FS_BODY)
+                .maxFontScale(CHROME_MAX_FONT_SCALE).maxLines(1)
+                .minFontSize(this.compact ? FS_META : FS_NOTE).maxFontSize(this.compact ? FS_NOTE : FS_BODY)
                 .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
                 .fontWeight(this.selected === option.value ? FontWeight.Medium : FontWeight.Normal)
                 .fontColor(this.selected === option.value ? $r('app.color.ink') : $r('app.color.muted'))
                 .animation({ duration: this.duration(), curve: Curve.FastOutSlowIn })
                 .backgroundColor(Color.Transparent)
-            }.id(`${option.id}-capsule`).layoutWeight(1).height(42).alignItems(VerticalAlign.Center)
+            }.id(`${option.id}-capsule`).layoutWeight(1).height(this.itemHeight()).alignItems(VerticalAlign.Center)
               .accessibilityGroup(true)
               .accessibilityText(this.selected === option.value ? `${option.label}，已选中` : option.label)
               .onClick((): void => this.onSelect(option.value))
           }, (option: SegmentOption): string => option.id)
         }.width('100%')
-      }.width('100%').height(42)
+      }.width('100%').height(this.itemHeight())
         .onAreaChange((oldArea: Area, newArea: Area): void => { this.innerWidth = Number(newArea.width); })
     }.width('100%').padding(3).borderRadius(RADIUS_PILL)
       .backgroundColor($r('app.color.seg_track')).enabled(this.canSelect)
@@ -435,6 +474,41 @@ export struct OutlineWideButton {
   }
 }
 
+/** 左对齐紧凑空心胶囊：用于表单内“+ 添加子项”等轻量添加动作，不拉成通栏抢主按钮权重。 */
+@ComponentV2
+export struct OutlineCompactButton {
+  @Require @Param label: string;
+  @Require @Param buttonId: string;
+  @Param icon: string = '';
+  @Param canTap: boolean = true;
+  @Event onTap: () => void = (): void => {};
+
+  build() {
+    Button({ type: ButtonType.Capsule }) {
+      Row({ space: SPACE_XS }) {
+        if (this.icon !== '') {
+          Icon({ path: this.icon, iconSize: 16, color: $r('app.color.ink') })
+        }
+        Text(this.label).fontSize(FS_NOTE).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+          .maxLines(1).minFontSize(FS_META).maxFontSize(FS_NOTE)
+          .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
+      }
+      .alignItems(VerticalAlign.Center)
+    }
+    .id(this.buttonId)
+    .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
+    .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT })
+    .padding({ left: 14, right: 16, top: stackedAt(textScaleSignal.fontScale) ? 8 : 0,
+      bottom: stackedAt(textScaleSignal.fontScale) ? 8 : 0 })
+    .backgroundColor(Color.Transparent)
+    .border({ width: 1, color: $r('app.color.ink_border_btn'), radius: RADIUS_PILL })
+    .responseRegion(stackedAt(textScaleSignal.fontScale)
+      ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
+    .accessibilityGroup(true).accessibilityText(this.label)
+    .enabled(this.canTap).onClick((): void => this.onTap())
+  }
+}
+
 /** 管一块展开内容的通栏空心胶囊：外观同 OutlineWideButton，标签后带展开箭头，读屏报展开状态；箭头随调用方的 expandAnimation 转向。 */
 @ComponentV2
 export struct OutlineExpandButton {
@@ -469,11 +543,25 @@ export struct FieldNote {
   build() {
     Column() {
       if (this.text !== null) {
-        Text(this.text)
-          .fontSize(this.tone === 'HELP' ? FS_META : FS_NOTE)
-          .fontColor(this.tone === 'ERROR' ? $r('app.color.danger') : (this.tone === 'INK' ? $r('app.color.ink') : $r('app.color.muted')))
+        if (this.tone === 'INFO') {
+          Row({ space: SPACE_XS }) {
+            Icon({ path: ICON_INFO, iconSize: 14, color: $r('app.color.ink') })
+            Text(this.text)
+              .fontSize(FS_NOTE)
+              .fontColor($r('app.color.label'))
+              .layoutWeight(1)
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Center)
           .margin({ top: SPACE_XS })
           .transition(appearEffect())
+        } else {
+          Text(this.text)
+            .fontSize(this.tone === 'HELP' ? FS_META : FS_NOTE)
+            .fontColor(this.tone === 'ERROR' ? $r('app.color.danger') : (this.tone === 'INK' ? $r('app.color.ink') : $r('app.color.muted')))
+            .margin({ top: SPACE_XS })
+            .transition(appearEffect())
+        }
       }
     }
     .alignItems(HorizontalAlign.Start)
@@ -511,8 +599,8 @@ export class ChoiceFrame implements AttributeModifier<CommonAttribute> {
 
   applyNormalAttribute(instance: CommonAttribute): void {
     instance.backgroundColor(this.selected ? $r('app.color.ink_soft') : (this.plain ? Color.Transparent : this.restingColor))
-      .border({ width: this.selected ? (this.end ? 2 : this.selectedBorderWidth) : (this.plain ? 0 : this.restingBorderWidth),
-        color: this.selected ? this.selectedBorder : this.restingBorder, radius: this.radius });
+      .border({ width: this.selected ? (this.end ? 1.4 : this.selectedBorderWidth) : (this.plain ? 0 : this.restingBorderWidth),
+        color: this.selected ? (this.end ? $r('app.color.ink') : this.selectedBorder) : this.restingBorder, radius: this.radius });
   }
 }
 
@@ -560,6 +648,7 @@ export struct FormField {
         .type(this.numeric ? InputType.Number : InputType.Normal)
         .fontSize(FS_VALUE)
         .fontColor($r('app.color.text'))
+        .caretColor($r('app.color.ink'))
         .placeholderColor($r('app.color.placeholder'))
         .backgroundColor(Color.Transparent)
         .padding(0)

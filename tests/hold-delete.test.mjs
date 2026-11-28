@@ -4,11 +4,12 @@ import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(`../entry/src/main/ets/${path}`, import.meta.url), 'utf8');
 
-// 删除只有两档：删日课、删经典须按住；删记录仍点一下确认（2026-11-22 用户选定）。
-test('task and scripture deletes require holding the confirm button', () => {
+// 删除按历史记录分级：有记录的日课与有自由记录的经典须按住 1 秒删除；0 记录日课、0 自由记录经典与单日记录点一下确认（2026-11-28 定稿）。
+test('task and scripture deletes require holding only when history records exist', () => {
   const taskEdit = read('pages/task/TaskEditPage.ets');
-  assert.match(taskEdit, /if \(this\.action === 'DELETE'\)[\s\S]*?confirmId: 'task-edit-confirm', danger: true, hold: true/);
-  assert.match(read('pages/scripture/ScriptureEditPage.ets'), /confirmId: 'scripture-delete-confirm', danger: true, hold: true/);
+  assert.match(taskEdit, /ConfirmSheetBody\(\{[\s\S]*?confirmId: 'task-edit-confirm'[\s\S]*?danger: this\.sheetKind === 'DELETE'[\s\S]*?hold: this\.sheetKind === 'DELETE' && deleteRequiresHold\(\(this\.view as TaskView\)\.recordCount\)/);
+  const scriptureEdit = read('pages/scripture/ScriptureEditPage.ets');
+  assert.match(scriptureEdit, /ConfirmSheetBody\(\{[\s\S]*?confirmId: 'scripture-delete-confirm'[\s\S]*?danger: true[\s\S]*?hold: this\.freeDays > 0/);
 });
 
 test('record deletes keep the one-tap confirm', () => {
@@ -17,12 +18,13 @@ test('record deletes keep the one-tap confirm', () => {
   }
 });
 
-test('a hold button ignores plain taps unless the screen reader is on, and fires only when the hold completes', () => {
-  const parts = read('pages/form/FormParts.ets');
-  assert.match(parts, /\.onClick\(\(\): void => \{ if \(screenReaderOn\(\)\) this\.onConfirm\(\); \}\)/);
-  assert.match(parts, /duration: HOLD_DELETE_MS/);
-  assert.match(parts, /animator\.onFinish = \(\): void => \{\s*this\.holdAnimator = null;\s*this\.holdProgress = 0;\s*this\.onConfirm\(\);/);
-  // 提前松手：先摘掉 onFinish 再取消，取消不会顺带删除。
-  assert.match(parts, /animator\.onFinish = \(\): void => \{\};\s*animator\.cancel\(\);/);
-  assert.match(parts, /TouchType\.Up \|\| event\.type === TouchType\.Cancel\) this\.stopHold\(\)/);
+test('a hold button ignores plain taps unless the screen reader is on, warns on early release, and fires only when completed', () => {
+  const sheet = read('pages/form/ConfirmSheet.ets');
+  assert.match(sheet, /\.onClick\(\(\): void => \{ if \(screenReaderOn\(\)\) this\.onConfirm\(\); \}\)/);
+  assert.match(sheet, /duration: HOLD_DELETE_MS/);
+  assert.match(sheet, /animator\.onFinish = \(\): void => \{\s*this\.holdAnimator = null;\s*this\.holdProgress = 0;\s*this\.onConfirm\(\);/);
+  // 提前松手：先摘掉 onFinish 再取消，并显示轻提示，取消不会顺带删除。
+  assert.match(sheet, /animator\.onFinish = \(\): void => \{\};\s*animator\.cancel\(\);/);
+  assert.match(sheet, /this\.holdHint = '需按住不松约 1 秒'/);
+  assert.match(sheet, /TouchType\.Up \|\| event\.type === TouchType\.Cancel\) this\.stopHold\(\)/);
 });

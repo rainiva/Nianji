@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  FIXED_DEFAULTS, UNIT_CHOICES, buildFixedTask, kindHint, buildNewTask, buildSequenceTask, duplicateNameHint, startDateText, subtaskSumHint, targetHint, taskErrorField
+  DEFAULT_COUNT_UNIT, FIXED_DEFAULTS, UNIT_CHOICES, buildFixedTask, kindHint, buildNewTask, buildSequenceTask,
+  duplicateNameHint, largeNumberHint, startDateText, subtaskSumHint, subtaskSumState, targetHint, taskErrorField
 } from '../entry/src/main/ets/presentation/TaskForm.ts';
 import { RuleViolation } from '../entry/src/main/ets/domain/DailyRecord.ts';
 import { errorMessage } from '../entry/src/main/ets/presentation/Errors.ts';
@@ -23,8 +24,9 @@ test('daily targets above the record limit show a field error and no circle hint
   assert.notEqual(targetHint('1000000', '声', []), null);
 });
 
-test('the unit shortcuts are the four common units', () => {
+test('the unit shortcuts are the four common units and count tasks default to 声', () => {
   assert.deepEqual(UNIT_CHOICES, ['声', '遍', '部', '次']);
+  assert.equal(DEFAULT_COUNT_UNIT, '声');
 });
 
 test('a filled form becomes the new task the service expects', () => {
@@ -55,12 +57,26 @@ test('numbers that are not whole numbers are pointed out on their field', () => 
   assert.deepEqual(buildNewTask(form({ subtasks: rows(['早课', '']) })).errors, [{ field: 'subtasks', message: '子项目标请填写整数' }]);
 });
 
-test('the subtask line checks the sum against the daily goal as the user types', () => {
+test('the subtask line checks the sum and three-state tone against the daily goal as the user types', () => {
+  assert.deepEqual(subtaskSumState('500', rows(['早课', '200'], ['晚课', '250'])), { text: '子项合计 450，还差 50', tone: 'UNDER' });
+  assert.deepEqual(subtaskSumState('500', rows(['早课', '300'], ['晚课', '300'])), { text: '子项合计 600，多了 100', tone: 'OVER' });
+  assert.deepEqual(subtaskSumState('500', rows(['早课', '200'], ['晚课', '300'])), { text: '子项合计 500，与每日目标一致', tone: 'MATCH' });
+  assert.deepEqual(subtaskSumState('', rows(['早课', '200'])), { text: '设子项须先填每日目标', tone: 'MISSING_TARGET' });
+  assert.equal(subtaskSumState('500', rows(['', ''])), null);
   assert.equal(subtaskSumHint('500', rows(['早课', '200'], ['晚课', '250'])), '子项合计 450，还差 50');
-  assert.equal(subtaskSumHint('500', rows(['早课', '300'], ['晚课', '300'])), '子项合计 600，多了 100');
-  assert.equal(subtaskSumHint('500', rows(['早课', '200'], ['晚课', '300'])), '子项合计 500，与每日目标一致');
-  assert.equal(subtaskSumHint('', rows(['早课', '200'])), '设子任务须先填每日目标');
+  assert.equal(subtaskSumHint('', rows(['早课', '200'])), '设子项须先填每日目标');
   assert.equal(subtaskSumHint('500', rows(['', ''])), null);
+});
+
+test('large numbers show readable Chinese unit hints starting at 10,000', () => {
+  assert.equal(largeNumberHint('', '声'), null);
+  assert.equal(largeNumberHint('9999', '声'), null);
+  assert.equal(largeNumberHint('abc', '声'), null);
+  assert.equal(largeNumberHint('10000', '声'), '1 万声');
+  assert.equal(largeNumberHint('12500', '声'), '1.25 万声');
+  assert.equal(largeNumberHint('100000', '声'), '10 万声');
+  assert.equal(largeNumberHint('100000000', '声'), '1 亿声');
+  assert.equal(largeNumberHint('100000', ''), '10 万');
 });
 
 test('the daily goal line shows how the goal turns into circles', () => {
@@ -80,8 +96,8 @@ test('the daily goal hint includes a grouped reading and trims the unit', () => 
   assert.equal(targetHint('20000', ' 声 ', []), '20,000 声 · 10 圈，每圈 2,000 声');
 });
 
-test('a duplicate name is allowed but pointed out', () => {
-  assert.equal(duplicateNameHint(' 念佛 ', ['念佛', '拜佛']), '已有同名日课「念佛」，仍可保存');
+test('a duplicate name is allowed but pointed out concisely', () => {
+  assert.equal(duplicateNameHint(' 念佛 ', ['念佛', '拜佛']), '已有同名日课，仍可保存');
   assert.equal(duplicateNameHint('经行', ['念佛']), null);
   assert.equal(duplicateNameHint('  ', ['念佛']), null);
 });

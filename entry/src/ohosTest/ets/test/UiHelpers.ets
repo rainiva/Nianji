@@ -122,14 +122,16 @@ export async function goneFromForm(driver: Driver, id: string, container: string
   throw new Error(`${id} is still in ${container}`);
 }
 
-/** “按住删除”：先点一下确认没删（确认按钮仍在），再长按到进度走满才删。 */
-export async function holdToDelete(driver: Driver, id: string, container: string = 'task-form'): Promise<void> {
+/** “按住删除”：先点一下确认没删（弹出约 1 秒轻提示且按钮仍在），再长按到进度走满才删。 */
+export async function holdToDelete(driver: Driver, id: string, container: string = ''): Promise<void> {
   await settled(driver, ON.id(id));
-  await (await formField(driver, id, container)).click();
+  const target = container === '' ? await byId(driver, id) : await formField(driver, id, container);
+  await target.click();
   // 要证明的是“点一下之后过了按住时长仍没删”，没有可等的界面变化，只能等过按住时长（HOLD_DELETE_MS）再看。
   await driver.delayMs(1300);
   await settled(driver, ON.id(id));
-  const bounds = await (await formField(driver, id, container)).getBounds();
+  const current = container === '' ? await byId(driver, id) : await formField(driver, id, container);
+  const bounds = await current.getBounds();
   await driver.longClick(Math.round((bounds.left + bounds.right) / 2), Math.round((bounds.top + bounds.bottom) / 2));
 }
 

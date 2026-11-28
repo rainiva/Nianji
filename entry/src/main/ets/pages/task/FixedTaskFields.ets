@@ -1,10 +1,10 @@
 import { FieldError, TaskField } from '../../presentation/TaskForm';
 import { chapterLabel } from '../../presentation/Format';
-import { FieldNote } from '../form/FormParts';
+import { FieldLabel, FieldNote } from '../form/FormParts';
 import { Icon, ICON_CHEVRON } from '../Icon';
 import type { ScripturePickResult } from '../scripture/ScripturePickPage';
 import {
-  FIELD_HEIGHT, FS_NOTE, FS_VALUE, RADIUS_FIELD, SPACE_M, SPACE_S, SPACE_XS
+  FIELD_HEIGHT, FS_VALUE, RADIUS_FIELD, SPACE_M, SPACE_S
 } from '../Theme';
 import { CountTaskFields, CountFieldsForm } from './CountTaskFields';
 
@@ -34,7 +34,7 @@ export struct FixedTaskFields {
   build() {
     Column() {
       Column() {
-        Text('经与品').fontSize(FS_NOTE).fontWeight(FontWeight.Medium).fontColor($r('app.color.muted')).margin({ bottom: SPACE_XS })
+        FieldLabel({ title: '经与品' })
         Row({ space: SPACE_S }) {
           Text(this.selection === null ? '选择经典与品' :
             `${this.selection.title} · ${chapterLabel(this.selection.chapterOrdinal, this.selection.chapterTitle, this.selection.segmentUnit)}`)

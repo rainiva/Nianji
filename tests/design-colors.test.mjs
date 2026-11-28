@@ -139,10 +139,11 @@ test('stats explanation entry is a muted info icon read as 口径说明', () => 
   assert.doesNotMatch(stats, /message: this\.model\.explanation/);
 });
 
-// 记录面板“已记 N”与“按目标”同行时垂直居中，移除智感握姿后固定按常规自然顺序排列。
+// 记录面板“已记 N”与“按目标”同行时左信息右胶囊垂直居中，已达目标自动收起快捷胶囊。
 test('record sheet previous amount centres beside the target chip in fixed natural order', () => {
   const sheet = read('entry/src/main/ets/pages/today/RecordSheet.ets');
-  const line = sheet.slice(sheet.indexOf('Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.RowReverse'), sheet.indexOf('subtaskInputs(): void'));
+  const line = sheet.slice(sheet.indexOf('if (this.showTargetShortcut() || previousText(this.task) !== null)'), sheet.indexOf('subtaskInputs(): void'));
+  assert.match(line, /FlexDirection\.Row/);
   assert.match(line, /alignItems: stackedAt\(textScaleSignal\.fontScale\) \? ItemAlign\.Start : ItemAlign\.Center/);
   assert.match(line, /\.textAlign\(TextAlign\.Start\)/);
   assert.doesNotMatch(sheet, /gripSideAdapter|GripSideAdapter/);
@@ -272,7 +273,7 @@ function outlineButtonsAfterFields(source) {
   return buttons;
 }
 
-// 通栏空心胶囊紧跟字段、说明或子项行时，上方至少留 SPACE_M（2026-11-23 排查三处统一；帮助页列表下留 SPACE_L）。
+// 通栏空心胶囊紧跟字段、说明或子项行时，上方至少留 SPACE_M（2026-11-23 排查统一；帮助页列表下留 SPACE_L）。
 test('OutlineWideButton following fields, notes or rows has SPACE_M top margin', () => {
   const pages = fileURLToPath(new URL('../entry/src/main/ets/pages', import.meta.url));
   let checked = 0;
@@ -283,9 +284,9 @@ test('OutlineWideButton following fields, notes or rows has SPACE_M top margin',
       assert.match(button.chain, /\.margin\(\{[^}]*top:\s*SPACE_(?:M|L)\b/, `${file}: ${button.call} missing top: SPACE_M/L`);
     }
   }
-  assert.ok(checked >= 3, `expected at least 3 field-adjacent OutlineWideButton calls, got ${checked}`);
+  assert.ok(checked >= 1, `expected at least 1 field-adjacent OutlineWideButton call, got ${checked}`);
   // 负例核对：去掉上边距时检查必须失败。
-  const sample = read('entry/src/main/ets/pages/task/CountTaskFields.ets').replace('.margin({ top: SPACE_M })', '');
+  const sample = read('entry/src/main/ets/pages/scripture/ScriptureEditPage.ets').replace('.margin({ top: SPACE_M })', '');
   assert.ok(outlineButtonsAfterFields(sample).some(button => !/\.margin\(\{[^}]*top:\s*SPACE_(?:M|L)\b/.test(button.chain)));
 });
 
@@ -333,8 +334,8 @@ test('history uses paper canvas, jade recorded card and hairline fog while stats
   assert.match(statsPage, /if \(this\.row\.kind === 'ARCHIVED'\)/);
 });
 
-// 二级长浏览页统一通过 PageHeader(fog: true) 接入顶部 EdgeFog 渐进柔雾，表单底栏则坚持实底 SaveBarFrame 不使用毛玻璃。
-test('secondary browse pages share PageHeader top fog while memorial page adopts jade cards without an accent bar', () => {
+// 二级长浏览页与所有表单滚动页统一通过 PageHeader(fog: true) 接入顶部 EdgeFog 渐进柔雾，表单底栏坚持实底 SaveBarFrame 不使用毛玻璃。
+test('secondary browse and form pages share PageHeader top fog while memorial page adopts jade cards without an accent bar', () => {
   const header = read('entry/src/main/ets/pages/form/PageHeader.ets');
   assert.match(header, /@Param fog: boolean = false/);
   assert.match(header, /EdgeFog\(\{ edge: 'TOP', active: this\.topFog \}\)/);
@@ -346,7 +347,11 @@ test('secondary browse pages share PageHeader top fog while memorial page adopts
     'entry/src/main/ets/pages/settings/HelpPage.ets',
     'entry/src/main/ets/pages/settings/LicensePage.ets',
     'entry/src/main/ets/pages/scripture/ScripturePickPage.ets',
+    'entry/src/main/ets/pages/scripture/ScriptureEditPage.ets',
     'entry/src/main/ets/pages/task/TaskManagePage.ets',
+    'entry/src/main/ets/pages/task/TaskCreatePage.ets',
+    'entry/src/main/ets/pages/task/TaskEditPage.ets',
+    'entry/src/main/ets/pages/settings/FeedbackPage.ets',
   ]) {
     const source = read(path);
     assert.match(source, /PageHeader\(\{[\s\S]*?fog:\s*true[\s\S]*?topFog:\s*this\.topFog/, path);
@@ -367,6 +372,7 @@ test('secondary browse pages share PageHeader top fog while memorial page adopts
   for (const formPath of [
     'entry/src/main/ets/pages/task/TaskCreatePage.ets',
     'entry/src/main/ets/pages/task/TaskEditPage.ets',
+    'entry/src/main/ets/pages/scripture/ScriptureEditPage.ets',
     'entry/src/main/ets/pages/settings/FeedbackPage.ets',
   ]) {
     assert.doesNotMatch(read(formPath), /EdgeFog/, formPath);
@@ -418,7 +424,7 @@ test('settings page uses jade group cards, collapses dark mode under follow-syst
   assert.match(taskManage, /Icon\(\{ path: ICON_DRAG_HANDLE, color: \$r\('app\.color\.muted'\) \}\)\.opacity\(0\.45\)/);
   assert.match(taskManage, /services\.days\.dayView\(today\)[\s\S]{0,80}?manageModel\(tasks, today, day\.tasks\)/);
   assert.doesNotMatch(taskManage, /进行中|点一项编辑/);
-  // 第二批二级页按内容分治：经典管理态统一右箭头、关于页宣纸扉页加底部轻卡、反馈页柔化占位字。
+  // 第二批二级页按内容分治：经典管理态统一右箭头、关于页宣纸扉页加底部轻卡、全站输入控件统一深灰绿光标与柔化占位字。
   const scripturePick = read('entry/src/main/ets/pages/scripture/ScripturePickPage.ets');
   assert.match(scripturePick, /if \(this\.mode === 'MANAGE'\)[\s\S]*?ICON_CHEVRON/);
   assert.match(scripturePick, /\.backgroundColor\(\$r\('app\.color\.surface'\)\)\s*\.borderRadius\(RADIUS_CARD\)/);
@@ -431,13 +437,22 @@ test('settings page uses jade group cards, collapses dark mode under follow-syst
   assert.match(read('entry/src/main/ets/pages/form/FormParts.ets'), /\.placeholderColor\(\$r\('app\.color\.placeholder'\)\)/);
   assert.match(read('entry/src/main/ets/pages/scripture/ScriptureEditPage.ets'), /\.placeholderColor\(\$r\('app\.color\.placeholder'\)\)/);
   assert.match(read('entry/src/main/ets/pages/today/RecordSheet.ets'), /\.placeholderColor\(\$r\('app\.color\.placeholder'\)\)/);
+  for (const inputPath of [
+    'entry/src/main/ets/pages/form/FormParts.ets',
+    'entry/src/main/ets/pages/settings/FeedbackPage.ets',
+    'entry/src/main/ets/pages/scripture/ScriptureEditPage.ets',
+    'entry/src/main/ets/pages/today/RecordSheet.ets',
+    'entry/src/main/ets/pages/today/SequenceSheet.ets',
+  ]) {
+    assert.match(read(inputPath), /\.caretColor\(\$r\('app\.color\.ink'\)\)/, inputPath);
+  }
 
-  // 新建/编辑日课表单精修（2026-11-27）：选择框补齐 muted 右箭头与 placeholder 未选态，子任务置尾，固定品长期目标占位贴合诵经。
+  // 新建/编辑日课表单精修（2026-11-27～28）：FieldLabel 中阶墨标题、选择框右箭头、子项置尾、自由选品与顺序通读同享宣纸通底。
   const countFields = read('entry/src/main/ets/pages/task/CountTaskFields.ets');
   assert.match(countFields, /id\('task-start'\)/);
   assert.match(countFields, /startDateText\(this\.form\.activeFrom, this\.today\)[\s\S]{0,200}Icon\(\{ path: ICON_CHEVRON, iconSize: 18, color: \$r\('app\.color\.muted'\) \}\)/);
   assert.match(countFields, /placeholder: this\.fixed \? '如 100' : '如 10000'/);
-  assert.ok(countFields.indexOf("this.label('开始日期')") < countFields.indexOf("this.label('子任务（选填）')"), 'subtasks must sit at the end of more settings');
+  assert.ok(countFields.indexOf("FieldLabel({ title: '开始日期' })") < countFields.indexOf("FieldLabel({ title: '子项', optional: true })"), 'subtasks must sit at the end of more settings');
 
   const seqFields = read('entry/src/main/ets/pages/task/SequenceTaskFields.ets');
   assert.match(seqFields, /this\.selection === null \? \$r\('app\.color\.placeholder'\) : \$r\('app\.color\.text'\)/);
@@ -450,14 +465,16 @@ test('settings page uses jade group cards, collapses dark mode under follow-syst
   assert.match(fixedFields, /this\.selection === null \? \$r\('app\.color\.placeholder'\) : \$r\('app\.color\.text'\)/);
   assert.match(fixedFields, /if \(!this\.editMode\) \{\s*Icon\(\{ path: ICON_CHEVRON, iconSize: 18, color: \$r\('app\.color\.muted'\) \}\)/);
 
-  // 视觉层级精修（2026-11-27）：更多设置降级加发丝线、帮助注脚退到 FS_META、单位不叠多余底距、自由选品宣纸通底托润玉牌。
+  // 视觉层级精修：更多设置降级加发丝线、帮助注脚退到 FS_META、单位不叠多余底距、自由选品与顺序通读均用宣纸通底托润玉牌。
   const moreRow = formParts.slice(formParts.indexOf('export struct MoreSettingsRow'), formParts.indexOf('export struct LoadFailure'));
   assert.match(moreRow, /Row\(\)\.width\('100%'\)\.height\(1\)\.backgroundColor\(\$r\('app\.color\.rule'\)\)/);
   assert.match(moreRow, /Text\('更多设置'\)\.fontSize\(FS_BODY\)\.fontWeight\(FontWeight\.Medium\)/);
   assert.match(moreRow, /ExpandChevron\(\{ expanded: this\.expanded, color: this\.expanded \? \$r\('app\.color\.ink'\) : \$r\('app\.color\.muted'\) \}\)/);
   assert.match(formParts, /\.fontSize\(this\.tone === 'HELP' \? FS_META : FS_NOTE\)/);
   assert.match(countFields, /if \(this\.customUnit\) \{\s*FormField\([\s\S]{0,220}\.transition\(expandEffect\(\)\)\.margin\(\{ top: SPACE_S \}\)/);
-  assert.match(read('entry/src/main/ets/pages/record/DaySheetHost.ets'), /this\.active !== null && this\.active\.kind === 'FREE' \? \$r\('app\.color\.paper'\) : \$r\('app\.color\.surface'\)/);
+  const host = read('entry/src/main/ets/pages/record/DaySheetHost.ets');
+  assert.match(host, /this\.active\.kind === 'FREE' \|\| \(this\.active\.task !== null && this\.active\.task\.kind === 'SEQUENTIAL'\)/);
+  assert.match(host, /backgroundColor: paperSheet \? \$r\('app\.color\.paper'\) : \$r\('app\.color\.surface'\)/);
   assert.match(read('entry/src/main/ets/pages/history/DateStrip.ets'), /new ChoiceFrame\(this\.day\.selected, RADIUS_FIELD, false, true,\s*\$r\('app\.color\.paper'\), \$r\('app\.color\.control'\), 0\.75, 0\.5, \$r\('app\.color\.ink_border_btn'\)\)/);
 });
 

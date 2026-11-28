@@ -1,27 +1,33 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
+import { motionReduced } from '../../infrastructure/Feedback';
 import { LengthMetrics, window } from '@kit.ArkUI';
 import type { DayTask, DayView } from '../../application/DayQueryService';
 import type { SequencePreview } from '../../application/SequenceService';
 import { appServices } from '../../infrastructure/AppServices';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
-import { sequenceDeleteWarning, SaveAction } from '../../presentation/RecordPanel';
+import { SaveAction } from '../../presentation/RecordPanel';
 import {
-  impactActions, ImpactActions, ImpactView, parseChapters, sequenceTitleSegments, SequencePicker, SequencePickerBook, SequenceChapterChip
+  impactActions, ImpactActions, ImpactView, parseChapters, sequenceDeleteTitle, sequenceTitleSegments, SequencePicker,
+  SequencePickerBook, SequenceChapterChip
 } from '../../presentation/SequencePanel';
 import { SequenceSheetFlow, SequenceSheetState, SheetView } from '../../presentation/SequenceSheetFlow';
-import { Icon, ICON_CLOSE } from '../Icon';
+import { Icon, ICON_CLOSE, ICON_PLUS, ICON_TRASH } from '../Icon';
+import { SheetDeleteConfirm } from '../form/ConfirmSheet';
 import { ImpactPreview, ImpactTitle } from '../record/ImpactPreview';
-import { appearEffect } from '../Motion';
+import { appearEffect, expandAnimation } from '../Motion';
 import {
-  ChoiceFrame, ConfirmActions, FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, LoadFailure, revealInScroll, SegmentLine
+  ChoiceFrame, LoadFailure, revealInScroll, SegmentLine
 } from '../form/FormParts';
 import {
-  FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
-  CHIP_GRID_HEIGHT, CHIP_PITCH, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, WIDE_BUTTON_HEIGHT
+  BUTTON_HEIGHT, CHIP_GRID_HEIGHT, CHIP_PITCH, FS_BODY, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
+  RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
 
-/** 界面只绑定展示层状态机并渲染；窗口与键盘监听由页面持有。 */
+/**
+ * 顺序通读记录面板（宣纸通底 + 5 列均分润玉浮牌 + 去套娃裸排步进直输 + 右上角静音删除）：
+ * 界面只绑定展示层状态机并渲染；窗口与键盘监听由页面持有。
+ */
 @ComponentV2
 export struct SequenceSheet {
   @Local fonts: FontSignal = fontSignal;
@@ -38,6 +44,7 @@ export struct SequenceSheet {
   @Local view: SheetView = 'EDIT';
   @Local quantityText: string = '';
   @Local inputFocused: boolean = false;
+  @Local showNextBook: boolean = false;
   @Local conflicts: string[] = [];
   @Local busy: boolean = false;
   @Local busyLabel: string = '';
@@ -47,6 +54,7 @@ export struct SequenceSheet {
   @Local renderedAction: SaveAction = { label: '', enabled: false, danger: false };
   @Local renderedImpact: ImpactView | null = null;
   @Local renderedPicker: SequencePicker | null = null;
+  @Local deleteNote: string = '';
   @Local keyboardHeight: number = 0;
   private flow: SequenceSheetFlow | null = null;
   private alive: boolean = true;
@@ -92,6 +100,8 @@ export struct SequenceSheet {
       this.renderedAction = state.action;
       this.renderedImpact = state.impact;
       this.renderedPicker = state.picker;
+      this.deleteNote = state.deleteNote;
+      if (state.picker !== null && state.picker.spansNextBook) this.showNextBook = true;
     }, (date: string, scriptureId: string): void => {
       this.inputFocused = false;
       this.onSwitchToFree(date, scriptureId, this.session);
@@ -117,34 +127,6 @@ export struct SequenceSheet {
     this.flow?.close();
   }
 
-  private focusInput(): void {
-    this.inputFocused = true;
-  }
-
-  private releaseInput(): void {
-    this.inputFocused = false;
-  }
-
-  @Builder
-  quantityInput(): void {
-    Row({ space: SPACE_XS }) {
-      Text('共').fontSize(FS_BODY).fontColor($r('app.color.muted'))
-      TextInput({ text: this.quantityText }).id('sequence-count').type(InputType.Number)
-      .fontSize(FS_BODY).fontWeight(FontWeight.Medium).textAlign(TextAlign.Center)
-      .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-      .height(MIN_TOUCH).width(112).padding({ left: 8, right: 8 })
-      .accessibilityText(this.quantityText === '' ? '未填数量，点此输入当天总数'
-        : `共${this.quantityText}${this.task.unit}，点此输入当天总数`)
-      .attributeModifier(this.inputFocused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
-      .onFocus((): void => this.focusInput())
-      .onBlur((): void => this.releaseInput())
-      .onDisAppear((): void => this.releaseInput())
-      .enabled(!this.busy && this.view === 'EDIT')
-      .onChange((text: string): void => this.changeQuantity(text))
-      Text(this.task.unit).fontSize(FS_BODY).fontColor($r('app.color.muted'))
-    }.margin({ top: SPACE_S, bottom: SPACE_S })
-  }
-
   private value(): number | null { return this.renderedValue; }
   private saveAction(): SaveAction { return this.renderedAction; }
   private changeQuantity(text: string): void { this.flow?.changeQuantity(text); }
@@ -160,6 +142,71 @@ export struct SequenceSheet {
     return this.view === 'IMPACT' || this.view === 'STALE';
   }
 
+  private nextBookVisible(): boolean {
+    return this.showNextBook || (this.renderedPicker?.spansNextBook ?? false);
+  }
+
+  private visibleBooks(): SequencePickerBook[] {
+    if (this.renderedPicker === null) return [];
+    return this.nextBookVisible() ? this.renderedPicker.books : [this.renderedPicker.books[0]];
+  }
+
+  private chapterRows(chapters: SequenceChapterChip[]): SequenceChapterChip[][] {
+    const rows: SequenceChapterChip[][] = [];
+    for (let i: number = 0; i < chapters.length; i += 5) {
+      rows.push(chapters.slice(i, i + 5));
+    }
+    return rows;
+  }
+
+  private trailingBlanks(count: number): number[] {
+    const blanks: number[] = [];
+    for (let i: number = count; i < 5; i++) blanks.push(i);
+    return blanks;
+  }
+
+  /** 短经（≤ 15 品）常态不限死三行高度也关闭假渐隐；长经或展开下一部封顶 3 行开启真实 fadingEdge。 */
+  private gridHeight(): number {
+    const picker = this.renderedPicker;
+    if (picker === null) return CHIP_GRID_HEIGHT;
+    if (this.nextBookVisible()) return CHIP_GRID_HEIGHT;
+    const rows = Math.max(1, Math.ceil(picker.chapterCount / 5));
+    return Math.min(CHIP_GRID_HEIGHT, rows * CHIP_PITCH - SPACE_S);
+  }
+
+  private gridNeedsFade(): boolean {
+    const picker = this.renderedPicker;
+    if (picker === null || stackedAt(textScaleSignal.fontScale)) return false;
+    return this.nextBookVisible() || picker.chapterCount > 15;
+  }
+
+  private scrollToStart(): void {
+    if (this.startScrolled || this.renderedPicker === null) return;
+    const start = this.renderedPicker.books[0].chapters.findIndex((chip: SequenceChapterChip): boolean => chip.start);
+    if (start >= 0) {
+      this.chapterScroller.scrollTo({ xOffset: 0, yOffset: Math.floor(start / 5) * CHIP_PITCH });
+    }
+    this.startScrolled = true;
+  }
+
+  private toggleNextBook(): void {
+    const opening = !this.showNextBook;
+    this.getUIContext().animateTo(expandAnimation(), (): void => {
+      this.showNextBook = opening;
+    });
+    if (opening && this.renderedPicker !== null) {
+      const currentRows = Math.ceil(this.renderedPicker.chapterCount / 5);
+      setTimeout((): void => {
+        if (!this.alive) return;
+        this.chapterScroller.scrollTo({ xOffset: 0, yOffset: Math.max(0, (currentRows - 1) * CHIP_PITCH), animation: !motionReduced() });
+      }, 60);
+    }
+  }
+
+  private canSave(): boolean {
+    return this.saveAction().enabled && !this.busy && this.view === 'EDIT';
+  }
+
   @Builder
   header(): void {
     Row() {
@@ -171,7 +218,7 @@ export struct SequenceSheet {
           Text(sequenceTitleSegments(this.date, this.today, this.task.unit).join(' '))
             .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
         }
-        // 同一部经可建多项顺序通读，标题用日课名；经名不同时在下方注明。影响预览时日课名退居次要小字，把视觉层级留给结论标题。
+        // 同一部经可建多项顺序通读，标题用日课名；经名不同时在下方注明。影响预览时日课名退居次要小字。
         Text(this.task.name).id('record-title').fontFamily(this.fonts.name)
           .fontSize(this.inImpact() ? FS_NOTE : FS_SECTION)
           .fontColor(this.inImpact() ? $r('app.color.muted') : $r('app.color.text'))
@@ -181,120 +228,273 @@ export struct SequenceSheet {
             .fontColor($r('app.color.muted')).margin({ top: SPACE_XS, bottom: this.inImpact() ? SPACE_S : SPACE_M })
         }
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-      Button({ type: ButtonType.Circle }) {
-        Icon({ fixed: true, path: ICON_CLOSE, color: $r('app.color.text') })
+      Row() {
+        if (this.task.actual !== null && this.view === 'EDIT') {
+          Button({ type: ButtonType.Circle }) {
+            Icon({ fixed: true, path: ICON_TRASH, iconSize: 20, color: $r('app.color.muted') })
+          }
+          .id('record-delete-trigger')
+          .width(MIN_TOUCH)
+          .height(MIN_TOUCH)
+          .backgroundColor(Color.Transparent)
+          .accessibilityText('删除当天记录')
+          .enabled(!this.busy)
+          .onClick((): void => {
+            this.inputFocused = false;
+            this.getUIContext().animateTo(expandAnimation(), (): void => { this.flow?.requestDelete(); });
+          })
+        }
+        Button({ type: ButtonType.Circle }) {
+          Icon({ fixed: true, path: ICON_CLOSE, color: $r('app.color.text') })
+        }
+        .id('record-close').width(MIN_TOUCH).height(MIN_TOUCH)
+        .backgroundColor(Color.Transparent).accessibilityText('关闭').onClick((): void => this.close())
       }
-      .id('record-close').width(MIN_TOUCH).height(MIN_TOUCH).margin({ top: -12, right: -12 })
-      .backgroundColor(Color.Transparent).accessibilityText('关闭').onClick((): void => this.close())
+      .margin({ top: -12, right: -12 })
+      .flexShrink(0)
     }.width('100%').alignItems(VerticalAlign.Top)
   }
 
   @Builder
   chapterGrid(): void {
     if (this.renderedPicker !== null) {
-      Text(`起点：${this.renderedPicker.books[0].heading} · 第${this.renderedPicker.books[0].chapters.find((chip: SequenceChapterChip): boolean => chip.start)?.ordinal ?? 1}${this.task.unit}`)
-        .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_S })
+      Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+        alignItems: stackedAt(textScaleSignal.fontScale) ? ItemAlign.Start : ItemAlign.Center,
+        justifyContent: FlexAlign.SpaceBetween,
+        space: { main: LengthMetrics.vp(SPACE_S) } }) {
+        Text(`第 ${this.renderedPicker.startBook} 部 · 第 ${this.renderedPicker.startChapter} ${this.task.unit}起`)
+          .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+        if (!this.renderedPicker.spansNextBook) {
+          Button(this.showNextBook
+            ? `收起第 ${this.renderedPicker.nextBookNumber} 部`
+            : `+ 续读第 ${this.renderedPicker.nextBookNumber} 部`)
+            .id('sequence-next-book-toggle')
+            .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
+            .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT })
+            .padding({ left: 6, right: 0 })
+            .fontSize(FS_NOTE)
+            .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_NOTE })
+            .fontColor($r('app.color.muted'))
+            .backgroundColor(Color.Transparent)
+            .responseRegion(stackedAt(textScaleSignal.fontScale)
+              ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
+            .enabled(!this.busy && this.view === 'EDIT')
+            .onClick((): void => this.toggleNextBook())
+        }
+      }
+      .width('100%')
+      .margin({ bottom: SPACE_S })
+
       Scroll(this.chapterScroller) {
-        Column() {
-          ForEach(this.renderedPicker.books, (book: SequencePickerBook, index: number): void => {
-            if (index === 1) {
-              Text(book.heading).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-                .width('100%').margin({ top: SPACE_S, bottom: SPACE_S })
+        Column({ space: SPACE_S }) {
+          ForEach(this.visibleBooks(), (book: SequencePickerBook, bookIndex: number): void => {
+            if (bookIndex === 1) {
+              Text(book.heading)
+                .fontSize(FS_NOTE)
+                .fontWeight(FontWeight.Medium)
+                .fontColor($r('app.color.label'))
+                .width('100%')
+                .margin({ top: SPACE_S })
             }
-            Flex({ wrap: FlexWrap.Wrap }) {
-              ForEach(book.chapters, (chip: SequenceChapterChip): void => {
-                Button(`${chip.ordinal}`).id(chip.id).width(MIN_TOUCH).height(MIN_TOUCH).padding(0)
-                  .margin({ right: SPACE_S, bottom: SPACE_S }).fontSize(FS_BODY)
-                  .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
-                  .fontColor(chip.selected ? $r('app.color.ink') : $r('app.color.text'))
-                  .fontWeight(chip.selected ? FontWeight.Medium : FontWeight.Normal)
-                  .attributeModifier(new ChoiceFrame(chip.selected, RADIUS_FIELD, chip.end))
-                  .opacity(chip.state === 'READ' ? 0.4 : 1)
-                  .accessibilityText(chip.accessibility).accessibilityDescription(chip.end ? '读到这里' : (chip.start ? '当天起点' : ''))
-                  .enabled(chip.state !== 'READ' && !this.busy && this.view === 'EDIT')
-                  .onClick((): void => {
-                    this.flow?.selectChapter(chip);
-                    // 点在渐隐区里的方块：网格滚一点，让这一行完整露出，选中反馈不被淡化
-                    revealInScroll(this.getUIContext(), this.chapterScroller, 'sequence-grid', chip.id, CHIP_GRID_HEIGHT);
-                  })
-              }, (chip: SequenceChapterChip): string => chip.id)
-            }.width('100%')
-          // TS 模型不是深层可观察对象；品数或起点变时刷新闭包，测试 id 保持不变。
+            ForEach(this.chapterRows(book.chapters), (row: SequenceChapterChip[]): void => {
+              Row({ space: SPACE_S }) {
+                ForEach(row, (chip: SequenceChapterChip): void => {
+                  Button(`${chip.ordinal}`)
+                    .id(chip.id)
+                    .layoutWeight(1)
+                    .height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH)
+                    .constraintSize({ minHeight: MIN_TOUCH })
+                    .padding(0)
+                    .fontSize(FS_BODY)
+                    .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
+                    .borderRadius(RADIUS_FIELD)
+                    .fontColor(chip.selected ? $r('app.color.ink') : $r('app.color.text'))
+                    .fontWeight(chip.selected ? FontWeight.Medium : FontWeight.Normal)
+                    .attributeModifier(new ChoiceFrame(chip.selected, RADIUS_FIELD, chip.end, false,
+                      $r('app.color.surface'), $r('app.color.card_border'), 0.75, 0.75, $r('app.color.ink_border_btn')))
+                    .opacity(chip.state === 'READ' ? 0.38 : 1)
+                    .accessibilityText(chip.accessibility)
+                    .accessibilityDescription(chip.end ? '读到这里' : (chip.start ? '当天起点' : ''))
+                    .enabled(chip.state !== 'READ' && !this.busy && this.view === 'EDIT')
+                    .onClick((): void => {
+                      this.flow?.selectChapter(chip);
+                      if (this.gridNeedsFade()) {
+                        revealInScroll(this.getUIContext(), this.chapterScroller, 'sequence-grid', chip.id, this.gridHeight());
+                      }
+                    })
+                }, (chip: SequenceChapterChip): string => chip.id)
+                ForEach(this.trailingBlanks(row.length), (): void => {
+                  Row().layoutWeight(1)
+                }, (slot: number): string => `blank-${slot}`)
+              }.width('100%')
+            }, (row: SequenceChapterChip[]): string => `${row[0].id}:${this.renderedValue}`)
           }, (book: SequencePickerBook): string => `${book.heading}:${this.renderedValue}:${book.chapters[0].quantity}`)
         }.width('100%').alignItems(HorizontalAlign.Start)
-      }.id('sequence-grid').width('100%').height(CHIP_GRID_HEIGHT)
-        // 不画滚动条：还有下文的一侧淡出，滚到尽头恢复清晰
-        .fadingEdge(true, { fadingEdgeLength: LengthMetrics.vp(SPACE_L) })
-        .scrollBar(BarState.Off).align(Alignment.Top)
-        .nestedScroll({ scrollForward: NestedScrollMode.PARENT_FIRST, scrollBackward: NestedScrollMode.SELF_FIRST })
-        .onAreaChange((oldArea: Area, area: Area): void => { this.scrollToStart(Number(area.width)); })
+      }
+      .id('sequence-grid')
+      .width('100%')
+      .height(stackedAt(textScaleSignal.fontScale) ? undefined : this.gridHeight())
+      .scrollable(stackedAt(textScaleSignal.fontScale) ? ScrollDirection.None : (this.gridNeedsFade() ? ScrollDirection.Vertical : ScrollDirection.None))
+      .fadingEdge(this.gridNeedsFade(), { fadingEdgeLength: LengthMetrics.vp(SPACE_L) })
+      .scrollBar(BarState.Off)
+      .align(Alignment.Top)
+      .nestedScroll({ scrollForward: NestedScrollMode.PARENT_FIRST, scrollBackward: NestedScrollMode.SELF_FIRST })
+      .onAreaChange((): void => { this.scrollToStart(); })
     } else if (this.failure === null) {
       Text('正在推算…').fontSize(FS_BODY).fontColor($r('app.color.muted')).height(CHIP_GRID_HEIGHT)
     }
   }
 
-  private scrollToStart(width: number): void {
-    if (this.startScrolled || width <= 0 || this.renderedPicker === null) return;
-    const start = this.renderedPicker.books[0].chapters.findIndex((chip: SequenceChapterChip): boolean => chip.start);
-    const columns = Math.max(1, Math.floor(width / CHIP_PITCH));
-    // 与方块的 CHIP_PITCH 一致；首次布局后定位，不在每次选择时拉回起点。
-    this.chapterScroller.scrollTo({ xOffset: 0, yOffset: Math.floor(start / columns) * CHIP_PITCH });
-    this.startScrolled = true;
+  @Builder
+  stepperCapsule(): void {
+    Row() {
+      Button({ type: ButtonType.Circle }) {
+        Icon({ path: 'M5 12 L19 12', color: (this.value() ?? 0) > 1 ? $r('app.color.text') : $r('app.color.muted'), iconSize: 18 })
+      }
+      .id('sequence-minus')
+      .width(40)
+      .height(44)
+      .backgroundColor(Color.Transparent)
+      .accessibilityText(`减少一${this.task.unit}`)
+      .enabled(!this.busy && this.view === 'EDIT' && (this.value() ?? 0) > 1)
+      .onClick((): void => { this.flow?.step(-1); })
+
+      Row({ space: SPACE_XS }) {
+        Column() {
+          TextInput({ text: this.quantityText })
+            .id('sequence-count')
+            .type(InputType.Number)
+            .fontSize(FS_VALUE)
+            .fontWeight(FontWeight.Medium)
+            .textAlign(TextAlign.Center)
+            .fontColor($r('app.color.text'))
+            .caretColor($r('app.color.ink'))
+            .backgroundColor(Color.Transparent)
+            .width(42)
+            .height(34)
+            .padding(0)
+            .accessibilityText(this.quantityText === '' ? '未填数量，点此输入当天总数'
+              : `共${this.quantityText}${this.task.unit}，点此输入当天总数`)
+            .onFocus((): void => { this.inputFocused = true; })
+            .onBlur((): void => { this.inputFocused = false; })
+            .onDisAppear((): void => { this.inputFocused = false; })
+            .enabled(!this.busy && this.view === 'EDIT')
+            .onChange((text: string): void => this.changeQuantity(text))
+          Row()
+            .width(30)
+            .height(1)
+            .border({ width: { bottom: 1 }, color: this.inputFocused ? $r('app.color.ink') : $r('app.color.rule') })
+        }
+        .alignItems(HorizontalAlign.Center)
+        Text(this.task.unit).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+      }
+      .alignItems(VerticalAlign.Center)
+
+      Button({ type: ButtonType.Circle }) {
+        Icon({ path: ICON_PLUS, color: $r('app.color.text'), iconSize: 18 })
+      }
+      .id('sequence-plus')
+      .width(40)
+      .height(44)
+      .backgroundColor(Color.Transparent)
+      .accessibilityText(`增加一${this.task.unit}`)
+      .enabled(!this.busy && this.view === 'EDIT')
+      .onClick((): void => { this.flow?.step(1); })
+    }
+    .height(44)
+    .padding({ left: 2, right: 2 })
+    .borderRadius(RADIUS_PILL)
+    .backgroundColor($r('app.color.surface'))
+    .border({ width: 1, color: this.inputFocused ? $r('app.color.ink') : $r('app.color.card_border'), radius: RADIUS_PILL })
+    .flexShrink(0)
+  }
+
+  @Builder
+  editorContent(): void {
+    Column() {
+      this.chapterGrid()
+
+      // 去套娃裸排核对行：左品目区间（读完一部金字同行轻点）+ 副行品名，右单枚润玉步进兼直输胶囊。
+      Flex({ direction: stackedAt(textScaleSignal.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+        alignItems: stackedAt(textScaleSignal.fontScale) ? ItemAlign.Start : ItemAlign.Center,
+        justifyContent: FlexAlign.SpaceBetween,
+        space: { main: LengthMetrics.vp(SPACE_M) } }) {
+        Column({ space: SPACE_XS }) {
+          if (parseChapters(this.quantityText, this.task.actual !== null).error !== null) {
+            Text(parseChapters(this.quantityText, this.task.actual !== null).error ?? '')
+              .fontSize(FS_NOTE).fontColor($r('app.color.danger'))
+          } else if (this.value() !== null && this.value() !== 0) {
+            Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Baseline, space: { main: LengthMetrics.vp(SPACE_XS) } }) {
+              Text(this.renderedPicker?.range ?? '')
+                .fontSize(FS_VALUE)
+                .fontWeight(FontWeight.Medium)
+                .fontColor($r('app.color.text'))
+              if ((this.renderedPicker?.finished ?? '') !== '') {
+                Text(`· ${this.renderedPicker?.finished ?? ''}`)
+                  .fontSize(FS_NOTE)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor($r('app.color.gold_text'))
+              }
+            }
+            Text(this.renderedPicker?.titles ?? '')
+              .fontSize(FS_NOTE)
+              .fontColor($r('app.color.muted'))
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+          } else {
+            Text(`点选品目或填写${this.task.unit}数`)
+              .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+          }
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
+        .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
+        .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? 0 : 44 })
+
+        this.stepperCapsule()
+      }
+      .width('100%')
+      .margin({ top: SPACE_M })
+
+      Button(this.busy ? this.busyLabel : this.saveAction().label).id('sequence-save')
+        .width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
+        .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
+        .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE })
+        .padding(stackedAt(textScaleSignal.fontScale) ? { left: 16, right: 16, top: 12, bottom: 12 } : undefined)
+        .margin({ top: SPACE_L }).borderRadius(RADIUS_PILL)
+        .fontSize(FS_VALUE).fontWeight(FontWeight.Medium)
+        .fontColor(this.canSave() ? $r('app.color.on_ink') : $r('app.color.text'))
+        .backgroundColor(this.canSave() ? $r('app.color.ink_fill') : $r('app.color.soft_btn'))
+        .enabled(this.canSave())
+        .onClick((): void => { this.save(); })
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .opacity(this.view === 'CONFIRM_DELETE' ? 0 : 1)
+    .animation({ duration: motionReduced() ? 0 : 180, curve: Curve.FastOutSlowIn })
+    .hitTestBehavior(this.view === 'CONFIRM_DELETE' ? HitTestMode.None : HitTestMode.Default)
+    .enabled(this.view === 'EDIT')
   }
 
   @Builder
   editor(): void {
-    this.chapterGrid()
-    this.quantityInput()
-    // 默认字号固定区间区，选到下一部时按钮也不随文案换行移动。
-    Column() {
-      if (parseChapters(this.quantityText, this.task.actual !== null).error !== null) {
-        Text(parseChapters(this.quantityText, this.task.actual !== null).error ?? '')
-          .fontSize(FS_NOTE).fontColor($r('app.color.danger'))
-      } else if (this.value() === 0) {
-        Text('删除后这天不再有记录').fontSize(FS_BODY).fontColor($r('app.color.muted'))
-      } else if (this.value() !== null && this.value() !== 0) {
-        Text(this.renderedPicker?.range ?? '').fontSize(FS_BODY).fontColor($r('app.color.ink'))
-        Text(this.renderedPicker?.titles ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+    // 方案 2 零跳动整面淡切：删除确认叠放在锁定高度的 Stack 中央。
+    Stack({ alignContent: Alignment.Center }) {
+      this.editorContent()
+      if (this.view === 'CONFIRM_DELETE' && this.task.actual !== null) {
+        SheetDeleteConfirm({
+          title: sequenceDeleteTitle(this.date, this.today, this.task.actual, this.task.unit),
+          note: this.deleteNote,
+          confirmId: 'record-delete-confirm',
+          cancelId: 'record-delete-cancel',
+          canAct: !this.busy,
+          failure: this.failure,
+          onCancel: (): void => this.back(),
+          onConfirm: (): void => { this.remove(); },
+        })
       }
-    }.width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : 52).alignItems(HorizontalAlign.Start)
-    // 普通字号保留结果行避免按钮跳动；大字号不以固定行高裁掉结果。
-    // “读完一部”接在读完后同一行，不再为它常留一整行空白；下次位置紧跟其下。
-    Column() {
-      Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Baseline, space: { main: LengthMetrics.vp(SPACE_S) } }) {
-        Text(this.renderedPicker?.after ?? '').fontSize(FS_BODY).fontColor($r('app.color.text'))
-        if ((this.renderedPicker?.finished ?? '') !== '') {
-          Text(this.renderedPicker?.finished ?? '').fontSize(FS_BODY).fontColor($r('app.color.gold_text'))
-        }
-      }.width('100%').constraintSize({ minHeight: 24 })
-      Text(this.renderedPicker?.next ?? '').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-        .height(stackedAt(textScaleSignal.fontScale) ? undefined : 18).margin({ top: SPACE_XS })
-    }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: SPACE_M })
-    Button(this.busy ? this.busyLabel : this.saveAction().label).id('sequence-save')
-      .width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
-      .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
-      .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_VALUE })
-      .padding(stackedAt(textScaleSignal.fontScale) ? { left: 16, right: 16, top: 12, bottom: 12 } : undefined)
-      .margin({ top: SPACE_L }).borderRadius(RADIUS_PILL)
-      .fontSize(FS_VALUE).fontWeight(FontWeight.Medium)
-      .fontColor(this.saveAction().danger ? $r('app.color.danger') : $r('app.color.on_ink'))
-      .backgroundColor(this.saveAction().danger ? Color.Transparent : $r('app.color.ink_fill'))
-      .border({ width: this.saveAction().danger ? 1.2 : 0, color: $r('app.color.danger'), radius: RADIUS_PILL })
-      .enabled(this.saveAction().enabled && !this.busy && this.view === 'EDIT')
-      .onClick((): void => { this.save(); })
-    if (this.view === 'CONFIRM_DELETE') {
-      Row({ space: SPACE_S }) {
-        Column({ space: SPACE_S }) {
-          Text(sequenceDeleteWarning(this.date, this.today))
-            .fontSize(FS_BODY).fontColor($r('app.color.text')).width('100%')
-          ConfirmActions({ confirmLabel: '删除', cancelId: 'record-delete-cancel', confirmId: 'record-delete-confirm',
-            danger: true, canAct: !this.busy,
-            onCancel: (): void => this.back(), onConfirm: (): void => { this.remove(); } })
-        }.width('100%').alignItems(HorizontalAlign.Start)
-      }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 }).margin({ top: SPACE_M })
-        .borderRadius(RADIUS_FIELD).backgroundColor($r('app.color.notice'))
-        .transition(appearEffect())
     }
+    .width('100%')
   }
 
   private currentImpactActions(): ImpactActions {
@@ -320,7 +520,7 @@ export struct SequenceSheet {
   impactScrollBody(): void {
     if (this.impact() !== null) {
       Column() {
-        ImpactPreview({ impact: this.renderedImpact as ImpactView, dimmed: this.view === 'STALE' })
+        ImpactPreview({ impact: this.renderedImpact as ImpactView, dimmed: this.view === 'STALE', summaryBg: $r('app.color.surface') })
         if (this.view === 'IMPACT' && this.impact()?.needsReaffirmation) {
           Button('改用自由选品记录').id('impact-free')
             .height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH)
@@ -339,42 +539,40 @@ export struct SequenceSheet {
   @Builder
   impactButtons(): void {
     if (this.impact() !== null) {
-      Flex({ direction: FlexDirection.Row }) {
+      Row({ space: SPACE_S }) {
         // 保留按钮自身标签供无障碍与 UI 测试读取；单行标签在空间不足时缩小。
         Button(this.currentImpactActions().confirm.label)
           .id('impact-confirm').accessibilityText(this.currentImpactActions().confirm.accessibility)
+          .type(ButtonType.Capsule)
           .layoutWeight(1).height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
           .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
           .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
           .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
-          .fontSize(FS_BODY)
+          .fontSize(FS_BODY).fontWeight(FontWeight.Medium)
           .fontColor(this.currentImpactActions().confirm.tone === 'SOLID' ? $r('app.color.on_ink') : $r('app.color.ink'))
-          .margin({ right: SPACE_S })
           .backgroundColor(this.currentImpactActions().confirm.tone === 'SOLID' ? $r('app.color.ink_fill') : Color.Transparent)
-          .borderRadius(RADIUS_PILL)
           .border({ width: this.currentImpactActions().confirm.tone === 'OUTLINE' ? 1 : 0,
             color: $r('app.color.ink'), radius: RADIUS_PILL })
           .enabled(!this.busy && this.view === 'IMPACT').onClick((): void => { this.confirmImpact(); })
         Button(this.currentImpactActions().back.label)
-          .id('impact-back').accessibilityText(this.currentImpactActions().back.accessibility).layoutWeight(1)
+          .id('impact-back').accessibilityText(this.currentImpactActions().back.accessibility)
+          .type(ButtonType.Capsule)
+          .layoutWeight(1)
           .height(stackedAt(textScaleSignal.fontScale) ? undefined : WIDE_BUTTON_HEIGHT)
           .constraintSize({ minHeight: WIDE_BUTTON_HEIGHT })
           .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
           .padding(stackedAt(textScaleSignal.fontScale) ? 12 : undefined)
-          .fontSize(FS_BODY)
-          .fontColor(this.currentImpactActions().back.tone === 'SOLID' ? $r('app.color.on_ink') : $r('app.color.ink'))
-          .backgroundColor(this.currentImpactActions().back.tone === 'SOLID' ? $r('app.color.ink_fill') : Color.Transparent)
-          .borderRadius(RADIUS_PILL)
-          .border({ width: this.currentImpactActions().back.tone === 'OUTLINE' ? 1 : 0,
-            color: $r('app.color.ink'), radius: RADIUS_PILL })
+          .fontSize(FS_BODY).fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.text'))
+          .backgroundColor($r('app.color.soft_btn'))
           .enabled(!this.busy).onClick((): void => this.back())
-      }.width('100%').margin({ top: SPACE_M })
+      }.width('100%').margin({ top: SPACE_L })
     }
   }
 
   @Builder
   failureRow(): void {
-    if (this.failure !== null) {
+    if (this.failure !== null && this.view !== 'CONFIRM_DELETE') {
       LoadFailure({
         message: this.failure,
         retryId: this.view === 'CONFLICT' ? 'conflict-retry' : 'record-retry',
@@ -390,19 +588,19 @@ export struct SequenceSheet {
 
   @Builder
   body(): void {
-        if (this.view === 'CONFLICT') {
-          Text('这部经的顺序记录前后对不上，暂时不能修改').fontFamily(this.fonts.title)
-            .fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ bottom: SPACE_M })
-          Text('其他日课照常记录，已有记录都没有改动。').fontSize(FS_BODY).fontColor($r('app.color.text'))
-          Text('可在设置里从备份恢复，或在帮助与反馈里告诉开发者。').fontSize(FS_BODY).fontColor($r('app.color.muted'))
-            .margin({ top: SPACE_S })
-          ForEach(this.conflicts, (text: string): void => {
-            Text(text).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ top: SPACE_M })
-          }, (text: string): string => text)
-        } else {
-          this.editor()
-        }
-        this.failureRow()
+    if (this.view === 'CONFLICT') {
+      Text('这部经的顺序记录前后对不上，暂时不能修改').fontFamily(this.fonts.title)
+        .fontSize(FS_SECTION).fontColor($r('app.color.text')).margin({ bottom: SPACE_M })
+      Text('其他日课照常记录，已有记录都没有改动。').fontSize(FS_BODY).fontColor($r('app.color.text'))
+      Text('可在设置里从备份恢复，或在帮助与反馈里告诉开发者。').fontSize(FS_BODY).fontColor($r('app.color.muted'))
+        .margin({ top: SPACE_S })
+      ForEach(this.conflicts, (text: string): void => {
+        Text(text).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ top: SPACE_M })
+      }, (text: string): string => text)
+    } else {
+      this.editor()
+    }
+    this.failureRow()
   }
 
   build() {
@@ -410,7 +608,8 @@ export struct SequenceSheet {
       Column() {
         Column() { this.header() }.width('100%')
         if (this.impact() !== null) {
-          ImpactTitle({ title: (this.renderedImpact as ImpactView).title }).margin({ bottom: SPACE_M })
+          ImpactTitle({ title: (this.renderedImpact as ImpactView).title, subtitle: (this.renderedImpact as ImpactView).subtitle })
+            .margin({ bottom: SPACE_M })
         }
         this.impactStaleBanner()
         Scroll() {

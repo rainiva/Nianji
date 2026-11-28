@@ -52,7 +52,7 @@ test('icons use live capped scaling unless explicitly fixed; navigation icons op
   assert.match(icon, /ForEach\(\[this\.renderedSize\(\)\]/, 'Shape must remount when rendered size changes so viewPort rescales');
   for (const file of pages()) {
     for (const match of readFileSync(file, 'utf8').matchAll(/Icon\(\{([^}]+)\}\)/g)) {
-      const fixed = /path: ICON_BACK/.test(match[1]) || /path: ICON_CLOSE/.test(match[1]) && /Sheet\.ets$/.test(file.pathname)
+      const fixed = /path: ICON_BACK/.test(match[1]) || /path: ICON_(CLOSE|TRASH)/.test(match[1]) && /Sheet\.ets$/.test(file.pathname)
         || /\/(Index|HistoryPage)\.ets$/.test(file.pathname)
         || /\/TodayPage\.ets$/.test(file.pathname) && /path: ICON_(PLUS|SETTINGS)/.test(match[1]);
       assert.equal(/fixed: true/.test(match[1]), fixed, `${file.pathname}: ${match[1]}`);
@@ -88,15 +88,16 @@ test('free stepper row gains large-font spacing while preserving default spacing
   assert.ok(['SPACE_M', 'SPACE_L'].includes(spacing[1]), 'large free stepper spacing must be at least 16');
 });
 
-test('sequence picker keeps a fixed scroll viewport and touch-sized chips at every font scale', () => {
+test('sequence picker uses 5-column jade chips and a stepper-input capsule with adaptive scroll height', () => {
   const source = read('today/SequenceSheet');
-  assert.doesNotMatch(source, /sequence-minus|sequence-plus|sequence-input/);
-  assert.match(source, /\.id\('sequence-grid'\)\.width\('100%'\)\.height\(CHIP_GRID_HEIGHT\)/);
-  assert.match(source, /\.width\(MIN_TOUCH\)\.height\(MIN_TOUCH\)/);
-  assert.match(source, /new ChoiceFrame\(chip.selected, RADIUS_FIELD, chip.end\)/);
+  assert.match(source, /\.id\('sequence-grid'\)[\s\S]{0,120}\.height\(stackedAt\(textScaleSignal\.fontScale\) \? undefined : this\.gridHeight\(\)\)/);
+  assert.match(source, /\.constraintSize\(\{ minHeight: MIN_TOUCH \}\)/);
+  assert.match(source, /new ChoiceFrame\(chip\.selected, RADIUS_FIELD, chip\.end, false,\s*\$r\('app\.color\.surface'\), \$r\('app\.color\.card_border'\), 0\.75, 0\.75, \$r\('app\.color\.ink_border_btn'\)\)/);
+  assert.match(source, /\.id\('sequence-minus'\)/);
+  assert.match(source, /\.id\('sequence-plus'\)/);
   assert.match(source, /\.id\('sequence-count'\)/);
-  assert.match(source, /this.chapterScroller.scrollTo\(/);
-  assert.match(source, /scrollForward: NestedScrollMode.PARENT_FIRST/);
+  assert.match(source, /this\.chapterScroller\.scrollTo\(/);
+  assert.match(source, /scrollForward: NestedScrollMode\.PARENT_FIRST/);
 });
 
 test('fixed button heights no longer clip enlarged labels', () => {
@@ -174,13 +175,13 @@ test('fixed history date chrome caps weekday and day labels', () => {
     assert.match(block, /\.maxFontScale\(CHROME_MAX_FONT_SCALE\)/);
   }
 });
-test('free sheet releases large-font scroll caps while sequence keeps its picker viewport', () => {
+test('free and sequence sheets release large-font scroll caps so the whole sheet scrolls cleanly', () => {
   const free = read('today/FreeSheet');
   assert.doesNotMatch(free, /\.height\(108\)/);
   assert.match(free, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : SELECTED_LIST_HEIGHT\)/);
   assert.match(free, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : this\.gridHeight\(\)\)/);
   const sequence = read('today/SequenceSheet');
-  assert.match(sequence, /\.id\('sequence-grid'\)\.width\('100%'\)\.height\(CHIP_GRID_HEIGHT\)/);
+  assert.match(sequence, /\.id\('sequence-grid'\)[\s\S]{0,120}\.height\(stackedAt\(textScaleSignal\.fontScale\) \? undefined : this\.gridHeight\(\)\)/);
   assert.match(sequence, /\.id\('sequence-scroll'\)[\s\S]*?\.layoutWeight\(1\)/);
 });
 test('today sequential cards, subtask rows and history sequential rows separate L2/L3 and stack cleanly at large scale', () => {
@@ -196,29 +197,28 @@ test('today sequential cards, subtask rows and history sequential rows separate 
   }
 });
 
-// 方块网格的可视高度由方块与间隔算出，正好三行；间隔改了也不会露出第四行的半截。
-test('chapter chip grids show exactly whole rows', () => {
+// 方块网格的可视高度由方块与间隔算出，最多三行；自由选品与顺序通读同用 5 列均分网格。
+test('chapter chip grids show whole rows in a 5-column layout', () => {
   const theme = read('Theme');
   assert.match(theme, /export const CHIP_PITCH: number = MIN_TOUCH \+ SPACE_S;/);
   assert.match(theme, /export const CHIP_GRID_HEIGHT: number = 3 \* CHIP_PITCH - SPACE_S;/);
-  const sequence = read('today/SequenceSheet');
-  assert.match(sequence, /\.width\(MIN_TOUCH\)[\s\S]{0,200}\.margin\(\{ right: SPACE_S, bottom: SPACE_S \}\)/);
-  assert.doesNotMatch(sequence, /MIN_TOUCH \+ \d/);
-  const free = read('today/FreeSheet');
-  assert.match(free, /Column\(\{ space: SPACE_S \}\)[\s\S]{0,200}Row\(\{ space: SPACE_S \}\)[\s\S]{0,260}\.layoutWeight\(1\)[\s\S]{0,120}MIN_TOUCH/);
-  assert.doesNotMatch(free, /MIN_TOUCH \+ \d/);
+  for (const name of ['today/SequenceSheet', 'today/FreeSheet']) {
+    const source = read(name);
+    assert.match(source, /Column\(\{ space: SPACE_S \}\)[\s\S]{0,650}Row\(\{ space: SPACE_S \}\)[\s\S]{0,260}\.layoutWeight\(1\)[\s\S]{0,120}MIN_TOUCH/, name);
+    assert.doesNotMatch(source, /MIN_TOUCH \+ \d/, name);
+  }
 });
 
-// “更多设置”的副标题只在收起时预告内容；展开后不重复。子任务标签不挂规则，合计规则由实时核对给出。
+// “更多设置”的副标题只在收起时预告内容；展开后不重复。子项标签不挂规则，合计规则由三态实时核对给出。
 test('more-settings summary shows only while collapsed and the subtask label stays short', () => {
   assert.match(read('form/FormParts'), /if \(!this\.expanded\) \{\s*Text\(this\.note\)/);
   for (const name of ['task/CountTaskFields', 'task/SequenceTaskFields']) {
     assert.match(read(name), /MoreSettingsRow\(\{ expanded: this\.more, note: [^}]*'长期目标/, name);
   }
   const count = read('task/CountTaskFields');
-  assert.match(count, /this\.label\('子任务（选填）'\)/);
+  assert.match(count, /FieldLabel\(\{ title: '子项', optional: true \}\)/);
   assert.doesNotMatch(count, /各子项目标之和/);
-  assert.match(count, /subtaskSumHint\(this\.form\.dailyTarget, this\.form\.subtasks\)/);
+  assert.match(count, /subtaskSumState\(this\.form\.dailyTarget, this\.form\.subtasks\)/);
 });
 
 // 行尾箭头的行始终左右排列：文字列只占箭头以外的宽度，大字号下不能被设成整行宽，否则箭头被挤出页边距。
@@ -235,17 +235,19 @@ test('the more-settings row keeps its chevron inside the gutter at every scale',
   }
 });
 
-// 影响预览的确认按钮统一为四个字“确认调整”，大字号下与“返回修改”并排始终放得下，不再维护长短两套文案。
-test('side-by-side impact buttons use 确认调整 across the codebase', async () => {
+// 影响预览按钮定稿：仅部数变化用实心“确认保存”，改写历史多日用空心“仍然保存”，返回均用无框浅实底“返回修改”。
+test('side-by-side impact buttons use 确认保存 / 仍然保存 with SOFT 返回修改 across the codebase', async () => {
   const sequencePanel = await import('../entry/src/main/ets/presentation/SequencePanel.ts');
   assert.equal('IMPACT_CONFIRM_FULL' in sequencePanel, false);
   assert.equal('impactConfirmLabel' in sequencePanel, false);
-  for (const reaffirm of [true, false]) {
-    const actions = sequencePanel.impactActions(reaffirm);
-    assert.equal(actions.confirm.label, '确认调整');
-    assert.equal(actions.confirm.accessibility, '确认调整');
-    assert.equal(actions.back.label, '返回修改');
-  }
+  assert.deepEqual(sequencePanel.impactActions(false), {
+    confirm: { label: '确认保存', accessibility: '确认保存', tone: 'SOLID' },
+    back: { label: '返回修改', accessibility: '返回修改', tone: 'SOFT' },
+  });
+  assert.deepEqual(sequencePanel.impactActions(true), {
+    confirm: { label: '仍然保存', accessibility: '仍然保存', tone: 'OUTLINE' },
+    back: { label: '返回修改', accessibility: '返回修改', tone: 'SOFT' },
+  });
   const panelSource = readFileSync(new URL('../entry/src/main/ets/presentation/SequencePanel.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(panelSource, /确认调整记录/);
   for (const name of ['task/TaskEditPage', 'today/SequenceSheet']) {
@@ -253,6 +255,7 @@ test('side-by-side impact buttons use 确认调整 across the codebase', async (
     assert.match(source, /impactActions\(/, name);
     assert.doesNotMatch(source, /确认调整记录/, name);
     assert.match(source, /\.accessibilityText\([^\n]*\.confirm\.accessibility/, name);
+    assert.match(source, /app\.color\.soft_btn/, name);
   }
 });
 
