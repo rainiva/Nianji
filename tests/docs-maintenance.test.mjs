@@ -105,7 +105,7 @@ export function checkWorkList(text) {
     if (!inSections || line.trim() === '') return;
     if (!/^- \*\*[^*]+\*\*：/.test(line)) { problems.push(`${at}: 不是“- **标题**：”开头的单行条目`); return; }
     if (!line.includes('下一步：')) problems.push(`${at}: 缺“下一步：”`);
-    if (!line.includes('算完：')) problems.push(`${at}: 缺“算完：”`);
+    if (!line.includes('关闭条件：')) problems.push(`${at}: 缺“关闭条件：”`);
     if (line.length > WORK_ITEM_MAX) problems.push(`${at}: ${line.length} 字，超过 ${WORK_ITEM_MAX}`);
   });
   return problems;
@@ -116,12 +116,12 @@ test('work list items are one line each with next step and done condition', () =
 });
 
 test('the work list checker rejects narrative, sub-items, missing fields and long items', () => {
-  const good = '- **甲**：问题。下一步：做甲。算完：甲通过。';
-  const long = `- **太长**：下一步：x。算完：${'字'.repeat(WORK_ITEM_MAX)}`;
+  const good = '- **甲**：问题。下一步：做甲。关闭条件：甲通过。';
+  const long = `- **太长**：下一步：x。关闭条件：${'字'.repeat(WORK_ITEM_MAX)}`;
   assert.deepEqual(checkWorkList(`# 清单\n\n引言段落不受限。\n\n## 一节\n\n${good}\n`), []);
   assert.deepEqual(checkWorkList([
     '# 清单', '', '## 一节', '',
-    '1. **编号条目**：下一步：x。算完：y。',
+    '1. **编号条目**：下一步：x。关闭条件：y。',
     '  - 子条目',
     '一段叙事',
     '- **缺字段**：只有问题。',
@@ -131,7 +131,7 @@ test('the work list checker rejects narrative, sub-items, missing fields and lon
     '第 6 行: 不是“- **标题**：”开头的单行条目',
     '第 7 行: 不是“- **标题**：”开头的单行条目',
     '第 8 行: 缺“下一步：”',
-    '第 8 行: 缺“算完：”',
+    '第 8 行: 缺“关闭条件：”',
     `第 9 行: ${long.length} 字，超过 ${WORK_ITEM_MAX}`,
   ]);
 });
