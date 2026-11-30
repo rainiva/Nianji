@@ -113,7 +113,7 @@ export async function handleFeedback(request, deps) {
   if (!(await deps.limiter.takeBoth(`${date}/ip/${ipHash}`, `${date}/all`))) {
     return reply(429, DAILY_LIMIT);
   }
-  const record = { id: deps.newId(), date, receivedAt: now.toISOString(), ipHash, ...feedback };
+  const record = { id: deps.newId(), date, receivedAt: now.toISOString(), ...feedback };
   await deps.store.save(record);
   try {
     await deps.mailer.send(mailOf(record));

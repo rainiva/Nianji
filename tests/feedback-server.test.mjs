@@ -41,7 +41,9 @@ test('a valid feedback is stored first, then mailed with its shots attached', as
   assert.equal(calls.stored.length, 1);
   assert.equal(calls.stored[0].id, 'id-1');
   assert.equal(calls.stored[0].date, '2026-11-21');
-  assert.equal(calls.stored[0].ipHash, 'hash-of-7');
+  // IP 散列只用于限频计数，不随反馈保存（隐私政策：只为限频保存 7 天）。
+  assert.equal('ipHash' in calls.stored[0], false);
+  assert.equal(JSON.stringify(calls.stored[0]).includes('hash-of-7'), false);
   assert.deepEqual(calls.stored[0].shots.map(b => b.equals(JPEG)), [true]);
   assert.equal(calls.mailed.length, 1);
   assert.match(calls.mailed[0].subject, /^念迹反馈 · 1\.2\.0 · 保存后没有震动/);
