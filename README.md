@@ -62,6 +62,7 @@ python -m http.server 8765 --bind 127.0.0.1
 ```
 
 提交钩子 `.githooks/pre-commit` 在工作区存在未暂存修改或未跟踪文件时拒绝提交，然后运行 `check.ps1 -Commit`。
+`.githooks/commit-msg` 在提交改了代码（`entry/`、`server/`、`scripts/`、`tests/` 等）却没改文档时，要求提交说明里有一行“文档：……”，如“文档：无需更新”，由 `scripts/hooks/commit-docs.mjs` 判断。
 
 ## 反馈服务
 
