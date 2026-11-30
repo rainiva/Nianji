@@ -84,7 +84,7 @@ tar -a -c -f ..\feedback.zip aliyun.mjs handler.mjs limits.mjs site.mjs rules.mj
 
 服务端只接受 `Content-Type: application/json`（可带 `charset`）的合法 UTF-8 请求体，否则回 415/400：别的网页用 `text/plain` 发简单请求不触发预检，靠这一层挡住借访客浏览器提交；Windows 命令行里的中文会按控制台代码页（GBK）发出，必须放进 UTF-8 文件：`curl -H "Content-Type: application/json" --data-binary "@body.json" ...`。
 
-在函数计算控制台建函数：运行环境 Node.js 20，请求处理程序 `aliyun.handler`，上传 `feedback.zip`，超时 60 秒；在“弹性配置 → 函数配额”把弹性实例上限设为 2（费用封顶）；HTTP 触发器只允许 GET 与 POST（GET 给反馈网页）、认证方式“无需认证”；在“配置 → 高级配置 → 权限 → 函数角色”绑定带 OSS 权限的服务角色（不绑则运行时拿不到临时凭证，所有请求 502）；再绑定自定义域名并开启 HTTPS。网页必须走自定义域名打开：函数计算默认域名会给 HTML 响应加下载头，浏览器只会下载不会显示。
+在函数计算控制台建函数：运行环境 Node.js 20，请求处理程序 `aliyun.handler`，上传 `feedback.zip`，超时 60 秒；在“弹性配置 → 函数配额”把弹性实例上限设为 2（费用封顶）；HTTP 触发器只允许 GET 与 POST（GET 给反馈网页）、认证方式“无需认证”；在“配置 → 高级配置 → 权限 → 函数角色”绑定带 OSS 权限的服务角色（不绑则运行时拿不到临时凭证，所有请求 502）；再绑定自定义域名并开启 HTTPS。在 OSS 控制台给桶配两条生命周期规则（保存期限见[产品规划·首轮试用前](docs/product.md#一首轮试用前)）：前缀 `feedback/` 的对象 365 天后删除，前缀 `ratelimit/` 的对象 7 天后删除。网页必须走自定义域名打开：函数计算默认域名会给 HTML 响应加下载头，浏览器只会下载不会显示。
 
 环境变量（值填在函数配置里，不入库）：
 
