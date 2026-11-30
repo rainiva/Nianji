@@ -14,7 +14,7 @@ const NETWORK = /@kit\.NetworkKit|@ohos\.net\.|@kit\.RemoteCommunicationKit|@hms
 
 function permissionViolations(names) {
   // Fail closed: any new permission needs review, including every network permission.
-  // KEEP_BACKGROUND_RUNNING：桌面中卡上点两下记目标，卡片 call 事件在后台拉起 EntryAbility 写入，平台要求声明（ADR-032，2026-11-22 用户选定）；不涉及联网。
+  // KEEP_BACKGROUND_RUNNING：桌面卡片上一点即记目标，卡片 call 事件在后台拉起 EntryAbility 写入，平台要求声明（ADR-032，2026-11-22 用户选定）；不涉及联网。
   const allowed = new Set(['ohos.permission.VIBRATE', 'ohos.permission.KEEP_BACKGROUND_RUNNING']);
   return names.filter(name => !allowed.has(name));
 }

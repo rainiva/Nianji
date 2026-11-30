@@ -327,7 +327,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 桌面卡片 | `presentation/WidgetView.ts`（含 `cardRecordTask`、`widgetRowKey`）；`infrastructure/ReadOnlyRdbDatabase.ets`、`WidgetCards.ets`、`WidgetPublisher.ets`；`formability/TodayFormAbility.ets`；`widget/pages/TodaySmallCard.ets`、`TodayMediumCard.ets`；配置 `resources/base/profile/form_config.json` | 已实现；卡片外观、推送与换天待真机核对 |
 | 统计查询 | `domain/Sequential.ts` `bookCompletions`；`application/StatsService.ts` `overview` | 已实现 |
 | 备份与恢复 | `application/BackupService.ts` `exportBackup`、`markExported`、`inspect`、`restore`、`settlePendingSnapshot`；`domain/DatasetCheck.ts`；系统备份 `application/SystemBackup.ts` `refreshExport`、`importIncoming` | 已实现 |
-| 帮助与问题反馈 | 帮助页 `presentation/Help.ts`、`pages/settings/HelpPage.ets`（App 全程不联网）；打开反馈网页 `presentation/FeedbackLink.ts` `feedbackUrl`、`infrastructure/FeedbackLink.ets` `openFeedbackPage`；服务端 `server/feedback/handler.mjs` `handleFeedback`（GET 网页经 `site.mjs` `siteResponse`）、`aliyun.mjs` `handler`，网页规则 `rules.mjs`、交互 `form.mjs`，见 ADR-031 | 已实现；网页待部署 |
+| 帮助与问题反馈 | 帮助页 `presentation/Help.ts`、`pages/settings/HelpPage.ets`（App 全程不联网）；打开反馈网页 `presentation/FeedbackLink.ts` `feedbackUrl`、`infrastructure/FeedbackLink.ets` `openFeedbackPage`；服务端 `server/feedback/handler.mjs` `handleFeedback`（GET 网页经 `site.mjs` `siteResponse`）、`aliyun.mjs` `handler`，网页规则 `rules.mjs`、交互 `form.mjs`，见 ADR-031 | 已实现；网页已部署 |
 | 农历与斋日 | 换算 `infrastructure/LunarCalendar`；判定与名单 `domain/Observances.ts`；文字与读屏 `presentation/LunarText.ts`；纪念日列表 `presentation/MemorialList.ts` 与 `pages/today/MemorialPage.ets`；开关 `SettingsService.setLunarMarks`，见 ADR-033 | 已实现 |
 
 ## 关键不变量
