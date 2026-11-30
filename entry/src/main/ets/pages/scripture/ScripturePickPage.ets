@@ -122,7 +122,7 @@ export struct ScripturePickPage {
             }
           } else if (this.loaded && this.scriptures.length === 0) {
             ListItem() {
-              Text('还没有经典。可从常用经典直接填入，也可自己填名称、分段单位和段数，品名可以整段粘贴。')
+              Text('还没有经典。新建一部，填名称、分段单位和段数，品名可以整段粘贴。')
                 .fontSize(FS_BODY).fontColor($r('app.color.muted')).padding({ left: 4, right: 4, top: 12, bottom: 12 })
             }
           }

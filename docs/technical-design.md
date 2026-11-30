@@ -8,7 +8,7 @@ HarmonyOS 工程已建立（`entry/` 单模块），首版功能、页面、桌�
 
 | 位置 | 内容 |
 |---|---|
-| `entry/src/main/ets/domain/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径、记数圈与莲座塔换算、内置经典与纪念日规则、建表语句 |
+| `entry/src/main/ets/domain/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径、记数圈与莲座塔换算、纪念日规则、建表语句 |
 | `entry/src/main/ets/application/` | 端口 `SqlPort`、`IdGenerator`、`Clock`、`BackupPorts` 与初始化 `prepareDatabase`；用例服务与仓储；只读查询 `DayQueryService`、`StatsService`（只经数据库端口执行 SQL） |
 | `entry/src/main/ets/presentation/` | 不依赖平台的显示模型、文案、表单与面板流程判断 |
 | `entry/src/main/ets/pages/` | ArkUI 页面、记录面板与公共组件 |
@@ -65,7 +65,6 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 被替换掉的旧长期目标 | `task_long_goal_history`（结构版本 2 起） | `TaskService`：改资料时长期目标换掉（改数或清空），同一事务记下旧值与当天修习日；删除日课时一并删除 | 当前目标只在 `task.long_goal`；统计页“圆满过”由它与记录现算（ADR-029）；版本 2 之前改过的目标没有历史 |
 | 顺序历史版本 | `task.record_revision` | `SequenceService` | 预览与确认之间的乐观并发；顺序日记录不再逐行比对版本 |
 | 经典结构与分段单位 | `scripture`、`scripture_chapter` | `ScriptureService` | 顺序任务的单位取自经典，`task.unit` 为空 |
-| 内置常用经典名单 | `domain/BuiltinScriptures.ts`（只读常量；品名每部只写一处，按卷段名由卷的分界从品名现拼） | 无运行时写者；改名单即改代码，`tests/builtin-scriptures.test.mjs` 逐条对照来源繁体原文转写 | 不入库、不进备份；`presentation/ScriptureForm` 的 `builtinForm` 只把它填进新建表单，保存仍走 `createScripture`，存下后是用户自己的普通经典，与名单再无关联；核对依据与三处取舍见[产品规划·经典管理](product.md#经典管理) |
 | 佛菩萨纪念日名单与十斋日规则 | `domain/Observances.ts`（只读常量与纯函数；名单由用户 2026-11-22 选定） | 无运行时写者；改名单即改代码 | 不入库、不进备份；农历日期由系统现算，见 ADR-033；含义见[产品规划·农历与斋日](product.md#农历与斋日) |
 | 日界时间 | `app_meta.day_start_hour`；缺行取 `DEFAULT_DAY_START_HOUR` | `SettingsService` | 默认值只在代码常量一处 |
 | 外观 | `app_meta.color_mode`（跟随系统／深色／浅色）；缺行为跟随系统 | `SettingsService` | 由 `infrastructure/Appearance` 套用到应用，见 ADR-026；统计详情的塔（`Canvas`，自己取色）在页面开着时订阅应用环境，深浅色一变就重画 |
@@ -318,7 +317,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 数据库结构 | `domain/Schema.ts` `SCHEMA_STATEMENTS`、`SCHEMA_VERSION` | 已实现（ArkData 已核验） |
 | 渐进羽化毛玻璃 | `pages/EdgeFog.ets`（方案 B 顶/底渐进羽化雾） | 已实现 |
 | 设置与修习日 | `application/SettingsService.ts` `getSettings`、`setDayStartHour`、`setColorMode`、`setFontStyle`、`setFontScale`、`setOneHandMode`、`today` | 已实现；字号经 `infrastructure/FontScaleAdapter` 套用 |
-| 经典与分段 | `domain/Scripture.ts`；`application/ScriptureService.ts` `createScripture`、`updateScripture`、`deleteScripture`、`getScripture`、`listScriptures`、`getUsage`；`deleteScripture` 在一个事务里复查日课引用（含已归档），被日课引用即拒绝，否则依次删自由选品明细与汇总、品目、经典；经典页的删除说明与确认语由 `presentation/ScriptureForm.ts` `scriptureDeleteBlocked`、`scriptureDeleteConfirm` 生成；内置名单 `domain/BuiltinScriptures.ts` `BUILTIN_SCRIPTURES`，填表 `presentation/ScriptureForm.ts` `builtinForm` | 已实现 |
+| 经典与分段 | `domain/Scripture.ts`；`application/ScriptureService.ts` `createScripture`、`updateScripture`、`deleteScripture`、`getScripture`、`listScriptures`、`getUsage`；`deleteScripture` 在一个事务里复查日课引用（含已归档），被日课引用即拒绝，否则依次删自由选品明细与汇总、品目、经典；经典页的删除说明与确认语由 `presentation/ScriptureForm.ts` `scriptureDeleteBlocked`、`scriptureDeleteConfirm` 生成 | 已实现 |
 | 任务管理 | `domain/TaskRules.ts` `validateTaskDefinition`、`checkStartDate`；`domain/Goals.ts` `goalChangeEffects`、`rebaseGoalVersions`；`application/TaskService.ts` | 已实现 |
 | 数量日记录 | `application/DailyRecordService.ts` `setDailyQuantity`、`replaceDailySubtasks`、`deleteDailyRecord`、`getDailyRecord` | 已实现 |
 | 自由选品 | `application/FreeChapterService.ts` `replaceFreeChapterDay`、`deleteFreeChapterDay`、`getFreeChapterDay` | 已实现 |

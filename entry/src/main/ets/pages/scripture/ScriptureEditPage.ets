@@ -6,24 +6,22 @@ import { LengthMetrics } from '@kit.ArkUI';
 import type { ChapterRecord } from '../../application/ScriptureRepository';
 import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage } from '../../presentation/Errors';
-import { BuiltinScripture, BUILTIN_SCRIPTURES } from '../../domain/BuiltinScriptures';
 import {
-  buildScriptureSpec, builtinFilledHint, builtinForm, builtinRowLabel, builtinSize, ChapterDraft, lockHint,
+  buildScriptureSpec, ChapterDraft, lockHint,
   pastedTitles, pasteMismatch, resizeTitles, scriptureDeleteBlocked, scriptureDeleteConfirm, scriptureDeleteNote,
-  scriptureDeleteTitle, shownUnit, ScriptureField, ScriptureFieldError, ScriptureFormFill, SEGMENT_UNITS
+  scriptureDeleteTitle, shownUnit, ScriptureField, ScriptureFieldError, SEGMENT_UNITS
 } from '../../presentation/ScriptureForm';
-import { pressFeedback } from '../PressFeedback';
 import { ActionRow, ConfirmSheetBody } from '../form/ConfirmSheet';
 import {
-  FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, FieldLabel, FieldNote, FormField, LoadFailure, OutlineExpandButton,
+  FIELD_FRAME_FOCUSED, FIELD_FRAME_REST, FieldLabel, FieldNote, FormField, LoadFailure,
   OutlineWideButton, SAVE_BAR_FLAT, SAVE_BAR_RAISED, UnitChip
 } from '../form/FormParts';
 import { PageHeader } from '../form/PageHeader';
 import {
-  BUTTON_HEIGHT, FS_BODY, FS_NAME, FS_NOTE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, RADIUS_SHEET, SPACE_L, SPACE_M,
+  BUTTON_HEIGHT, FS_BODY, FS_NOTE, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_PILL, RADIUS_SHEET, SPACE_L, SPACE_M,
   SPACE_S, SPACE_XS, TOUCH_REGION, WIDE_BUTTON_HEIGHT
 } from '../Theme';
-import { appearEffect, expandAnimation, expandEffect } from '../Motion';
+import { expandAnimation, expandEffect } from '../Motion';
 
 export interface ScriptureEditParam {
   scriptureId: string | null;
@@ -67,9 +65,6 @@ export struct ScriptureEditPage {
   @Local deleteShown: boolean = false;
   @Local deleteOptions: SheetOptions = {};
   private deleteSession: number = 0;
-  // 只在新建时出现：内置名单是否展开，以及填入后名称下方的提示（改名称即消失）。
-  @Local builtinShown: boolean = false;
-  @Local builtinHint: string | null = null;
 
   private async load(): Promise<void> {
     if (this.scriptureId === null) {
@@ -132,23 +127,6 @@ export struct ScriptureEditPage {
     this.draft = next;
     this.count = `${titles.length}`;
     this.pasteShown = false;
-  }
-
-  /** 选中一项内置经典：整张表单被替换，名单与粘贴区一并收起；不弹确认。 */
-  private fillBuiltin(item: BuiltinScripture): void {
-    const fill: ScriptureFormFill = builtinForm(item);
-    this.getUIContext().animateTo(expandAnimation(), (): void => {
-      this.title = fill.title;
-      this.unit = fill.unit;
-      this.count = fill.countText;
-      this.customUnit = fill.customUnit;
-      this.draft = fill.draft;
-      this.fieldError = null;
-      this.pasteError = null;
-      this.pasteShown = false;
-      this.builtinShown = false;
-      this.builtinHint = builtinFilledHint(item);
-    });
   }
 
   private async save(): Promise<void> {
@@ -245,43 +223,12 @@ export struct ScriptureEditPage {
                   .padding({ left: 10, top: 2, bottom: 2 })
                   .border({ width: { left: 2 }, color: $r('app.color.control') }).margin({ bottom: SPACE_M })
               }
-              if (this.scriptureId === null) {
-                Column() {
-                  OutlineExpandButton({ label: '从常用经典填入', buttonId: 'scripture-builtin', expanded: this.builtinShown,
-                    onTap: (): void => {
-                      this.getUIContext().animateTo(expandAnimation(), (): void => { this.builtinShown = !this.builtinShown; });
-                    } })
-                  if (this.builtinShown) {
-                    Column() {
-                      ForEach(BUILTIN_SCRIPTURES, (item: BuiltinScripture, index: number): void => {
-                        Row({ space: SPACE_S }) {
-                          Text(item.title).fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
-                            .layoutWeight(1)
-                          Text(builtinSize(item)).fontSize(FS_NOTE).fontColor($r('app.color.muted')).flexShrink(0)
-                        }
-                        .id(`scripture-builtin-${index}`)
-                        .width('calc(100% + 20vp)').margin({ left: -10, right: -10 })
-                        .constraintSize({ minHeight: MIN_TOUCH }).padding({ left: 10, right: 10, top: 10, bottom: 10 })
-                        .accessibilityGroup(true).accessibilityText(builtinRowLabel(item))
-                        .onClick((): void => this.fillBuiltin(item))
-                        .attributeModifier(pressFeedback)
-                      }, (item: BuiltinScripture): string => item.id)
-                    }.width('100%').margin({ top: SPACE_XS }).transition(expandEffect())
-                  }
-                }.width('100%').margin({ bottom: SPACE_M })
-              }
               Column() {
                 FieldLabel({ title: '名称' })
                 FormField({ fieldId: 'scripture-title', text: this.title, placeholder: '如：法华经', onInput: (value: string): void => {
                   this.dismissDelete();
-                  // 程序填入名称也会触发 onChange（2026-11-20 真机实测）；只有用户改成别的名称才收起提示。
-                  if (value !== this.title) this.builtinHint = null;
                   this.title = value;
                 } })
-                if (this.builtinHint !== null) {
-                  Text(this.builtinHint).id('scripture-builtin-hint').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-                    .margin({ top: SPACE_XS }).transition(appearEffect())
-                }
                 FieldNote({ text: this.errorFor('title'), tone: 'ERROR' })
               }.alignItems(HorizontalAlign.Start).margin({ bottom: SPACE_M })
 

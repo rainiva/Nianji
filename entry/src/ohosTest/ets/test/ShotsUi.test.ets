@@ -331,11 +331,10 @@ export default function shotsUiTests(context: common.UIAbilityContext): void {
     });
     it('scripture', 0, async (): Promise<void> => {
       const driver: Driver = Driver.create();
-      // 新建页展开“从常用经典填入”：核对两档字号下经名与段数折行不截字。
+      // 新建经典空白表单。
       await settingsPage(driver, 'settings-scriptures', 'scripture-list');
       await (await formField(driver, 'scripture-new', 'scripture-list')).click();
-      await (await formField(driver, 'scripture-builtin', 'scripture-form')).click();
-      await capturePair(context, driver, 'scripture-new', 'scripture-builtin-3', 'scripture-form');
+      await capturePair(context, driver, 'scripture-new', 'scripture-title', 'scripture-form');
       await backToToday(driver);
       await settingsPage(driver, 'settings-scriptures', 'scripture-list');
       await (await reachable(driver, ON.text(SCRIPTURE), 'scripture-list')).click();

@@ -509,31 +509,6 @@ export struct OutlineCompactButton {
   }
 }
 
-/** 管一块展开内容的通栏空心胶囊：外观同 OutlineWideButton，标签后带展开箭头，读屏报展开状态；箭头随调用方的 expandAnimation 转向。 */
-@ComponentV2
-export struct OutlineExpandButton {
-  @Require @Param label: string;
-  @Require @Param buttonId: string;
-  @Param expanded: boolean = false;
-  @Event onTap: () => void = (): void => {};
-
-  build() {
-    Button({ type: ButtonType.Capsule }) {
-      Row({ space: SPACE_XS }) {
-        Text(this.label).fontSize(FS_BODY).fontColor($r('app.color.ink'))
-          .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
-          .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST).flexShrink(1)
-        ExpandChevron({ expanded: this.expanded, color: $r('app.color.ink') })
-      }.width('100%').justifyContent(FlexAlign.Center)
-    }.id(this.buttonId).width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH)
-    .constraintSize({ minHeight: MIN_TOUCH })
-      .backgroundColor(Color.Transparent)
-      .border({ width: 1, color: $r('app.color.ink'), radius: RADIUS_PILL })
-      .accessibilityGroup(true).accessibilityText(`${this.label}，${this.expanded ? '已展开' : '已收起'}`)
-      .onClick((): void => this.onTap())
-  }
-}
-
 /** 字段下方的一行小字；text 为 null 时不显示。用子组件而不是带参数的 @Builder：按值传给 @Builder 的参数变了不会刷新界面（2026-11-06 设备实测）。 */
 @ComponentV2
 export struct FieldNote {

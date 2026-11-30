@@ -33,6 +33,7 @@ export const NODE_TEXT_SCANS = {
   'tests/layering.test.mjs': ['entry/src/main/ets/**'],
   'tests/font-coverage.test.mjs': ['entry/src/main/ets/domain/**', 'entry/src/main/ets/pages/**', 'entry/src/main/ets/presentation/**', 'entry/src/main/ets/widget/**', 'entry/src/main/resources/rawfile/fonts/**', '品牌/字体子集.txt'],
   'tests/feedback-boundary.test.mjs': ['entry/src/main/ets/**', 'entry/src/main/module.json5'],
+  'tests/presentation-scripture-form.test.mjs': ['entry/src/main/ets/**'],
   // 网页脚本由 site.mjs 运行时读出再发给浏览器，不在导入图里。
   'tests/feedback-server.test.mjs': ['server/feedback/*.mjs'],
   'tests/feedback-web.test.mjs': ['server/feedback/*.mjs'],

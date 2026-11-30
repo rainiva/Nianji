@@ -1,5 +1,4 @@
-/** 经典表单：段名随段数与单位生成、粘贴品名、从内置经典填入、校验并转成 ScriptureSpec；结构规则仍由 ScriptureService 判定。 */
-import { type BuiltinScripture } from '../domain/BuiltinScriptures';
+/** 经典表单：段名随段数与单位生成、粘贴品名、校验并转成 ScriptureSpec；结构规则仍由 ScriptureService 判定。 */
 import { defaultChapterTitles, validateScriptureSpec, type ScriptureSpec } from '../domain/Scripture';
 import type { TaskUse } from '../application/ScriptureRepository';
 import { isArchivedBy, RuleViolation } from '../domain/DailyRecord';
@@ -49,45 +48,6 @@ export function resizeTitles(draft: ChapterDraft, count: number, unit: string): 
   generated.forEach((_: string, index: number): void => { remembered.delete(index); });
   if (remembered.size > 0) next.rememberedTitles = remembered;
   return next;
-}
-
-/** 选中一项内置经典后整张表单的内容；表单原有内容全部被替换。 */
-export interface ScriptureFormFill {
-  title: string;
-  unit: string;
-  countText: string;
-  customUnit: boolean;
-  draft: ChapterDraft;
-}
-
-/** 段名按用户填写的算（edited 为 true），之后改段数或单位不会被冲回“第N品”。 */
-export function builtinForm(item: BuiltinScripture): ScriptureFormFill {
-  const draft: ChapterDraft = {
-    titles: item.chapterTitles.slice(),
-    edited: item.chapterTitles.map((): boolean => true),
-  };
-  const fill: ScriptureFormFill = {
-    title: item.title,
-    unit: item.segmentUnit,
-    countText: `${item.chapterTitles.length}`,
-    customUnit: !SEGMENT_UNITS.includes(item.segmentUnit),
-    draft: draft,
-  };
-  return fill;
-}
-
-/** 内置项的段数与单位，如“7 卷”；与经典列表的写法一致。 */
-export function builtinSize(item: BuiltinScripture): string {
-  return `${item.chapterTitles.length} ${item.segmentUnit}`;
-}
-
-/** 读屏把一行读作“妙法莲华经，7 卷”。 */
-export function builtinRowLabel(item: BuiltinScripture): string {
-  return `${item.title}，${builtinSize(item)}`;
-}
-
-export function builtinFilledHint(item: BuiltinScripture): string {
-  return `已填入${item.title} ${builtinSize(item)}，可再修改`;
 }
 
 export function pastedTitles(text: string): string[] {
