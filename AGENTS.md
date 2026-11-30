@@ -51,6 +51,7 @@ HarmonyOS 原生、离线优先的个人日课登记应用。工程在 `entry/`�
 | 未关闭事项与下一步 | [工作清单](docs/work.md) |
 | 命令、环境、提交钩子、品牌资源生成 | [README](README.md) |
 | 界面外观：逐屏设计稿、色值与组件（规则与文案以产品规划为准） | `docs/design/`；设计规范在 `docs/design/README.md` |
+| 隐私政策底稿（正式版以华为托管为准） | [隐私政策底稿](docs/privacy-policy.md) |
 | AI 执行规则 | 本文件 |
 | 实施计划（过程记录，不是需求或契约的来源） | `docs/superpowers/plans/` |
 
