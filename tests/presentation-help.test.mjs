@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FAQ } from '../entry/src/main/ets/presentation/Help.ts';
 
-test('FAQ contains ten unique questions ending with ？ and non-empty answers', () => {
-  assert.equal(FAQ.length, 10);
+test('FAQ contains fourteen unique questions ending with ？ and up-to-date answers', () => {
+  assert.equal(FAQ.length, 14);
   const questions = new Set();
   for (const item of FAQ) {
     assert.equal(typeof item.question, 'string');
@@ -14,10 +14,12 @@ test('FAQ contains ten unique questions ending with ？ and non-empty answers', 
     assert.equal(questions.has(item.question), false, `duplicate question: ${item.question}`);
     questions.add(item.question);
   }
-  assert.deepEqual(FAQ[0], {
-    question: '有记录的日课，为什么没有“删除”？',
-    answer: '有记录的日课要先归档，归档生效后才能连同全部记录一起删除。今天已经记过的话，归档从明天起生效，要到明天才能删。从未记录过的日课，随时可以直接删。',
-  });
+  const byQuestion = new Map(FAQ.map(item => [item.question, item.answer]));
+  // 删除记录已统一改至面板右上角删除图标，不再引导用户靠清空数字删除。
+  assert.match(byQuestion.get('为什么填 0 保存不了？') ?? '', /右上角的删除图标/);
+  assert.doesNotMatch(byQuestion.get('为什么填 0 保存不了？') ?? '', /把数字清空/);
+  assert.match(byQuestion.get('为什么没有内置经典？') ?? '', /整段粘贴/);
+  assert.match(byQuestion.get('换手机或卸载，记录会丢吗？') ?? '', /导出备份/);
 });
 
 test('HelpPage stays offline without database, service or network imports', () => {

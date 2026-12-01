@@ -35,7 +35,7 @@
   /* 分段切换的轨道、选中滑块与无框浅实底次按钮 */
   --seg-track: #EAE4D6;
   --seg-thumb: #F9F5EC;
-  --soft-btn: #EAE4D6;
+  --soft-btn: rgba(43, 42, 39, 0.045);
   --lotus-empty: #C9C0AC;  /* 莲花未填花瓣：只作底纹，进度以文字为准 */
   --danger: #A2412F;
   --danger-wash: rgba(162, 65, 47, .16); /* “按住删除”的进度底色 */
@@ -44,8 +44,8 @@
   --scrim: rgba(43, 42, 39, .38);
   --shadow: rgba(43, 42, 39, 0.16);
   --undo-surface: rgba(250, 247, 240, 0.95); /* 撤销浮签素宣白玉底：较卡片微提半度 */
-  --undo-border: rgba(138, 130, 114, 0.34);  /* 撤销浮签极细暖墨边与短竖线 */
-  --undo-shadow: rgba(43, 42, 39, 0.11);     /* 撤销浮签收紧轻柔投影 */
+  --undo-border: rgba(138, 130, 114, 0.16);  /* 撤销浮签极淡暖墨发丝边与短竖线 */
+  --undo-shadow: rgba(43, 42, 39, 0.07);     /* 撤销浮签极轻柔投影 */
   --float: 0 -6px 24px rgba(0, 0, 0, .10);
   color-scheme: light;
 
@@ -93,7 +93,7 @@
   /* 分段切换的轨道、选中滑块与无框浅实底次按钮 */
   --seg-track: #1C2220;
   --seg-thumb: #34403B;
-  --soft-btn: #262E2B;
+  --soft-btn: rgba(233, 228, 216, 0.045);
   --lotus-empty: #4E5853;
   --danger: #E08A76;
   --danger-wash: rgba(224, 138, 118, .16);
@@ -102,8 +102,8 @@
   --scrim: rgba(0, 0, 0, .55);
   --shadow: rgba(0, 0, 0, 0.32);
   --undo-surface: #28312D;
-  --undo-border: rgba(233, 228, 216, 0.16);
-  --undo-shadow: rgba(0, 0, 0, 0.44);
+  --undo-border: rgba(233, 228, 216, 0.10);
+  --undo-shadow: rgba(0, 0, 0, 0.32);
   --float: 0 -6px 24px rgba(0, 0, 0, .40);
   color-scheme: dark;
 }

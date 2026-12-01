@@ -27,7 +27,7 @@
     { "name": "control", "value": "#8F8774" },
     { "name": "seg_track", "value": "#EAE4D6" },
     { "name": "seg_thumb", "value": "#F9F5EC" },
-    { "name": "soft_btn", "value": "#EAE4D6" },
+    { "name": "soft_btn", "value": "#0B2B2A27" },
     { "name": "lotus_empty", "value": "#C9C0AC" },
     { "name": "danger", "value": "#A2412F" },
     { "name": "danger_wash", "value": "#29A2412F" },
@@ -36,7 +36,7 @@
     { "name": "scrim", "value": "#612B2A27" },
     { "name": "shadow", "value": "#292B2A27" },
     { "name": "undo_surface", "value": "#F2FAF7F0" },
-    { "name": "undo_border", "value": "#578A8272" },
-    { "name": "undo_shadow", "value": "#1C2B2A27" }
+    { "name": "undo_border", "value": "#298A8272" },
+    { "name": "undo_shadow", "value": "#122B2A27" }
   ]
 }

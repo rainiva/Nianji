@@ -60,10 +60,10 @@ export struct QuickUndoBar {
     .alignItems(VerticalAlign.Center)
     .backgroundColor($r('app.color.undo_surface'))
     .border({
-      width: 0.75, color: $r('app.color.undo_border'),
+      width: 0.5, color: $r('app.color.undo_border'),
       radius: stackedAt(this.textScale.fontScale) ? RADIUS_CARD : RADIUS_PILL,
     })
     .borderRadius(stackedAt(this.textScale.fontScale) ? RADIUS_CARD : RADIUS_PILL)
-    .shadow({ radius: 14, color: $r('app.color.undo_shadow'), offsetX: 0, offsetY: 5 })
+    .shadow({ radius: 12, color: $r('app.color.undo_shadow'), offsetX: 0, offsetY: 3 })
   }
 }

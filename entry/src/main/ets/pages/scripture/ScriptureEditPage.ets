@@ -218,10 +218,9 @@ export struct ScriptureEditPage {
             Column() {
               Column().width('100%').height(this.headerHeight).accessibilityLevel('no')
               if (this.locked) {
-                Text(lockHint(this.locked) as string)
-                  .fontSize(FS_BODY).fontColor($r('app.color.muted')).width('100%')
-                  .padding({ left: 10, top: 2, bottom: 2 })
-                  .border({ width: { left: 2 }, color: $r('app.color.control') }).margin({ bottom: SPACE_M })
+                FieldNote({ text: lockHint(this.locked), tone: 'INFO', topGap: 0 })
+                  .width('100%')
+                  .margin({ bottom: SPACE_M })
               }
               Column() {
                 FieldLabel({ title: '名称' })

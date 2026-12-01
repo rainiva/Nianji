@@ -1,10 +1,10 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
-import { CHROME_MAX_FONT_SCALE, stackedAt } from '../../presentation/TextScale';
+import { CHROME_MAX_FONT_SCALE, iconSizeAt, stackedAt } from '../../presentation/TextScale';
 import { AnimatorResult, LengthMetrics } from '@kit.ArkUI';
 import { motionReduced, screenReaderOn } from '../../infrastructure/Feedback';
 import { TextPart } from '../../presentation/TodayView';
-import { Icon, ICON_ALERT, ICON_CHEVRON, ICON_INFO } from '../Icon';
+import { Icon, ICON_ALERT, ICON_CHEVRON, ICON_CLOSE, ICON_INFO } from '../Icon';
 import { flatPressFeedback, pressFeedback } from '../PressFeedback';
 import {
   BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_META, FS_NAME, FS_NOTE, FS_VALUE, HOLD_DELETE_MS, MIN_TOUCH,
@@ -501,7 +501,7 @@ export struct OutlineCompactButton {
     .padding({ left: 14, right: 16, top: stackedAt(textScaleSignal.fontScale) ? 8 : 0,
       bottom: stackedAt(textScaleSignal.fontScale) ? 8 : 0 })
     .backgroundColor(Color.Transparent)
-    .border({ width: 1, color: $r('app.color.ink_border_btn'), radius: RADIUS_PILL })
+    .border({ width: 0.75, color: $r('app.color.ink_border_soft'), radius: RADIUS_PILL })
     .responseRegion(stackedAt(textScaleSignal.fontScale)
       ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
     .accessibilityGroup(true).accessibilityText(this.label)
@@ -514,27 +514,32 @@ export struct OutlineCompactButton {
 export struct FieldNote {
   @Param text: string | null = null;
   @Param tone: NoteTone = 'HELP';
+  @Param topGap: number = SPACE_XS;
 
   build() {
     Column() {
       if (this.text !== null) {
         if (this.tone === 'INFO') {
           Row({ space: SPACE_XS }) {
-            Icon({ path: ICON_INFO, iconSize: 14, color: $r('app.color.ink') })
+            Row() {
+              Icon({ path: ICON_INFO, iconSize: 14, color: $r('app.color.ink') })
+            }
+            .padding({ top: 2 })
+            .flexShrink(0)
             Text(this.text)
               .fontSize(FS_NOTE)
               .fontColor($r('app.color.label'))
               .layoutWeight(1)
           }
           .width('100%')
-          .alignItems(VerticalAlign.Center)
-          .margin({ top: SPACE_XS })
+          .alignItems(VerticalAlign.Top)
+          .margin({ top: this.topGap })
           .transition(appearEffect())
         } else {
           Text(this.text)
             .fontSize(this.tone === 'HELP' ? FS_META : FS_NOTE)
             .fontColor(this.tone === 'ERROR' ? $r('app.color.danger') : (this.tone === 'INK' ? $r('app.color.ink') : $r('app.color.muted')))
-            .margin({ top: SPACE_XS })
+            .margin({ top: this.topGap })
             .transition(appearEffect())
         }
       }
@@ -605,7 +610,11 @@ export struct UnitChip {
   }
 }
 
+const CLEAR_BUTTON_SIZE: number = 20;
+const CLEAR_TOUCH_REGION: Rectangle = { x: -10, y: -14, width: 40, height: MIN_TOUCH };
+
 // 输入框使用共用聚焦外框与面板底色；suffix 为框内右侧的单位。
+// 纯文本无后缀输入框在聚焦且有内容时，右侧动态显示温润圆形清除钮，不抢焦点、不收起键盘。
 @ComponentV2
 export struct FormField {
   @Require @Param fieldId: string;
@@ -615,6 +624,10 @@ export struct FormField {
   @Param suffix: string = '';
   @Local focused: boolean = false;
   @Event onInput: (value: string) => void = (value: string): void => {};
+
+  private showClear(): boolean {
+    return !this.numeric && this.suffix === '' && this.focused && this.text.length > 0;
+  }
 
   build() {
     Row() {
@@ -636,6 +649,22 @@ export struct FormField {
           this.focused = false;
         })
         .onChange((value: string): void => this.onInput(value))
+      if (this.showClear()) {
+        Button({ type: ButtonType.Circle }) {
+          Icon({ path: ICON_CLOSE, iconSize: 12, color: $r('app.color.muted') })
+        }
+        .id(`${this.fieldId}-clear`)
+        .width(iconSizeAt(CLEAR_BUTTON_SIZE, textScaleSignal.fontScale))
+        .height(iconSizeAt(CLEAR_BUTTON_SIZE, textScaleSignal.fontScale))
+        .backgroundColor($r('app.color.rule'))
+        .margin({ left: SPACE_S })
+        .responseRegion(CLEAR_TOUCH_REGION)
+        .focusable(false)
+        .focusOnTouch(false)
+        .accessibilityText('清空')
+        .flexShrink(0)
+        .onClick((): void => this.onInput(''))
+      }
       if (this.suffix !== '') {
         Text(this.suffix).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ left: SPACE_S })
       }

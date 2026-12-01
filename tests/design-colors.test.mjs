@@ -479,7 +479,7 @@ test('today undo bar is a floating jade slip that fades and closes before other 
   assert.match(bar, /\.id\('today-undo-bar'\)/);
   assert.match(bar, /\.id\('today-undo-button'\)/);
   assert.match(bar, /\.backgroundColor\(\$r\('app\.color\.undo_surface'\)\)/);
-  assert.match(bar, /color: \$r\('app\.color\.undo_border'\)/);
+  assert.match(bar, /width: 0\.5, color: \$r\('app\.color\.undo_border'\)/);
   assert.match(bar, /color: \$r\('app\.color\.undo_shadow'\)/);
   assert.match(bar, /\.constraintSize\(\{ maxWidth: '100%'/);
   assert.doesNotMatch(bar, /\n\s*\.width\('100%'\)/);
@@ -491,4 +491,30 @@ test('today undo bar is a floating jade slip that fades and closes before other 
     assert.ok(start >= 0, method);
     assert.match(page.slice(start, page.indexOf('\n  }\n', start)), /this\.clearUndo\(\)/, method);
   }
+});
+
+// 2026-12-01 视觉轻量化与输入分治：紧凑次按钮轻描边、纯文本无后缀输入框动态圆形清除钮（数字与带单位框不加）。
+test('compact outline button softens border and only plain text FormField shows non-focusing clear button', () => {
+  const formParts = read('entry/src/main/ets/pages/form/FormParts.ets');
+  const compact = formParts.slice(formParts.indexOf('export struct OutlineCompactButton'), formParts.indexOf('export class FieldFrame'));
+  assert.match(compact, /\.border\(\{ width: 0\.75, color: \$r\('app\.color\.ink_border_soft'\), radius: RADIUS_PILL \}\)/);
+
+  const field = formParts.slice(formParts.indexOf('export struct FormField'));
+  assert.match(field, /return !this\.numeric && this\.suffix === '' && this\.focused && this\.text\.length > 0;/);
+  assert.match(field, /\.id\(`\$\{this\.fieldId\}-clear`\)/);
+  assert.match(field, /\.backgroundColor\(\$r\('app\.color\.rule'\)\)/);
+  assert.match(field, /Icon\(\{ path: ICON_CLOSE, iconSize: 12, color: \$r\('app\.color\.muted'\) \}\)/);
+  assert.match(field, /\.focusable\(false\)\s*\.focusOnTouch\(false\)/);
+  assert.match(field, /\.onClick\(\(\): void => this\.onInput\(''\)\)/);
+
+  // 记录面板数字输入框带单位后缀，不加框内清除按钮。
+  const recordSheet = read('entry/src/main/ets/pages/today/RecordSheet.ets');
+  assert.doesNotMatch(recordSheet, /-clear|cancelButton/);
+
+  // 经典已锁定提示统一复用 FieldNote(INFO)，多行时图标与首行顶对齐，不再用孤立左侧 2vp 竖线。
+  const note = formParts.slice(formParts.indexOf('export struct FieldNote'), formParts.indexOf('export class ChoiceFrame'));
+  assert.match(note, /\.alignItems\(VerticalAlign\.Top\)/);
+  const scriptureEdit = read('entry/src/main/ets/pages/scripture/ScriptureEditPage.ets');
+  assert.match(scriptureEdit, /FieldNote\(\{ text: lockHint\(this\.locked\), tone: 'INFO', topGap: 0 \}\)/);
+  assert.doesNotMatch(scriptureEdit, /border\(\{ width: \{ left: 2 \}/);
 });
