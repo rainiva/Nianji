@@ -110,7 +110,7 @@
 | AC-39 | （已移除）智感握姿 | 2026-11-26 正式移除智感握姿开关、传感器与换边逻辑；旧备份中的 `one_hand_mode` 键保留静默解析兼容 | L1 | 兼容校验：`settings-service`、`backup-service`、`backup-dataset` |
 | AC-40 | （已移除）握姿换边防抖 | 同上，功能已正式移除 | — | 不再适用 |
 | AC-41 | 字号放大到上限（2倍）、深色模式 | 主按钮与确认按钮不被遮挡；文字不截断；记数圈与文字对比度达标 | L1/L2/L3 | 阈值：`presentation-text-scale`；按钮落在屏内与截图：设备 `AccessUi.test.ets`（应用内 `setFontSizeScale(2)`，截图人工核对）；名称与数值不重叠、数值单行、标签栏文字完整、分段文字在胶囊内、统计详情数字在屏内：同一设备测试；深色对比度：真机手动核对 |
-| AC-42 | 读屏朗读今日卡片 | 一组记数圈读成一句完整进度，不逐圈朗读 | L1/L3 | 整句：`presentation-today` 等；真机读屏：待用户按清单核对 |
+| AC-42 | 读屏朗读今日卡片 | 一组记数圈读成一句完整进度，不逐圈朗读 | L1/L3 | 整句：`presentation-today` 等；真机读屏：2026-12-03 用户在真机开启屏幕朗读核对通过 |
 | AC-43 | 日界改晚后，已有记录落在“明天” | 可修改、清空、删除；那天不能新建记录 | L1 | `daily-record-service`、`free-chapter-service` |
 | AC-44 | 同一部经有顺序、固定品、自由选品记录，固定品有使用前累计 | 各品三种来源分列，都不含使用前累计，合计为三者之和 | L1/L2 | `stats-service`；设备 `Services.test.ets` 只覆盖顺序与自由两种来源；显示：`presentation-stats`；界面：设备 `StatsUi.test.ets`（顺序来源的各品次数表） |
 | AC-45 | 使用前已完成2部，之后一天读完两部 | 日课详情列出全部各部完成日期，序号接着使用前的部数 | L1/L2 | `sequential`、`stats-service`；设备 `Services.test.ets` 只覆盖无使用前部数、一天完成一部；显示：`presentation-stats`（从新到旧、全部列出）；界面：设备 `StatsUi.test.ets`（从统计列表进入详情） |
