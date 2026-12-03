@@ -78,12 +78,10 @@ export const HOLD_DELETE_MS: number = 1000;
 // 反馈发送成功的提示停留这么久后淡出，不常驻（2026-11-22 用户选定）
 export const NOTICE_MS: number = 4000;
 
-// 统计页莲座塔：进页时沙涨到现在的时长、今年圆满的转金时长、列表各行错开的间隔；列表小图与详情大图的高度
-export const PAGODA_FILL_MS: number = 800;
-export const PAGODA_GOLD_MS: number = 300;
-export const PAGODA_STAGGER_MS: number = 60;
-export const PAGODA_MARK_HEIGHT: number = 56;
-export const PAGODA_CHART_HEIGHT: number = 220;
+// 统计页莲池与单莲详情：主页莲池高度（略舒展以隔开右上角归档小莲）、详情宋画小品高度、进页温润绽放时长
+export const POND_HOME_HEIGHT: number = 216;
+export const POND_DETAIL_HEIGHT: number = 200;
+export const POND_BLOOM_MS: number = 420;
 
 /** 36 高的按钮把可点区域上下各外扩 6，达到 48。 */
 export const TOUCH_REGION: Rectangle = { x: 0, y: -6, width: '100%', height: MIN_TOUCH };

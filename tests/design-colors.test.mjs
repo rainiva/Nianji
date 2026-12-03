@@ -70,8 +70,6 @@ test('solid fills use ink_fill, and text on a fill appears only beside ink_fill'
       if (file.endsWith('FreeSheet.ets') && arg === "$r('app.color.ink')") continue;
       assert.doesNotMatch(arg, /app\.color\.ink'/, `${file}: backgroundColor(${arg})`);
     }
-    // 莲座塔详情图不写字：设计规范指定暗沙粒用 on_ink 加透明度，与“填充上的字”无关。
-    if (file.endsWith('PagodaCanvas.ets')) continue;
     if (source.includes("app.color.on_ink'")) assert.match(source, /app\.color\.ink_fill'/, file);
   }
 });
@@ -128,10 +126,10 @@ test('today row primary button is a hollow pill outline', () => {
   assert.match(index, /\.barOverlap\(true\)\s*\.barBackgroundBlurStyle\(BlurStyle\.NONE\)/);
 });
 
-// 统计页口径入口为灰色 ⓘ 图标按钮，读屏仍读“口径说明”（2026-11-16 用户选定改回）。
+// 统计页口径入口为灰色 ⓘ 图标按钮，紧贴副标题右侧、读屏仍读“口径说明”。
 test('stats explanation entry is a muted info icon read as 口径说明', () => {
   const stats = read('entry/src/main/ets/pages/stats/StatsPage.ets');
-  assert.match(stats, /Icon\(\{ path: ICON_INFO, iconSize: 18, color: \$r\('app\.color\.muted'\) \}\)/);
+  assert.match(stats, /Icon\(\{ path: ICON_INFO, iconSize: 15, color: \$r\('app\.color\.muted'\) \}\)/);
   assert.match(stats, /\.accessibilityText\('口径说明'\)/);
   assert.doesNotMatch(stats, /Button\('口径说明'/);
   // 气泡分条排版：自定义内容，不再是一整段 message。
@@ -322,16 +320,37 @@ test('history uses paper canvas, jade recorded card and hairline fog while stats
   assert.doesNotMatch(freeAdd, /ButtonType\.Normal|RADIUS_CARD/);
 
   const historyRow = read('entry/src/main/ets/pages/history/HistoryRow.ets');
-  assert.match(historyRow, /\.width\(2\)\s*\.height\(14\)\s*\.borderRadius\(RADIUS_PILL\)/);
+  assert.match(historyRow, /\.width\(this\.accentBarWidth\(\)\)\s*\.height\(this\.accentBarHeight\(\)\)\s*\.borderRadius\(RADIUS_PILL\)/);
   assert.match(historyRow, /Icon\(\{ path: ICON_CHEVRON, iconSize: 16, color: \$r\('app\.color\.muted'\) \}\)/);
 
+  // 统计页方案 B（2026-12-03 落地）：宣纸通底 + 顶/底渐进羽化雾 + 无缝顶部莲池 + 去竖签纯净润玉汇总大卡 + 精简详情页与整屏莲池画卷。
   const statsPage = read('entry/src/main/ets/pages/stats/StatsPage.ets');
-  assert.match(statsPage, /\.id\('stats-list-scroll'\)[\s\S]*?\.backgroundColor\(this\.model !== null && this\.model\.empty \? \$r\('app\.color\.paper'\) : \$r\('app\.color\.surface'\)\)/);
+  assert.match(statsPage, /\.id\('stats-list-scroll'\)[\s\S]*?\.backgroundColor\(\$r\('app\.color\.paper'\)\)/);
+  assert.match(statsPage, /EdgeFog\(\{ edge: 'TOP', active: this\.topFog \}\)/);
   assert.match(statsPage, /EdgeFog\(\{ edge: 'BOTTOM', active: this\.bottomFog \}\)/);
-  assert.match(statsPage, /PagodaMark\(\{ figure: this\.row\.pagoda, play: this\.play, delay: this\.delay, seamColor: \$r\('app\.color\.surface'\) \}\)/);
+  assert.match(statsPage, /LotusPondCanvas\(\{/);
+  assert.match(statsPage, /\.id\('stats-summary-card'\)[\s\S]*?\.backgroundColor\(\$r\('app\.color\.surface'\)\)/);
   assert.match(statsPage, /LotusMark\(\{ state: 'EMPTY', markSize: 72, label: '', seamColor: \$r\('app\.color\.paper'\) \}\)/);
-  assert.match(statsPage, /\.border\(\{ width: \{ bottom: this\.row\.kind === 'ARCHIVED' \? 0 : 1 \}, color: \$r\('app\.color\.rule'\) \}\)/);
+  assert.doesNotMatch(statsPage, /PagodaMark/);
   assert.match(statsPage, /if \(this\.row\.kind === 'ARCHIVED'\)/);
+
+  const pondPage = read('entry/src/main/ets/pages/stats/LotusPondPage.ets');
+  assert.match(pondPage, /PageHeader\(\{/);
+  assert.match(pondPage, /LotusPondCanvas\(\{/);
+  assert.match(pondPage, /\.id\('pond-selection-slip'\)[\s\S]*?\.backgroundColor\(\$r\('app\.color\.surface'\)\)/);
+  assert.doesNotMatch(pondPage, /pond-header-summary|pond-slip-action/);
+
+  const detailParts = read('entry/src/main/ets/pages/stats/StatsDetailParts.ets');
+  assert.match(detailParts, /LotusDetailHero\(\{\s*stage: this\.section\.lotus\.stage,\s*seed: this\.section\.taskId,\s*subProgress: this\.section\.lotus\.subProgress,\s*totalGrowth: this\.section\.lotus\.totalGrowth,/);
+  assert.match(detailParts, /展开详情/);
+  assert.match(detailParts, /年度累计/);
+  assert.doesNotMatch(detailParts, /PagodaCanvas|GoalCircles|展开分来源/);
+
+  // 分段切换在深色 surface 面板上不能与面板同色隐身，外槽必须带柔和边框。
+  const darkColors = appColors('entry/src/main/resources/dark/element/color.json');
+  assert.notEqual(darkColors.seg_track, darkColors.surface, 'dark seg_track must contrast against surface');
+  const formParts = read('entry/src/main/ets/pages/form/FormParts.ets');
+  assert.match(formParts, /\.backgroundColor\(\$r\('app\.color\.seg_track'\)\)\s*\.border\(\{ width: 0\.75, color: \$r\('app\.color\.card_border'\), radius: RADIUS_PILL \}\)/);
 });
 
 // 二级长浏览页与所有表单滚动页统一通过 PageHeader(fog: true) 接入顶部 EdgeFog 渐进柔雾，表单底栏坚持实底 SaveBarFrame 不使用毛玻璃。

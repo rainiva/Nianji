@@ -8,7 +8,7 @@ HarmonyOS 工程已建立（`entry/` 单模块），首版功能、页面、桌�
 
 | 位置 | 内容 |
 |---|---|
-| `entry/src/main/ets/domain/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径、记数圈与莲座塔换算、纪念日规则、建表语句 |
+| `entry/src/main/ets/domain/` | 纯函数：日期与日界、顺序通读、目标与状态、日记录校验、任务生命周期、统计口径、记数圈与莲池开合换算、纪念日规则、建表语句 |
 | `entry/src/main/ets/application/` | 端口 `SqlPort`、`IdGenerator`、`Clock`、`BackupPorts` 与初始化 `prepareDatabase`；用例服务与仓储；只读查询 `DayQueryService`、`StatsService`（只经数据库端口执行 SQL） |
 | `entry/src/main/ets/presentation/` | 不依赖平台的显示模型、文案、表单与面板流程判断 |
 | `entry/src/main/ets/pages/` | ArkUI 页面、记录面板与公共组件 |
@@ -67,7 +67,7 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 | 经典结构与分段单位 | `scripture`、`scripture_chapter` | `ScriptureService` | 顺序任务的单位取自经典，`task.unit` 为空 |
 | 佛菩萨纪念日名单与十斋日规则 | `domain/Observances.ts`（只读常量与纯函数；名单由用户 2026-11-22 选定） | 无运行时写者；改名单即改代码 | 不入库、不进备份；农历日期由系统现算，见 ADR-033；含义见[产品规划·农历与斋日](product.md#农历与斋日) |
 | 日界时间 | `app_meta.day_start_hour`；缺行取 `DEFAULT_DAY_START_HOUR` | `SettingsService` | 默认值只在代码常量一处 |
-| 外观 | `app_meta.color_mode`（跟随系统／深色／浅色）；缺行为跟随系统 | `SettingsService` | 由 `infrastructure/Appearance` 套用到应用，见 ADR-026；统计详情的塔（`Canvas`，自己取色）在页面开着时订阅应用环境，深浅色一变就重画 |
+| 外观 | `app_meta.color_mode`（跟随系统／深色／浅色）；缺行为跟随系统 | `SettingsService` | 由 `infrastructure/Appearance` 套用到应用，见 ADR-026；统计页莲池与详情单莲的 `Canvas`（水晕与嫩茎）在页面开着时订阅应用环境，深浅色一变即重画，透明 WebP 图片由 `base/media` 与 `dark/media` 同名资源原生切换 |
 | 字体样式 | `app_meta.font_style`；缺行取标准 | `SettingsService` | `presentation/FontPrefs` 按角色映射，`infrastructure/FontSignal` 为运行时投影；见 ADR-028 |
 | 字号偏好 | `app_meta.font_scale`；缺行取跟随系统 | `SettingsService` | 档位与倍率由 `domain/FontPreferences` 定义，旧版五档里去掉的值（本机与旧备份）读取时由 `readFontScale` 就近往大映射，不改存储；`infrastructure/FontScaleAdapter` 统一套用平台字号并更新 `TextScaleSignal`，供大字号布局判断 |
 | 上次导出时间 | `app_meta.last_export_at`（本机元数据） | `BackupService.markExported` | 不进备份，恢复后保留本机原值 |
@@ -211,16 +211,16 @@ pages/（ArkUI 页面与弹层）→ presentation/（显示文案与界面判断
 
 ## 界面展示规则
 
-- **记数圈换算**（每圈代表多少、画几个圈、超额与子任务分段、长经只显示当前十段）是确定性规则，归 `domain/` 纯函数，页面只按结果绘制；规则含义见[产品记数圈](product.md#视觉方向念佛记数图)。统计页莲座塔的填充比例、是否圆满过、沙堆大小与年层同理，归 `domain/Pagoda`。
+- **记数圈与莲花开合换算**（每圈代表多少、画几个圈、超额与子任务分段、长经只显示当前十段；统计页莲花的 6 档开合、是否圆满过与远景归档朵数）是确定性规则，归 `domain/CountCircles` 与 `domain/LotusPond` 纯函数，页面只按结果绘制；规则含义见[产品记数圈](product.md#视觉方向念佛记数图)与[莲池与莲花](product.md#莲池与莲花)。
 - **影响预览**的内容全部来自 `compareHistory` 的结果，页面不自行计算品目或部数。
-- **矢量图形**：设备上 `Path` 的三次曲线命令（C）不随 `Shape.viewPort` 缩放，按原始像素绘制（2026-11-07 在 MIA-AL00 实测；直线与圆弧正常缩放）。含曲线的图形（莲花、莲座塔）按实际像素预缩放路径（`scalePathCommands`），视口与像素一比一；线条图标只用 M、L、A、Z。同一设备上还发现：`Shape` 内出现 `if` 分支时整个图形失去视口缩放；起初为空、之后才填入命令的 `Path` 不会重新测量，须写明尺寸。所以分层图标始终绘制全部图层，每层写明 24px。守护：`tests/icon-commands.test.mjs`。`ForEach` 在键不变时沿用原来的项、不再重画，所以逐片画路径时键须含这片的形状、颜色与缝宽：列表小莲座塔曾只用序号与部位作键，进页动画后停在第一帧（今年才开始记的塔是空的，沙堆停在刚冒头的大小）。`Canvas` 按 px 绘制时，`Path2D` 也须构造为 px（`new Path2D(LengthMetricsUnit.PX)` 或带单位的命令串）：不写单位默认按 vp，详情页沙粒曾因此被放大落到画布外、一粒都看不见。守护：`tests/pagoda-shape.test.mjs`。
+- **矢量图形**：设备上 `Path` 的三次曲线命令（C）不随 `Shape.viewPort` 缩放，按原始像素绘制（2026-11-07 在 MIA-AL00 实测；直线与圆弧正常缩放）。含曲线的图形（品牌莲花）按实际像素预缩放路径（`scalePathCommands`），视口与像素一比一；线条图标只用 M、L、A、Z。同一设备上还发现：`Shape` 内出现 `if` 分支时整个图形失去视口缩放；起初为空、之后才填入命令的 `Path` 不会重新测量，须写明尺寸。所以分层图标始终绘制全部图层，每层写明 24px。守护：`tests/icon-commands.test.mjs`。
 - **键盘避让**：整个应用设为压缩页面（`KeyboardAvoidMode.RESIZE`），页面不被整体上推到状态栏下；今日页只被记录面板盖住，不需要让位，设 `expandSafeArea([SafeAreaType.KEYBOARD])` 不参与压缩（否则列表会滚走一截、关面板后不复位）。记录面板关闭自带避让，按键盘高度在底部留白，整块面板露在键盘上方。
 - **面板宿主**：数量、顺序、自由选品三种面板只经 `pages/record/DaySheetHost` 打开（今日页与历史页共用）；页面发打开请求（`SheetRequest`，带打开那一刻的日期），宿主负责绑定与导航，关闭后打开、新建与返回重开的决策由 `presentation/SheetSessions` 持有，旧面板关闭的回调不会关掉新面板。自由选品面板的流程在 `FreeSheetFlow`；经典快捷项按 `FreeChapterService.scripturesByRecentUse` 排序，未来已有记录日只提供当天已有自由记录的经典，补读发现记录消失后禁存并说明原因。今日页与历史页从其他标签切回时重读，共用 `presentation/LatestRead` 的请求编号守卫，只接受最新一次结果与错误；连接服务和读取修习日也计入本次请求。
 - **历史导航**：日期查询同时包含可见周/月与今天以后的已有记录，以今天和最晚记录日中较晚者为前进上限。未来空格仍禁用；换周/月保留星期或日数意图后落到最近的可选日，未来已有记录日只更正已有记录。
 - **顺序记录面板**：会话状态、异步请求与影响确认由纯展示层 `SequenceSheetFlow` 持有，`SequenceSheet` 只绑定状态和渲染。打开时经 `SequenceService.previewDay` 读取当天起点；之后选择与输入只调用领域纯函数 `projectSequentialDay` 即时推算区间和进度，与完整历史投影共用同一单日算术，不展开逐品数组。改动品数立即作废旧保存预览，确认时只用与当前输入一致的那份（`previewFits`），服务仍在事务内重算真实历史。只改当天且之后没有日子时直接保存；之后日期的起始品、完成部数或完成日期会变时先在面板内显示影响（`showsBookChange`、`impactView`）。`ANCHOR_CONFLICT` 不带日期，面板重读当天视图列出冲突。
 - **滚动条**：所有可滚动容器（Scroll、List、Grid、WaterFlow）一律隐藏滚动条（`scrollBar(BarState.Off)`），由 `tests/scrollbars.test.mjs` 守护。
-- **统计页**：显示模型归 `presentation/StatsSections`（各节文字与读屏整句、各品次数表挂在哪一节、已归档与空状态的判断、每项日课的莲座塔图形模型），顺序通读的本轮记数圈仍由 `domain/CountCircles` 换算。莲座塔：比例、圆满、沙堆与年层由 `domain/Pagoda` 从 `StatsService` 补出的原始数（记录天数、各年的量、被替换目标当天的累计）现算；几何归 `presentation/PagodaShape`，输出预先换算成 px 的各片路径、截到沙面以下的沙、详情用的沙面（中间隆起）、年层与按 taskId 固定的沙粒。两种画法：列表 `pages/stats/PagodaMark` 用三层 `Shape` 纯色绘制（同上条“矢量图形”），详情 `PagodaCanvas` 用 `Canvas` 按 px 绘制并裁剪；颜色只取现有色值。进页动画由 `UIContext.createAnimator` 驱动一个 0 到 1 的进度，沙从年初的样子按进度涨到现在，今年圆满的再渐显金色；列表每次切到统计页重播（`StatsPage` 的播放序号），从详情返回只重读不重播，减少动效时直接显示。`StatsService` 的任务统计带归档日与所属经典，只供页面摆放，不参与计算。页面切回与回到前台时重读，重读期间保留已显示的内容。
-- **统计列表模型与详情**：`presentation/StatsListRows.statsListRows` 从同一节模型生成行文案与目标颜色，不保存派生值。统计页固定纸色页头，只有紧凑列表滚动；日课、独立次数表与归档入口分别导航到详情。固定品的经名、品序与分段单位由 `StatsService` 从已读取的经典定义提供，不从日课名推断。`stats-task` 只传 taskId，`stats-table` 只传 scriptureId，`stats-archived` 不传统计数据；详情重新调用 `StatsService.overview()` 并经 `statsPage` 按 id 定位，共用节、次数表和归档行的渲染。编辑返回后重新读取；找不到目标与读取失败分开显示。
+- **统计页与整屏莲池画卷**：显示模型归 `presentation/StatsSections`（各节文字与读屏整句、各品次数表归属、已归档与空状态判断、每项日课的 6 档莲花状态与档内连续微生长、圆满项数与画卷摘要），顺序通读的本轮记数圈仍由 `domain/CountCircles` 换算。莲花 6 档开合、档内连续细分进度、是否曾圆满与远景归档朵数由 `domain/LotusPond` 从 `StatsService` 补出的原始数现算；莲池与详情单莲的归一化槽位、花茎抽高／花冠微饱满／配叶由嫩渐茂及详情 4 套按 `taskId` 确定性匹配的荷叶小品构图归 `presentation/PondLayout`。浅／深 6 档莲花、4 款立体荷叶与详情 4 款碧青配叶以同名透明 WebP 存放在 `resources/base/media/` 与 `resources/dark/media/`，随深浅色原生无缝切换；纯没骨水墨水晕、贴水浮叶柔水影与圆柱渐变柔化入水嫩茎由 `pages/stats/LotusMedia.ets` 用抗锯齿 `Canvas` 现画。主页 `StatsPage` 宣纸通底叠顶／底渐进羽化雾，顶部无缝莲池（`LotusPondCanvas`，展示前 6 项活跃与远景归档）随滚动收进顶雾，下方全部活跃日课收进一整张去左侧竖签的纯净润玉汇总大卡；点莲池进独立整屏 `LotusPondPage`（路由 `stats-pond`，支持超宽横向漫游、默认不选中、点花浮淡灰绿虚线柔环与底部素宣白玉小笺）。进页播一次温润绽放微动效，从详情或画卷返回不重播，减少动效时直接呈现。`StatsService` 的任务统计带归档日与所属经典，只供页面摆放，不参与计算。页面切回与回到前台时重读，重读期间保留已显示的内容。
+- **统计列表模型与详情**：`presentation/StatsListRows.statsListRows` 从同一节模型生成行文案与目标颜色，不保存派生值。活跃日课、独立次数表与归档入口分别导航到详情；固定品的经名、品序与分段单位由 `StatsService` 从已读取的经典定义提供，不从日课名推断。`stats-task` 只传 taskId，`stats-table` 只传 scriptureId，`stats-archived` 与 `stats-pond` 不传统计数据；详情重新调用 `StatsService.overview()` 并经 `statsPage` 按 id 定位。日课详情顶部居中展示「方案一 · 宋画花叶分离 · 亭亭一枝」单朵大莲（`LotusDetailHero`）与中轴主数据，数量详情以两列润玉卡呈本年／本月、下接带已记录天数的「年度累计」条列，顺序详情以润玉卡呈本轮经卷推进线与续读品目、下接默认仅列品名与次数的「各品次数」并可按需「展开详情」查看四列来源。编辑返回后重新读取；找不到目标与读取失败分开显示。
 - **编辑页与日课管理页**：编辑表单的带入、改动对比、改单位确认、归档与删除确认归 `presentation/TaskEditForm`；默认归档日是规则，归 `domain/TaskRules.defaultArchiveDate`；日课管理的分组与排序结果归 `presentation/TaskManage`（交给 `reorderTasks` 的是全部任务的排列）。今日页台账为系统 `List`：长按拖动的结果经 `presentation/TaskManage.todayReorder`（只重排今天可见的日课，未开始与已归档的保持原位）交给 `reorderTasks`；左滑出编辑与归档，归档由今日页弹系统确认框；行上的记录与打开面板按 taskId 定位，不按数组位置。读屏的“更多操作”菜单内容固定，点项先收起菜单再导航或弹框。编辑页与日课管理页无论保存还是返回都带结果出栈，调用方据此重读（导航的出栈回调只在带结果时触发）。
 - **底部标签栏与渐进羽化毛玻璃**：`Index.ets` 的 `Tabs` 启用 `.barOverlap(true)` 与透明底色，去除顶边硬切线；顶、底渐进羽化雾由共用组件 `pages/EdgeFog.ets` 承载（静止时 0 雾清透，列表滚入顶/底栏下方时平滑启用轻 `backdropBlur` 与 `paper_fog_*` 宣纸渐进羽化，不拦截触摸，减少动效时即时切换）；各列表底部留足 `tabBarHeight + SPACE_L` 内边距避免末项被遮。
 
@@ -324,7 +324,7 @@ ADR-001～012 由 2026-11-05 的 v0.2 需求审查和 v0.4 工程设计确定，
 | 顺序记录与顺序基线 | `domain/TaskRules.ts` `checkSequentialBaseline`；`application/SequenceService.ts` `previewDay`、`previewBaseline`、`confirmEdit` | 已实现 |
 | 今日与历史某日 | `application/DayQueryService.ts` `dayView`、`recordedDates`；顺序历史读取：`application/SequenceService.ts` 导出的 `readSequence` | 已实现 |
 | 桌面卡片 | `presentation/WidgetView.ts`（含 `cardRecordTask`、`widgetRowKey`）；`infrastructure/ReadOnlyRdbDatabase.ets`、`WidgetCards.ets`、`WidgetPublisher.ets`；`formability/TodayFormAbility.ets`；`widget/pages/TodaySmallCard.ets`、`TodayMediumCard.ets`；配置 `resources/base/profile/form_config.json` | 已实现；卡片外观、推送与换天待真机核对 |
-| 统计查询 | `domain/Sequential.ts` `bookCompletions`；`application/StatsService.ts` `overview` | 已实现 |
+| 统计查询与莲池 | `domain/Sequential.ts` `bookCompletions`；`domain/LotusPond.ts`；`application/StatsService.ts` `overview`；`presentation/PondLayout.ts`、`StatsSections.ts`、`StatsListRows.ts`、`StatsDetails.ts`；`pages/stats/StatsPage.ets`、`LotusPondPage.ets`、`LotusPondCanvas.ets`、`LotusDetailHero.ets` | 已实现 |
 | 备份与恢复 | `application/BackupService.ts` `exportBackup`、`markExported`、`inspect`、`restore`、`settlePendingSnapshot`；`domain/DatasetCheck.ts`；系统备份 `application/SystemBackup.ts` `refreshExport`、`importIncoming` | 已实现 |
 | 帮助与问题反馈 | 帮助页 `presentation/Help.ts`、`pages/settings/HelpPage.ets`（App 全程不联网）；打开反馈网页 `presentation/FeedbackLink.ts` `feedbackUrl`、`infrastructure/FeedbackLink.ets` `openFeedbackPage`；服务端 `server/feedback/handler.mjs` `handleFeedback`（GET 网页经 `site.mjs` `siteResponse`）、`aliyun.mjs` `handler`，网页规则 `rules.mjs`、交互 `form.mjs`，见 ADR-031 | 已实现；网页已部署 |
 | 农历与斋日 | 换算 `infrastructure/LunarCalendar`；判定与名单 `domain/Observances.ts`；文字与读屏 `presentation/LunarText.ts`；纪念日列表 `presentation/MemorialList.ts` 与 `pages/today/MemorialPage.ets`；开关 `SettingsService.setLunarMarks`，见 ADR-033 | 已实现 |

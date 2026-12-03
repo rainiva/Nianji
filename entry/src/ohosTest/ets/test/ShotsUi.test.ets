@@ -6,7 +6,7 @@ import { appServices } from '../../../main/ets/infrastructure/AppServices';
 import type { ColorMode } from '../../../main/ets/application/SettingsService';
 import { addDays } from '../../../main/ets/domain/LocalDate';
 import { applyColorMode } from '../../../main/ets/infrastructure/Appearance';
-import { PAGODA_FILL_MS, PAGODA_GOLD_MS } from '../../../main/ets/pages/Theme';
+import { POND_BLOOM_MS } from '../../../main/ets/pages/Theme';
 import { monthDay } from '../../../main/ets/presentation/Format';
 import { refresh, seedArchivedTask, seedCountTask, seedFixedTask, seedFreeDay, seedQuantity, seedScripture, seedSequenceDay, seedSequenceTask, seedToday } from './Seed';
 import {
@@ -33,22 +33,28 @@ async function reachable(driver: Driver, selector: On, container: string): Promi
     // 切字号后容器本身也可能出现或消失，不能在重排完成前缓存视口。
     const scroll: Component | null = await driver.findComponent(ON.id(container));
     const size: Point = await driver.getDisplaySize();
-    const viewport: Rect = scroll !== null && scroll !== undefined ? await scroll.getBounds()
+    const rawViewport: Rect = scroll !== null && scroll !== undefined ? await scroll.getBounds()
       : { left: 0, top: 0, right: size.x, bottom: size.y };
     const found: Component | null = await driver.findComponent(selector);
     if (found !== null && found !== undefined) {
+      const foundId: string = await found.getId();
+      // 三主屏采用 barOverlap(true) 通底滚动，查找子元素时扣出底栏（约占屏高 10.5%）避免误点到底栏，同时允许滚到底部最后一行可达；查容器本身时不扣。
+      const tabBarInset: number = foundId !== container &&
+        (container === 'stats-list-scroll' || container === 'today-list' || container === 'history-day-scroll')
+        ? Math.round(size.y * 0.105) : 0;
+      const viewportBottom: number = Math.max(rawViewport.top + 100, rawViewport.bottom - tabBarInset);
       const rect: Rect = await found.getBounds();
-      if (rect.top >= viewport.top && rect.bottom <= viewport.bottom &&
-        rect.left >= viewport.left && rect.right <= viewport.right &&
+      if (rect.top >= rawViewport.top && rect.bottom <= viewportBottom &&
+        rect.left >= rawViewport.left && rect.right <= rawViewport.right &&
         rect.right > rect.left && rect.bottom > rect.top && await found.isEnabled()) return found;
     }
     if (attempt < 29) {
       const rect: Rect | null = found !== null && found !== undefined ? await found.getBounds() : null;
-      const up: boolean = rect !== null && rect.top < viewport.top;
-      const x: number = Math.round((viewport.left + viewport.right) / 2);
-      const top: number = Math.round(viewport.top + (viewport.bottom - viewport.top) * 0.2);
-      const bottom: number = Math.round(viewport.top + (viewport.bottom - viewport.top) * 0.8);
-      await driver.swipe(x, up ? top : bottom, x, up ? bottom : top, 600);
+      const up: boolean = rect !== null && rect.top < rawViewport.top;
+      const x: number = Math.round((rawViewport.left + rawViewport.right) / 2);
+      const topY: number = Math.round(rawViewport.top + (rawViewport.bottom - rawViewport.top) * 0.2);
+      const bottomY: number = Math.round(rawViewport.top + (rawViewport.bottom - rawViewport.top) * 0.8);
+      await driver.swipe(x, up ? topY : bottomY, x, up ? bottomY : topY, 600);
     }
   }
   throw new Error(`Screenshot navigation did not reach ${JSON.stringify(selector)} in ${container}`);
@@ -178,30 +184,29 @@ async function seed(driver: Driver): Promise<void> {
   await refresh(driver, ON.id('today-row-', MatchPattern.STARTS_WITH).text(COUNT, MatchPattern.CONTAINS));
 }
 
-// 详情页的塔在画布就绪时播进页动画（涨沙后可能再转金），画布里的进度没有控件可等；多留 200 ms 给最后一帧。
-const PAGODA_MOTION_MS: number = PAGODA_FILL_MS + PAGODA_GOLD_MS + 200;
+// 莲池与详情页单莲在进页时播一次温润绽放动画；多留 200 ms 给最后一帧稳定。
+const LOTUS_MOTION_MS: number = POND_BLOOM_MS + 200;
 
-/** 等详情页塔的进页动画播完：动画只画在 Canvas 上，测试框架读不到进度，只能按动画时长固定等待。 */
-async function pagodaSettled(driver: Driver): Promise<void> {
-  await driver.delayMs(PAGODA_MOTION_MS);
+async function lotusSettled(driver: Driver): Promise<void> {
+  await driver.delayMs(LOTUS_MOTION_MS);
 }
 
 /** 沿用 AccessUi 的动态字号切换：页面先出现，切换后等目标重排稳定再截图。 */
 async function capturePair(context: common.UIAbilityContext, driver: Driver, screen: string,
-  marker: string, anchorContainer: string = '', pagoda: boolean = false): Promise<void> {
+  marker: string, anchorContainer: string = '', waitLotus: boolean = false): Promise<void> {
   requireTestDatabase();
   context.getApplicationContext().setFontSizeScale(1);
   // 放大后标记可能尚未滚入视口，不能先用 byId 等它；有容器时直接有界滚动查找。
   if (anchorContainer !== '') await reachable(driver, ON.id(marker), anchorContainer);
   else await byId(driver, marker);
   await settled(driver, ON.id(marker));
-  if (pagoda) await pagodaSettled(driver);
+  if (waitLotus) await lotusSettled(driver);
   expect(await driver.screenCap(`${SHOTS_DIR}/${screen}-default.png`)).assertTrue();
   context.getApplicationContext().setFontSizeScale(2);
   if (anchorContainer !== '') await reachable(driver, ON.id(marker), anchorContainer);
   else await byId(driver, marker);
   await settled(driver, ON.id(marker));
-  if (pagoda) await pagodaSettled(driver);
+  if (waitLotus) await lotusSettled(driver);
   expect(await driver.screenCap(`${SHOTS_DIR}/${screen}-max.png`)).assertTrue();
 }
 
@@ -260,39 +265,67 @@ export default function shotsUiTests(context: common.UIAbilityContext): void {
     it('statsList', 0, async (): Promise<void> => {
       const driver: Driver = Driver.create();
       await stats(driver);
-      await capturePair(context, driver, 'stats-list', 'stats-list-scroll', 'stats-list-scroll');
+      await capturePair(context, driver, 'stats-list', 'stats-list-scroll', 'stats-list-scroll', true);
+      // 同步截取整屏「莲池画卷」及深色主页莲池
+      context.getApplicationContext().setFontSizeScale(1);
+      await top(driver, 'stats-list-scroll');
+      await (await byId(driver, 'stats-pond-entry')).click();
+      await byId(driver, 'pond-canvas-scroll');
+      await lotusSettled(driver);
+      expect(await driver.screenCap(`${SHOTS_DIR}/stats-pond-default.png`)).assertTrue();
+      const firstFlower = await driver.findComponent(ON.id('pond-flower-', MatchPattern.STARTS_WITH));
+      if (firstFlower !== null && firstFlower !== undefined) {
+        await firstFlower.click();
+        await byId(driver, 'pond-selection-slip');
+        await driver.delayMs(250);
+        expect(await driver.screenCap(`${SHOTS_DIR}/stats-pond-selected-default.png`)).assertTrue();
+      }
+      requireTestDatabase();
+      const settings = (await appServices()).settings;
+      const previous: ColorMode = (await settings.getSettings()).colorMode;
+      try {
+        await settings.setColorMode('DARK');
+        applyColorMode(context, 'DARK');
+        // 换色不移动任何控件且系统暗色背景淡入约 400ms，settled 等不到它；留足时间给主题过渡与画布重画。
+        await driver.delayMs(550);
+        expect(await driver.screenCap(`${SHOTS_DIR}/stats-pond-dark-default.png`)).assertTrue();
+        await backToToday(driver);
+        await stats(driver);
+        await lotusSettled(driver);
+        expect(await driver.screenCap(`${SHOTS_DIR}/stats-list-dark-default.png`)).assertTrue();
+      } finally {
+        await settings.setColorMode(previous);
+        applyColorMode(context, previous);
+      }
     });
     it('statsDetail', 0, async (): Promise<void> => {
       const driver: Driver = Driver.create();
       await statsDetail(driver, SEQUENCE);
-      await capturePair(context, driver, 'stats-detail', 'stats-detail-scroll', 'stats-detail-scroll');
-      // 设了长期目标的数量日课画塔；顺序通读没设部数目标，上面只截到沙堆。
+      await capturePair(context, driver, 'stats-detail', 'stats-detail-scroll', 'stats-detail-scroll', true);
       await statsDetail(driver, COUNT);
-      await capturePair(context, driver, 'stats-detail-pagoda', 'stats-detail-scroll', 'stats-detail-scroll', true);
+      await capturePair(context, driver, 'stats-detail-lotus', 'stats-detail-scroll', 'stats-detail-scroll', true);
       // capturePair 停在最大字号；后面几张都截默认字号。
       context.getApplicationContext().setFontSizeScale(1);
       await statsDetail(driver, GOLD);
       await settled(driver, ON.id('stats-detail-scroll'));
-      await pagodaSettled(driver);
+      await lotusSettled(driver);
       expect(await driver.screenCap(`${SHOTS_DIR}/stats-detail-gold-default.png`)).assertTrue();
       // 深色只截默认字号。外观写在测试库里，结束后改回原值。
       requireTestDatabase();
       const settings = (await appServices()).settings;
       const previous: ColorMode = (await settings.getSettings()).colorMode;
       try {
-        // 先在浅色下打开详情页、等塔画完，再切深色：截到深色的塔才说明开着页面切换也会重画。
         await statsDetail(driver, COUNT);
         await settled(driver, ON.id('stats-detail-scroll'));
-        await pagodaSettled(driver);
+        await lotusSettled(driver);
         await settings.setColorMode('DARK');
         applyColorMode(context, 'DARK');
         await settled(driver, ON.id('stats-detail-scroll'));
-        // 换色不移动任何控件，settled 等不到它；留一点时间给配置事件和画布重画。
         await driver.delayMs(300);
-        expect(await driver.screenCap(`${SHOTS_DIR}/stats-detail-pagoda-dark-default.png`)).assertTrue();
+        expect(await driver.screenCap(`${SHOTS_DIR}/stats-detail-lotus-dark-default.png`)).assertTrue();
         await statsDetail(driver, GOLD);
         await settled(driver, ON.id('stats-detail-scroll'));
-        await pagodaSettled(driver);
+        await lotusSettled(driver);
         expect(await driver.screenCap(`${SHOTS_DIR}/stats-detail-gold-dark-default.png`)).assertTrue();
       } finally {
         await settings.setColorMode(previous);
@@ -302,15 +335,16 @@ export default function shotsUiTests(context: common.UIAbilityContext): void {
     it('statsTable', 0, async (): Promise<void> => {
       const driver: Driver = Driver.create();
       await stats(driver);
-      await (await reachable(driver, ON.type('Text').text(`${TABLE_SCRIPTURE}各品次数`)
-        .within(ON.id('stats-table-row-', MatchPattern.STARTS_WITH)), 'stats-list-scroll')).click();
+      await (await reachable(driver, ON.id('stats-table-row-', MatchPattern.STARTS_WITH), 'stats-list-scroll')).click();
       await top(driver, 'stats-detail-scroll');
       await capturePair(context, driver, 'stats-table', 'stats-detail-scroll', 'stats-detail-scroll');
     });
     it('statsArchived', 0, async (): Promise<void> => {
       const driver: Driver = Driver.create();
       await stats(driver);
-      await (await reachable(driver, ON.id('stats-archived-row'), 'stats-list-scroll')).click();
+      await reachable(driver, ON.id('stats-archived-row'), 'stats-list-scroll');
+      await settled(driver, ON.id('stats-archived-row'));
+      await (await byId(driver, 'stats-archived-row')).click();
       await top(driver, 'stats-detail-scroll');
       await reachable(driver, ON.type('Text').text(ARCHIVED), 'stats-detail-scroll');
       await capturePair(context, driver, 'stats-archived', 'stats-detail-scroll', 'stats-detail-scroll');

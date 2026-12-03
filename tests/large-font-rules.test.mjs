@@ -259,11 +259,28 @@ test('side-by-side impact buttons use 确认保存 / 仍然保存 with SOFT 返�
   }
 });
 
-// 各品次数表过阈值改为一条一块，隐藏表头、用 SegmentLine 展示来源与合计（大字号规则 1 与 4）。
+// 各品次数表默认折叠态不显示表头与口径长注；展开详情后常规字号展示五列表头，大字号改为一条一块（大字号规则 1 与 4）。
 test('chapter table switches to labelled blocks and hides column headers above the threshold', () => {
   const source = read('stats/StatsDetailParts');
-  assert.match(source, /if \(!stackedAt\(this\.textScale\.fontScale\)\) \{\s*Row\(\) \{\s*Text\(this\.table\.unit\)/);
+  assert.match(source, /if \(this\.showSources\) \{\s*Text\(this\.table\.note\)[\s\S]*?if \(!stackedAt\(this\.textScale\.fontScale\)\) \{\s*Row\(\) \{\s*Text\(this\.table\.unit\)/);
   assert.match(source, /SegmentLine\(\{ segments: this\.row\.sourceSegments,/);
+  // 半屏记录面板在大字号滚动模式下必须将左右 GUTTER 置于 Scroll 内部，且分项输入框由外层 Row 承接边框防右侧裁边。
+  const record = read('today/RecordSheet');
+  assert.match(record, /subtaskInputs\(\): void[\s\S]*?Row\(\) \{\s*TextInput\(\{ text: this\.subtaskTexts\[index\]/);
+  for (const name of ['today/RecordSheet', 'today/SequenceSheet', 'today/FreeSheet']) {
+    const sheet = read(name);
+    assert.match(sheet, /Scroll\(\) \{\s*Column\(\) \{ this\.body\(\) \}[\s\S]*?\.padding\(\{ left: GUTTER, right: GUTTER,/, name);
+  }
+  // 所有零内边距透明内嵌 TextInput 必须显式 borderRadius(0) 防止大字号下系统默认胶囊圆角将边缘光标裁成细弧，且外框随字号增高。
+  for (const name of ['form/FormParts', 'today/RecordSheet', 'today/SequenceSheet']) {
+    const source = read(name);
+    const inputs = [...source.matchAll(/TextInput\([\s\S]*?\.padding\(0\)/g)];
+    assert.ok(inputs.length > 0, `${name} expected embedded TextInput`);
+    for (const m of inputs) {
+      assert.match(m[0], /\.borderRadius\(0\)/, `${name} embedded TextInput must reset borderRadius(0)`);
+    }
+  }
+  assert.match(read('form/FormParts'), /Math\.max\(FIELD_HEIGHT, Math\.round\(FS_VALUE \* textScaleSignal\.fontScale \+ 26\)\)/);
 });
 
 // 今日、历史（含自由选品）、日课管理与经典列表的功课/经名支持常规 2 行、大字号通宽 3 行，已记录行右侧数值与首行顶对齐。
@@ -290,7 +307,7 @@ test('every NavDestination page uses the shared PageHeader with capped single-li
   assert.match(header, /\.maxLines\(1\)/);
   assert.match(header, /\.minFontSize\(FS_BODY\)/);
   const navPages = pages().filter(file => readFileSync(file, 'utf8').includes('NavDestination()'));
-  assert.equal(navPages.length, 14);
+  assert.equal(navPages.length, 15);
   for (const file of navPages) {
     const source = readFileSync(file, 'utf8');
     assert.match(source, /\bPageHeader\(/, file.pathname);

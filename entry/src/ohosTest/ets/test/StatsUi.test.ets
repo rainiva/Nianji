@@ -138,11 +138,15 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       const detailValue = await scrollTo(driver, ON.id(`stats-value-${taskId}`));
       const detailUnit = await byId(driver, `stats-unit-${taskId}`);
       expect(`${await detailValue.getText()} ${await detailUnit.getText()}`).assertEqual(value);
-      await sectionText(driver, id, '已完成 50%');
-      await sectionText(driver, id, '含使用前 100 声');
-      // 新建的日课只有今天这一条记录：本年与本月都等于它，不含使用前累计。
-      await sectionText(driver, id, '本年 400 声 · 本月 400 声');
-      await scrollTo(driver, ON.id(`stats-pagoda-${id.slice('stats-section-'.length)}`).within(ON.id(id)));
+      await sectionText(driver, id, '目标 1,000 声 · 50%');
+      // 新建的日课只有今天这一条记录：本年与本月润玉卡均为 400 声，不含使用前累计。
+      const yearVal = await scrollTo(driver, ON.id(`stats-year-${taskId}`));
+      const monthVal = await scrollTo(driver, ON.id(`stats-month-${taskId}`));
+      expect(await yearVal.getText()).assertEqual('400 声');
+      expect(await monthVal.getText()).assertEqual('400 声');
+      await sectionText(driver, id, '已记录 1 天');
+      await sectionText(driver, id, '总累计含使用前 100 声');
+      await scrollTo(driver, ON.id(`stats-lotus-${taskId}`).within(ON.id(id)));
     });
 
     it('statsShowsSequentialRoundAndChapterTable', 0, async (): Promise<void> => {
@@ -159,13 +163,33 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       const id = await sectionId(driver, name);
       await sectionText(driver, id, '本应用 0 部');
       await sectionText(driver, id, '第 1 部 · 本轮进度');
-      await sectionText(driver, id, '1 / 3 品 · 下次第2品 乙品');
+      await sectionText(driver, id, '1 / 3 品');
+      await sectionText(driver, id, '续读 第2品 乙品');
       const chapter = await scrollTo(driver, ON.id('stats-chapter-', MatchPattern.STARTS_WITH).within(ON.id(id)));
       const chapterId = await chapter.getId();
       const scriptureId = chapterId.slice('stats-chapter-'.length, chapterId.lastIndexOf('-'));
-      // scrollSearch 只把目标的上沿滚进屏幕；滚到第二行才能让第一行整行可见。
+      // 默认精简为品名与“N 次”两列（无表头与口径长注）；先确认紧凑态，再点击“展开详情”切换为四列。
       await scrollTo(driver, ON.id(`stats-chapter-${scriptureId}-2`));
-      // 按第一品的稳定 id 找数字列，最后一列才是合计，不能误认顺序列的 1。
+      const compactCells = await driver.findComponents(ON.type('Text').within(ON.id(`stats-chapter-${scriptureId}-1`)));
+      const compactValues: string[] = [];
+      for (const cell of compactCells) compactValues.push(await cell.getText());
+      expect(compactValues.includes('第1品')).assertTrue();
+      expect(compactValues.includes('甲品')).assertTrue();
+      expect(compactValues[compactValues.length - 1]).assertEqual('1 次');
+      let toggle = await driver.findComponent(ON.id(`stats-sources-toggle-${scriptureId}`));
+      if (toggle === null || toggle === undefined) {
+        await (await byId(driver, 'stats-detail-scroll')).scrollToTop(FAST_SCROLL);
+        toggle = await driver.findComponent(ON.id(`stats-sources-toggle-${scriptureId}`));
+      }
+      if (toggle === null || toggle === undefined) {
+        toggle = await scrollTo(driver, ON.id(`stats-sources-toggle-${scriptureId}`));
+      }
+      await toggle.click();
+      await driver.delayMs(300);
+      let row1 = await driver.findComponent(ON.id(`stats-chapter-${scriptureId}-1`));
+      if (row1 === null || row1 === undefined) {
+        await scrollTo(driver, ON.id(`stats-chapter-${scriptureId}-2`));
+      }
       const cells = await driver.findComponents(ON.type('Text').within(ON.id(`stats-chapter-${scriptureId}-1`)));
       const values: string[] = [];
       for (const cell of cells) values.push(await cell.getText());
@@ -234,7 +258,7 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       await byId(driver, 'stats-detail-scroll');
       // 滚到最后一行，确保全部 3 行进入视口后再逐行核对。
       await scrollTo(driver, ON.id(`stats-chapter-${scriptureId}-3`));
-      const expectedTotals: string[] = ['2', '0', '1'];
+      const expectedTotals: string[] = ['2 次', '0 次', '1 次'];
       for (let ordinal: number = 1; ordinal <= 3; ordinal++) {
         const rowId = `stats-chapter-${scriptureId}-${ordinal}`;
         await byId(driver, rowId);
@@ -258,9 +282,9 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       await stats(driver);
       const id = await sectionId(driver, name);
       const taskId = id.slice('stats-section-'.length);
-      await sectionText(driver, id, '已达长期目标，继续累计');
-      await scrollTo(driver, ON.id(`stats-pagoda-${taskId}`).within(ON.id(id)));
-      // 金色像素由真机截图核对；这里验证达到目标的文案和莲座塔都在。
+      await sectionText(driver, id, '目标 5 声 · 已达成');
+      await scrollTo(driver, ON.id(`stats-lotus-${taskId}`).within(ON.id(id)));
+      // 淡金圆满花冠像素由真机截图核对；这里验证达到目标的文案和莲花组件都在。
       const button = await scrollTo(driver, ON.id(`stats-new-goal-${taskId}`));
       expect(await button.getText()).assertEqual('设定新目标');
       await button.click();
@@ -277,12 +301,11 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       // 旧详情保留到重读完成；等待新目标的事实，而不是仅等待页面容器。
       await (await byId(driver, 'stats-detail-scroll')).scrollToTop(FAST_SCROLL);
       const refreshedGoal = await driver.waitForComponent(
-        ON.type('Text').text('长期目标 10 声').within(ON.id(id)), 5000);
+        ON.type('Text').text('目标 10 声 · 6 / 10').within(ON.id(id)), 5000);
       if (refreshedGoal === null || refreshedGoal === undefined) {
         throw new Error('Statistics detail did not reload the edited long goal');
       }
-      await sectionText(driver, id, '长期目标 10 声');
-      await sectionText(driver, id, '已完成 6 / 10 声');
+      await sectionText(driver, id, '目标 10 声 · 6 / 10');
       await sectionText(driver, id, '6');
       await driver.triggerKey(KeyCode.KEYCODE_BACK);
       await byId(driver, 'stats-days');
@@ -290,6 +313,26 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
       expect(rowId).assertEqual(`stats-row-${taskId}`);
       await sectionText(driver, rowId, '已完成 6 / 10 声');
       await sectionText(driver, rowId, '6 声');
+    });
+
+    it('statsPondOpensAndNavigatesToDetail', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      const name = `莲池-画卷用例${Date.now()}`;
+      await backToToday(driver);
+      const task: string = await seedCountTask(name, 1, 100);
+      await seedQuantity(task, await seedToday(), 40);
+      await refresh(driver, ON.id('today-row-', MatchPattern.STARTS_WITH).text(name, MatchPattern.CONTAINS));
+      await stats(driver);
+      await (await byId(driver, 'stats-pond-entry')).click();
+      await byId(driver, 'pond-canvas-scroll');
+      await gone(driver, ON.id('pond-selection-slip'));
+      const flower = await driver.findComponent(ON.id(`pond-flower-${task}`));
+      if (flower !== null && flower !== undefined) {
+        await flower.click();
+        await (await byId(driver, 'pond-selection-slip')).click();
+        await byId(driver, `stats-section-${task}`);
+      }
     });
   });
 }

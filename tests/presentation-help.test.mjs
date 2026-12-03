@@ -19,6 +19,7 @@ test('FAQ contains fourteen unique questions ending with ？ and up-to-date answ
   assert.match(byQuestion.get('为什么填 0 保存不了？') ?? '', /右上角的删除图标/);
   assert.doesNotMatch(byQuestion.get('为什么填 0 保存不了？') ?? '', /把数字清空/);
   assert.match(byQuestion.get('为什么没有内置经典？') ?? '', /整段粘贴/);
+  assert.match(byQuestion.get('莲花会变小或枯萎吗？') ?? '', /不会让莲花变小/);
   assert.match(byQuestion.get('换手机或卸载，记录会丢吗？') ?? '', /导出备份/);
 });
 

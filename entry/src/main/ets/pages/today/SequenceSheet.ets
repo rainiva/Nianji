@@ -370,8 +370,9 @@ export struct SequenceSheet {
             .fontColor($r('app.color.text'))
             .caretColor($r('app.color.ink'))
             .backgroundColor(Color.Transparent)
-            .width(42)
-            .height(34)
+            .borderRadius(0)
+            .width(stackedAt(textScaleSignal.fontScale) ? Math.round(42 * Math.min(1.6, textScaleSignal.fontScale)) : 42)
+            .height(stackedAt(textScaleSignal.fontScale) ? Math.round(FS_VALUE * textScaleSignal.fontScale + 20) : 34)
             .padding(0)
             .accessibilityText(this.quantityText === '' ? '未填数量，点此输入当天总数'
               : `共${this.quantityText}${this.task.unit}，点此输入当天总数`)
@@ -401,7 +402,7 @@ export struct SequenceSheet {
       .enabled(!this.busy && this.view === 'EDIT')
       .onClick((): void => { this.flow?.step(1); })
     }
-    .height(44)
+    .height(stackedAt(textScaleSignal.fontScale) ? Math.max(44, Math.round(FS_VALUE * textScaleSignal.fontScale + 30)) : 44)
     .padding({ left: 2, right: 2 })
     .borderRadius(RADIUS_PILL)
     .backgroundColor($r('app.color.surface'))
@@ -624,15 +625,15 @@ export struct SequenceSheet {
         .padding({ top: 24, left: GUTTER, right: GUTTER, bottom: 28 })
     } else if (stackedAt(textScaleSignal.fontScale)) {
       Column() {
-        Column() { this.header() }.width('100%')
-        // 标题留在滚动区外，正文占满 LARGE 面板的剩余高度。
+        Column() { this.header() }.width('100%').padding({ left: GUTTER, right: GUTTER })
+        // 标题留在滚动区外，左右 GUTTER 放进滚动区内避免内部细边框紧贴 Scroll 边界被裁切。
         Scroll() {
           Column() { this.body() }.width('100%').alignItems(HorizontalAlign.Start)
-            .padding({ bottom: 24 + (this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 0) })
+            .padding({ left: GUTTER, right: GUTTER, bottom: 24 + (this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 0) })
         }.id('sequence-scroll').width('100%').scrollBar(BarState.Off).align(Alignment.Top)
           .layoutWeight(1)
       }.width('100%').height('100%').alignItems(HorizontalAlign.Start)
-        .padding({ top: 24, left: GUTTER, right: GUTTER, bottom: 28 })
+        .padding({ top: 24, bottom: 28 })
     } else {
       Column() {
         this.header()

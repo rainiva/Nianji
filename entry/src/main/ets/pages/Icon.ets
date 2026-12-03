@@ -15,6 +15,7 @@ export const ICON_CHEVRON: string = 'M9 6 L15 12 L9 18';
 export const ICON_CLOSE: string = 'M6 6 L18 18 M18 6 L6 18';
 export const ICON_BACK: string = 'M15 5 L8 12 L15 19';
 export const ICON_EXPAND: string = 'M6 9 L12 15 L18 9';
+export const ICON_EXPAND_POND: string = 'M14 5 L19 5 L19 10 M19 5 L13.5 10.5 M10 19 L5 19 L5 14 M5 19 L10.5 13.5';
 export const ICON_DRAG_HANDLE: string = 'M6 8 L18 8 M6 12 L18 12 M6 16 L18 16';
 export const ICON_INFO: string = 'M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 M12 7 L12 7.5 M12 11 L12 17';
 export const ICON_ALERT: string ='M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 M12 7 L12 13 M12 16.5 L12 17';

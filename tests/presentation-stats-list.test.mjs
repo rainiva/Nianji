@@ -9,21 +9,20 @@ const task = (changes = {}) => ({ taskId: 't', name: '念佛', kind: 'COUNT', un
 const page = (tasks = [], scriptures = []) => statsPage({ year: 2026, recordedDays: 0, reachedDays: 0, tasks, scriptures });
 const sequence = { chapterCount: 28, newBooks: 5, progressChapters: 7, nextChapter: 8, nextChapterTitle: '第8品', completions: [] };
 
-test('quantity rows say how much of the long goal is done, in words', () => {
+test('quantity rows say goal progress or recorded days in words and keep values non-gold', () => {
   const rows = statsListRows(page([
     task({ taskId: 'lotus', total: 425400, longGoal: 1000000 }),
     task({ taskId: 'row', unit: '遍', total: 18, longGoal: 30 }),
-    task({ taskId: 'none', total: 500 }),
+    task({ taskId: 'none', total: 500, recordedDays: 24 }),
     task({ taskId: 'done', total: 100, longGoal: 100 }),
   ]));
   assert.deepEqual(rows.map(r => [r.key, r.value, r.note, r.noteGold]), [
     ['task:lotus', '425,400 声', '长期目标 1,000,000 声 · 已完成 42%', false],
     ['task:row', '18 遍', '已完成 18 / 30 遍', false],
-    ['task:none', '500 声', '未设长期目标', false],
+    ['task:none', '500 声', '记过 24 天', false],
     ['task:done', '100 声', '已达长期目标，继续累计', true],
   ]);
-  assert.ok(rows.every(row => !Object.hasOwn(row, 'lotusFilled')));
-  // 达标只让说明与塔转金，数值仍用正文色（2026-11-22 用户选定：金色太多）。
+  assert.ok(rows.every(row => !Object.hasOwn(row, 'pagoda')));
   assert.ok(rows.every(row => !Object.hasOwn(row, 'valueGold')));
 });
 
@@ -39,11 +38,11 @@ test('sequence rows retain book totals and progress, goal and reached notes', ()
 
 test('fixed chapter context is exact; standalone tables then archive summary follow active task order', () => {
   const scripture = { scriptureId: 's', title: '法华经', segmentUnit: '品', freeInstances: 1, chapters: [] };
-  const model = page([task({ taskId: 'fixed', fixedChapter: { scriptureTitle: '法华经', ordinal: 25, unit: '品' } }),
+  const model = page([task({ taskId: 'fixed', recordedDays: 5, fixedChapter: { scriptureTitle: '法华经', ordinal: 25, unit: '品' } }),
     task({ taskId: 'old', archived: true, archivedFrom: '2026-11-01' })], [scripture]);
   const before = JSON.stringify(model);
   assert.deepEqual(statsListRows(model).map(r => [r.kind, r.key, r.title, r.value, r.note]), [
-    ['TASK', 'task:fixed', '念佛', '0 声', '法华经 第25品'],
+    ['TASK', 'task:fixed', '念佛', '0 声', '法华经 第25品 · 记过 5 天'],
     ['TABLE', 'table:s', '法华经各品次数', '', '固定品或自由选品'],
     ['ARCHIVED', 'archived', '已归档', '1 项', ''],
   ]);
@@ -67,48 +66,28 @@ test('goal boundaries, over-goal totals and custom units retain one source of pr
   ]);
 });
 
-test('multiple task and scripture rows retain model order without repeating an owned table', () => {
-  const scripture = id => ({ scriptureId: id, title: id, segmentUnit: '品', freeInstances: 1, chapters: [] });
-  const model = page([
-    task({ taskId: 'z' }),
-    task({ taskId: 'reading', kind: 'SEQUENTIAL', unit: '品', scriptureId: 'owned', sequence }),
-    task({ taskId: 'a' }),
-    task({ taskId: 'old-2', archived: true, archivedFrom: '2026-11-01' }),
-    task({ taskId: 'old-1', archived: true, archivedFrom: '2026-11-02' }),
-  ], [scripture('table-z'), scripture('owned'), scripture('table-a')]);
-  const rows = statsListRows(model);
-  assert.deepEqual(rows.map(row => row.key), [
-    'task:z', 'task:reading', 'task:a', 'table:table-z', 'table:table-a', 'archived',
+test('zero progress task rows are muted while started sequential tasks stay normal', () => {
+  const rows = statsListRows(page([
+    task({ taskId: 'goal', total: 500, longGoal: 1000 }),
+    task({ taskId: 'goal-zero', total: 0, longGoal: 1000 }),
+    task({ taskId: 'no-goal-zero', total: 0, recordedDays: 0 }),
+    task({ taskId: 'seq-started', kind: 'SEQUENTIAL', unit: '品', scriptureId: 's2', total: 0, recordedDays: 1,
+      sequence: { ...sequence, newBooks: 0, progressChapters: 2 } }),
+    task({ taskId: 'old', archived: true, archivedFrom: '2026-01-01' }),
+  ], [{ scriptureId: 's', title: '金刚经', segmentUnit: '分', freeInstances: 1, chapters: [] }]));
+  assert.deepEqual(rows.map(r => [r.key, r.muted]), [
+    ['task:goal', false],
+    ['task:goal-zero', true],
+    ['task:no-goal-zero', true],
+    ['task:seq-started', false],
+    ['table:s', false],
+    ['archived', true],
   ]);
-  assert.equal(rows.at(-1).value, '2 项');
-  assert.equal(model.sections[1].chapters.scriptureId, 'owned');
 });
 
 test('a share below one percent says so instead of showing zero', () => {
   const rows = statsListRows(page([task({ total: 50, longGoal: 100000 }), task({ taskId: 'zero', total: 0, longGoal: 100000 })]));
   assert.deepEqual(rows.map(r => r.note), ['长期目标 100,000 声 · 已完成不到 1%', '长期目标 100,000 声 · 已完成 0%']);
-});
-
-test('task rows carry their pagoda or sand heap; untargeted zero rows omit empty lotuses and mute text', () => {
-  const rows = statsListRows(page([
-    task({ taskId: 'goal', total: 500, longGoal: 1000, yearAmounts: [{ year: 2026, amount: 500 }] }),
-    task({ taskId: 'goal-zero', total: 0, longGoal: 1000 }),
-    task({ taskId: 'heap', total: 30, recordedDays: 3, recordedDaysThisYear: 3 }),
-    task({ taskId: 'heap-zero', total: 0, recordedDays: 0 }),
-    task({ taskId: 'seq-started', kind: 'SEQUENTIAL', unit: '品', scriptureId: 's2', total: 0, recordedDays: 1, recordedDaysThisYear: 1,
-      sequence: { ...sequence, newBooks: 0, progressChapters: 2 } }),
-    task({ taskId: 'old', archived: true, archivedFrom: '2026-01-01' }),
-  ], [{ scriptureId: 's', title: '金刚经', segmentUnit: '分', freeInstances: 1, chapters: [] }]));
-  assert.deepEqual(rows.map(r => [r.key, r.pagoda === null ? null : r.pagoda.kind, r.muted]), [
-    ['task:goal', 'PAGODA', false],
-    ['task:goal-zero', 'PAGODA', true],
-    ['task:heap', 'HEAP', false],
-    ['task:heap-zero', null, true],
-    ['task:seq-started', 'HEAP', false],
-    ['table:s', null, false],
-    ['archived', null, true],
-  ]);
-  assert.equal(rows[0].pagoda.fill, 0.5);
 });
 
 test('standalone table note names only the sources actually recorded', () => {

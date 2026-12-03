@@ -9,9 +9,10 @@ export function statsTaskDetail(model: StatsPageModel, taskId: string): TaskSect
   const detail: TaskSection = {
     scriptureId: section.scriptureId, longGoalText: section.longGoalText, fixedChapter: section.fixedChapter,
     taskId: section.taskId, name: section.name, headNote: section.headNote, value: section.value, unit: section.unit,
+    recordedDays: section.recordedDays,
     reachedText: section.reachedText, newGoalAction: section.newGoalAction,
     goal: section.goal, sequence: section.sequence, chapters: statsTableDetail(model, section.scriptureId),
-    pagoda: section.pagoda, heapNote: section.heapNote,
+    lotus: section.lotus,
   };
   return detail;
 }

@@ -273,7 +273,7 @@ function chapterRange(start: number, quantity: number, count: number, unit: stri
 
 function sequenceNote(task: DayTask, sequence: SequenceStateView): string {
   const day = sequence.day;
-  if (day === null) return `下次${chapterLabel(sequence.nextChapter, sequence.nextChapterTitle, task.unit)}`;
+  if (day === null) return `续读 ${chapterLabel(sequence.nextChapter, sequence.nextChapterTitle, task.unit)}`;
   return chapterRange(day.startChapter, day.quantity, sequence.chapterCount, task.unit);
 }
 

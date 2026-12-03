@@ -192,6 +192,7 @@ export struct RecordSheet {
         .placeholderColor($r('app.color.placeholder'))
         .placeholderFont({ size: FS_VALUE })
         .backgroundColor(Color.Transparent)
+        .borderRadius(0)
         .padding(0)
         .layoutWeight(1)
         .height('100%')
@@ -203,7 +204,7 @@ export struct RecordSheet {
         })
       Text(this.task.unit).fontSize(FS_VALUE).fontColor($r('app.color.muted')).margin({ left: SPACE_S })
     }
-    .height(stackedAt(textScaleSignal.fontScale) ? FS_INPUT * textScaleSignal.fontScale + 24 : 56)
+    .height(stackedAt(textScaleSignal.fontScale) ? Math.round(FS_INPUT * textScaleSignal.fontScale + 32) : 56)
     .padding({ left: 18, right: 18 })
     .borderRadius(RADIUS_FIELD)
     .backgroundColor(Color.Transparent)
@@ -270,28 +271,36 @@ export struct RecordSheet {
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
         .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
-        TextInput({ text: this.subtaskTexts[index], placeholder: '0' })
-          .id(`record-subtask-${index}`)
-          .type(InputType.Number)
-          .width(stackedAt(textScaleSignal.fontScale) ? '100%' : 112)
-          .height(FIELD_HEIGHT)
-          .textAlign(TextAlign.End)
-          .fontSize(FS_VALUE)
-          .fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.text'))
-          .caretColor($r('app.color.ink'))
-          .placeholderColor($r('app.color.placeholder'))
-          .borderRadius(RADIUS_FIELD)
-          .backgroundColor(Color.Transparent)
-          .attributeModifier(this.focusedInput === line.key ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
-          .onFocus((): void => this.focusInput(line.key))
-          .onBlur((): void => this.releaseInput(line.key))
-          .onDisAppear((): void => this.releaseInput(line.key))
-          .onChange((value: string): void => {
-            const texts = this.subtaskTexts.slice();
-            texts[index] = value;
-            this.subtaskTexts = texts;
-          })
+        Row() {
+          TextInput({ text: this.subtaskTexts[index], placeholder: '0' })
+            .id(`record-subtask-${index}`)
+            .type(InputType.Number)
+            .textAlign(TextAlign.End)
+            .fontSize(FS_VALUE)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.text'))
+            .caretColor($r('app.color.ink'))
+            .placeholderColor($r('app.color.placeholder'))
+            .backgroundColor(Color.Transparent)
+            .borderRadius(0)
+            .padding(0)
+            .layoutWeight(1)
+            .height('100%')
+            .onFocus((): void => this.focusInput(line.key))
+            .onBlur((): void => this.releaseInput(line.key))
+            .onDisAppear((): void => this.releaseInput(line.key))
+            .onChange((value: string): void => {
+              const texts = this.subtaskTexts.slice();
+              texts[index] = value;
+              this.subtaskTexts = texts;
+            })
+        }
+        .width(stackedAt(textScaleSignal.fontScale) ? '100%' : 112)
+        .height(stackedAt(textScaleSignal.fontScale) ? Math.max(FIELD_HEIGHT, Math.round(FS_VALUE * textScaleSignal.fontScale + 26)) : FIELD_HEIGHT)
+        .padding({ left: 12, right: 12 })
+        .borderRadius(RADIUS_FIELD)
+        .backgroundColor(Color.Transparent)
+        .attributeModifier(this.focusedInput === line.key ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)
       }
       .width('100%')
       .padding({ top: 10, bottom: 10 })
@@ -477,21 +486,25 @@ export struct RecordSheet {
   }
 
   build() {
-    Column() {
-      Column() { this.header() }.width('100%')
-      if (stackedAt(textScaleSignal.fontScale)) {
-        // 标题留在滚动区外，正文占满 LARGE 面板的剩余高度。
+    if (stackedAt(textScaleSignal.fontScale)) {
+      Column() {
+        Column() { this.header() }.width('100%').padding({ left: GUTTER, right: GUTTER })
+        // 标题留在滚动区外，左右 GUTTER 放进滚动区内避免内部 0.5vp 细边框紧贴 Scroll 边界被裁切。
         Scroll() {
           Column() { this.body() }.width('100%').alignItems(HorizontalAlign.Start)
-            .padding({ bottom: 24 + (this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 0) })
+            .padding({ left: GUTTER, right: GUTTER, bottom: 24 + (this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 0) })
         }.id('record-scroll').width('100%').scrollBar(BarState.Off).align(Alignment.Top)
           .layoutWeight(1)
-      } else {
+      }.alignItems(HorizontalAlign.Start)
+        .height('100%')
+        .padding({ top: 24, bottom: 28 })
+    } else {
+      Column() {
+        Column() { this.header() }.width('100%')
         this.body()
-      }
-    }.alignItems(HorizontalAlign.Start)
-      .height(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
-      .padding({ top: 24, left: GUTTER, right: GUTTER,
-        bottom: !stackedAt(textScaleSignal.fontScale) && this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 28 })
+      }.alignItems(HorizontalAlign.Start)
+        .padding({ top: 24, left: GUTTER, right: GUTTER,
+          bottom: this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 28 })
+    }
   }
 }

@@ -7,7 +7,7 @@ import { dayActual, isArchivedBy, isEffectiveOn, type TaskKind } from '../domain
 import { goalOn, type GoalVersion } from '../domain/Goals';
 import type { LocalDate } from '../domain/LocalDate';
 import { bookCompletions, chapterVisitCounts, type BookCompletion } from '../domain/Sequential';
-import type { ReplacedGoal, YearAmount } from '../domain/Pagoda';
+import type { ReplacedGoal, YearAmount } from '../domain/LotusPond';
 import { countTotal, practiceDayStats, type PracticeDay, type TaskDay } from '../domain/Stats';
 import { entriesFrom } from './DailyRecordRepository';
 import { freeChapterCounts, freeInstancesByDate } from './FreeChapterRepository';
@@ -48,9 +48,9 @@ export interface TaskStats {
   longGoal: number | null;        // 与 total 比较
   sequence: SequenceStats | null; // 仅顺序任务
   fixedChapter?: FixedChapterStats; // 固定品的来源身份；不能从可编辑的日课名称推断。
-  // 以下供统计页莲座塔现算（domain/Pagoda）：
+  // 以下供统计页莲池与详情现算（domain/LotusPond）：
   recordedDays: number;           // 这项日课有记录的天数
-  recordedDaysThisYear: number;   // 其中今年（今天所在的修习年）的天数，供进页动画定年初的沙堆
+  recordedDaysThisYear: number;   // 其中今年（今天所在的修习年）的天数
   startAmount: number;            // 使用前的量：数量任务为使用前累计；顺序任务按段数，为使用前部数 × 段数 + 本轮已读段数
   yearAmounts: YearAmount[];      // 本应用记录按修习日所在年份的量，单位同 startAmount，年份升序，只列有记录的年
   monthAmount: number;            // 本应用记录在今天所在修习月的量，单位同 yearAmounts

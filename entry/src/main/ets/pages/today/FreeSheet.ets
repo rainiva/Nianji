@@ -448,15 +448,15 @@ export struct FreeSheet {
   build() {
     if (stackedAt(textScaleSignal.fontScale)) {
       Column() {
-        Column() { this.header() }.width('100%').alignItems(HorizontalAlign.Start)
-        // 标题留在滚动区外，正文占满 LARGE 面板的剩余高度。
+        Column() { this.header() }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER })
+        // 标题留在滚动区外，左右 GUTTER 放进滚动区内避免内部细边框紧贴 Scroll 边界被裁切。
         Scroll() {
           Column() { this.body() }.width('100%').alignItems(HorizontalAlign.Start)
-            .padding({ bottom: 24 })
+            .padding({ left: GUTTER, right: GUTTER, bottom: 24 })
         }.id('free-scroll').width('100%').scrollBar(BarState.Off).align(Alignment.Top)
           .layoutWeight(1)
       }.width('100%').height('100%').alignItems(HorizontalAlign.Start)
-        .padding({ top: 24, left: GUTTER, right: GUTTER, bottom: 28 })
+        .padding({ top: 24, bottom: 28 })
     } else {
       Column() {
         this.header()

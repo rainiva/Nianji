@@ -26,14 +26,14 @@ const STYLE_OPTIONS: SegmentOption[] = [
   { label: fontStyleLabel('SANS'), value: 'SANS', id: 'font-style-SANS' },
 ];
 
-// 纯静态易换行代表样本，直接经 taskRow/daySummary 交由真实 TaskRow 渲染，保证常规与大字号下与今日页 100% 同源、不读写修习记录。
+// 纯静态中性易换行代表样本，直接经 taskRow/daySummary 交由真实 TaskRow 渲染，保证常规与大字号下与今日页 100% 同源、不读写修习记录。
 const PREVIEW_COUNT_TASK: DayTask = {
   taskId: 'font-preview-count',
-  name: '阿弥陀佛圣号',
+  name: '每日静心临帖',
   kind: 'COUNT',
-  unit: '声',
+  unit: '字',
   archived: false,
-  target: 50000,
+  target: 1000,
   subtasks: [],
   mode: null,
   actual: null,
@@ -46,9 +46,9 @@ const PREVIEW_COUNT_TASK: DayTask = {
 
 const PREVIEW_SEQUENCE_TASK: DayTask = {
   taskId: 'font-preview-sequence',
-  name: '地藏菩萨本愿经',
+  name: '古文观止通读',
   kind: 'SEQUENTIAL',
-  unit: '品',
+  unit: '篇',
   archived: false,
   target: 2,
   subtasks: [],
@@ -94,9 +94,9 @@ function scaleOptions(levels: FontScaleLevel[]): SegmentOption[] {
 }
 
 function styleDescription(style: FontStyle): string {
-  if (style === 'KAI') return '标题、日课与经名都用楷体';
+  if (style === 'KAI') return '标题、日课与书目都用楷体';
   if (style === 'SANS') return '全部文字都用鸿蒙黑体';
-  return '标题用楷体，日课与经名用鸿蒙黑体';
+  return '标题用楷体，日课与书目用鸿蒙黑体';
 }
 
 /** 字体与大小（方案 C-2）：上半屏纯净宣纸画卷实时预览 + 下半屏润玉底台（三段样式 + 四段字号一步直选，零跳高）。 */
@@ -207,7 +207,7 @@ export struct FontPage {
                   }.width('100%').alignItems(VerticalAlign.Bottom)
                   if (stackedAt(this.textScale.fontScale)) {
                     Column({ space: SPACE_XS }) {
-                      Text('十月十五 · 十斋日')
+                      Text('十月十五 · 小雪')
                         .fontSize(FS_NOTE)
                         .fontColor($r('app.color.ink'))
                       Row({ space: SPACE_XS }) {
@@ -221,7 +221,7 @@ export struct FontPage {
                     }.width('100%').alignItems(HorizontalAlign.Start)
                   } else {
                     Row({ space: SPACE_S }) {
-                      Text('十月十五 · 十斋日')
+                      Text('十月十五 · 小雪')
                         .fontSize(FS_NOTE)
                         .fontColor($r('app.color.ink'))
                         .layoutWeight(1)
@@ -258,7 +258,7 @@ export struct FontPage {
               .alignItems(HorizontalAlign.Start)
               .padding({ left: TAB_GUTTER, right: TAB_GUTTER, top: SPACE_S, bottom: 44 })
               .accessibilityGroup(true)
-              .accessibilityText('预览，11月27日 周五，阿弥陀佛圣号，记 50,000 声，地藏菩萨本愿经，2 品，已达标')
+              .accessibilityText('预览，11月27日 周五，每日静心临帖，记 1,000 字，古文观止通读，2 篇，已达标')
             }
             .id('font-list')
             .width('100%')

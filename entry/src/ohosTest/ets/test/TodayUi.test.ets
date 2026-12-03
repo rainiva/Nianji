@@ -89,8 +89,8 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await type(await formField(driver, 'task-target'), '2');
       await closeKeyboard(driver, 'task-save');
       await saveTask(driver);
-      // 未记录顺序卡第 2 行独享下次品目，底部进度轨同行显示紧凑部次坐标。
-      expect(await shows(driver, '下次第1品 甲品')).assertTrue();
+      // 未记录顺序卡第 2 行独享续读品目，底部进度轨同行显示紧凑部次坐标。
+      expect(await shows(driver, '续读 第1品 甲品')).assertTrue();
       expect(await shows(driver, '第 1 部 0/3')).assertTrue();
       await tapText(driver, '记录品数');
       await settled(driver, ON.id('sequence-count'), 4500);

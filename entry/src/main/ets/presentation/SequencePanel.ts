@@ -85,7 +85,7 @@ export function sequencePicker(start: SequenceStart, quantity: number, titles: s
     titles: reach === null ? '' : (endPrefix === '' && start.chapter === reach.endChapter
       ? titles[start.chapter - 1] : `${titles[start.chapter - 1]} 至 ${titles[reach.endChapter - 1]}`),
     after: reach === null ? '' : reachAfter(reach, count, unit),
-    next: reach === null ? '' : `下次${chapterText(reach.nextChapterAfterDay, titles, unit)}`,
+    next: reach === null ? '' : `续读 ${chapterText(reach.nextChapterAfterDay, titles, unit)}`,
     finished: reach === null ? null : reachFinished(reach),
   };
 }
@@ -218,7 +218,7 @@ export function readingLines(day: DayProjection, titles: string[], chapterCount:
   const lines: ReadingLines = {
     chapters: day.chapterPreview.map((ordinal: number): string => chapterText(ordinal, titles, unit)),
     after: reachAfter(day, chapterCount, unit),
-    next: `下次${chapterText(day.nextChapterAfterDay, titles, unit)}`,
+    next: `续读 ${chapterText(day.nextChapterAfterDay, titles, unit)}`,
     finished: reachFinished(day),
   };
   return lines;

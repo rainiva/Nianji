@@ -29,7 +29,8 @@ test('sequence detail has round heading and exact progress, preserving every com
       progressChapters: 7, nextChapter: 8, nextChapterTitle: '五百弟子受记品', completions } })], [scripture('sutra')]));
   const section = statsTaskDetail(model, 'reading');
   assert.equal(section.sequence.detailHeading, '第 6 部 · 本轮进度');
-  assert.equal(section.sequence.detailProgressText, '7 / 28 品 · 下次第8品 五百弟子受记品');
+  assert.equal(section.sequence.detailProgressText, '7 / 28 品 · 续读 第8品 五百弟子受记品');
+  assert.equal(section.chapters.sectionHeading, '各品次数');
   assert.equal(section.sequence.completions.length, 3);
   assert.equal(section.sequence.split, '使用前 2 部 + 本应用 3 部');
   assert.equal(section.chapters.scriptureId, 'sutra');

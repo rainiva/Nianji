@@ -231,7 +231,7 @@ const reading = (changes = {}) => task({
 
 test('sequential next-chapter notes do not repeat default chapter titles and recorded rows omit next-chapter prompts', () => {
   assert.equal(taskRow(reading({ sequence: sequenceState({ nextChapter: 1, nextChapterTitle: '第1品' }) })).note,
-    '下次第1品');
+    '续读 第1品');
   const recorded = taskRow(reading({ unit: '卷', actual: 1, mode: 'SEQUENTIAL', sequence: sequenceState({
     nextChapter: 2, nextChapterTitle: '第2卷',
     day: { quantity: 1, startChapter: 1, booksCompletedOnDay: 0 },
@@ -244,7 +244,7 @@ test('a sequential row is a tall card with compact bottom track coordinates and 
   assert.deepEqual([
     row.cardKind, row.tallCard, row.sequenceProgressRatio, row.nameNote, row.sequenceProgressText,
     row.sequenceFinishedTag, row.valueText, row.note, row.primaryLabel, row.primaryAction,
-  ], ['SEQUENTIAL', true, 7 / 28, '第 6 部 · 7 / 28 品', '第 6 部 7/28', null, '未记录', '下次第8品 五百弟子受记品', '记录品数', 'OPEN_PANEL']);
+  ], ['SEQUENTIAL', true, 7 / 28, '第 6 部 · 7 / 28 品', '第 6 部 7/28', null, '未记录', '续读 第8品 五百弟子受记品', '记录品数', 'OPEN_PANEL']);
   assert.equal(row.circles.segments[0].fills.length, 2);
   assert.equal(row.accessibilityText, '法华经，第 6 部 · 7 / 28 品，进度 0 圈，共 2 圈，未记录，目标 2 品');
 });
@@ -264,7 +264,7 @@ test('a recorded sequential row names only today chapters plus an independent fi
 
 test('a sequential row without a goal draws no circles', () => {
   const row = taskRow(reading({ target: null }));
-  assert.deepEqual([row.circles, row.note], [null, '下次第8品 五百弟子受记品']);
+  assert.deepEqual([row.circles, row.note], [null, '续读 第8品 五百弟子受记品']);
   assert.deepEqual([row.primaryLabel, row.primaryAction], ['记录品数', 'OPEN_PANEL']);
 });
 

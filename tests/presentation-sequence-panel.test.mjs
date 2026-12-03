@@ -87,7 +87,7 @@ test('reading, impact and conflict lines use default chapter names only once', (
   const defaults = ['第1卷', '第2卷'];
   const lines = readingLines(day({ chapterPreview: [1, 2], nextChapterAfterDay: 1 }), defaults, 2, '卷');
   assert.deepEqual(lines.chapters, defaults);
-  assert.equal(lines.next, '下次第1卷');
+  assert.equal(lines.next, '续读 第1卷');
   assert.deepEqual(conflictLines([{ date: D, confirmedStart: 1, projectedStart: 2 }], defaults, '卷'),
     ['11月7日：保存时从第1卷起，现在推出第2卷']);
   const preview = { edit: { taskId: 't', date: '2026-11-06', quantity: 1 }, impact: {
@@ -145,7 +145,7 @@ test('sequence delete confirmation names the day, count and rollback chapter', (
 test('the reading lines name each chapter and where the reading will stand', () => {
   assert.deepEqual(readingLines(day(), titles, 8, '品'), {
     chapters: ['第3品 譬喻品', '第4品 信解品'],
-    after: '读完后 第 6 部 · 4 / 8 品', next: '下次第5品 药草喻品', finished: null,
+    after: '读完后 第 6 部 · 4 / 8 品', next: '续读 第5品 药草喻品', finished: null,
   });
   const projected = projectSequential(8, { completedBooks: 5, progressChapters: 4 }, [{ date: D, quantity: 20 }]);
   const long = readingLines(projected.days[0], titles, 8, '品');

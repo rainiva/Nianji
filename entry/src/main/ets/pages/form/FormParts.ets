@@ -434,7 +434,9 @@ export struct SegmentSwitch {
       }.width('100%').height(this.itemHeight())
         .onAreaChange((oldArea: Area, newArea: Area): void => { this.innerWidth = Number(newArea.width); })
     }.width('100%').padding(3).borderRadius(RADIUS_PILL)
-      .backgroundColor($r('app.color.seg_track')).enabled(this.canSelect)
+      .backgroundColor($r('app.color.seg_track'))
+      .border({ width: 0.75, color: $r('app.color.card_border'), radius: RADIUS_PILL })
+      .enabled(this.canSelect)
   }
 }
 
@@ -639,6 +641,7 @@ export struct FormField {
         .caretColor($r('app.color.ink'))
         .placeholderColor($r('app.color.placeholder'))
         .backgroundColor(Color.Transparent)
+        .borderRadius(0)
         .padding(0)
         .layoutWeight(1)
         .height('100%')
@@ -669,7 +672,8 @@ export struct FormField {
         Text(this.suffix).fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ left: SPACE_S })
       }
     }
-    .height(FIELD_HEIGHT)
+    .height(stackedAt(textScaleSignal.fontScale)
+      ? Math.max(FIELD_HEIGHT, Math.round(FS_VALUE * textScaleSignal.fontScale + 26)) : FIELD_HEIGHT)
     .padding({ left: 14, right: 14 })
     .backgroundColor(Color.Transparent) // 输入框与所在底色同底，只靠细边区分
     .attributeModifier(this.focused ? FIELD_FRAME_FOCUSED : FIELD_FRAME_REST)

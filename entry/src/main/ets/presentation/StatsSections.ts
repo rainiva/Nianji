@@ -1,40 +1,52 @@
-/** 统计页的只读显示模型：文字、目标图形与各经次数表的归属；不保存派生值。 */
+/** 统计页的只读显示模型：文字、莲花开合与各经次数表的归属；不保存派生值。 */
 import type { ChapterSources, FixedChapterStats, ScriptureStats, SequenceStats, StatsView, TaskStats } from '../application/StatsService';
 import { sequentialCircles, ROW_GOAL_LIMIT, type SequenceCircles } from '../domain/CountCircles';
-import { everReached, heapSize, pagodaFill, yearLayers, type YearAmount, type YearLayer } from '../domain/Pagoda';
+import {
+  archivedPondCount, everReached, goalProgress, lotusGrowthForDays, lotusGrowthForGoal, sequenceGoalProgress,
+  type LotusGrowth, type LotusStage, type YearAmount
+} from '../domain/LotusPond';
 import { amount, chapterLabel, grouped, monthDay } from './Format';
 import type { TextPart } from './TodayView';
 
 /** 长期目标的进度写法：SHARE 为“已完成 x%”，COUNT（目标不超过 30）为“已完成 N / M 单位”，NONE 为没设目标。 */
 export type GoalProgress = 'SHARE' | 'COUNT' | 'NONE';
 
+/** 数量详情页“年度累计”条列项（年份倒序，从新到旧）。 */
+export interface YearRow {
+  year: number;
+  label: string;
+  value: string;
+}
+
 export interface GoalPart {
   progress: GoalProgress;
   reached: boolean;
   facts: string[];
-  periodText: string; // 详情页“本年 … · 本月 …”；列表不显示
+  heroSubText: string;        // 顶部中轴第 2 行极简副注（严格 1 行：目标进度 / 已达成 / 含使用前 / 尚未记录）
+  baselineFooterText: string; // 既有长期目标又有使用前基数时，放在年度累计底部的轻口径注脚
+  periodText: string;         // 兼容读屏与摘要：“本年 … · 本月 …”
+  thisYearValue: string;      // 润玉卡左列值
+  thisMonthValue: string;     // 润玉卡右列值
+  recordedDaysText: string;   // 年度累计标题行右侧“已记录 N 天”或“尚未记录”
+  yearRows: YearRow[];        // 详情页“年度累计”简洁条列（从新到旧）
   accessibility: string;
 }
 
 /**
- * 统计页莲座塔（产品规划“莲座塔”）：设了长期目标的画塔，没设的画沙堆。只表示大概，准确数字另写在文字里。
- * fill、startFill 为 0 到 1：塔为填沙高度，沙堆为大小；startFill 是年初时的样子，进页动画从它涨到 fill。
- * gold 为圆满过（定格为金色）；startGold 为年初时已经圆满，动画不再转金。layers 只给塔，自下而上按年。
+ * 统计页单朵莲花的状态模型（产品规划“莲池与莲花”）：
+ * 全部活跃与归档日课统一一课一莲，按 1～6 档开合显示，图只表示大概，准确数字一律看文字。
  */
-export type PagodaKind = 'PAGODA' | 'HEAP';
+export interface LotusFigure {
+  stage: LotusStage;
+  subProgress: number;
+  totalGrowth: number;
+  gold: boolean;
+  hasGoal: boolean;
+}
 
 export interface ExplanationItem {
   term: string;
   text: string;
-}
-
-export interface PagodaFigure {
-  kind: PagodaKind;
-  fill: number;
-  startFill: number;
-  gold: boolean;
-  startGold: boolean;
-  layers: YearLayer[];
 }
 
 export interface CompletionLine {
@@ -45,6 +57,9 @@ export interface CompletionLine {
 export interface SequencePart {
   detailHeading: string;
   detailProgressText: string;
+  roundCountText: string; // 润玉卡右上角“5 / 13 品”
+  roundRatio: number;     // 0..1 极细墨青经卷推进线比例
+  nextText: string;       // 推进线下方“续读 第6品 如来赞叹品”
   listProgressText: string;
   split: string;
   goalText: string;
@@ -75,6 +90,7 @@ export function chapterRowKey(row: ChapterRow, index: number): string {
 export interface ChapterTable {
   scriptureId: string;
   title: string;
+  sectionHeading: string; // 详情页内简洁四字小节标题，如“各品次数”
   unit: string;
   note: string;
   rows: ChapterRow[];
@@ -89,13 +105,13 @@ export interface TaskSection {
   headNote: string;
   value: string;
   unit: string;
+  recordedDays: number;
   reachedText: string;
   newGoalAction: boolean;
   goal: GoalPart | null;
   sequence: SequencePart | null;
   chapters: ChapterTable | null;
-  pagoda: PagodaFigure;
-  heapNote: string | null;   // 详情页沙堆下面一行小字；塔为 null
+  lotus: LotusFigure;
 }
 
 export interface ArchivedLine {
@@ -103,29 +119,47 @@ export interface ArchivedLine {
   name: string;
   value: string;
   note: string;
+  stage: LotusStage;
+  gold: boolean;
+}
+
+/** 主页莲池与整屏「莲池画卷」共用的单朵活跃莲花卡片项。 */
+export interface PondLotusItem {
+  taskId: string;
+  name: string;
+  value: string;
+  note: string;
+  noteGold: boolean;
+  stage: LotusStage;
+  subProgress: number;
+  totalGrowth: number;
+  gold: boolean;
 }
 
 export interface StatsPageModel {
   empty: boolean;
   daysText: TextPart[];
   daysSegments: TextPart[][];
+  goldCount: number;
+  goldSummaryText: string;
+  pondSummaryText: string;
   explanation: ExplanationItem[];
   explanationNote: string;
   sections: TaskSection[];
+  pondLotuses: PondLotusItem[];
+  archivedStages: LotusStage[];
   tables: ChapterTable[];
   archived: ArchivedLine[];
 }
 
 const REACHED_TEXT: string = '已达长期目标，继续累计';
-// ⓘ 气泡分条：名称加一句解释，末尾一句提醒（2026-11-22 用户选定精简版，原为四段连排太密）。
 const EXPLANATION: ExplanationItem[] = [
   { term: '记录天', text: '记了任一项日课或自由选品的一天。' },
   { term: '达标天', text: '设了目标的日课全部达标的一天。不计连续天数。' },
-  { term: '塔', text: '设了长期目标的日课。按完成比例填沙，填满转金。' },
-  { term: '沙堆', text: '没设长期目标的日课。按记过的天数长高，三年到顶，各项不比大小。' },
+  { term: '有长期目标的莲花', text: '按累计进度分六档开合，达标后玉瓣染淡金并定格。' },
+  { term: '没设长期目标的莲花', text: '按记过的天数由花苞渐开至盛放，不转淡金。' },
 ];
 const EXPLANATION_NOTE: string = '图只表示大概，准确数字看文字。';
-const HEAP_NOTE: string = '沙堆按记过的天数长，与每天记多少无关。设了长期目标后改画塔。';
 const CHAPTER_NOTE: string = '三种来源分开统计，仅作参考，不能折算成完整部数；不含使用前的部数。';
 
 /** 完成比例的文字：取整到百分之一，往下取；不足 1% 但已有进展的写“已完成不到 1%”。 */
@@ -142,41 +176,33 @@ function goalProgressText(task: TaskStats, goal: number): string {
     : doneShareText(task.total, goal);
 }
 
-function sumOf(years: YearAmount[]): number {
-  return years.reduce((sum: number, item: YearAmount): number => sum + item.amount, 0);
-}
-
 function amountIn(years: YearAmount[], year: number): number {
   const found: YearAmount | undefined = years.find((item: YearAmount): boolean => item.year === year);
   return found === undefined ? 0 : found.amount;
 }
 
-/**
- * 塔按“量 ÷ 塔满时的量”算：数量日课用累计与长期目标；顺序通读按段数，目标部数 × 每部段数。
- * 圆满过的塔定格为满，各年层按总量铺满整座塔；年初已圆满（年初累计已达到当前目标，或旧目标早已达到）时动画不再转金。
- */
-function pagodaFigure(task: TaskStats, year: number): PagodaFigure {
+/** 统一一课一莲：有长期目标按比例分 6 档、曾圆满定格染淡金；无长期目标且未曾圆满按记录天数分前 5 档、永不转金。 */
+export function lotusFigureOf(task: TaskStats): LotusFigure {
   const goal: number | null = task.longGoal;
-  if (goal === null) {
-    const heap: PagodaFigure = {
-      kind: 'HEAP', fill: heapSize(task.recordedDays), startFill: heapSize(task.recordedDays - task.recordedDaysThisYear),
-      gold: false, startGold: false, layers: [],
-    };
-    return heap;
+  const reached: boolean = everReached(goal, task.total, task.replacedGoals);
+  if (reached) {
+    return { stage: 6, subProgress: 1, totalGrowth: 1, gold: true, hasGoal: goal !== null };
   }
-  const segments: number = task.sequence === null ? 1 : task.sequence.chapterCount;
-  const full: number = goal * segments;
-  const current: number = task.startAmount + sumOf(task.yearAmounts);
-  const atYearStart: number = current - amountIn(task.yearAmounts, year);
-  const replacedReached: boolean = everReached(null, task.total, task.replacedGoals);
-  const gold: boolean = everReached(goal, task.total, task.replacedGoals);
-  const startGold: boolean = gold && (replacedReached || atYearStart >= full);
-  const scale: number = gold ? Math.max(current, 1) : full;
-  const figure: PagodaFigure = {
-    kind: 'PAGODA', fill: gold ? 1 : pagodaFill(current, full), startFill: startGold ? 1 : pagodaFill(atYearStart, full),
-    gold: gold, startGold: startGold, layers: yearLayers(task.startAmount, task.yearAmounts, scale),
-  };
-  return figure;
+  if (goal !== null) {
+    const progress: number = task.sequence !== null
+      ? sequenceGoalProgress(task.total, task.sequence.progressChapters, task.sequence.chapterCount, goal)
+      : goalProgress(task.total, goal);
+    const growth: LotusGrowth = lotusGrowthForGoal(progress, false);
+    return { stage: growth.stage, subProgress: growth.subProgress, totalGrowth: growth.totalGrowth, gold: false, hasGoal: true };
+  }
+  const growth: LotusGrowth = lotusGrowthForDays(task.recordedDays);
+  return { stage: growth.stage, subProgress: growth.subProgress, totalGrowth: growth.totalGrowth, gold: false, hasGoal: false };
+}
+
+function goalShortShare(total: number, goal: number): string {
+  const percent: number = total * 100 / goal;
+  if (percent > 0 && percent < 1) return '不到 1%';
+  return `${Math.floor(Math.min(percent, 100))}%`;
 }
 
 function goalPart(task: TaskStats, year: number): GoalPart {
@@ -184,17 +210,49 @@ function goalPart(task: TaskStats, year: number): GoalPart {
   let progress: GoalProgress = 'NONE';
   let reached: boolean = false;
   let accessibility: string = '';
+  let heroSubText: string = '';
+  let baselineFooterText: string = '';
   if (task.longGoal !== null) {
     reached = task.total >= task.longGoal;
     progress = task.longGoal <= ROW_GOAL_LIMIT ? 'COUNT' : 'SHARE';
     const progressText: string = goalProgressText(task, task.longGoal);
     facts.push(progressText);
     accessibility = `${progressText}，累计 ${amount(task.total, task.unit)}，长期目标 ${amount(task.longGoal, task.unit)}`;
+    if (reached) {
+      heroSubText = `目标 ${amount(task.longGoal, task.unit)} · 已达成`;
+    } else if (task.longGoal <= ROW_GOAL_LIMIT) {
+      heroSubText = `目标 ${amount(task.longGoal, task.unit)} · ${grouped(task.total)} / ${grouped(task.longGoal)}`;
+    } else {
+      heroSubText = `目标 ${amount(task.longGoal, task.unit)} · ${goalShortShare(task.total, task.longGoal)}`;
+    }
+    if (task.baseline > 0) {
+      baselineFooterText = `总累计含使用前 ${amount(task.baseline, task.unit)}`;
+    }
+  } else if (task.baseline > 0) {
+    heroSubText = `含使用前 ${amount(task.baseline, task.unit)}`;
+  } else if (task.recordedDays === 0) {
+    heroSubText = '尚未记录';
   }
   if (task.baseline > 0) facts.push(`含使用前 ${amount(task.baseline, task.unit)}`);
+  const thisYear: number = amountIn(task.yearAmounts, year);
+  const yearRows: YearRow[] = [];
+  for (let i: number = task.yearAmounts.length - 1; i >= 0; i--) {
+    const item: YearAmount = task.yearAmounts[i];
+    if (item.amount > 0) {
+      yearRows.push({ year: item.year, label: `${item.year} 年`, value: amount(item.amount, task.unit) });
+    }
+  }
   const goal: GoalPart = {
-    progress: progress, reached: reached, facts: facts,
-    periodText: `本年 ${amount(amountIn(task.yearAmounts, year), task.unit)} · 本月 ${amount(task.monthAmount, task.unit)}`,
+    progress: progress,
+    reached: reached,
+    facts: facts,
+    heroSubText: heroSubText,
+    baselineFooterText: baselineFooterText,
+    periodText: `本年 ${amount(thisYear, task.unit)} · 本月 ${amount(task.monthAmount, task.unit)}`,
+    thisYearValue: amount(thisYear, task.unit),
+    thisMonthValue: amount(task.monthAmount, task.unit),
+    recordedDaysText: task.recordedDays > 0 ? `已记录 ${grouped(task.recordedDays)} 天` : '尚未记录',
+    yearRows: yearRows,
     accessibility: accessibility,
   };
   return goal;
@@ -205,9 +263,11 @@ function sequencePart(task: TaskStats, sequence: SequenceStats): SequencePart {
   const split: string = task.baseline > 0
     ? `使用前 ${amount(task.baseline, '部')} + 本应用 ${amount(sequence.newBooks, '部')}`
     : `本应用 ${amount(sequence.newBooks, '部')}`;
-  const round: string = `第 ${grouped(task.total + 1)} 部读到 ${sequence.progressChapters} / ${sequence.chapterCount} ${task.unit}`;
-  const next: string = `下次${chapterLabel(sequence.nextChapter, sequence.nextChapterTitle, task.unit)}`;
-  // 服务已按部序排列，倒序生成显示行；不更改原记录，部序继续沿用含使用前的编号。
+  const roundCountText: string = `${grouped(sequence.progressChapters)} / ${grouped(sequence.chapterCount)} ${task.unit}`;
+  const roundRatio: number = sequence.chapterCount > 0
+    ? Math.max(0, Math.min(1, sequence.progressChapters / sequence.chapterCount)) : 0;
+  const round: string = `第 ${grouped(task.total + 1)} 部读到 ${roundCountText}`;
+  const next: string = `续读 ${chapterLabel(sequence.nextChapter, sequence.nextChapterTitle, task.unit)}`;
   const completions: CompletionLine[] = [];
   for (let index: number = sequence.completions.length - 1; index >= 0; index--) {
     const line: CompletionLine = {
@@ -217,8 +277,11 @@ function sequencePart(task: TaskStats, sequence: SequenceStats): SequencePart {
   }
   const part: SequencePart = {
     detailHeading: `第 ${grouped(task.total + 1)} 部 · 本轮进度`,
-    detailProgressText: `${grouped(sequence.progressChapters)} / ${grouped(sequence.chapterCount)} ${task.unit} · ${next}`,
-    listProgressText: `第 ${grouped(task.total + 1)} 部 · ${grouped(sequence.progressChapters)} / ${grouped(sequence.chapterCount)} ${task.unit}`,
+    detailProgressText: `${roundCountText} · ${next}`,
+    roundCountText: roundCountText,
+    roundRatio: roundRatio,
+    nextText: next,
+    listProgressText: `第 ${grouped(task.total + 1)} 部 · ${roundCountText}`,
     split: split,
     goalText: task.longGoal === null ? '' : `已完成 ${grouped(task.total)} / ${amount(task.longGoal, '部')}`,
     reached: task.longGoal !== null && task.total >= task.longGoal,
@@ -229,6 +292,26 @@ function sequencePart(task: TaskStats, sequence: SequenceStats): SequencePart {
     completions: completions,
   };
   return part;
+}
+
+/** 生成列表与画卷小笺共用的进度说明（单一真源）。 */
+export function sectionNoteText(section: TaskSection): string {
+  const goal = section.goal;
+  const sequence = section.sequence;
+  let note: string;
+  if (sequence !== null) note = sequence.goalText === '' ? sequence.listProgressText : sequence.goalText;
+  else if (section.reachedText !== '') note = section.reachedText;
+  else if (goal !== null && goal.progress === 'SHARE') {
+    note = `长期目标 ${section.longGoalText} · ${goal.facts[0]}`;
+  } else if (goal !== null && goal.progress === 'COUNT') {
+    note = goal.facts[0];
+  } else note = `记过 ${grouped(section.recordedDays)} 天`;
+  if (section.fixedChapter !== null) {
+    const chapter = section.fixedChapter;
+    const context: string = `${chapter.scriptureTitle} 第${grouped(chapter.ordinal)}${chapter.unit}`;
+    note = `${context} · ${note}`;
+  }
+  return note;
 }
 
 function taskSection(task: TaskStats, year: number): TaskSection {
@@ -242,20 +325,27 @@ function taskSection(task: TaskStats, year: number): TaskSection {
     sequence = sequencePart(task, stats);
     reached = sequence.reached;
     unit = '部';
-    headNote = `顺序通读 · ${stats.chapterCount} ${task.unit}`;
-    if (task.longGoal !== null) headNote += ` · 长期目标 ${amount(task.longGoal, unit)}`;
   } else {
     goal = goalPart(task, year);
     reached = goal.reached;
-    if (task.longGoal !== null) headNote = `长期目标 ${amount(task.longGoal, unit)}`;
   }
-  const pagoda: PagodaFigure = pagodaFigure(task, year);
+  const lotus: LotusFigure = lotusFigureOf(task);
   const section: TaskSection = {
     scriptureId: task.scriptureId,
-    longGoalText: task.longGoal === null ? '' : amount(task.longGoal, unit), fixedChapter: task.fixedChapter ?? null,
-    taskId: task.taskId, name: task.name, headNote: headNote, value: grouped(task.total), unit: unit,
-    reachedText: reached ? REACHED_TEXT : '', newGoalAction: reached, goal: goal, sequence: sequence, chapters: null,
-    pagoda: pagoda, heapNote: pagoda.kind === 'HEAP' ? HEAP_NOTE : null,
+    longGoalText: task.longGoal === null ? '' : amount(task.longGoal, unit),
+    fixedChapter: task.fixedChapter ?? null,
+    taskId: task.taskId,
+    name: task.name,
+    headNote: headNote,
+    value: grouped(task.total),
+    unit: unit,
+    recordedDays: task.recordedDays,
+    reachedText: reached ? REACHED_TEXT : '',
+    newGoalAction: reached,
+    goal: goal,
+    sequence: sequence,
+    chapters: null,
+    lotus: lotus,
   };
   return section;
 }
@@ -263,7 +353,6 @@ function taskSection(task: TaskStats, year: number): TaskSection {
 function chapterTable(scripture: ScriptureStats): ChapterTable {
   const rows: ChapterRow[] = scripture.chapters.map((chapter: ChapterSources): ChapterRow => {
     const row: ChapterRow = {
-      // 默认段名本身就是“第N品”时不再叠一行同样的序号。
       ordinal: chapter.title === `第${chapter.ordinal}${scripture.segmentUnit}` ? '' : `第${chapter.ordinal}${scripture.segmentUnit}`,
       title: chapter.title,
       sequential: chapter.sequential, fixed: chapter.fixed, free: chapter.free, total: chapter.total,
@@ -277,8 +366,12 @@ function chapterTable(scripture: ScriptureStats): ChapterTable {
     return row;
   });
   const table: ChapterTable = {
-    scriptureId: scripture.scriptureId, title: `${scripture.title}各${scripture.segmentUnit}次数`,
-    unit: scripture.segmentUnit, note: CHAPTER_NOTE, rows: rows,
+    scriptureId: scripture.scriptureId,
+    title: `${scripture.title}各${scripture.segmentUnit}次数`,
+    sectionHeading: `各${scripture.segmentUnit}次数`,
+    unit: scripture.segmentUnit,
+    note: CHAPTER_NOTE,
+    rows: rows,
   };
   return table;
 }
@@ -286,12 +379,20 @@ function chapterTable(scripture: ScriptureStats): ChapterTable {
 function archivedLine(task: TaskStats): ArchivedLine {
   const unit: string = task.kind === 'SEQUENTIAL' ? '部' : task.unit;
   const goal: string = task.longGoal === null ? '未设长期目标' : `长期目标 ${amount(task.longGoal, unit)}`;
-  // archived 为真时，服务保证归档日非空；未来归档日仍属于正常日课节。
+  const lotus: LotusFigure = lotusFigureOf(task);
   const line: ArchivedLine = {
     taskId: task.taskId, name: task.name, value: amount(task.total, unit),
     note: `${monthDay(task.archivedFrom as string)}起归档 · ${goal}`,
+    stage: lotus.stage, gold: lotus.gold,
   };
   return line;
+}
+
+function pondSummary(activeCount: number, archivedCount: number): string {
+  const parts: string[] = [];
+  if (activeCount > 0) parts.push(`${grouped(activeCount)} 项在修`);
+  if (archivedCount > 0) parts.push(`${grouped(archivedCount)} 项已归档`);
+  return parts.join(' · ');
 }
 
 /** 顺序与经典列表均沿用服务顺序；每部经的表只归第一项未归档顺序通读所有。 */
@@ -317,17 +418,40 @@ export function statsPage(view: StatsView): StatsPageModel {
     if (owner === undefined) tables.push(table);
     else owner.chapters = table;
   }
+  const pondLotuses: PondLotusItem[] = sections.map((section: TaskSection): PondLotusItem => ({
+    taskId: section.taskId,
+    name: section.name,
+    value: `${section.value} ${section.unit}`,
+    note: sectionNoteText(section),
+    noteGold: section.newGoalAction,
+    stage: section.lotus.stage,
+    subProgress: section.lotus.subProgress,
+    totalGrowth: section.lotus.totalGrowth,
+    gold: section.lotus.gold,
+  }));
+  const goldCount: number = sections.filter((section: TaskSection): boolean => section.lotus.gold).length;
+  const archivedStages: LotusStage[] = archived
+    .slice(0, archivedPondCount(archived.length))
+    .map((line: ArchivedLine): LotusStage => line.stage);
   const daysSegments: TextPart[][] = [
     [{ text: '记录 ', strong: false }, { text: grouped(view.recordedDays), strong: true }, { text: ' 天 ·', strong: false }],
     [{ text: '达标 ', strong: false }, { text: grouped(view.reachedDays), strong: true }, { text: ' 天', strong: false }],
   ];
-  // 连续文本与换行分段来自同一投影，保留默认字号的行内样式与整句读屏。
   const daysText: TextPart[] = daysSegments[0].concat([{ text: ' ', strong: false }], daysSegments[1]);
   const page: StatsPageModel = {
     empty: view.tasks.length === 0 && view.scriptures.length === 0,
     daysText: daysText,
     daysSegments: daysSegments,
-    explanation: EXPLANATION, explanationNote: EXPLANATION_NOTE, sections: sections, tables: tables, archived: archived,
+    goldCount: goldCount,
+    goldSummaryText: goldCount > 0 ? `已圆满 ${grouped(goldCount)} 项` : '',
+    pondSummaryText: pondSummary(sections.length, archived.length),
+    explanation: EXPLANATION,
+    explanationNote: EXPLANATION_NOTE,
+    sections: sections,
+    pondLotuses: pondLotuses,
+    archivedStages: archivedStages,
+    tables: tables,
+    archived: archived,
   };
   return page;
 }

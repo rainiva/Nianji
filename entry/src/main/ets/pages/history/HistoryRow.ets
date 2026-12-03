@@ -31,6 +31,24 @@ export struct HistoryRow {
     return $r('app.color.text');
   }
 
+  private accentScale(): number {
+    return Math.min(2, Math.max(1, this.textScale.fontScale));
+  }
+
+  private accentBarHeight(): number {
+    return Math.round(14 * this.accentScale());
+  }
+
+  private accentBarWidth(): number {
+    // 随字号极克制微增并封顶 3vp：避免死锁 2vp 变细针，也避免等比变 4vp 显得笨重。
+    return Math.round(Math.min(3, 2 + (this.accentScale() - 1) * 0.8) * 10) / 10;
+  }
+
+  private accentBarTopOffset(): number {
+    // 精准对齐首行 FS_NAME 汉字中线，折多行时仍稳居中线。
+    return Math.round(4 * this.accentScale());
+  }
+
   @Builder
   recordedRow(): void {
     Column() {
@@ -38,15 +56,17 @@ export struct HistoryRow {
         Divider().strokeWidth(1).color($r('app.color.rule')).margin({ left: SPACE_S, right: SPACE_S })
       }
       Row({ space: SPACE_S }) {
-        // 2vp 统一定高圆头细竖签，始终对齐首行楷体大名中线。
-        Column()
-          .width(2)
-          .height(14)
-          .borderRadius(RADIUS_PILL)
-          .backgroundColor(this.row.reached ? $r('app.color.gold_fill') : $r('app.color.ink'))
-          .margin({ top: SPACE_XS })
-          .flexShrink(0)
-          .accessibilityLevel('no')
+        // 左侧圆头细竖签：高度随字号平滑放大对齐首行中线，粗细光学微阻尼封顶。
+        Column() {
+          Column()
+            .width(this.accentBarWidth())
+            .height(this.accentBarHeight())
+            .borderRadius(RADIUS_PILL)
+            .backgroundColor(this.row.reached ? $r('app.color.gold_fill') : $r('app.color.ink'))
+        }
+        .padding({ top: this.accentBarTopOffset() })
+        .flexShrink(0)
+        .accessibilityLevel('no')
 
         Column() {
           Flex({

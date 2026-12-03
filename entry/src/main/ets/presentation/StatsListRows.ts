@@ -1,5 +1,5 @@
 /** 统计列表的纯显示投影；详情继续使用同一 StatsPageModel，不保存第二份统计状态。 */
-import type { ChapterRow, ChapterTable, PagodaFigure, StatsPageModel, TaskSection } from './StatsSections';
+import { sectionNoteText, type ChapterRow, type ChapterTable, type StatsPageModel, type TaskSection } from './StatsSections';
 import { grouped } from './Format';
 
 export type StatsListRowKind = 'TASK' | 'TABLE' | 'ARCHIVED';
@@ -13,34 +13,22 @@ export interface StatsListRow {
   value: string;
   note: string;
   noteGold: boolean;
-  muted: boolean;                 // 无累计进展的 0 进度日课行，名称与数值降为次要色
-  pagoda: PagodaFigure | null;    // 行尾的小莲座塔或沙堆；无目标 0 进度、各品次数与归档行不画
+  muted: boolean; // 无累计进展的 0 进度日课行，名称与数值降为次要色
 }
 
 function taskRow(section: TaskSection): StatsListRow {
-  const goal = section.goal;
   const sequence = section.sequence;
-  let note: string;
-  if (sequence !== null) note = sequence.goalText === '' ? sequence.listProgressText : sequence.goalText;
-  else if (section.reachedText !== '') note = section.reachedText;
-  else if (goal !== null && goal.progress === 'SHARE') {
-    note = `长期目标 ${section.longGoalText} · ${goal.facts[0]}`;
-  } else if (goal !== null && goal.progress === 'COUNT') {
-    note = goal.facts[0];
-  } else note = '未设长期目标';
-  if (section.fixedChapter !== null) {
-    const chapter = section.fixedChapter;
-    const context: string = `${chapter.scriptureTitle} 第${grouped(chapter.ordinal)}${chapter.unit}`;
-    note = section.longGoalText === '' ? context : `${context} · ${note}`;
-  }
   const zeroProgress: boolean = section.value === '0' && (sequence === null || sequence.filled === 0);
-  // 设了长期目标哪怕 0 进度仍画空塔；未设长期目标且尚未记过时不画空莲座，避免列表出现成排空花瓣。
-  const pagoda: PagodaFigure | null = section.pagoda.kind === 'HEAP' && section.pagoda.fill === 0
-    ? null : section.pagoda;
   return {
-    kind: 'TASK', key: `task:${section.taskId}`, taskId: section.taskId, scriptureId: '',
-    title: section.name, value: `${section.value} ${section.unit}`, note: note,
-    noteGold: section.newGoalAction, muted: zeroProgress, pagoda: pagoda,
+    kind: 'TASK',
+    key: `task:${section.taskId}`,
+    taskId: section.taskId,
+    scriptureId: '',
+    title: section.name,
+    value: `${section.value} ${section.unit}`,
+    note: sectionNoteText(section),
+    noteGold: section.newGoalAction,
+    muted: zeroProgress,
   };
 }
 
@@ -57,12 +45,16 @@ export function tableSourceNote(table: ChapterTable): string {
 export function statsListRows(model: StatsPageModel): StatsListRow[] {
   const rows: StatsListRow[] = model.sections.map(taskRow);
   for (const table of model.tables) {
-    rows.push({ kind: 'TABLE', key: `table:${table.scriptureId}`, taskId: '', scriptureId: table.scriptureId,
-      title: table.title, value: '', note: tableSourceNote(table), noteGold: false, muted: false, pagoda: null });
+    rows.push({
+      kind: 'TABLE', key: `table:${table.scriptureId}`, taskId: '', scriptureId: table.scriptureId,
+      title: table.title, value: '', note: tableSourceNote(table), noteGold: false, muted: false,
+    });
   }
   if (model.archived.length > 0) {
-    rows.push({ kind: 'ARCHIVED', key: 'archived', taskId: '', scriptureId: '', title: '已归档',
-      value: `${grouped(model.archived.length)} 项`, note: '', noteGold: false, muted: true, pagoda: null });
+    rows.push({
+      kind: 'ARCHIVED', key: 'archived', taskId: '', scriptureId: '', title: '已归档',
+      value: `${grouped(model.archived.length)} 项`, note: '', noteGold: false, muted: true,
+    });
   }
   return rows;
 }

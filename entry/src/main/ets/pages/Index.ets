@@ -15,6 +15,7 @@ import { StatsPage } from './stats/StatsPage';
 import { StatsTaskPage } from './stats/StatsTaskPage';
 import { StatsTablePage } from './stats/StatsTablePage';
 import { StatsArchivedPage } from './stats/StatsArchivedPage';
+import { LotusPondPage } from './stats/LotusPondPage';
 import { TaskCreatePage } from './task/TaskCreatePage';
 import { TaskEditPage } from './task/TaskEditPage';
 import { TaskManagePage } from './task/TaskManagePage';
@@ -84,6 +85,8 @@ struct Index {
       StatsTablePage({ stack: this.stack })
     } else if (name === 'stats-archived') {
       StatsArchivedPage({ stack: this.stack })
+    } else if (name === 'stats-pond') {
+      LotusPondPage({ stack: this.stack })
     } else if (name === 'scripture-pick') {
       ScripturePickPage({ stack: this.stack })
     } else if (name === 'scripture-edit') {

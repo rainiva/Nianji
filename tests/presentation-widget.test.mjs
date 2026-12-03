@@ -77,7 +77,7 @@ test('medium card queue falls through from one-tap unrecorded to other unrecorde
   const oneTapPlusSeq = widgetCard(view([done, seq, task('t', { unit: '遍', target: 21 }), noGoal], { recorded: 1, total: 4, reached: 1, targeted: 3 }));
   assert.deepEqual(oneTapPlusSeq.rows.map(r => [r.taskId, r.subtitle, r.recordLabel, r.actionLabel]), [
     ['t', '目标 21 遍', '记 21 遍', '记 21 遍'],
-    ['s', '下次第1品 序品', null, '记录品数'],
+    ['s', '续读 第1品 序品', null, '记录品数'],
   ]);
 
   // 无一键记时：未记无目标 + 部分记录未达标

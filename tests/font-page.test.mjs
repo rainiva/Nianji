@@ -6,7 +6,8 @@ const pagePath = 'entry/src/main/ets/pages/settings/FontPage.ets';
 test('font page reuses real TaskRow for canvas preview and zero-jump style and scale segments', () => {
   assert.ok(existsSync(pagePath), 'font settings page must exist');
   const page = readFileSync(pagePath, 'utf8');
-  for (const copy of ['11月27日', '十月十五 · 十斋日', '阿弥陀佛圣号', '地藏菩萨本愿经', '字体样式', '字体大小']) assert.ok(page.includes(copy), copy);
+  for (const copy of ['11月27日', '十月十五 · 小雪', '每日静心临帖', '古文观止通读', '字体样式', '字体大小']) assert.ok(page.includes(copy), copy);
+  assert.doesNotMatch(page, /十斋日|阿弥陀佛|地藏菩萨|经名/);
   assert.match(page, /TaskRow\(\{ row: row, preview: true \}\)/, 'preview must render real TaskRow so default and large-font layouts never drift');
   assert.match(page, /taskRow\(PREVIEW_COUNT_TASK\)/);
   assert.match(page, /taskRow\(PREVIEW_SEQUENCE_TASK\)/);
@@ -22,8 +23,8 @@ test('font page reuses real TaskRow for canvas preview and zero-jump style and s
   assert.doesNotMatch(page, /services\.(records|tasks)\./);
   assert.doesNotMatch(page, /只改变念迹|Slider\(/);
   for (const copy of [
-    '标题用楷体，日课与经名用鸿蒙黑体',
-    '标题、日课与经名都用楷体',
+    '标题用楷体，日课与书目用鸿蒙黑体',
+    '标题、日课与书目都用楷体',
     '全部文字都用鸿蒙黑体',
     '随手机设置里的字体大小变化',
   ]) assert.ok(page.includes(copy), copy);
