@@ -11,8 +11,10 @@ let shots = [];   // { url, bytes, base64 }
 let sending = false;
 let picking = false;
 let doneTimer = null;
-// 成功提示停留几秒后收起，不常驻（与原 App 内表单一致）。
-const NOTICE_MS = 4000;
+let doneHideTimer = null;
+// 成功润玉浮签停留几秒后柔和淡出，不常驻。
+const NOTICE_MS = 3500;
+const TIP_FADE_MS = 260;
 
 const draft = () => ({ text: $('text').value, contact: $('contact').value, shots });
 
@@ -21,14 +23,36 @@ function setNote(id, message) {
 }
 
 function showFailure(message) {
-  $('failure').textContent = message ?? '';
-  $('failure').hidden = message === null;
+  const hasMessage = message !== null;
+  $('failure-text').textContent = message ?? '';
+  $('failure').hidden = !hasMessage;
+  $('version').hidden = hasMessage;
 }
 
-function clearDone() {
+function clearDone(immediate = false) {
   if (doneTimer !== null) clearTimeout(doneTimer);
+  if (doneHideTimer !== null) clearTimeout(doneHideTimer);
   doneTimer = null;
-  $('done').hidden = true;
+  doneHideTimer = null;
+  const tip = $('done');
+  tip.classList.remove('show');
+  if (immediate || tip.hidden) {
+    tip.hidden = true;
+    return;
+  }
+  doneHideTimer = setTimeout(() => {
+    tip.hidden = true;
+    doneHideTimer = null;
+  }, TIP_FADE_MS);
+}
+
+function showDone(message) {
+  clearDone(true);
+  const tip = $('done');
+  $('done-text').textContent = message;
+  tip.hidden = false;
+  requestAnimationFrame(() => tip.classList.add('show'));
+  doneTimer = setTimeout(() => clearDone(false), NOTICE_MS);
 }
 
 function renderCount() {
@@ -51,7 +75,8 @@ function renderShots() {
     remove.setAttribute('aria-label', `移除第 ${index + 1} 张截图`);
     remove.disabled = sending;
     remove.addEventListener('click', () => {
-      clearDone();
+      clearDone(true);
+      showFailure(null);
       setNote('shot-note', null);
       URL.revokeObjectURL(shot.url);
       shots = shots.filter((_, i) => i !== index);
@@ -102,7 +127,8 @@ async function compress(file) {
 }
 
 async function addShots(files) {
-  clearDone();
+  clearDone(true);
+  showFailure(null);
   setNote('shot-note', null);
   picking = true;
   renderShots();
@@ -154,18 +180,21 @@ async function send() {
   ['text-note', 'contact-note', 'shot-note'].forEach(id => setNote(id, null));
   if (problem !== null) {
     const field = problemField(problem);
-    setNote(field === 'TEXT' ? 'text-note' : field === 'CONTACT' ? 'contact-note' : 'shot-note', feedbackMessage(problem));
+    const noteId = field === 'TEXT' ? 'text-note' : field === 'CONTACT' ? 'contact-note' : 'shot-note';
+    const target = $(field === 'TEXT' ? 'text' : field === 'CONTACT' ? 'contact' : 'shots');
+    setNote(noteId, feedbackMessage(problem));
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (field !== 'SHOTS') target.focus({ preventScroll: true });
     return;
   }
   showFailure(null);
-  clearDone();
+  clearDone(true);
   setSending(true);
   const { status, message } = await post(feedbackBody(draft(), version, token, $('nj-extra').value));
   const outcome = sendOutcome(status, message);
   setSending(false);
   if (outcome !== 'OK') {
     showFailure(feedbackMessage(outcome));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
   $('text').value = '';
@@ -174,15 +203,12 @@ async function send() {
   shots = [];
   renderShots();
   renderCount();
-  $('done').textContent = feedbackMessage('OK');
-  $('done').hidden = false;
-  doneTimer = setTimeout(clearDone, NOTICE_MS);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  showDone(feedbackMessage('OK'));
 }
 
 $('version').textContent = `仅附带版本号 ${version}，不收集设备信息`;
-$('text').addEventListener('input', () => { clearDone(); setNote('text-note', null); renderCount(); });
-$('contact').addEventListener('input', () => { clearDone(); setNote('contact-note', null); });
+$('text').addEventListener('input', () => { clearDone(true); showFailure(null); setNote('text-note', null); renderCount(); });
+$('contact').addEventListener('input', () => { clearDone(true); showFailure(null); setNote('contact-note', null); });
 $('add-shot').addEventListener('click', () => $('shot-input').click());
 $('shot-input').addEventListener('change', (event) => {
   const files = Array.from(event.target.files ?? []);

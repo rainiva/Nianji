@@ -57,7 +57,6 @@ export function sendOutcome(status, message = null) {
   return 'SERVER';
 }
 
-const KEPT = '，已填的内容还在';
 const grouped = (n) => n.toLocaleString('en-US');
 
 export function feedbackMessage(reason) {
@@ -68,12 +67,12 @@ export function feedbackMessage(reason) {
     case 'TOO_MANY_SHOTS': return `最多附 ${LIMITS.maxShots} 张截图`;
     case 'SHOT_TOO_LARGE': return '这张图太大或无法读取，请换一张';
     case 'OK': return '反馈已收到，谢谢';
-    case 'OFFLINE': return `没有发出去，请检查网络后再试${KEPT}`;
-    case 'RATE_LIMITED': return `今天发送的次数太多了，请明天再试${KEPT}`;
-    case 'BUSY': return `服务器正忙，请稍后再试${KEPT}`;
-    case 'REJECTED': return `服务器没有接收这条反馈，请检查截图后再试${KEPT}`;
-    case 'EXPIRED': return '这个页面打开太久了，请先复制已填的文字，刷新页面后再发';
-    default: return `服务器暂时出错，请稍后再试${KEPT}`;
+    case 'OFFLINE': return '暂未发出，请检查网络后重试';
+    case 'RATE_LIMITED': return '今日反馈次数已满，请明天再试';
+    case 'BUSY': return '当前服务器正忙，请稍后重试';
+    case 'REJECTED': return '暂无法提交，请检查内容或截图';
+    case 'EXPIRED': return '页面已过期，请先复制文字后刷新';
+    default: return '暂时无法发送，请稍后重试';
   }
 }
 

@@ -65,14 +65,32 @@ test('HTTP results map to what the page can tell the user', () => {
   for (const status of [500, 502, 503, 404]) assert.equal(sendOutcome(status), 'SERVER');
 });
 
-test('every failure message says the filled content is kept', () => {
-  assert.equal(feedbackMessage('OK'), '反馈已收到，谢谢');
-  for (const outcome of ['OFFLINE', 'RATE_LIMITED', 'BUSY', 'REJECTED', 'SERVER']) {
-    assert.match(feedbackMessage(outcome), /，已填的内容还在$/, outcome);
+test('every submission message is concise, avoids "失败" and trailing periods', () => {
+  const expected = {
+    OK: '反馈已收到，谢谢',
+    OFFLINE: '暂未发出，请检查网络后重试',
+    RATE_LIMITED: '今日反馈次数已满，请明天再试',
+    BUSY: '当前服务器正忙，请稍后重试',
+    REJECTED: '暂无法提交，请检查内容或截图',
+    EXPIRED: '页面已过期，请先复制文字后刷新',
+    SERVER: '暂时无法发送，请稍后重试',
+  };
+  for (const [outcome, message] of Object.entries(expected)) {
+    assert.equal(feedbackMessage(outcome), message, outcome);
+    assert.doesNotMatch(message, /失败/, outcome);
+    assert.doesNotMatch(message, /。$/, outcome);
   }
   assert.equal(feedbackMessage('TEXT_EMPTY'), '先写下反馈内容');
-  assert.match(feedbackMessage('EXPIRED'), /刷新页面后再发$/);
   assert.equal(feedbackMessage('SHOT_TOO_LARGE'), '这张图太大或无法读取，请换一张');
+});
+
+// 方案一（2026-12-03 用户选定）：成功以润玉浮签浮于底栏上方，异常在底栏原地替换版本号小字，不再在页顶插提示盒或强行滚回页顶。
+test('the page places the jade success tip above the footer and swaps failures into the footer slot', () => {
+  const site = readFileSync(new URL('../server/feedback/site.mjs', import.meta.url), 'utf8');
+  const form = readFileSync(new URL('../server/feedback/form.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(site, /--notice\b|class="notice|截图会直接发送/);
+  assert.match(site, /<div class="foot-wrap">[\s\S]*?<div class="tip" id="done" role="status"[\s\S]*?<footer>[\s\S]*?<div class="slot">[\s\S]*?id="version"[\s\S]*?id="failure" role="alert"[\s\S]*?<button type="button" id="send">/);
+  assert.doesNotMatch(form, /window\.scrollTo/);
 });
 
 test('leaving asks first only when something was filled', () => {
