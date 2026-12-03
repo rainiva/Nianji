@@ -6,6 +6,7 @@ import {
   type LotusGrowth, type LotusStage, type YearAmount
 } from '../domain/LotusPond';
 import { amount, chapterLabel, grouped, monthDay } from './Format';
+import { CHROME_MAX_FONT_SCALE, stackedAt } from './TextScale';
 import type { TextPart } from './TodayView';
 
 /** 长期目标的进度写法：SHARE 为“已完成 x%”，COUNT（目标不超过 30）为“已完成 N / M 单位”，NONE 为没设目标。 */
@@ -393,6 +394,15 @@ function pondSummary(activeCount: number, archivedCount: number): string {
   if (activeCount > 0) parts.push(`${grouped(activeCount)} 项在修`);
   if (archivedCount > 0) parts.push(`${grouped(archivedCount)} 项已归档`);
   return parts.join(' · ');
+}
+
+/** 首帧 onAreaChange 回调前估算统计页双行页头高度（含状态栏安全区与统计天数副行），避免首帧下方莲池与大卡错位跳动。 */
+export function statsHeaderEstimate(safeAreaTop: number, fontScale: number): number {
+  const scale: number = Math.min(CHROME_MAX_FONT_SCALE, Math.max(1, fontScale));
+  const titleRow: number = Math.max(48, Math.ceil(26 * scale * 1.35));
+  const line: number = Math.max(24, Math.ceil(13 * Math.max(1, fontScale) * 1.35));
+  const daysRow: number = stackedAt(fontScale) ? line * 2 : line;
+  return safeAreaTop + 12 + titleRow + 4 + daysRow + 8;
 }
 
 /** 顺序与经典列表均沿用服务顺序；每部经的表只归第一项未归档顺序通读所有。 */

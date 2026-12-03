@@ -19,7 +19,7 @@ export struct AboutPage {
   @Param stack: NavPathStack = new NavPathStack();
   @Local version: string = '';
   @Local failure: string | null = null;
-  @Local headerHeight: number = 60;
+  @Local headerHeight: number = 60 + safeAreaSignal.top;
   @Local topFog: boolean = false;
   private scroller: Scroller = new Scroller();
 

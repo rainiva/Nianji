@@ -15,7 +15,7 @@ export struct HelpPage {
   @Local safeArea: SafeAreaSignal = safeAreaSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local opened: boolean[] = FAQ.map((): boolean => false);
-  @Local headerHeight: number = 60;
+  @Local headerHeight: number = 60 + safeAreaSignal.top;
   @Local topFog: boolean = false;
   @Local openFailed: boolean = false;
   private scroller: Scroller = new Scroller();
@@ -57,7 +57,7 @@ export struct HelpPage {
                 .padding({ top: SPACE_XS, bottom: 6 }).width('100%')
               ForEach(this.items, (item: HelpItem, index: number): void => {
                 if (index > 0) {
-                  Divider().strokeWidth(1).color($r('app.color.rule'))
+                  Row().width('100%').height(1).backgroundColor($r('app.color.rule')).animation(null)
                 }
                 Row({ space: SPACE_S }) {
                   Text(item.question)

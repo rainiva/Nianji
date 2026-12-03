@@ -320,3 +320,17 @@ test('a goal tap can be undone for a few seconds, naming what was recorded', () 
   assert.equal(quickUndoText(quickUndoOf(dabei(), '2026-11-06', version)), '已记 大悲咒 49 遍');
   assert.throws(() => quickUndoOf(task({ target: null }), '2026-11-06', version));
 });
+
+test('first-mount today preview head and header estimate stabilize top layout before async load finishes', () => {
+  assert.deepEqual(todayView.todayPreviewHead({ year: 2026, month: 12, day: 3, hour: 10, minute: 0 }),
+    { title: '12月3日', weekLabel: '周四' });
+  assert.deepEqual(todayView.todayPreviewHead({ year: 2026, month: 12, day: 3, hour: 2, minute: 15 }),
+    { title: '12月2日', weekLabel: '周三 · 日界前' });
+
+  const base0 = todayView.todayHeaderEstimate(0, 1);
+  const base44 = todayView.todayHeaderEstimate(44, 1);
+  const large44 = todayView.todayHeaderEstimate(44, 1.8);
+  assert.equal(base44 - base0, 44);
+  assert.ok(base44 >= 120 && base44 <= 145, `expected realistic today header height with 44vp status bar, got ${base44}`);
+  assert.ok(large44 > base44);
+});

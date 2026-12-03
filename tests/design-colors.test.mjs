@@ -537,3 +537,10 @@ test('compact outline button softens border and only plain text FormField shows 
   assert.match(scriptureEdit, /FieldNote\(\{ text: lockHint\(this\.locked\), tone: 'INFO', topGap: 0 \}\)/);
   assert.doesNotMatch(scriptureEdit, /border\(\{ width: \{ left: 2 \}/);
 });
+
+// 全站页面禁用 ArkUI 原生 Divider()：其在 animateTo 展开或深浅色刷新时易闪出系统默认蓝色，统一改用 1vp Row + animation(null)。
+test('no page uses native ArkUI Divider that flashes system blue during animateTo or theme changes', () => {
+  const pages = fileURLToPath(new URL('../entry/src/main/ets/pages', import.meta.url));
+  const offenders = etsFiles(pages).filter(file => /\bDivider\s*\(/.test(readFileSync(file, 'utf8')));
+  assert.deepEqual(offenders, [], `replace native Divider() with 1vp Row().backgroundColor($r('app.color.rule')).animation(null): ${offenders.join(', ')}`);
+});

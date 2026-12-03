@@ -1,7 +1,8 @@
 /** 历史页：周日期条、整月网格、选中日期的方案 A 抬头与已记/未记分组折叠模型。 */
 import type { DayTask, DayView } from '../application/DayQueryService';
-import { addDays, type LocalDate } from '../domain/LocalDate';
+import { addDays, DEFAULT_DAY_START_HOUR, practiceDate, type LocalClock, type LocalDate } from '../domain/LocalDate';
 import { amount, monthDay, weekday } from './Format';
+import { CHROME_MAX_FONT_SCALE } from './TextScale';
 import { taskRow, type ValueTone } from './TodayView';
 import { LatestRead } from './LatestRead';
 import type { LunarLines } from './LunarText';
@@ -81,7 +82,21 @@ export interface HistoryDayGroups {
   defaultUnrecordedOpen: boolean;
 }
 
-const WEEKDAY_NAMES: string[] = ['一', '二', '三', '四', '五', '六', '日'];
+export const WEEKDAY_NAMES: string[] = ['一', '二', '三', '四', '五', '六', '日'];
+
+/** 首帧尚未读回权威修习日时按默认日界算出预览日期，稳定页头月份宽度与周日历高度；权威日期仍由 HistoryRead 覆盖。 */
+export function initialHistoryDate(clock: LocalClock, dayStartHour: number = DEFAULT_DAY_START_HOUR): LocalDate {
+  return practiceDate(clock, dayStartHour);
+}
+
+/** 首帧 onAreaChange 回调前估算收起态顶部栏高度（含状态栏安全区、页头、星期行、周条与把手），避免冷启动切入时内容区错位跳动。 */
+export function historyTopChromeEstimate(safeAreaTop: number, fontScale: number): number {
+  const scale: number = Math.min(CHROME_MAX_FONT_SCALE, Math.max(1, fontScale));
+  const pageHead: number = 12 + Math.max(48, Math.ceil(26 * scale * 1.35)) + 4;
+  const weekdayRow: number = 12 + Math.ceil(13 * scale * 1.35);
+  const dateRow: number = Math.max(48, 16 + Math.ceil(17 * scale * 1.35) + 4 + 5);
+  return safeAreaTop + pageHead + weekdayRow + dateRow + 23.5;
+}
 
 function parts(date: LocalDate): number[] {
   return date.split('-').map((part: string): number => Number(part));

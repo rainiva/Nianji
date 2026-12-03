@@ -7,6 +7,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 export class SafeAreaSignal {
   @Trace top: number = 0;
   @Trace bottom: number = 0;
+  @Trace ready: boolean = false;
 }
 
 export const safeAreaSignal: SafeAreaSignal = new SafeAreaSignal();
@@ -14,7 +15,10 @@ export const safeAreaSignal: SafeAreaSignal = new SafeAreaSignal();
 /** 开启窗口全屏布局并监听系统避让区变化，让三主屏内容与毛玻璃真正穿透状态栏与手势条。 */
 export function attachImmersiveWindow(uiContext: UIContext): () => void {
   const host = uiContext.getHostContext() as common.UIAbilityContext | undefined;
-  if (host === undefined) return (): void => {};
+  if (host === undefined) {
+    safeAreaSignal.ready = true;
+    return (): void => {};
+  }
   let attachedWindow: window.Window | null = null;
   let alive: boolean = true;
   const sync = (win: window.Window): void => {
@@ -40,6 +44,7 @@ export function attachImmersiveWindow(uiContext: UIContext): () => void {
     win.setWindowLayoutFullScreen(true).then((): void => {
       if (!alive) return;
       sync(win);
+      safeAreaSignal.ready = true;
       try {
         win.on('avoidAreaChange', onAvoidChange);
       } catch (error) {
@@ -47,9 +52,14 @@ export function attachImmersiveWindow(uiContext: UIContext): () => void {
       }
     }).catch((error: Error): void => {
       hilog.error(0x0000, 'Nianji', 'setWindowLayoutFullScreen failed: %{public}s', error.message);
+      if (alive) {
+        sync(win);
+        safeAreaSignal.ready = true;
+      }
     });
   }).catch((error: Error): void => {
     hilog.error(0x0000, 'Nianji', 'getLastWindow failed: %{public}s', error.message);
+    if (alive) safeAreaSignal.ready = true;
   });
   return (): void => {
     alive = false;

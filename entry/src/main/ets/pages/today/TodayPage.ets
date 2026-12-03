@@ -18,8 +18,9 @@ import { archiveConfirm } from '../../presentation/TaskEditForm';
 import { rowSetChanged } from '../../presentation/RowSetChanged';
 import { moveItem, todayReorder } from '../../presentation/TaskManage';
 import {
-  QUICK_UNDO_ACCESSIBLE_MS, QUICK_UNDO_MS, quickUndoOf, taskRow, TaskRowModel, TextPart, todayHeader, TodayHeader,
-  todayLunarText, TodayRead, TodayReadPort, type QuickUndo
+  QUICK_UNDO_ACCESSIBLE_MS, QUICK_UNDO_MS, quickUndoOf, taskRow, TaskRowModel, TextPart, todayHeader,
+  todayHeaderEstimate, TodayHeader, todayLunarText, todayPreviewHead, TodayPreviewHead, TodayRead, TodayReadPort,
+  type QuickUndo
 } from '../../presentation/TodayView';
 import { EdgeFog } from '../EdgeFog';
 import { Icon, ICON_ARCHIVE, ICON_CHEVRON, ICON_EDIT, ICON_PLUS, ICON_SETTINGS } from '../Icon';
@@ -147,6 +148,7 @@ export struct TodayPage {
   @Local signals: AppSignals = appSignals;
   private widgetLaunchesHandled: number = 0;
   @Local view: DayView | null = null;
+  @Local previewHead: TodayPreviewHead = todayPreviewHead(clockReading());
   @Local header: TodayHeader | null = null;
   @Local dateLines: LunarLines | null = null; // 农历与斋日开关关掉时为 null
   @Local rows: TaskRowModel[] = [];
@@ -161,7 +163,7 @@ export struct TodayPage {
   @Local sheetRequest: SheetRequest | null = null;
   @Local draggingId: string = '';
   @Local rowHeights: RowHeight[] = [];
-  @Local headerHeight: number = 88;
+  @Local headerHeight: number = todayHeaderEstimate(safeAreaSignal.top, textScaleSignal.fontScale);
   @Local topFog: boolean = false;
   @Local bottomFog: boolean = false;
   // 长按拿起后原地松手不会触发 onDragStart／onDrop／onMove（2026-11-16 真机实测），由抬手收回拿起状态。
@@ -632,17 +634,15 @@ export struct TodayPage {
       // 第 1 行：日期升格为 26vp 楷体主标题 + 星期/日界标签；右侧“＋”与设置。
       Row() {
         Row({ space: SPACE_S }) {
-          Text(this.header === null ? '今日日课' : this.header.title)
+          Text(this.header === null ? this.previewHead.title : this.header.title)
             .fontFamily(this.fonts.title).fontSize(FS_TAB_TITLE).fontColor($r('app.color.text'))
             .maxFontScale(CHROME_MAX_FONT_SCALE)
             .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TAB_TITLE)
             .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-          if (this.header !== null) {
-            Text(this.header.weekLabel)
-              .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-              .maxFontScale(CHROME_MAX_FONT_SCALE)
-              .maxLines(1).flexShrink(1)
-          }
+          Text(this.header === null ? this.previewHead.weekLabel : this.header.weekLabel)
+            .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+            .maxFontScale(CHROME_MAX_FONT_SCALE)
+            .maxLines(1).flexShrink(1)
         }
         .alignItems(VerticalAlign.Bottom)
         .layoutWeight(1)
@@ -751,6 +751,16 @@ export struct TodayPage {
           }
           .width('100%')
           .justifyContent(FlexAlign.Start)
+        }
+      } else if (this.header === null) {
+        // 首次读取尚未返回时保留与第二行等高的隐形占位，避免读完后顶栏增高把首张卡片推跳。
+        if (stackedAt(this.textScale.fontScale)) {
+          Column({ space: SPACE_XS }) {
+            Text('日').fontSize(FS_NOTE)
+            Text('日').fontSize(FS_NOTE)
+          }.width('100%').alignItems(HorizontalAlign.Start).opacity(0).accessibilityLevel('no-hide-descendants')
+        } else {
+          Text('日').fontSize(FS_NOTE).opacity(0).accessibilityLevel('no')
         }
       }
       if (this.header !== null && this.header.hint !== null) {

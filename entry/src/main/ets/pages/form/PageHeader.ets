@@ -23,7 +23,7 @@ export struct PageHeader {
   @Event onBack: () => void = (): void => {};
   @Event onHeaderHeight: (height: number) => void = (): void => {};
   @BuilderParam trailing: () => void = emptyTrailing;
-  @Local measuredHeight: number = 60;
+  @Local measuredHeight: number = 60 + safeAreaSignal.top;
 
   @Builder
   headerRow(): void {

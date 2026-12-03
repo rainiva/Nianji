@@ -63,7 +63,9 @@ struct MemorialRow {
   build() {
     Column() {
       if (this.showTopDivider) {
-        Divider().strokeWidth(1).color($r('app.color.rule')).margin({ left: SPACE_S, right: SPACE_S })
+        Row() {
+          Row().width('100%').height(1).backgroundColor($r('app.color.rule')).animation(null)
+        }.width('100%').padding({ left: SPACE_S, right: SPACE_S })
       }
       Column({ space: SPACE_XS }) {
         if (stackedAt(this.textScale.fontScale)) {
@@ -108,7 +110,7 @@ export struct MemorialPage {
   @Local safeArea: SafeAreaSignal = safeAreaSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local model: MemorialPageModel = EMPTY_MODEL;
-  @Local headerHeight: number = 60;
+  @Local headerHeight: number = 60 + safeAreaSignal.top;
   @Local topFog: boolean = false;
   private scroller: Scroller = new Scroller();
 

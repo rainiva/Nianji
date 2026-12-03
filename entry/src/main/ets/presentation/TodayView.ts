@@ -6,10 +6,11 @@ import type { DayTask, DayView, SequenceStateView, SubtaskLine } from '../applic
 import type { SubtaskValue } from '../application/DailyRecordService';
 import type { RowVersion } from '../application/RowVersion';
 import { dailyCircles, subtaskCircles, type CircleSegment, type DailyCircles } from '../domain/CountCircles';
-import { practiceDate, type LocalDate } from '../domain/LocalDate';
+import { DEFAULT_DAY_START_HOUR, practiceDate, type LocalDate } from '../domain/LocalDate';
 import { amount, chapterLabel, grouped, monthDay, weekday } from './Format';
 import { LatestRead } from './LatestRead';
 import type { LunarLines } from './LunarText';
+import { CHROME_MAX_FONT_SCALE, stackedAt } from './TextScale';
 
 export interface TodayReadPort {
   today(): Promise<string>;
@@ -184,6 +185,32 @@ export function todayLunarText(lunar: LunarLines): string {
 /** 三档莲花；没有日课时不画。今日页与桌面卡片共用。 */
 export function dayLotus(view: DayView): LotusState | null {
   return view.tasks.length === 0 ? null : lotusOf(view.summary.recorded, view.summary.reached, view.summary.targeted);
+}
+
+export interface TodayPreviewHead {
+  title: string;
+  weekLabel: string;
+}
+
+/** 冷启动首帧尚未读回权威修习日时按默认日界算出标题预览，避免先闪“今日日课”再跳成日期；权威值由 reload 覆盖。 */
+export function todayPreviewHead(now: ClockReading, dayStartHour: number = DEFAULT_DAY_START_HOUR): TodayPreviewHead {
+  const calendar = practiceDate({ year: now.year, month: now.month, day: now.day, hour: now.hour }, 0);
+  const date = practiceDate({ year: now.year, month: now.month, day: now.day, hour: now.hour }, dayStartHour);
+  const week = weekday(date);
+  const head: TodayPreviewHead = {
+    title: monthDay(date),
+    weekLabel: calendar !== date ? `${week} · 日界前` : week,
+  };
+  return head;
+}
+
+/** 首帧 onAreaChange 回调前估算今日页双行页头高度（含状态栏安全区），避免首帧下方卡片错位跳动。 */
+export function todayHeaderEstimate(safeAreaTop: number, fontScale: number): number {
+  const scale: number = Math.min(CHROME_MAX_FONT_SCALE, Math.max(1, fontScale));
+  const titleRow: number = Math.max(42, Math.ceil(26 * scale * 1.35));
+  const noteLine: number = Math.ceil(13 * Math.max(1, fontScale) * 1.35);
+  const secondRow: number = stackedAt(fontScale) ? noteLine * 2 + 4 : noteLine;
+  return safeAreaTop + 12 + titleRow + 4 + secondRow + 8;
 }
 
 export function todayHeader(view: DayView, now: ClockReading): TodayHeader {

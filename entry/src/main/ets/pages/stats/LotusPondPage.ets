@@ -128,7 +128,7 @@ export struct LotusPondPage {
   @Local viewportWidth: number = 390;
   @Local pondHeight: number = 272;
   @Local scrollProgress: number = 0.5;
-  @Local headerHeight: number = 60;
+  @Local headerHeight: number = 60 + safeAreaSignal.top;
   private scroller: Scroller = new Scroller();
   private reader: LatestRead<StatsView> = new LatestRead<StatsView>();
   private centeredKey: string = '';

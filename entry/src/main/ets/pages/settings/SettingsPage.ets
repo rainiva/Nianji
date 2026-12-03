@@ -38,7 +38,7 @@ export struct SettingsPage {
   @Local safeArea: SafeAreaSignal = safeAreaSignal;
   @Param stack: NavPathStack = new NavPathStack();
   @Local signals: AppSignals = appSignals;
-  @Local headerHeight: number = 60;
+  @Local headerHeight: number = 60 + safeAreaSignal.top;
   @Local topFog: boolean = false;
   private scroller: Scroller = new Scroller();
 

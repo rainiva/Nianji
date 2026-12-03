@@ -30,7 +30,7 @@ export struct StatsDetailPage {
   @Local targetId: string = '';
   @Local model: StatsPageModel | null = null;
   @Local failure: string | null = null;
-  @Local headerHeight: number = 60;
+  @Local headerHeight: number = 60 + safeAreaSignal.top;
   @Local topFog: boolean = false;
   private scroller: Scroller = new Scroller();
   private reader: LatestRead<StatsView> = new LatestRead<StatsView>();

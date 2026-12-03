@@ -244,3 +244,31 @@ test('re-reading keeps the last day on screen instead of a loading placeholder',
   assert.equal(history.historyBody('读取失败', day), 'ERROR');
   assert.equal(history.historyBody('读取失败', null), 'ERROR');
 });
+
+test('first-mount history chrome stabilizes header width, date strip height and top spacer before async load finishes', () => {
+  // 1) 首帧预览日期按默认日界算（凌晨 3 点前归前一天），保证月份与周条首帧即与加载后对齐。
+  assert.equal(history.initialHistoryDate({ year: 2026, month: 12, day: 3, hour: 10 }), '2026-12-03');
+  assert.equal(history.initialHistoryDate({ year: 2026, month: 12, day: 3, hour: 2 }), '2026-12-02');
+  assert.equal(history.initialHistoryDate({ year: 2026, month: 12, day: 3, hour: 3 }), '2026-12-03');
+
+  // 2) 首帧收起态顶栏估算包含状态栏安全区，并随封顶字号单调增长，不再硬编码为无安全区的 152。
+  const base0 = history.historyTopChromeEstimate(0, 1);
+  const base44 = history.historyTopChromeEstimate(44, 1);
+  const large44 = history.historyTopChromeEstimate(44, 1.8);
+  const capped44 = history.historyTopChromeEstimate(44, 1.5);
+  assert.equal(base44 - base0, 44);
+  assert.ok(base44 > 200 && base44 < 225, `expected realistic collapsed chrome height with 44vp status bar, got ${base44}`);
+  assert.ok(large44 > base44);
+  assert.equal(large44, capped44, 'chrome estimate caps scaling at CHROME_MAX_FONT_SCALE');
+
+  // 3) 页面源码接线：HistoryPage 首帧用估算高度和预览日渲染页头与周条，且 DateStrip 空态仍保留等高占位。
+  const page = readFileSync(new URL('../entry/src/main/ets/pages/history/HistoryPage.ets', import.meta.url), 'utf8');
+  const strip = readFileSync(new URL('../entry/src/main/ets/pages/history/DateStrip.ets', import.meta.url), 'utf8');
+  assert.match(page, /@Local topChromeHeight: number = historyTopChromeEstimate\(safeAreaSignal\.top, textScaleSignal\.fontScale\);/);
+  assert.match(page, /@Local previewDate: string = initialHistoryDate\(new SystemClock\(\)\.localNow\(\)\);/);
+  assert.match(page, /weekStrip\(this\.displayDate\(\), this\.displayToday\(\), this\.recordedDates\)\.monthTitle/);
+  assert.match(page, /DateStrip\(\{\s*selected: this\.displayDate\(\),\s*today: this\.displayToday\(\),/);
+  assert.match(strip, /ForEach\(WEEKDAY_NAMES,/, 'empty DateStrip still renders weekday header to avoid zero-height collapse');
+  assert.match(strip, /\.constraintSize\(\{ minHeight: MIN_TOUCH \}\)\s*\.padding\(\{ top: 8, bottom: 8 \}\)\s*\.opacity\(0\)/,
+    'empty DateStrip keeps a same-height placeholder row so handle and hairline never jump');
+});

@@ -1,5 +1,5 @@
 import {
-  DayCell, dateStrip, dayCellText, maxNavigableDate, StripCell, StripRow, weekRange
+  DayCell, dateStrip, dayCellText, maxNavigableDate, StripCell, StripRow, WEEKDAY_NAMES, weekRange
 } from '../../presentation/HistoryView';
 import { CHROME_MAX_FONT_SCALE } from '../../presentation/TextScale';
 import {
@@ -180,6 +180,31 @@ export struct DateStrip {
         .clip(true)
         .hitTestBehavior(this.expanded ? HitTestMode.Default : HitTestMode.None)
         .accessibilityLevel(this.expanded ? 'auto' : 'no-hide-descendants')
+      } else {
+        // 兜底保留与周条严格等高的星期行和隐形占位行，避免未就绪时高度塌成 0 再骤然撑开。
+        Row() {
+          ForEach(WEEKDAY_NAMES, (name: string): void => {
+            Text(name).fontSize(FS_NOTE).maxFontScale(CHROME_MAX_FONT_SCALE).fontColor($r('app.color.muted'))
+              .layoutWeight(1).textAlign(TextAlign.Center)
+              .padding({ top: 6, bottom: 6 })
+          }, (name: string): string => name)
+        }.width('100%')
+        Column({ space: SPACE_XS }) {
+          Text('0').fontSize(FS_VALUE).maxFontScale(CHROME_MAX_FONT_SCALE)
+          Row().width(5).height(5)
+        }
+        .width('100%')
+        .constraintSize({ minHeight: MIN_TOUCH })
+        .padding({ top: 8, bottom: 8 })
+        .opacity(0)
+        .accessibilityLevel('no-hide-descendants')
+        .onSizeChange((oldValue: SizeOptions, newValue: SizeOptions): void => {
+          const h = newValue.height as number;
+          if (h > 0) {
+            this.rowHeight = h;
+            this.onRowHeightChange(h, 4);
+          }
+        })
       }
     }
     .width('100%')

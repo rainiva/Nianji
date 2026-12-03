@@ -31,7 +31,7 @@ export struct DayStartPage {
   @Local loadFailure: string | null = null;
   @Local saveFailure: string | null = null;
   @Local changeNotice: boolean = false;
-  @Local headerHeight: number = 60;
+  @Local headerHeight: number = 60 + safeAreaSignal.top;
   @Local topFog: boolean = false;
   private scroller: Scroller = new Scroller();
   private hours: number[] = dayStartHours();

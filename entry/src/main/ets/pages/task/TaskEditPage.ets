@@ -132,7 +132,7 @@ export struct TaskEditPage {
   @Local errors: FieldError[] = [];
   @Local busy: boolean = false;
   @Local barRaised: boolean = false;
-  @Local headerHeight: number = 60;
+  @Local headerHeight: number = 60 + safeAreaSignal.top;
   @Local topFog: boolean = false;
   private formScroller: Scroller = new Scroller();
 

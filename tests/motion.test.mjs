@@ -121,3 +121,37 @@ test('sequential progress track stays mounted across recorded toggles and animat
   assert.doesNotMatch(index, /TodayPage\([^\n]*\)\s*\}[\s\S]{0,60}?\.opacity\(/);
   assert.match(index, /\.opacity\(this\.tabVeil\)\s*\.visibility\(this\.tabVeilShown \? Visibility\.Visible : Visibility\.None\)/);
 });
+
+test('cold-start tabs and secondary pages pre-populate safe-area header heights and reserve async header rows', () => {
+  // 1) 首页冷启动同时等数据库与全屏安全区就绪，避免首屏顶/底栏整体下跳。
+  const safeArea = readFileSync(new URL('../entry/src/main/ets/infrastructure/SafeAreaSignal.ets', import.meta.url), 'utf8');
+  assert.match(safeArea, /@Trace ready: boolean = false;/);
+  assert.match(safeArea, /safeAreaSignal\.ready = true;/);
+  const index = read('Index.ets');
+  assert.match(index, /else if \(!this\.ready \|\| !this\.safeArea\.ready\)/);
+
+  // 2) 今日页与统计页首帧估算含安全区的 headerHeight，并在异步数据返回前保留第二行等高隐形占位。
+  const today = read('today/TodayPage.ets');
+  assert.match(today, /@Local previewHead: TodayPreviewHead = todayPreviewHead\(clockReading\(\)\);/);
+  assert.match(today, /@Local headerHeight: number = todayHeaderEstimate\(safeAreaSignal\.top, textScaleSignal\.fontScale\);/);
+  assert.match(today, /this\.header === null \? this\.previewHead\.title : this\.header\.title/);
+  assert.match(today, /else if \(this\.header === null\)[\s\S]{0,360}\.opacity\(0\)/);
+
+  const stats = read('stats/StatsPage.ets');
+  assert.match(stats, /@Local headerHeight: number = statsHeaderEstimate\(safeAreaSignal\.top, textScaleSignal\.fontScale\);/);
+  assert.match(stats, /days\(\): void \{[\s\S]*?else \{[\s\S]{0,260}\.constraintSize\(\{ minHeight: 24 \}\)[\s\S]{0,120}\.opacity\(0\)/);
+
+  // 3) 共用 PageHeader 与所有悬浮二级页初始高度都带 safeAreaSignal.top，不以裸 60 起步。
+  assert.match(read('form/PageHeader.ets'), /@Local measuredHeight: number = 60 \+ safeAreaSignal\.top;/);
+  const secondaryPages = [
+    'settings/SettingsPage.ets', 'settings/DayStartPage.ets', 'settings/HelpPage.ets',
+    'settings/AboutPage.ets', 'settings/LicensePage.ets', 'task/TaskManagePage.ets',
+    'task/TaskCreatePage.ets', 'task/TaskEditPage.ets', 'scripture/ScripturePickPage.ets',
+    'scripture/ScriptureEditPage.ets', 'stats/StatsDetailPage.ets', 'stats/LotusPondPage.ets',
+    'today/MemorialPage.ets',
+  ];
+  for (const file of secondaryPages) {
+    const source = read(file);
+    assert.match(source, /@Local headerHeight: number = 60 \+ safeAreaSignal\.top;/, file);
+  }
+});

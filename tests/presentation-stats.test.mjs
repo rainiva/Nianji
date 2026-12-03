@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { statsPage } from '../entry/src/main/ets/presentation/StatsSections.ts';
+import { statsHeaderEstimate, statsPage } from '../entry/src/main/ets/presentation/StatsSections.ts';
 
 const taskStats = (changes = {}) => ({
   taskId: 't1', name: '念佛', kind: 'COUNT', unit: '声', archived: false, archivedFrom: null, scriptureId: null,
@@ -237,4 +237,13 @@ test('quantity details show this year and this month; sequential details do not'
   assert.equal(page.sections[1].goal.periodText, '本年 0 声 · 本月 0 声');
   assert.equal(page.sections[2].goal, null);
   assert.ok(!page.sections[0].goal.facts.some(fact => fact.includes('本年')));
+});
+
+test('statsHeaderEstimate includes safeAreaTop and accounts for stacked large-font subtitle height', () => {
+  const base0 = statsHeaderEstimate(0, 1);
+  const base44 = statsHeaderEstimate(44, 1);
+  const large44 = statsHeaderEstimate(44, 1.8);
+  assert.equal(base44 - base0, 44);
+  assert.ok(base44 >= 132 && base44 <= 152, `expected realistic stats header height with 44vp status bar, got ${base44}`);
+  assert.ok(large44 > base44);
 });

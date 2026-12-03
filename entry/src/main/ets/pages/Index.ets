@@ -170,7 +170,7 @@ struct Index {
       .padding({ left: GUTTER, right: GUTTER, top: this.safeArea.top, bottom: this.safeArea.bottom })
       .width('100%').height('100%').justifyContent(FlexAlign.Center)
       .backgroundColor($r('app.color.paper'))
-    } else if (!this.ready) {
+    } else if (!this.ready || !this.safeArea.ready) {
       Column().width('100%').height('100%').backgroundColor($r('app.color.paper'))
     } else {
       Navigation(this.stack) {

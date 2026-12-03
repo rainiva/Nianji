@@ -7,14 +7,15 @@ import { DayTask, DayView, FreeDayLine } from '../../application/DayQueryService
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
 import { motionReduced, saveVibration } from '../../infrastructure/Feedback';
 import { lunarDayOf } from '../../infrastructure/LunarCalendar';
+import { SystemClock } from '../../infrastructure/SystemClock';
 import { withLunar } from '../../presentation/LunarText';
 import type { LunarLines } from '../../presentation/LunarText';
 import { errorMessage } from '../../presentation/Errors';
 import { freeSummaryLine, freeSummaryRows } from '../../presentation/FreePanel';
 import {
   dateStrip, dayMainTitle, daySubTitle, dayTitleSegments, historyBody, historyDayGroups, HistoryDayGroups,
-  historyLunarText, historyTasks, HistoryRead, HistoryReadPort, HistoryRowModel, maxNavigableDate,
-  shiftMonth, shiftWeek, visibleRecordedRows, weekRange, weekStrip
+  historyLunarText, historyTasks, historyTopChromeEstimate, HistoryRead, HistoryReadPort, HistoryRowModel,
+  initialHistoryDate, maxNavigableDate, shiftMonth, shiftWeek, visibleRecordedRows, weekRange, weekStrip
 } from '../../presentation/HistoryView';
 import { EdgeFog } from '../EdgeFog';
 import { LoadFailure, SegmentLine } from '../form/FormParts';
@@ -43,6 +44,7 @@ export struct HistoryPage {
   @Param stack: NavPathStack = new NavPathStack();
   @Param active: boolean = false;
   @Local signals: AppSignals = appSignals;
+  @Local previewDate: string = initialHistoryDate(new SystemClock().localNow());
   @Local selected: string = '';
   @Local today: string = '';
   @Local expanded: boolean = false;
@@ -58,7 +60,7 @@ export struct HistoryPage {
   @Local loadError: string | null = null;
   @Local busy: boolean = false;
   @Local sheetRequest: SheetRequest | null = null;
-  @Local topChromeHeight: number = 152;
+  @Local topChromeHeight: number = historyTopChromeEstimate(safeAreaSignal.top, textScaleSignal.fontScale);
   @Local calRowHeight: number = 56;
   @Local topFog: boolean = false;
   @Local bottomFog: boolean = false;
@@ -139,6 +141,14 @@ export struct HistoryPage {
       this.loadError = errorMessage(error as Error, 'LOAD');
       this.loading = false;
     }
+  }
+
+  private displayDate(): string {
+    return this.selected !== '' ? this.selected : this.previewDate;
+  }
+
+  private displayToday(): string {
+    return this.today !== '' ? this.today : this.previewDate;
   }
 
   private select(date: string): void {
@@ -256,7 +266,7 @@ export struct HistoryPage {
         .accessibilityText(this.expanded ? '上一月' : '上一周').onClick((): void => this.shift(-1))
       Button({ type: ButtonType.Capsule }) {
         Row({ space: SPACE_XS }) {
-          Text(this.selected === '' ? '月份' : weekStrip(this.selected, this.today, this.recordedDates).monthTitle)
+          Text(this.displayDate() === '' ? '月份' : weekStrip(this.displayDate(), this.displayToday(), this.recordedDates).monthTitle)
             .id('history-month-title').fontSize(FS_BODY).fontColor($r('app.color.text')).flexShrink(1)
             .maxFontScale(CHROME_MAX_FONT_SCALE)
             .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
@@ -370,7 +380,7 @@ export struct HistoryPage {
                 })
               }, (row: HistoryRowModel): string => `${row.taskId}-${row.valueText}-${row.valueTag ?? ''}`)
               if (this.groups.collapsible) {
-                Divider().strokeWidth(1).color($r('app.color.rule'))
+                Row().width('100%').height(1).backgroundColor($r('app.color.rule')).animation(null)
                 Row({ space: SPACE_XS }) {
                   Text(this.recExpanded ? '收起' : `展开其余 ${this.groups.hiddenCount} 项`)
                     .fontSize(FS_NOTE).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
@@ -414,7 +424,9 @@ export struct HistoryPage {
             ForEach(this.view.freeDays, (line: FreeDayLine, index: number): void => {
               Column() {
                 if (index > 0) {
-                  Divider().strokeWidth(1).color($r('app.color.rule')).margin({ left: SPACE_S, right: SPACE_S })
+                  Row() {
+                    Row().width('100%').height(1).backgroundColor($r('app.color.rule')).animation(null)
+                  }.width('100%').padding({ left: SPACE_S, right: SPACE_S })
                 }
                 Column({ space: SPACE_XS }) {
                   Flex({
@@ -600,8 +612,8 @@ export struct HistoryPage {
           this.pageHead()
           Column() {
             DateStrip({
-              selected: this.selected,
-              today: this.today,
+              selected: this.displayDate(),
+              today: this.displayToday(),
               recordedDates: this.recordedDates,
               expanded: this.expanded,
               dragProgress: this.dragProgress,

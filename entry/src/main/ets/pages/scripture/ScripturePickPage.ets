@@ -43,7 +43,7 @@ export struct ScripturePickPage {
   @Local failure: string | null = null;
   @Local loaded: boolean = false;
   @Local listVersion: number = 0;
-  @Local headerHeight: number = 60;
+  @Local headerHeight: number = 60 + safeAreaSignal.top;
   @Local topFog: boolean = false;
   private listScroller: ListScroller = new ListScroller();
   private firstVisibleIndex: number = 0;

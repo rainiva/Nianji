@@ -53,7 +53,9 @@ export struct HistoryRow {
   recordedRow(): void {
     Column() {
       if (this.showTopDivider) {
-        Divider().strokeWidth(1).color($r('app.color.rule')).margin({ left: SPACE_S, right: SPACE_S })
+        Row() {
+          Row().width('100%').height(1).backgroundColor($r('app.color.rule')).animation(null)
+        }.width('100%').padding({ left: SPACE_S, right: SPACE_S })
       }
       Row({ space: SPACE_S }) {
         // 左侧圆头细竖签：高度随字号平滑放大对齐首行中线，粗细光学微阻尼封顶。

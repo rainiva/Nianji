@@ -8,7 +8,7 @@ import { appServices, appSignals, AppSignals } from '../../infrastructure/AppSer
 import { errorMessage } from '../../presentation/Errors';
 import { LoadFailure } from '../form/FormParts';
 import { LatestRead } from '../../presentation/LatestRead';
-import { ExplanationItem, PondLotusItem, StatsPageModel, statsPage } from '../../presentation/StatsSections';
+import { ExplanationItem, PondLotusItem, statsHeaderEstimate, StatsPageModel, statsPage } from '../../presentation/StatsSections';
 import { StatsListRow, statsListRows } from '../../presentation/StatsListRows';
 import { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_CHEVRON, ICON_EXPAND_POND, ICON_INFO } from '../Icon';
@@ -175,7 +175,7 @@ export struct StatsPage {
   @Local pondPlay: number = 0;
   @Local topFog: boolean = false;
   @Local bottomFog: boolean = false;
-  @Local headerHeight: number = 88;
+  @Local headerHeight: number = statsHeaderEstimate(safeAreaSignal.top, textScaleSignal.fontScale);
   @Local pageWidth: number = 390;
   private listScroller: Scroller = new Scroller();
   private scrollViewportHeight: number = 0;
@@ -319,6 +319,16 @@ export struct StatsPage {
             .flexShrink(0)
         }
       }.width('100%').alignItems(VerticalAlign.Center)
+    } else {
+      // 数据尚未返回时保留与副行等高的隐形占位，避免首帧测出矮高度、读完后再把莲池与汇总大卡向下推跳。
+      Row() {
+        Text('记录 0 天').fontSize(FS_NOTE)
+      }
+      .width('100%')
+      .constraintSize({ minHeight: 24 })
+      .alignItems(VerticalAlign.Center)
+      .opacity(0)
+      .accessibilityLevel('no-hide-descendants')
     }
   }
 

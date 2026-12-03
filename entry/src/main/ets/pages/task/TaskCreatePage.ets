@@ -94,7 +94,7 @@ export struct TaskCreatePage {
   @Local busy: boolean = false;
   // 表单内容是否还压在保存栏下：决定保存栏是否浮起投影；顶部滚动时开启渐进柔雾。
   @Local barRaised: boolean = false;
-  @Local headerHeight: number = 60;
+  @Local headerHeight: number = 60 + safeAreaSignal.top;
   @Local topFog: boolean = false;
   private formScroller: Scroller = new Scroller();
 
