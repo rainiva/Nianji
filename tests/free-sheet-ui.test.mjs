@@ -28,9 +28,13 @@ test('chapter names and accessibility use the shared label with the selected uni
   assert.doesNotMatch(free, /第\$\{chapter.ordinal\}品/);
 });
 
-test('scripture tabs align left, chapter grid locks max-library rows and selected rows breathe cleanly', () => {
+test('scripture tabs align left with wide press wash, chapter grid locks max-library rows and selected rows use compact jade stepper capsules', () => {
   const chips = section(free, '  scriptureChoices(): void {', '  chapterChoices(): void {');
   assert.match(chips, /\.align\(Alignment.Start\)/);
+  assert.match(chips, /\{ left: 10, right: 10 \}/);
+  assert.match(chips, /\.stateEffect\(false\)\s*\.attributeModifier\(pillPressFeedback\)/);
+  assert.match(chips, /\.width\('calc\(100% \+ 20vp\)'\)/);
+  assert.match(chips, /\.margin\(\{ left: -10, right: -10, bottom: SPACE_S \}\)/);
   const choices = section(free, '  chapterChoices(): void {', '  editorContent(): void {');
   assert.match(choices, /\.height\(stackedAt\(textScaleSignal.fontScale\) \? undefined : this\.gridHeight\(\)\)/);
   assert.doesNotMatch(choices, /\.height\(CHIP_GRID_HEIGHT\)/);
@@ -40,6 +44,9 @@ test('scripture tabs align left, chapter grid locks max-library rows and selecte
   assert.match(choices, /\.fadingEdge\([\s\S]*?Row\(\)\s*\.width\('100%'\)\s*\.height\(1\)\s*\.backgroundColor\(\$r\('app\.color\.rule'\)\)\s*\.margin\(\{ top: SPACE_M \}\)\s*Scroll\(this\.listScroller\)/);
   assert.match(choices, /if \(this\.longTitles\)[\s\S]*?chapterHeadLabel\(chapter\.ordinal, this\.segmentUnit\)[\s\S]*?\.fontSize\(FS_META\)/);
   assert.match(choices, /\.padding\(\{ top: 6, bottom: 6 \}\)/);
+  assert.match(choices, /\.backgroundColor\(stackedAt\(textScaleSignal\.fontScale\) \? Color\.Transparent : \$r\('app\.color\.surface'\)\)/);
+  assert.match(choices, /width: 0\.75, color: \$r\('app\.color\.card_border'\), radius: RADIUS_PILL/);
+  assert.match(choices, /color: \(this\.counts\.get\(chapter\.id\) \?\? 1\) > 1 \? \$r\('app\.color\.text'\) : \$r\('app\.color\.muted'\)/);
   assert.match(free, /if \(this\.busy && \(this\.scriptures\.length === 0 \|\| this\.busyLabel !== '正在读取…'\)\)/);
   assert.equal([...choices.matchAll(/\.height\(stackedAt\(textScaleSignal.fontScale\) \? STEPPER_LARGE : BUTTON_HEIGHT\)/g)].length, 2);
   assert.equal([...choices.matchAll(/\.responseRegion\(stackedAt\(textScaleSignal.fontScale\)/g)].length, 2);

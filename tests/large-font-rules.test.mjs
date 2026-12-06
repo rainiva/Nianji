@@ -74,16 +74,16 @@ test('steppers use fixed large circular bounds and preserve default sizes', () =
     const source = read(name);
     assert.match(source, /import\s*\{[^}]*\bSTEPPER_LARGE\b[^}]*\}\s*from '\.\.\/Theme'/);
     assert.equal((source.match(/\.border\(\{ width: stackedAt\(textScaleSignal.fontScale\) \? 1 : 0, color: \$r\('app.color.control'\), radius: stackedAt\(textScaleSignal.fontScale\) \? STEPPER_LARGE \/ 2 : undefined \}\)/g) ?? []).length, 2);
-    assert.equal((source.match(/\.width\(stackedAt\(textScaleSignal.fontScale\) \? STEPPER_LARGE : MIN_TOUCH\)/g) ?? []).length, 2);
+    assert.equal((source.match(/\.width\(stackedAt\(textScaleSignal.fontScale\) \? STEPPER_LARGE : 36\)/g) ?? []).length, 2);
     const defaultHeight = name === 'today/FreeSheet' ? 'BUTTON_HEIGHT' : 'MIN_TOUCH';
     assert.equal((source.match(new RegExp(`\\.height\\(stackedAt\\(textScaleSignal.fontScale\\) \\? STEPPER_LARGE : ${defaultHeight}\\)`, 'g')) ?? []).length, 2);
   }
 });
-test('free stepper row gains large-font spacing while preserving default spacing', () => {
+test('free stepper row gains large-font spacing while preserving compact jade capsule at default scale', () => {
   const source = read('today/FreeSheet');
   const minus = source.indexOf('.id(`free-minus-');
   const row = source.slice(source.lastIndexOf('Row(', minus), minus);
-  const spacing = row.match(/^Row\(\{ space: stackedAt\(textScaleSignal.fontScale\) \? (SPACE_\w+) : SPACE_XS \}\)/);
+  const spacing = row.match(/^Row\(\{ space: stackedAt\(textScaleSignal.fontScale\) \? (SPACE_\w+) : 0 \}\)/);
   assert.ok(spacing, 'free stepper row must switch spacing only at large scale');
   assert.ok(['SPACE_M', 'SPACE_L'].includes(spacing[1]), 'large free stepper spacing must be at least 16');
 });
@@ -98,6 +98,11 @@ test('sequence picker uses 5-column jade chips and a stepper-input capsule with 
   assert.match(source, /\.id\('sequence-count'\)/);
   assert.match(source, /this\.chapterScroller\.scrollTo\(/);
   assert.match(source, /scrollForward: NestedScrollMode\.PARENT_FIRST/);
+  // 防跳高契约：顶部部次行锁 BUTTON_HEIGHT、加载态补齐顶部行高、常规字号核对行单行省略并按 summaryMinHeight 锁定最小高度。
+  assert.match(source, /\.constraintSize\(\{ minHeight: stackedAt\(textScaleSignal\.fontScale\) \? 0 : BUTTON_HEIGHT \}\)/);
+  assert.match(source, /this\.gridHeight\(\) \+ BUTTON_HEIGHT \+ SPACE_S/);
+  assert.match(source, /\.maxLines\(stackedAt\(textScaleSignal\.fontScale\) \? 2 : 1\)/);
+  assert.match(source, /\.constraintSize\(\{ minHeight: stackedAt\(textScaleSignal\.fontScale\) \? 0 : this\.summaryMinHeight\(\) \}\)/);
 });
 
 test('fixed button heights no longer clip enlarged labels', () => {

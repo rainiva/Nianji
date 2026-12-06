@@ -168,10 +168,15 @@ export struct SequenceSheet {
   /** 短经（≤ 15 品）常态不限死三行高度也关闭假渐隐；长经或展开下一部封顶 3 行开启真实 fadingEdge。 */
   private gridHeight(): number {
     const picker = this.renderedPicker;
-    if (picker === null) return CHIP_GRID_HEIGHT;
-    if (this.nextBookVisible()) return CHIP_GRID_HEIGHT;
-    const rows = Math.max(1, Math.ceil(picker.chapterCount / 5));
+    const count = picker !== null ? picker.chapterCount : this.titles.length;
+    if (picker !== null && this.nextBookVisible()) return CHIP_GRID_HEIGHT;
+    const rows = Math.max(1, Math.ceil(Math.max(1, count) / 5));
     return Math.min(CHIP_GRID_HEIGHT, rows * CHIP_PITCH - SPACE_S);
+  }
+
+  /** 常规字号核对行左栏固定容纳主行与单行品名，避免跨品、报错或清空时半屏面板上下跳动。 */
+  private summaryMinHeight(): number {
+    return Math.max(44, Math.ceil((FS_VALUE + FS_NOTE) * textScaleSignal.fontScale * 1.35 + SPACE_XS));
   }
 
   private gridNeedsFade(): boolean {
@@ -283,6 +288,7 @@ export struct SequenceSheet {
         }
       }
       .width('100%')
+      .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? 0 : BUTTON_HEIGHT })
       .margin({ bottom: SPACE_S })
 
       Scroll(this.chapterScroller) {
@@ -341,7 +347,13 @@ export struct SequenceSheet {
       .nestedScroll({ scrollForward: NestedScrollMode.PARENT_FIRST, scrollBackward: NestedScrollMode.SELF_FIRST })
       .onAreaChange((): void => { this.scrollToStart(); })
     } else if (this.failure === null) {
-      Text('正在推算…').fontSize(FS_BODY).fontColor($r('app.color.muted')).height(CHIP_GRID_HEIGHT)
+      Column() {
+        Text('正在推算…').fontSize(FS_BODY).fontColor($r('app.color.muted'))
+      }
+      .width('100%')
+      .height(stackedAt(textScaleSignal.fontScale) ? CHIP_GRID_HEIGHT : this.gridHeight() + BUTTON_HEIGHT + SPACE_S)
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Start)
     }
   }
 
@@ -424,33 +436,55 @@ export struct SequenceSheet {
           if (parseChapters(this.quantityText, this.task.actual !== null).error !== null) {
             Text(parseChapters(this.quantityText, this.task.actual !== null).error ?? '')
               .fontSize(FS_NOTE).fontColor($r('app.color.danger'))
+              .maxLines(stackedAt(textScaleSignal.fontScale) ? 3 : 1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
           } else if (this.value() !== null && this.value() !== 0) {
-            Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Baseline, space: { main: LengthMetrics.vp(SPACE_XS) } }) {
-              Text(this.renderedPicker?.range ?? '')
-                .fontSize(FS_VALUE)
-                .fontWeight(FontWeight.Medium)
-                .fontColor($r('app.color.text'))
-              if ((this.renderedPicker?.finished ?? '') !== '') {
-                Text(`· ${this.renderedPicker?.finished ?? ''}`)
-                  .fontSize(FS_NOTE)
+            if (stackedAt(textScaleSignal.fontScale)) {
+              Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Baseline, space: { main: LengthMetrics.vp(SPACE_XS) } }) {
+                Text(this.renderedPicker?.range ?? '')
+                  .fontSize(FS_VALUE)
                   .fontWeight(FontWeight.Medium)
-                  .fontColor($r('app.color.gold_text'))
+                  .fontColor($r('app.color.text'))
+                if ((this.renderedPicker?.finished ?? '') !== '') {
+                  Text(`· ${this.renderedPicker?.finished ?? ''}`)
+                    .fontSize(FS_NOTE)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor($r('app.color.gold_text'))
+                }
               }
+            } else {
+              Text() {
+                Span(this.renderedPicker?.range ?? '')
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor($r('app.color.text'))
+                if ((this.renderedPicker?.finished ?? '') !== '') {
+                  Span(` · ${this.renderedPicker?.finished ?? ''}`)
+                    .fontSize(FS_NOTE)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor($r('app.color.gold_text'))
+                }
+              }
+              .fontSize(FS_VALUE)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             Text(this.renderedPicker?.titles ?? '')
               .fontSize(FS_NOTE)
               .fontColor($r('app.color.muted'))
-              .maxLines(2)
+              .maxLines(stackedAt(textScaleSignal.fontScale) ? 2 : 1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
           } else {
             Text(`点选品目或填写${this.task.unit}数`)
               .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+              .maxLines(stackedAt(textScaleSignal.fontScale) ? 3 : 1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
           }
         }
+        .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 0 : 1)
         .width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
-        .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? 0 : 44 })
+        .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? 0 : this.summaryMinHeight() })
 
         this.stepperCapsule()
       }

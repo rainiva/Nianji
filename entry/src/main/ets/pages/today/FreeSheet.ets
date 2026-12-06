@@ -12,6 +12,7 @@ import { SaveAction } from '../../presentation/RecordPanel';
 import { SheetDeleteConfirm } from '../form/ConfirmSheet';
 import { ChoiceFrame, LoadFailure, OutlineWideButton, revealInScroll, SegmentLine } from '../form/FormParts';
 import { expandAnimation, rowEnterExitEffect } from '../Motion';
+import { pillPressFeedback } from '../PressFeedback';
 import { Icon, ICON_CLOSE, ICON_PLUS, ICON_TRASH } from '../Icon';
 import {
   BUTTON_HEIGHT, CHIP_GRID_HEIGHT, CHIP_PITCH, FS_BODY, FS_META, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL,
@@ -186,21 +187,27 @@ export struct FreeSheet {
       .margin({ top: SPACE_XS, bottom: SPACE_M })
     } else {
       Scroll() {
-        Row({ space: SPACE_M }) {
+        Row({ space: SPACE_XS }) {
           ForEach(this.scriptures, (scripture: ScriptureChoice, index: number): void => {
             Stack({ alignContent: Alignment.Bottom }) {
               Button(scripture.title)
                 .id(`free-scripture-${index}`)
-                .height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH)
-                .constraintSize({ minHeight: MIN_TOUCH })
-                .padding({ left: 2, right: 2 })
+                .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
+                .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT })
+                .padding(stackedAt(textScaleSignal.fontScale)
+                  ? { left: 10, right: 10, top: 6, bottom: 6 }
+                  : { left: 10, right: 10 })
                 .fontFamily(this.fonts.name)
                 .fontSize(FS_BODY)
                 .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
                 .backgroundColor(Color.Transparent)
+                .stateEffect(false)
+                .attributeModifier(pillPressFeedback)
                 .fontColor(this.selectedScriptureId === scripture.id ? $r('app.color.text') : $r('app.color.muted'))
                 .fontWeight(this.selectedScriptureId === scripture.id ? FontWeight.Medium : FontWeight.Normal)
                 .accessibilityText(`${scripture.title}，${this.selectedScriptureId === scripture.id ? '已选中' : '未选'}`)
+                .responseRegion(stackedAt(textScaleSignal.fontScale)
+                  ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
                 .enabled(!this.busy && this.view === 'EDIT')
                 .onClick((): void => { this.flow?.selectScripture(scripture.id); })
               Row()
@@ -209,15 +216,14 @@ export struct FreeSheet {
                 .borderRadius(RADIUS_PILL)
                 .backgroundColor($r('app.color.ink'))
                 .opacity(this.selectedScriptureId === scripture.id ? 1 : 0)
-                .margin({ bottom: SPACE_XS })
                 .hitTestBehavior(HitTestMode.None)
             }
           }, (scripture: ScriptureChoice): string => scripture.id)
         }
-      }.width('100%').scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
+      }.width('calc(100% + 20vp)').scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
         .align(Alignment.Start)
         .fadingEdge(!stackedAt(textScaleSignal.fontScale), { fadingEdgeLength: LengthMetrics.vp(SPACE_L) })
-        .margin({ bottom: SPACE_S })
+        .margin({ left: -10, right: -10, bottom: SPACE_S })
     }
   }
 
@@ -323,35 +329,49 @@ export struct FreeSheet {
               Text(`${this.counts.get(chapter.id) ?? 1}`).id(`free-count-${chapter.ordinal}`)
                 .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
             }
-            Row({ space: stackedAt(textScaleSignal.fontScale) ? SPACE_L : SPACE_XS }) {
-            Button({ type: ButtonType.Circle }) {
-              Icon({ path: 'M5 12 L19 12', color: $r('app.color.text'), iconSize: 20 })
-            }.id(`free-minus-${chapter.ordinal}`).width(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : MIN_TOUCH)
-              .height(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : BUTTON_HEIGHT)
-              .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control'), radius: stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE / 2 : undefined })
-              .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor(Color.Transparent)
-              .accessibilityText(`${chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)}减少一次`)
-              .responseRegion(stackedAt(textScaleSignal.fontScale)
-                ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
-              .enabled(!this.busy && this.view === 'EDIT' && (this.counts.get(chapter.id) ?? 1) > 1)
-              .onClick((): void => { this.flow?.step(chapter.id, -1); })
-            if (!stackedAt(textScaleSignal.fontScale)) {
-              Text(`${this.counts.get(chapter.id) ?? 1}`).id(`free-count-${chapter.ordinal}`)
-                .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
-                .constraintSize({ minWidth: 24 }).textAlign(TextAlign.Center)
-            }
-            Button({ type: ButtonType.Circle }) {
-              Icon({ path: ICON_PLUS, color: $r('app.color.text'), iconSize: 20 })
-            }.id(`free-plus-${chapter.ordinal}`).width(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : MIN_TOUCH)
-              .height(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : BUTTON_HEIGHT)
-              .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control'), radius: stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE / 2 : undefined })
-              .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor(Color.Transparent)
-              .accessibilityText(`${chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)}增加一次`)
-              .responseRegion(stackedAt(textScaleSignal.fontScale)
-                ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION).enabled(!this.busy && this.view === 'EDIT')
-              .onClick((): void => { this.flow?.step(chapter.id, 1); })
-            }.width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined).justifyContent(FlexAlign.Center)
-              .margin({ left: stackedAt(textScaleSignal.fontScale) ? 0 : SPACE_XS })
+            Row({ space: stackedAt(textScaleSignal.fontScale) ? SPACE_L : 0 }) {
+              Button({ type: ButtonType.Circle }) {
+                Icon({
+                  path: 'M5 12 L19 12',
+                  color: (this.counts.get(chapter.id) ?? 1) > 1 ? $r('app.color.text') : $r('app.color.muted'),
+                  iconSize: 16,
+                })
+              }.id(`free-minus-${chapter.ordinal}`).width(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : 36)
+                .height(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : BUTTON_HEIGHT)
+                .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control'), radius: stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE / 2 : undefined })
+                .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor(Color.Transparent)
+                .accessibilityText(`${chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)}减少一次`)
+                .responseRegion(stackedAt(textScaleSignal.fontScale)
+                  ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
+                .enabled(!this.busy && this.view === 'EDIT' && (this.counts.get(chapter.id) ?? 1) > 1)
+                .onClick((): void => { this.flow?.step(chapter.id, -1); })
+              if (!stackedAt(textScaleSignal.fontScale)) {
+                Text(`${this.counts.get(chapter.id) ?? 1}`).id(`free-count-${chapter.ordinal}`)
+                  .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
+                  .constraintSize({ minWidth: 24 }).textAlign(TextAlign.Center)
+              }
+              Button({ type: ButtonType.Circle }) {
+                Icon({ path: ICON_PLUS, color: $r('app.color.text'), iconSize: 16 })
+              }.id(`free-plus-${chapter.ordinal}`).width(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : 36)
+                .height(stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE : BUTTON_HEIGHT)
+                .border({ width: stackedAt(textScaleSignal.fontScale) ? 1 : 0, color: $r('app.color.control'), radius: stackedAt(textScaleSignal.fontScale) ? STEPPER_LARGE / 2 : undefined })
+                .fontSize(FS_VALUE).fontColor($r('app.color.text')).backgroundColor(Color.Transparent)
+                .accessibilityText(`${chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)}增加一次`)
+                .responseRegion(stackedAt(textScaleSignal.fontScale)
+                  ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION).enabled(!this.busy && this.view === 'EDIT')
+                .onClick((): void => { this.flow?.step(chapter.id, 1); })
+            }.width(stackedAt(textScaleSignal.fontScale) ? '100%' : undefined)
+              .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
+              .padding(stackedAt(textScaleSignal.fontScale) ? 0 : { left: 2, right: 2 })
+              .borderRadius(stackedAt(textScaleSignal.fontScale) ? 0 : RADIUS_PILL)
+              .backgroundColor(stackedAt(textScaleSignal.fontScale) ? Color.Transparent : $r('app.color.surface'))
+              .border(stackedAt(textScaleSignal.fontScale)
+                ? { width: 0 }
+                : { width: 0.75, color: $r('app.color.card_border'), radius: RADIUS_PILL })
+              .justifyContent(FlexAlign.Center)
+              .alignItems(VerticalAlign.Center)
+              .flexShrink(0)
+              .margin({ left: stackedAt(textScaleSignal.fontScale) ? 0 : SPACE_S })
           }.id(`free-row-${chapter.ordinal}`).width('100%')
             .padding({ top: 6, bottom: 6 })
             // 分隔线只画在行与行之间：列表结尾不留横线，滚到底撤掉渐隐时也不会冒出一条线
