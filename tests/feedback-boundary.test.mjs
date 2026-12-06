@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { feedbackUrl } from '../entry/src/main/ets/presentation/FeedbackLink.ts';
+import { feedbackUrl, privacyPolicyUrl } from '../entry/src/main/ets/presentation/FeedbackLink.ts';
 
 // App 本身不联网（ADR-031，2026-11-28 用户决定）：不申请联网权限、不引用任何网络接口或内嵌网页；
-// “问题反馈”只用系统浏览器打开登记的反馈网页，网址只附带版本号。
+// 仅“问题反馈”与“关于与隐私 → 隐私政策”经系统浏览器打开登记的网页，不附带设备标识。
 const root = new URL('../entry/src/main/', import.meta.url);
 const LINK = 'presentation/FeedbackLink.ts';
 const OPENER = 'infrastructure/FeedbackLink.ets';
+const ABOUT = 'pages/settings/AboutPage.ets';
+const PRIVACY_FALLBACK = 'https://agreement-drcn.hispace.dbankcloud.cn/index.html?lang=zh&agreementId=2099202333559757568';
 const NETWORK = /@kit\.NetworkKit|@ohos\.net\.|@kit\.RemoteCommunicationKit|@hms\.collaboration\.rcp|@ohos\.request\b|@kit\.ArkWeb|@ohos\.web\.webview|\bWeb\s*\(/;
 
 function permissionViolations(names) {
@@ -46,14 +48,15 @@ test('the app declares no network permission', () => {
   assert.deepEqual(permissionViolations(names), []);
 });
 
-test('no app code touches the network; the only URL is the registered feedback page', () => {
+test('no app code touches the network; only registered feedback and hosted privacy URLs exist', () => {
   const files = sources(fileURLToPath(new URL('ets/', root)));
   assert.deepEqual(networkViolations(files), []);
   const link = files.find(([name]) => name === LINK);
   assert.ok(link, 'FeedbackLink exists');
-  assert.deepEqual(link[1].match(/https?:\/\/[^'"`\s]+/g), ['https://feedback.ibooks.cc/']);
+  assert.deepEqual(link[1].match(/https?:\/\/[^'"`\s]+/g), ['https://feedback.ibooks.cc/', PRIVACY_FALLBACK]);
   const opener = files.find(([name]) => name === OPENER)[1];
   assert.match(opener, /context\.openLink\(feedbackUrl\(version\)\)/);
+  assert.match(opener, /context\.openLink\(privacyPolicyUrl\(managedUrl\)\)/);
 });
 
 test('the feedback address carries only the version number', () => {
@@ -61,6 +64,26 @@ test('the feedback address carries only the version number', () => {
   assert.equal(feedbackUrl(''), 'https://feedback.ibooks.cc/');
   assert.equal(feedbackUrl('1.2 &x=1'), 'https://feedback.ibooks.cc/?v=1.2%20%26x%3D1');
   assert.deepEqual([...new URL(feedbackUrl('1.2.0')).searchParams.keys()], ['v']);
+});
+
+test('privacy policy address prefers managed https URL and falls back to registered hosted URL', () => {
+  const managed = 'https://agreement-drcn.hispace.dbankcloud.cn/index.html?lang=zh&agreementId=999';
+  assert.equal(privacyPolicyUrl(managed), managed);
+  assert.equal(privacyPolicyUrl(`  ${managed}  `), managed);
+  assert.equal(privacyPolicyUrl(null), PRIVACY_FALLBACK);
+  assert.equal(privacyPolicyUrl(''), PRIVACY_FALLBACK);
+  assert.equal(privacyPolicyUrl('http://insecure.example/policy'), PRIVACY_FALLBACK);
+  assert.equal(privacyPolicyUrl('javascript:alert(1)'), PRIVACY_FALLBACK);
+});
+
+test('about page places privacy policy link above font license inside the action card', () => {
+  const about = readFileSync(new URL(`ets/${ABOUT}`, root), 'utf8');
+  const privacyAt = about.indexOf("rowId: 'about-privacy'");
+  const licenseAt = about.indexOf("rowId: 'about-license'");
+  assert.ok(privacyAt > 0, 'about-privacy row exists');
+  assert.ok(licenseAt > privacyAt, 'about-privacy appears above about-license');
+  assert.match(about, /openPrivacyPolicyPage\(/);
+  assert.doesNotMatch(about, /不收集个人信息。/);
 });
 
 test('network guard rejects permissions, network use, web views, URLs and links elsewhere', () => {

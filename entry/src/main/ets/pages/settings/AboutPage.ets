@@ -1,17 +1,18 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
+import { openPrivacyPolicyPage } from '../../infrastructure/FeedbackLink';
 import { SafeAreaSignal, safeAreaSignal } from '../../infrastructure/SafeAreaSignal';
-import { bundleManager } from '@kit.AbilityKit';
-import { VERSION_READ_FAILED } from '../../presentation/Errors';
-import { LinkRow, LoadFailure } from '../form/FormParts';
+import { bundleManager, common } from '@kit.AbilityKit';
+import { FEEDBACK_OPEN_FAILED, VERSION_READ_FAILED } from '../../presentation/Errors';
+import { FieldNote, LinkRow, LoadFailure } from '../form/FormParts';
 import { PageHeader } from '../form/PageHeader';
 import { LotusMark } from '../today/LotusMark';
 import {
-  FS_BODY, FS_NOTE, FS_TITLE, GUTTER, RADIUS_CARD, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, TAB_GUTTER
+  FS_NOTE, FS_TITLE, GUTTER, RADIUS_CARD, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, TAB_GUTTER
 } from '../Theme';
 
 const ABOUT_LOTUS_SIZE: number = 88;
 
-/** 关于与隐私：扉页与隐私声明印于宣纸保持书页呼吸感，仅底部唯一可点击入口「字体许可」独立收进润玉轻卡。 */
+/** 关于与隐私：扉页与隐私说明印于宣纸保持书页呼吸感，底部“隐私政策”与“字体许可”收进润玉轻卡。 */
 @ComponentV2
 export struct AboutPage {
   @Local fonts: FontSignal = fontSignal;
@@ -19,6 +20,7 @@ export struct AboutPage {
   @Param stack: NavPathStack = new NavPathStack();
   @Local version: string = '';
   @Local failure: string | null = null;
+  @Local openFailed: boolean = false;
   @Local headerHeight: number = 60 + safeAreaSignal.top;
   @Local topFog: boolean = false;
   private scroller: Scroller = new Scroller();
@@ -32,9 +34,19 @@ export struct AboutPage {
 
   private load(): void {
     this.failure = null;
+    this.openFailed = false;
     try {
       this.version = bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT).versionName;
     } catch (_) { this.failure = VERSION_READ_FAILED; }
+  }
+
+  private async openPrivacyPolicy(): Promise<void> {
+    this.openFailed = false;
+    try {
+      await openPrivacyPolicyPage(this.getUIContext().getHostContext() as common.UIAbilityContext);
+    } catch (_) {
+      this.openFailed = true;
+    }
   }
 
   build() {
@@ -65,15 +77,21 @@ export struct AboutPage {
               if (this.failure !== null) {
                 LoadFailure({ message: this.failure, onRetry: (): void => this.load() })
               }
-              Column({ space: SPACE_M }) {
-                Text('无需账号，记录只保存在本机，不收集个人信息。')
-                  .fontSize(FS_BODY).lineHeight(FS_BODY * 1.65).fontColor($r('app.color.text')).width('100%')
-                Text('念迹本身不联网。“问题反馈”在浏览器中打开反馈网页，在网页上提交时，才会把你填写的内容、所选截图与版本号发送给开发者，不附带任何设备标识。')
-                  .fontSize(FS_BODY).lineHeight(FS_BODY * 1.65).fontColor($r('app.color.muted')).width('100%')
-              }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER - TAB_GUTTER, right: GUTTER - TAB_GUTTER })
+              Text('无需账号 · App 本身不联网 · 记录仅存本机')
+                .fontSize(FS_NOTE)
+                .lineHeight(FS_NOTE * 1.6)
+                .fontColor($r('app.color.muted'))
+                .textAlign(TextAlign.Center)
+                .width('100%')
+                .padding({ left: GUTTER - TAB_GUTTER, right: GUTTER - TAB_GUTTER, bottom: SPACE_XS })
 
-              // 仅底部唯一可点击入口用独立润玉轻卡承托，区分上方静读与下方可点。
+              // 底部“隐私政策”与“字体许可”收进同一张润玉轻卡，行间用 1vp 矩形细线（禁用隐式动画防闪蓝）。
               Column() {
+                LinkRow({ rowId: 'about-privacy', title: '隐私政策', note: '在浏览器中查看完整声明',
+                  inCard: true, onOpen: (): void => { this.openPrivacyPolicy(); } })
+                Row() {
+                  Row().width('100%').height(1).backgroundColor($r('app.color.rule')).animation(null)
+                }.width('100%').padding({ left: SPACE_M, right: SPACE_M })
                 LinkRow({ rowId: 'about-license', title: '字体许可', note: '霞鹜文楷 · SIL OFL 1.1',
                   inCard: true, onOpen: (): void => { this.stack.pushPathByName('license', ''); } })
               }
@@ -83,6 +101,10 @@ export struct AboutPage {
               .borderRadius(RADIUS_CARD)
               .border({ width: 1, color: $r('app.color.card_border'), radius: RADIUS_CARD })
               .clip(true)
+
+              FieldNote({ text: this.openFailed ? FEEDBACK_OPEN_FAILED : null, tone: 'ERROR' })
+                .width('100%')
+                .padding({ left: GUTTER - TAB_GUTTER, right: GUTTER - TAB_GUTTER })
             }
             .width('100%').alignItems(HorizontalAlign.Start)
             .padding({ left: TAB_GUTTER, right: TAB_GUTTER, top: SPACE_S, bottom: this.safeArea.bottom + SPACE_L })
