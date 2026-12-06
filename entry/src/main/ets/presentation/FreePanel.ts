@@ -3,7 +3,7 @@ import type { FreeDayLine, FreeItemLine } from '../application/DayQueryService';
 import type { FreeDayView, FreeItemInput } from '../application/FreeChapterService';
 import type { LocalDate } from '../domain/LocalDate';
 import type { SaveAction } from './RecordPanel';
-import { grouped, monthDay } from './Format';
+import { chapterLabel, grouped, monthDay } from './Format';
 
 export const FREE_EMPTY_LIBRARY: string = '还没有经典。先新建一部，再回来选品目。';
 
@@ -33,14 +33,56 @@ export interface ChapterChoice {
 
 const LONG_CHAPTER_TITLE_LENGTH: number = 10;
 
+/** 自由选品品目区自适应形态：无自定义品名用 5 列数字格；有品名用 2 列润玉牌；超长卷名或大字号用 1 列宽牌。 */
+export type FreePickerLayout = 'COMPACT_GRID' | 'TWO_COLUMN_CARDS' | 'ONE_COLUMN_CARDS';
+
+export const FREE_CARD_HEIGHT: number = 58;
+export const FREE_CARD_GAP: number = 8;
+export const FREE_CARD_PITCH: number = FREE_CARD_HEIGHT + FREE_CARD_GAP;
+export const FREE_CARD_GRID_MAX_HEIGHT: number = 216;
+
 /** 整部经只要存在超长段名（如按卷列举多品），已选列表统一采用「上行第N卷 + 下行12vp轻注」两层排版，保持同表节奏一致。 */
 export function isLongChapterLibrary(chapters: ChapterChoice[]): boolean {
   return chapters.some((chapter: ChapterChoice): boolean => chapter.title.trim().length > LONG_CHAPTER_TITLE_LENGTH);
 }
 
-/** 自由选品常规字号按库中最多段数锁定网格行数（1～3行），避免在长经与短卷间切换时面板高度上下跳动。 */
+/** 只要至少有一品填写了不同于默认“第N品”的名称，即视为有自定义品名。 */
+export function hasCustomChapterTitles(chapters: ChapterChoice[], unit: string): boolean {
+  return chapters.some((chapter: ChapterChoice): boolean => {
+    const title = chapter.title.trim();
+    return title !== '' && title !== chapterHeadLabel(chapter.ordinal, unit);
+  });
+}
+
+export function freePickerLayout(chapters: ChapterChoice[], unit: string, stacked: boolean): FreePickerLayout {
+  if (!hasCustomChapterTitles(chapters, unit)) return 'COMPACT_GRID';
+  if (stacked || isLongChapterLibrary(chapters)) return 'ONE_COLUMN_CARDS';
+  return 'TWO_COLUMN_CARDS';
+}
+
+export function freePickerColumns(layout: FreePickerLayout): number {
+  if (layout === 'COMPACT_GRID') return 5;
+  return layout === 'TWO_COLUMN_CARDS' ? 2 : 1;
+}
+
+/** 品目牌下行品名：未自定义或与默认“第N品”相同时返回空串，避免上下两行重复。 */
+export function freeCardSubtitle(chapter: ChapterChoice, unit: string): string {
+  const title = chapter.title.trim();
+  if (title === '' || title === chapterHeadLabel(chapter.ordinal, unit)) return '';
+  return title;
+}
+
+/** 自由选品常规字号按库中最多段数锁定 5 列网格行数（1～3行），避免在长经与短卷间切换时面板高度上下跳动。 */
 export function chapterRowCount(maxChapters: number): number {
   return Math.min(3, Math.max(1, Math.ceil(maxChapters / 5)));
+}
+
+/** 两列/一列品目牌可视高度：≤ 3 行按实际行数收紧，> 3 行封顶 216vp 微露第 4 行顶部暗示可滚。 */
+export function freeCardGridHeight(chapterCount: number, layout: FreePickerLayout): number {
+  const columns = freePickerColumns(layout);
+  const rows = Math.max(1, Math.ceil(Math.max(1, chapterCount) / columns));
+  if (rows <= 3) return rows * FREE_CARD_PITCH - FREE_CARD_GAP;
+  return FREE_CARD_GRID_MAX_HEIGHT;
 }
 
 export function chapterHeadLabel(ordinal: number, unit: string): string {
@@ -115,9 +157,18 @@ export interface FreeSummaryRows {
   detail: string;
 }
 
-/** 两行展示与整句读屏共用同一份内容：卡片首行左经名右品次（与日课卡同轴），读屏仍拼整句。 */
+const FREE_DETAIL_TITLE_MAX: number = 2;
+
+function freeItemText(item: FreeItemLine, unit: string, showTitle: boolean): string {
+  const title = item.title.trim();
+  const label = showTitle && title !== '' ? chapterLabel(item.ordinal, title, unit) : chapterHeadLabel(item.ordinal, unit);
+  return `${label} ×${item.repeatCount}`;
+}
+
+/** 两行展示与整句读屏共用同一份内容：1～2 品带品名，3 品及以上收简为品序；卡片首行左经名右品次，读屏仍拼整句。 */
 export function freeSummaryRows(line: FreeDayLine): FreeSummaryRows {
-  const items = line.items.map((item: FreeItemLine): string => `第${item.ordinal}${line.segmentUnit} ×${item.repeatCount}`);
+  const showTitle = line.items.length <= FREE_DETAIL_TITLE_MAX;
+  const items = line.items.map((item: FreeItemLine): string => freeItemText(item, line.segmentUnit, showTitle));
   const countText = `${line.instances} 品次`;
   return {
     scriptureTitle: line.title,

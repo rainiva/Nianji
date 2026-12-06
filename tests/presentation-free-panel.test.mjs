@@ -13,18 +13,42 @@ test('empty library gives the direct create-and-return instruction', () => {
   assert.equal(panel.FREE_EMPTY_LIBRARY, '还没有经典。先新建一部，再回来选品目。');
 });
 
-test('long volume libraries use two-line layout uniformly and grid rows lock to library maximum up to three', () => {
+test('long volume libraries use two-line layout uniformly and picker layout adapts to custom titles, long titles and large scale', () => {
   assert.equal(panel.isLongChapterLibrary(chapters), false);
-  assert.equal(panel.isLongChapterLibrary([
+  const longChapters = [
     { id: 'v1', ordinal: 1, title: '忉利天宫神通品、分身集会品、观众生业缘品、阎浮众生业感品' },
     { id: 'v2', ordinal: 2, title: '短卷' },
-  ]), true);
+  ];
+  assert.equal(panel.isLongChapterLibrary(longChapters), true);
   assert.equal(panel.chapterHeadLabel(2, '卷'), '第2卷');
   assert.equal(panel.chapterRowCount(0), 1);
   assert.equal(panel.chapterRowCount(3), 1);
   assert.equal(panel.chapterRowCount(8), 2);
   assert.equal(panel.chapterRowCount(13), 3);
   assert.equal(panel.chapterRowCount(28), 3);
+
+  const defaultOnly = [
+    { id: 'd1', ordinal: 1, title: '第1品' },
+    { id: 'd2', ordinal: 2, title: '第2品' },
+  ];
+  assert.equal(panel.hasCustomChapterTitles(defaultOnly, '品'), false);
+  assert.equal(panel.hasCustomChapterTitles(chapters, '品'), true);
+  assert.equal(panel.freePickerLayout(defaultOnly, '品', false), 'COMPACT_GRID');
+  assert.equal(panel.freePickerLayout(defaultOnly, '品', true), 'COMPACT_GRID');
+  assert.equal(panel.freePickerLayout(chapters, '品', false), 'TWO_COLUMN_CARDS');
+  assert.equal(panel.freePickerLayout(chapters, '品', true), 'ONE_COLUMN_CARDS');
+  assert.equal(panel.freePickerLayout(longChapters, '卷', false), 'ONE_COLUMN_CARDS');
+  assert.equal(panel.freePickerColumns('COMPACT_GRID'), 5);
+  assert.equal(panel.freePickerColumns('TWO_COLUMN_CARDS'), 2);
+  assert.equal(panel.freePickerColumns('ONE_COLUMN_CARDS'), 1);
+  assert.equal(panel.freeCardSubtitle({ id: 'd1', ordinal: 1, title: '第1品' }, '品'), '');
+  assert.equal(panel.freeCardSubtitle({ id: 'c1', ordinal: 1, title: '忉利天宫神通品' }, '品'), '忉利天宫神通品');
+  assert.equal(panel.freeCardGridHeight(2, 'TWO_COLUMN_CARDS'), 58);
+  assert.equal(panel.freeCardGridHeight(4, 'TWO_COLUMN_CARDS'), 124);
+  assert.equal(panel.freeCardGridHeight(6, 'TWO_COLUMN_CARDS'), 190);
+  assert.equal(panel.freeCardGridHeight(13, 'TWO_COLUMN_CARDS'), 216);
+  assert.equal(panel.freeCardGridHeight(2, 'ONE_COLUMN_CARDS'), 124);
+  assert.equal(panel.freeCardGridHeight(5, 'ONE_COLUMN_CARDS'), 216);
 });
 
 test('free deletion names today or the original calendar date and counts removed instances', () => {
@@ -77,16 +101,26 @@ test('future saves require an existing record, including when chapters are selec
   assert.deepEqual(freeSaveAction('2026-11-07', D, 0, true), { label: '选择品目后保存', enabled: false, danger: false });
 });
 
-test('the day summary names the scripture, the total and each chapter', () => {
-  const line = { scriptureId: 's', title: '法华经', segmentUnit: '品', version: { id: 'f', revision: 1 }, instances: 4, items: [
+test('the day summary names the scripture, the total and each chapter (titles for 1-2 items, compact ordinals for 3+)', () => {
+  const three = { scriptureId: 's', title: '法华经', segmentUnit: '品', version: { id: 'f', revision: 1 }, instances: 4, items: [
     { chapterId: 'c2', ordinal: 2, title: '方便品', repeatCount: 1 }, { chapterId: 'c16', ordinal: 16, title: '如来寿量品', repeatCount: 2 },
     { chapterId: 'c25', ordinal: 25, title: '观世音菩萨普门品', repeatCount: 1 }] };
-  assert.equal(freeSummaryLine(line), '法华经 · 4 品次 · 第2品 ×1 · 第16品 ×2 · 第25品 ×1');
+  assert.equal(freeSummaryLine(three), '法华经 · 4 品次 · 第2品 ×1 · 第16品 ×2 · 第25品 ×1');
   assert.equal(typeof panel.freeSummaryRows, 'function');
-  assert.deepEqual(panel.freeSummaryRows(line), {
+  assert.deepEqual(panel.freeSummaryRows(three), {
     scriptureTitle: '法华经', countText: '4 品次',
     title: '法华经 · 4 品次', detail: '第2品 ×1 · 第16品 ×2 · 第25品 ×1',
   });
+
+  const two = { scriptureId: 'd', title: '地藏菩萨本愿经', segmentUnit: '品', version: { id: 'f2', revision: 1 }, instances: 2, items: [
+    { chapterId: 'd1', ordinal: 1, title: '忉利天宫神通品', repeatCount: 1 },
+    { chapterId: 'd13', ordinal: 13, title: '嘱累人天品', repeatCount: 1 }] };
+  assert.equal(panel.freeSummaryRows(two).detail, '第1品 忉利天宫神通品 ×1 · 第13品 嘱累人天品 ×1');
+  assert.equal(freeSummaryLine(two), '地藏菩萨本愿经 · 2 品次 · 第1品 忉利天宫神通品 ×1 · 第13品 嘱累人天品 ×1');
+
+  const defaultTitle = { scriptureId: 'x', title: '经名', segmentUnit: '卷', version: { id: 'f3', revision: 1 }, instances: 1, items: [
+    { chapterId: 'x1', ordinal: 1, title: '第1卷', repeatCount: 1 }] };
+  assert.equal(panel.freeSummaryRows(defaultTitle).detail, '第1卷 ×1');
 });
 
 test('today and history free rows align scripture title left and count+chevron right like task cards', () => {

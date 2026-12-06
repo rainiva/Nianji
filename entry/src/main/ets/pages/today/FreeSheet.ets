@@ -1,8 +1,9 @@
 import { LengthMetrics } from '@kit.ArkUI';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import {
-  ChapterChoice, ScriptureChoice, FREE_EMPTY_LIBRARY, chapterHeadLabel, chapterRowCount, freeDeleteNote,
-  freeDeleteTitle, freeDateSegments, freeCaptionSegments, isLongChapterLibrary
+  ChapterChoice, ScriptureChoice, FREE_CARD_HEIGHT, FREE_EMPTY_LIBRARY, FreePickerLayout, chapterHeadLabel,
+  chapterRowCount, freeCardGridHeight, freeCardSubtitle, freeDeleteNote, freeDeleteTitle, freeDateSegments,
+  freeCaptionSegments, freePickerColumns, freePickerLayout, isLongChapterLibrary
 } from '../../presentation/FreePanel';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
@@ -15,8 +16,9 @@ import { expandAnimation, rowEnterExitEffect } from '../Motion';
 import { pillPressFeedback } from '../PressFeedback';
 import { Icon, ICON_CLOSE, ICON_PLUS, ICON_TRASH } from '../Icon';
 import {
-  BUTTON_HEIGHT, CHIP_GRID_HEIGHT, CHIP_PITCH, FS_BODY, FS_META, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH, RADIUS_FIELD, RADIUS_PILL,
-  SPACE_L, SPACE_M, SPACE_S, SPACE_XS, STEPPER_LARGE, TOUCH_REGION, WIDE_BUTTON_HEIGHT
+  BUTTON_HEIGHT, CHIP_GRID_HEIGHT, CHIP_PITCH, FS_BODY, FS_META, FS_NOTE, FS_SECTION, FS_VALUE, GUTTER, MIN_TOUCH,
+  RADIUS_CARD, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, STEPPER_LARGE, TOUCH_REGION,
+  WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import { motionReduced } from '../../infrastructure/Feedback';
 import { rowSetChanged } from '../../presentation/RowSetChanged';
@@ -53,6 +55,8 @@ export struct FreeSheet {
   @Local failure: string | null = null;
   @Local canRetry: boolean = false;
   @Local empty: boolean = false;
+  @Local tabOffset: number = 0;
+  @Local tabOpacity: number = 1;
   private gridScroller: Scroller = new Scroller();
   private listScroller: Scroller = new Scroller();
   // 刚在方块里新点的一品：它在已选列表里出现后滚进可视区
@@ -67,6 +71,10 @@ export struct FreeSheet {
   @Monitor('state')
   stateChanged(): void {
     const state = this.state;
+    const prevId = this.selectedScriptureId;
+    const switched = prevId !== null && state.scriptureId !== null && prevId !== state.scriptureId;
+    const prevIndex = switched ? state.scriptures.findIndex((item: ScriptureChoice): boolean => item.id === prevId) : -1;
+    const nextIndex = switched ? state.scriptures.findIndex((item: ScriptureChoice): boolean => item.id === state.scriptureId) : -1;
     // 普通 TS 对象不深层观察；宿主整体替换状态，面板逐字段绑定 @Local。
     this.view = state.view;
     this.scriptures = state.scriptures;
@@ -79,8 +87,10 @@ export struct FreeSheet {
     this.hasExisting = state.existing !== null;
     this.existingInstances = state.existingInstances;
     const selected = state.chapters.filter((chapter: ChapterChoice): boolean => state.counts.has(chapter.id));
-    // 点一品加入或移出已选列表时，被移出行极速淡出、其余行跟手补位、新行柔和淡入；只改次数时直接更新。
-    if (this.listShown && !motionReduced() && rowSetChanged(this.selectedChapters.map((chapter: ChapterChoice): string => chapter.id),
+    // 点一品加入或移出已选列表时，被移出行极速淡出、其余行跟手补位、新行柔和淡入；切经或只改次数时直接更新。
+    if (switched) {
+      this.selectedChapters = selected;
+    } else if (this.listShown && !motionReduced() && rowSetChanged(this.selectedChapters.map((chapter: ChapterChoice): string => chapter.id),
       selected.map((chapter: ChapterChoice): string => chapter.id))) {
       this.getUIContext().animateTo({ duration: ROW_ENTER_EXIT_MS, curve: Curve.FastOutSlowIn }, (): void => {
         this.selectedChapters = selected;
@@ -96,30 +106,65 @@ export struct FreeSheet {
     this.failure = state.failure;
     this.canRetry = state.canRetry;
     this.empty = state.empty;
+    // 切换经典时：新经品目区滚回顶部，并以方向性短距微滑（±18vp）配合淡入过渡，减少动效时直切。
+    if (switched) {
+      this.gridScroller.scrollEdge(Edge.Top);
+      if (!motionReduced()) {
+        const direction = nextIndex >= prevIndex ? 1 : -1;
+        this.tabOffset = direction * 18;
+        this.tabOpacity = 0;
+        this.getUIContext().animateTo({ duration: 200, curve: Curve.FastOutSlowIn }, (): void => {
+          this.tabOffset = 0;
+          this.tabOpacity = 1;
+        });
+      } else {
+        this.tabOffset = 0;
+        this.tabOpacity = 1;
+      }
+    }
   }
 
   aboutToDisappear(): void {
     this.flow?.dispose();
   }
 
-  // 常规字号下按当前可选经典的最大行数（1～3行）锁定网格高度，多经切换零跳高，仅单部短经时不留多余空白。
-  private gridHeight(): number {
-    return Math.min(CHIP_GRID_HEIGHT, chapterRowCount(this.maxChapters) * CHIP_PITCH - SPACE_S);
+  private pickerLayout(): FreePickerLayout {
+    return freePickerLayout(this.chapters, this.segmentUnit, stackedAt(textScaleSignal.fontScale));
   }
 
-  // 每行 5 列均分撑满，三行可视总高与 CHIP_GRID_HEIGHT（3 * 48 + 2 * 8 = 160）完全一致。
+  // 常规字号下：无自定义品名按最大行数锁 5 列方格（1～3行）；有品名按 2 列/1 列玉牌高度，> 3 行封顶 216vp 微露第 4 行提示可滚。
+  private gridHeight(): number {
+    const layout = this.pickerLayout();
+    if (layout === 'COMPACT_GRID') {
+      return Math.min(CHIP_GRID_HEIGHT, chapterRowCount(this.maxChapters) * CHIP_PITCH - SPACE_S);
+    }
+    return freeCardGridHeight(this.chapters.length, layout);
+  }
+
   private chapterRows(): ChapterChoice[][] {
+    const cols = freePickerColumns(this.pickerLayout());
     const rows: ChapterChoice[][] = [];
-    for (let i: number = 0; i < this.chapters.length; i += 5) {
-      rows.push(this.chapters.slice(i, i + 5));
+    for (let i: number = 0; i < this.chapters.length; i += cols) {
+      rows.push(this.chapters.slice(i, i + cols));
     }
     return rows;
   }
 
   private trailingBlanks(count: number): number[] {
+    const cols = freePickerColumns(this.pickerLayout());
     const blanks: number[] = [];
-    for (let i: number = count; i < 5; i++) blanks.push(i);
+    for (let i: number = count; i < cols; i++) blanks.push(i);
     return blanks;
+  }
+
+  private toggleChapterTile(chapter: ChapterChoice): void {
+    if (!this.counts.has(chapter.id)) this.revealId = chapter.id;
+    this.flow?.toggle(chapter.id);
+    // 点在渐隐区里的品目牌：网格滚一点，让这一行完整露出，选中反馈不被淡化
+    if (!stackedAt(textScaleSignal.fontScale)) {
+      revealInScroll(this.getUIContext(), this.gridScroller, 'free-chapter-grid', `free-chapter-${chapter.ordinal}`,
+        this.gridHeight());
+    }
   }
 
   private canSave(): boolean {
@@ -216,6 +261,7 @@ export struct FreeSheet {
                 .borderRadius(RADIUS_PILL)
                 .backgroundColor($r('app.color.ink'))
                 .opacity(this.selectedScriptureId === scripture.id ? 1 : 0)
+                .animation({ duration: motionReduced() ? 0 : 160, curve: Curve.FastOutSlowIn })
                 .hitTestBehavior(HitTestMode.None)
             }
           }, (scripture: ScriptureChoice): string => scripture.id)
@@ -236,54 +282,75 @@ export struct FreeSheet {
 
   @Builder
   chapterChoices(): void {
-    // 普通字号保留三行可视高度；大字号释放内层滚动限制，由面板正文滚动完整展示。
+    // 普通字号保留紧凑可视高度；大字号释放内层滚动限制，由面板正文滚动完整展示。
     Scroll(this.gridScroller) {
       Column({ space: SPACE_S }) {
         ForEach(this.chapterRows(), (row: ChapterChoice[]): void => {
           Row({ space: SPACE_S }) {
             ForEach(row, (chapter: ChapterChoice): void => {
-              Button(`${chapter.ordinal}`)
+              if (this.pickerLayout() === 'COMPACT_GRID') {
+                Button(`${chapter.ordinal}`)
+                  .id(`free-chapter-${chapter.ordinal}`)
+                  .layoutWeight(1)
+                  .height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH)
+                  .constraintSize({ minHeight: MIN_TOUCH })
+                  .padding(0)
+                  .fontSize(FS_BODY)
+                  .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
+                  .borderRadius(RADIUS_FIELD)
+                  .fontColor(this.counts.has(chapter.id) ? $r('app.color.ink') : $r('app.color.text'))
+                  .fontWeight(this.counts.has(chapter.id) ? FontWeight.Medium : FontWeight.Normal)
+                  .attributeModifier(new ChoiceFrame(this.counts.has(chapter.id), RADIUS_FIELD, false, false,
+                    $r('app.color.surface'), $r('app.color.card_border'), 0.75, 0.75, $r('app.color.ink_border_btn')))
+                  .accessibilityText(`${chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)}，${this.counts.has(chapter.id) ? '已选中' : '未选'}`)
+                  .enabled(!this.busy && this.view === 'EDIT')
+                  .onClick((): void => { this.toggleChapterTile(chapter); })
+              } else {
+                Button({ type: ButtonType.Normal }) {
+                  Column({ space: SPACE_XS }) {
+                    Text(chapterHeadLabel(chapter.ordinal, this.segmentUnit))
+                      .fontSize(FS_META)
+                      .fontColor(this.counts.has(chapter.id) ? $r('app.color.ink') : $r('app.color.muted'))
+                      .maxLines(1)
+                    if (freeCardSubtitle(chapter, this.segmentUnit) !== '') {
+                      Text(freeCardSubtitle(chapter, this.segmentUnit))
+                        .fontFamily(this.fonts.name)
+                        .fontSize(FS_BODY)
+                        .fontWeight(this.counts.has(chapter.id) ? FontWeight.Medium : FontWeight.Normal)
+                        .fontColor(this.counts.has(chapter.id) ? $r('app.color.ink') : $r('app.color.text'))
+                        .maxLines(this.pickerLayout() === 'ONE_COLUMN_CARDS' ? 2 : 1)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    }
+                  }
+                  .width('100%')
+                  .alignItems(HorizontalAlign.Start)
+                  .justifyContent(FlexAlign.Center)
+                }
                 .id(`free-chapter-${chapter.ordinal}`)
                 .layoutWeight(1)
-                .height(stackedAt(textScaleSignal.fontScale) ? undefined : MIN_TOUCH)
+                .height(stackedAt(textScaleSignal.fontScale) ? undefined : FREE_CARD_HEIGHT)
                 .constraintSize({ minHeight: MIN_TOUCH })
-                .padding(0)
-                .fontSize(FS_BODY)
-                .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
-                .borderRadius(RADIUS_FIELD)
-                .fontColor(this.counts.has(chapter.id) ? $r('app.color.ink') : $r('app.color.text'))
-                .fontWeight(this.counts.has(chapter.id) ? FontWeight.Medium : FontWeight.Normal)
-                .attributeModifier(new ChoiceFrame(this.counts.has(chapter.id), RADIUS_FIELD, false, false,
+                .padding({ left: 12, right: 12, top: 7, bottom: 7 })
+                .borderRadius(RADIUS_CARD)
+                .attributeModifier(new ChoiceFrame(this.counts.has(chapter.id), RADIUS_CARD, false, false,
                   $r('app.color.surface'), $r('app.color.card_border'), 0.75, 0.75, $r('app.color.ink_border_btn')))
                 .accessibilityText(`${chapterLabel(chapter.ordinal, chapter.title, this.segmentUnit)}，${this.counts.has(chapter.id) ? '已选中' : '未选'}`)
                 .enabled(!this.busy && this.view === 'EDIT')
-                .onClick((): void => {
-                  if (!this.counts.has(chapter.id)) this.revealId = chapter.id;
-                  this.flow?.toggle(chapter.id);
-                  // 点在渐隐区里的方块：网格滚一点，让这一行完整露出，选中反馈不被淡化
-                  if (!stackedAt(textScaleSignal.fontScale)) {
-                    revealInScroll(this.getUIContext(), this.gridScroller, 'free-chapter-grid', `free-chapter-${chapter.ordinal}`,
-                      this.gridHeight());
-                  }
-                })
+                .onClick((): void => { this.toggleChapterTile(chapter); })
+              }
             }, (chapter: ChapterChoice): string => chapter.id)
             ForEach(this.trailingBlanks(row.length), (): void => {
               Row().layoutWeight(1)
             }, (slot: number): string => `blank-${slot}`)
           }.width('100%')
-        }, (row: ChapterChoice[]): string => row[0].id)
+        }, (row: ChapterChoice[]): string => `${this.pickerLayout()}-${row[0].id}`)
       }.width('100%')
     }.id('free-chapter-grid').width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : this.gridHeight())
       .scrollable(stackedAt(textScaleSignal.fontScale) ? ScrollDirection.None : ScrollDirection.Vertical)
       .scrollBar(BarState.Off).align(Alignment.Top)
       // 不画滚动条：还有下文的一侧淡出，滚到尽头恢复清晰
       .fadingEdge(!stackedAt(textScaleSignal.fontScale), { fadingEdgeLength: LengthMetrics.vp(SPACE_L) })
-    // 品目网格与已选列表同为内层滚动区：一条极淡细线划清边界，避免手指误滑错滚动区。
-    Row()
-      .width('100%')
-      .height(1)
-      .backgroundColor($r('app.color.rule'))
-      .margin({ top: SPACE_M })
+    // 品目牌与下方裸排已选列表形态反差已足够清晰，不加硬分隔线破坏底部羽化，以 SPACE_M 留白自然分界。
     Scroll(this.listScroller) {
       Column() {
         if (this.selectedChapters.length === 0) {
@@ -384,7 +451,7 @@ export struct FreeSheet {
     }.id('free-selected-list').width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : SELECTED_LIST_HEIGHT)
       .fadingEdge(!stackedAt(textScaleSignal.fontScale), { fadingEdgeLength: LengthMetrics.vp(SPACE_L) })
       .scrollable(stackedAt(textScaleSignal.fontScale) ? ScrollDirection.None : ScrollDirection.Vertical)
-      .scrollBar(BarState.Off).align(Alignment.Top).margin({ top: SPACE_S })
+      .scrollBar(BarState.Off).align(Alignment.Top).margin({ top: SPACE_M })
   }
 
   @Builder
@@ -403,7 +470,13 @@ export struct FreeSheet {
         })
       } else if (this.scriptures.length > 0) {
         this.scriptureChoices()
-        this.chapterChoices()
+        Column() {
+          this.chapterChoices()
+        }
+        .width('100%')
+        .translate({ x: this.tabOffset })
+        .opacity(this.tabOpacity)
+        .clip(true)
         if (stackedAt(textScaleSignal.fontScale)) {
           SegmentLine({ segments: freeCaptionSegments(this.totalText), fontSize: FS_BODY,
             fontColor: $r('app.color.muted') }).margin({ top: SPACE_M, bottom: SPACE_M })
