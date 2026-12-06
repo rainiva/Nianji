@@ -343,6 +343,7 @@ export struct SequenceSheet {
       .scrollable(stackedAt(textScaleSignal.fontScale) ? ScrollDirection.None : (this.gridNeedsFade() ? ScrollDirection.Vertical : ScrollDirection.None))
       .fadingEdge(this.gridNeedsFade(), { fadingEdgeLength: LengthMetrics.vp(SPACE_L) })
       .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
       .align(Alignment.Top)
       .nestedScroll({ scrollForward: NestedScrollMode.PARENT_FIRST, scrollBackward: NestedScrollMode.SELF_FIRST })
       .onAreaChange((): void => { this.scrollToStart(); })
@@ -649,7 +650,7 @@ export struct SequenceSheet {
         this.impactStaleBanner()
         Scroll() {
           this.impactScrollBody()
-        }.id('sequence-scroll').width('100%').scrollBar(BarState.Off).align(Alignment.Top)
+        }.id('sequence-scroll').width('100%').scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring).align(Alignment.Top)
           .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 1 : 0)
           .constraintSize(stackedAt(textScaleSignal.fontScale) ? {} : { maxHeight: 320 })
         this.failureRow()
@@ -664,7 +665,7 @@ export struct SequenceSheet {
         Scroll() {
           Column() { this.body() }.width('100%').alignItems(HorizontalAlign.Start)
             .padding({ left: GUTTER, right: GUTTER, bottom: 24 + (this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 0) })
-        }.id('sequence-scroll').width('100%').scrollBar(BarState.Off).align(Alignment.Top)
+        }.id('sequence-scroll').width('100%').scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring).align(Alignment.Top)
           .layoutWeight(1)
       }.width('100%').height('100%').alignItems(HorizontalAlign.Start)
         .padding({ top: 24, bottom: 28 })

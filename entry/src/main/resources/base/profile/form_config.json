@@ -11,6 +11,7 @@
       "isDefault": true,
       "updateEnabled": true,
       "updateDuration": 0,
+      "scheduledUpdateTime": "00:01",
       "defaultDimension": "2*2",
       "supportDimensions": ["2*2"]
     },
@@ -25,6 +26,7 @@
       "isDefault": false,
       "updateEnabled": true,
       "updateDuration": 0,
+      "scheduledUpdateTime": "00:01",
       "defaultDimension": "2*4",
       "supportDimensions": ["2*4"]
     }

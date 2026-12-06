@@ -383,6 +383,7 @@ export struct SettingsPage {
           }.width('100%').alignItems(HorizontalAlign.Start)
         }
         .id('settings-list').width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
         .onDidScroll((): void => this.updateFog())
 
         PageHeader({

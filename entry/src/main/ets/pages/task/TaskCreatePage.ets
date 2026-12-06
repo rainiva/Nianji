@@ -273,7 +273,8 @@ export struct TaskCreatePage {
               }
             }.alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, top: 4, bottom: 16 })
               .onAreaChange((): void => this.updateScrollChrome())
-          }.id('task-form').width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.Top)
+          }.id('task-form').width('100%').height('100%').scrollBar(BarState.Off)
+            .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true }).align(Alignment.Top)
             .onDidScroll((): void => this.updateScrollChrome()).onAreaChange((): void => this.updateScrollChrome())
           PageHeader({
             title: '新建日课',

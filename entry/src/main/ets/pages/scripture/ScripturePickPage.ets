@@ -200,6 +200,7 @@ export struct ScripturePickPage {
           }
         }
         .id('scripture-list').width('100%').height('100%').scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
         .padding({ left: TAB_GUTTER, right: TAB_GUTTER, bottom: this.safeArea.bottom + 24 })
         .onDidScroll((): void => this.updateFog())
         .onScrollIndex((start: number): void => {

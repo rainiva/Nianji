@@ -123,6 +123,7 @@ export struct HelpPage {
         .height('100%')
         .align(Alignment.Top)
         .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
         .onDidScroll((): void => this.updateFog())
 
         PageHeader({

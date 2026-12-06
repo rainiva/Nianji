@@ -265,6 +265,7 @@ export struct FontPage {
             .height('100%')
             .align(Alignment.Top)
             .scrollBar(BarState.Off)
+            .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
 
             // 画卷底缘宣纸柔和羽化，衔接下方润玉操控台。
             Column()

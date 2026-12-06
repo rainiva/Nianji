@@ -49,6 +49,7 @@ export struct LicensePage {
           }.width('100%').alignItems(HorizontalAlign.Start)
         }
         .id('license-scroll').width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
         .onDidScroll((): void => this.updateFog())
 
         PageHeader({

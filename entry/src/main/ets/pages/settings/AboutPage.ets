@@ -111,6 +111,7 @@ export struct AboutPage {
           }.width('100%').alignItems(HorizontalAlign.Start)
         }
         .id('about-list').width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
         .onDidScroll((): void => this.updateFog())
 
         PageHeader({

@@ -271,6 +271,7 @@ export struct LotusPondPage {
             .height(this.pondHeight)
             .scrollable(ScrollDirection.Horizontal)
             .scrollBar(BarState.Off)
+            .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
             .onAreaChange((): void => this.centerScrollIfNeeded())
             .onDidScroll((): void => this.updateScrollIndicator())
 

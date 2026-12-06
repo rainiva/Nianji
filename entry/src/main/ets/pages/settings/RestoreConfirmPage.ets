@@ -87,6 +87,7 @@ export struct RestoreConfirmPage {
               .onClick((): void => this.cancel())
           }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, top: 24, bottom: 28 })
         }.width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
       }.width('100%').height('100%')
     }.hideTitleBar(true).backgroundColor($r('app.color.paper'))
       .onReady((context: NavDestinationContext): void => {

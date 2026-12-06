@@ -336,3 +336,18 @@ test('cardRecordTask accepts only today unrecorded targeted tasks and rejects al
   assert.equal(cardRecordTask('2026-11-22', '2026-11-22', todayView, 'd'), null, 'sequential');
   assert.equal(cardRecordTask('2026-11-22', '2026-11-22', todayView, 'e'), null, 'archived');
 });
+
+test('form_config.json specifies a valid refresh strategy for every updateEnabled card', () => {
+  const config = JSON.parse(readFileSync(new URL('../entry/src/main/resources/base/profile/form_config.json', import.meta.url), 'utf8'));
+  assert.ok(Array.isArray(config.forms) && config.forms.length > 0);
+  for (const form of config.forms) {
+    assert.equal(typeof form.updateEnabled, 'boolean', `${form.name}: updateEnabled must be explicit`);
+    if (!form.updateEnabled) continue;
+    const hasDuration = Number.isInteger(form.updateDuration) && form.updateDuration > 0;
+    const hasScheduled = typeof form.scheduledUpdateTime === 'string'
+      && /^([01]\d|2[0-3]):[0-5]\d$/.test(form.scheduledUpdateTime)
+      && form.scheduledUpdateTime !== '00:00';
+    assert.ok(hasDuration !== hasScheduled,
+      `${form.name}: updateEnabled cards must choose exactly one of updateDuration (>0) or scheduledUpdateTime (HH:MM)`);
+  }
+});

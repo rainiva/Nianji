@@ -933,6 +933,7 @@ export struct TodayPage {
       .backgroundColor($r('app.color.paper'))
       .clipContent(ContentClipMode.BOUNDARY)
       .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
       .onDidScroll((): void => this.updateFog())
       .onScrollIndex((start: number): void => {
         this.firstVisibleIndex = start;

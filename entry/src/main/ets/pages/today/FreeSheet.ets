@@ -267,6 +267,7 @@ export struct FreeSheet {
           }, (scripture: ScriptureChoice): string => scripture.id)
         }
       }.width('calc(100% + 20vp)').scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring)
         .align(Alignment.Start)
         .fadingEdge(!stackedAt(textScaleSignal.fontScale), { fadingEdgeLength: LengthMetrics.vp(SPACE_L) })
         .margin({ left: -10, right: -10, bottom: SPACE_S })
@@ -347,7 +348,7 @@ export struct FreeSheet {
       }.width('100%')
     }.id('free-chapter-grid').width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : this.gridHeight())
       .scrollable(stackedAt(textScaleSignal.fontScale) ? ScrollDirection.None : ScrollDirection.Vertical)
-      .scrollBar(BarState.Off).align(Alignment.Top)
+      .scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring).align(Alignment.Top)
       // 不画滚动条：还有下文的一侧淡出，滚到尽头恢复清晰
       .fadingEdge(!stackedAt(textScaleSignal.fontScale), { fadingEdgeLength: LengthMetrics.vp(SPACE_L) })
     // 品目牌与下方裸排已选列表形态反差已足够清晰，不加硬分隔线破坏底部羽化，以 SPACE_M 留白自然分界。
@@ -451,7 +452,7 @@ export struct FreeSheet {
     }.id('free-selected-list').width('100%').height(stackedAt(textScaleSignal.fontScale) ? undefined : SELECTED_LIST_HEIGHT)
       .fadingEdge(!stackedAt(textScaleSignal.fontScale), { fadingEdgeLength: LengthMetrics.vp(SPACE_L) })
       .scrollable(stackedAt(textScaleSignal.fontScale) ? ScrollDirection.None : ScrollDirection.Vertical)
-      .scrollBar(BarState.Off).align(Alignment.Top).margin({ top: SPACE_M })
+      .scrollBar(BarState.Off).align(Alignment.Top).margin({ top: SPACE_M }).edgeEffect(EdgeEffect.Spring)
   }
 
   @Builder
@@ -546,7 +547,7 @@ export struct FreeSheet {
         Scroll() {
           Column() { this.body() }.width('100%').alignItems(HorizontalAlign.Start)
             .padding({ left: GUTTER, right: GUTTER, bottom: 24 })
-        }.id('free-scroll').width('100%').scrollBar(BarState.Off).align(Alignment.Top)
+        }.id('free-scroll').width('100%').scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring).align(Alignment.Top)
           .layoutWeight(1)
       }.width('100%').height('100%').alignItems(HorizontalAlign.Start)
         .padding({ top: 24, bottom: 28 })

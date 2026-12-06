@@ -176,6 +176,7 @@ export struct MemorialPage {
         .height('100%')
         .align(Alignment.Top)
         .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
         .onDidScroll((): void => this.updateFog())
 
         PageHeader({

@@ -243,6 +243,7 @@ export struct TaskManagePage {
             }, (row: ManageRow): string => row.taskId)
           }
         }.id('task-manage-list').width('100%').height('100%').scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
           // 拖动时行会略微放大，裁剪放到含内边距的外框，左侧文字不被切掉。
           .clipContent(ContentClipMode.BOUNDARY)
           .padding({ left: TAB_GUTTER, right: TAB_GUTTER, bottom: this.safeArea.bottom + 24 })

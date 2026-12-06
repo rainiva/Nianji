@@ -578,6 +578,7 @@ export struct TaskEditPage {
         .id('task-impact-scroll')
         .width('100%')
         .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring)
         .align(Alignment.Top)
         .layoutWeight(stackedAt(textScaleSignal.fontScale) ? 1 : 0)
         .constraintSize(stackedAt(textScaleSignal.fontScale) ? {} : { maxHeight: 320 })
@@ -677,7 +678,8 @@ export struct TaskEditPage {
               }
             }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: GUTTER, right: GUTTER, bottom: 16 })
               .enabled(!this.busy).onAreaChange((): void => this.updateScrollChrome())
-          }.id('task-form').width('100%').height('100%').scrollBar(BarState.Off).align(Alignment.Top)
+          }.id('task-form').width('100%').height('100%').scrollBar(BarState.Off)
+            .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true }).align(Alignment.Top)
             .onDidScroll((): void => this.updateScrollChrome()).onAreaChange((): void => this.updateScrollChrome())
 
           PageHeader({

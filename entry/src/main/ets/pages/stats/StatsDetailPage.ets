@@ -118,6 +118,7 @@ export struct StatsDetailPage {
           }.width('100%').alignItems(HorizontalAlign.Start)
         }
         .id('stats-detail-scroll').width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
         .onDidScroll((): void => this.updateFog())
 
         PageHeader({

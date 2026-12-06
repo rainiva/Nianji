@@ -457,6 +457,7 @@ export struct StatsPage {
       .width('100%')
       .height('100%')
       .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
       .align(Alignment.Top)
       .backgroundColor($r('app.color.paper'))
       .onDidScroll((): void => this.updateFog())

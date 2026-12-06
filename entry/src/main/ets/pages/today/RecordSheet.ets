@@ -493,7 +493,7 @@ export struct RecordSheet {
         Scroll() {
           Column() { this.body() }.width('100%').alignItems(HorizontalAlign.Start)
             .padding({ left: GUTTER, right: GUTTER, bottom: 24 + (this.keyboardHeight > 0 ? this.keyboardHeight + 16 : 0) })
-        }.id('record-scroll').width('100%').scrollBar(BarState.Off).align(Alignment.Top)
+        }.id('record-scroll').width('100%').scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring).align(Alignment.Top)
           .layoutWeight(1)
       }.alignItems(HorizontalAlign.Start)
         .height('100%')
