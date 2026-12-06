@@ -544,3 +544,29 @@ test('no page uses native ArkUI Divider that flashes system blue during animateT
   const offenders = etsFiles(pages).filter(file => /\bDivider\s*\(/.test(readFileSync(file, 'utf8')));
   assert.deepEqual(offenders, [], `replace native Divider() with 1vp Row().backgroundColor($r('app.color.rule')).animation(null): ${offenders.join(', ')}`);
 });
+
+// 全站页面与桌面卡片禁止硬编码字号、非零数字圆角与裸十六进制色值，统一使用 Theme.ets 与 color.json 语义 Token。
+test('pages and widgets use Theme tokens for font sizes, pill/card radii and semantic colors', () => {
+  const dirs = [
+    fileURLToPath(new URL('../entry/src/main/ets/pages', import.meta.url)),
+    fileURLToPath(new URL('../entry/src/main/ets/widget', import.meta.url)),
+  ];
+  const fontSizeOffenders = [];
+  const radiusOffenders = [];
+  const hexOffenders = [];
+  for (const dir of dirs) {
+    for (const file of etsFiles(dir)) {
+      const source = readFileSync(file, 'utf8');
+      for (const m of source.matchAll(/\.fontSize\(\s*\d/g)) fontSizeOffenders.push(`${file}: ${m[0]}`);
+      for (const m of source.matchAll(/\.borderRadius\(\s*([1-9]\d*)\s*\)/g)) radiusOffenders.push(`${file}: ${m[0]}`);
+      for (const m of source.matchAll(/\bradius:\s*999\b/g)) radiusOffenders.push(`${file}: ${m[0]}`);
+      // 例外：LotusMedia.ets 离屏花茎渐变绘制（非 UI 主题色）
+      if (!file.endsWith('LotusMedia.ets')) {
+        for (const m of source.matchAll(/'#[0-9A-Fa-f]{3,8}'/g)) hexOffenders.push(`${file}: ${m[0]}`);
+      }
+    }
+  }
+  assert.deepEqual(fontSizeOffenders, [], 'use FS_* constants from Theme.ets instead of raw fontSize numbers');
+  assert.deepEqual(radiusOffenders, [], 'use RADIUS_* constants from Theme.ets instead of raw radii');
+  assert.deepEqual(hexOffenders, [], 'use $r("app.color.*") semantic tokens instead of raw hex colors');
+});

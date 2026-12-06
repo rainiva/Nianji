@@ -1,4 +1,6 @@
-import { FS_META, FS_NOTE, SPACE_XS } from '../../pages/Theme';
+import {
+  FS_META, FS_NOTE, FS_TAB_TITLE, FS_VALUE, FS_WIDGET_MICRO, FS_WIDGET_TITLE, RADIUS_PILL, SPACE_XS
+} from '../../pages/Theme';
 import {
   WIDGET_UNDO_LABEL, widgetCard, widgetParams, widgetProgressPercent, widgetRecordParams, widgetSmallKey,
   widgetUndoParams, type WidgetCard, type WidgetRow
@@ -79,7 +81,7 @@ struct TodaySmallCard {
       Blank()
       Column({ space: 3 }) {
         Text(row.name)
-          .fontSize(17)
+          .fontSize(FS_VALUE)
           .fontWeight(FontWeight.Medium)
           .fontColor($r('app.color.text'))
           .maxLines(1)
@@ -100,7 +102,7 @@ struct TodaySmallCard {
         .fontSize(FS_NOTE)
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.ink'))
-        .border({ width: 1, color: $r('app.color.ink_border_btn'), radius: 999 })
+        .border({ width: 1, color: $r('app.color.ink_border_btn'), radius: RADIUS_PILL })
         .width('100%')
         .height(TODO_BUTTON_HEIGHT)
         .textAlign(TextAlign.Center)
@@ -120,13 +122,13 @@ struct TodaySmallCard {
       Row() {
         Column({ space: 2 }) {
           Text(this.card.title)
-            .fontSize(14)
+            .fontSize(FS_WIDGET_TITLE)
             .fontWeight(FontWeight.Medium)
             .fontColor($r('app.color.text'))
             .maxLines(1)
           if (this.card.dateText !== '') {
             Text(this.card.dateText)
-              .fontSize(11)
+              .fontSize(FS_WIDGET_MICRO)
               .fontColor($r('app.color.muted'))
               .maxLines(1)
           }
@@ -150,7 +152,7 @@ struct TodaySmallCard {
           Row() {
             Row() {
               Text(`${this.card.recorded}`)
-                .fontSize(26)
+                .fontSize(FS_TAB_TITLE)
                 .fontWeight(FontWeight.Medium)
                 .fontColor($r('app.color.text'))
               Text(`/${this.card.total}`)
@@ -163,7 +165,7 @@ struct TodaySmallCard {
             Blank()
             if (this.card.reachedSummary !== null) {
               Text(this.card.reachedSummary)
-                .fontSize(11)
+                .fontSize(FS_WIDGET_MICRO)
                 .fontWeight(this.card.allReached ? FontWeight.Medium : FontWeight.Normal)
                 .fontColor(this.card.allReached ? $r('app.color.gold_text') : $r('app.color.muted'))
                 .maxLines(1)
@@ -179,19 +181,19 @@ struct TodaySmallCard {
             Row()
               .width(`${widgetProgressPercent(this.card.recorded, this.card.total)}%`)
               .height('100%')
-              .borderRadius(999)
+              .borderRadius(RADIUS_PILL)
               .backgroundColor(this.card.allReached ? $r('app.color.gold_fill') : $r('app.color.ink'))
           }
           .width('100%')
           .height(PROGRESS_TRACK_HEIGHT)
-          .borderRadius(999)
+          .borderRadius(RADIUS_PILL)
           .backgroundColor($r('app.color.rule'))
 
           if (this.undoTaskId !== '') {
             this.undoStrip()
           } else {
             Text(this.card.remainingText ?? (this.card.allReached ? '今日全部达标' : '今日已全部记录'))
-              .fontSize(11)
+              .fontSize(FS_WIDGET_MICRO)
               .fontWeight(this.card.allReached ? FontWeight.Medium : FontWeight.Normal)
               .fontColor(this.card.allReached ? $r('app.color.gold_text') : $r('app.color.muted'))
               .maxLines(1)

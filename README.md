@@ -55,7 +55,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1 -Task 'oh
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/device-test.ps1 -Target <设备标识> -Cases "<用例列表>"
 ```
 
-界面设计稿在 `docs/design/`，从仓库根目录起一个本地服务器后打开 `http://127.0.0.1:8765/docs/design/index.html`（字体与样式用相对路径，直接双击文件打开会缺样式）：
+设计规范在 [docs/design/README.md](docs/design/README.md)（审美底线见 [docs/design/design-principles.md](docs/design/design-principles.md)，色值真源在 `docs/design/design.css`）。同目录保留了 1.0 早期逐屏 HTML 原型参考，从仓库根目录起一个本地服务器后可打开 `http://127.0.0.1:8765/docs/design/index.html` 查看：
 
 ```powershell
 python -m http.server 8765 --bind 127.0.0.1

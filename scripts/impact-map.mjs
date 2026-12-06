@@ -45,7 +45,7 @@ export const NODE_TEXT_SCANS = {
   'tests/save-bar-spacing.test.mjs': ['entry/src/main/ets/pages/**'],
   'tests/presentation-lotus.test.mjs': ['品牌/gen_logo.py', 'entry/src/main/ets/pages/**', 'entry/src/main/ets/widget/WidgetLotus.ets'],
   'tests/page-builders.test.mjs': ['entry/src/main/ets/pages/**'],
-  'tests/design-colors.test.mjs': ['docs/design/design.css', 'entry/src/main/resources/*/element/color.json', 'entry/src/main/ets/pages/**'],
+  'tests/design-colors.test.mjs': ['docs/design/design.css', 'entry/src/main/resources/*/element/color.json', 'entry/src/main/ets/pages/**', 'entry/src/main/ets/widget/**'],
   'tests/motion.test.mjs': ['entry/src/main/ets/pages/**', 'entry/src/main/ets/infrastructure/SafeAreaSignal.ets'],
   'tests/lotus-pond.test.mjs': ['entry/src/main/ets/pages/stats/LotusPondCanvas.ets', 'entry/src/main/ets/pages/stats/LotusDetailHero.ets', 'entry/src/main/ets/pages/stats/LotusPondPage.ets', 'entry/src/main/ets/pages/stats/LotusMedia.ets'],
   'tests/icon-commands.test.mjs': ['entry/src/main/ets/pages/Icon.ets', 'entry/src/main/ets/pages/today/LotusMark.ets'],

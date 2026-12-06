@@ -1,4 +1,6 @@
-import { FS_BODY, FS_META, FS_NOTE, SPACE_S, SPACE_XS } from '../../pages/Theme';
+import {
+  FS_BODY, FS_META, FS_NOTE, FS_SECTION, FS_TAB_TITLE, FS_WIDGET_MICRO, RADIUS_PILL, SPACE_S, SPACE_XS
+} from '../../pages/Theme';
 import {
   WIDGET_UNDO_LABEL, widgetCard, widgetMediumKey, widgetParams, widgetProgressPercent, widgetRecordParams,
   widgetUndoParams, type WidgetCard, type WidgetRow
@@ -121,7 +123,7 @@ struct TodayMediumCard {
         .border({
           width: 1,
           color: row.recordLabel !== null ? $r('app.color.ink_border_btn') : $r('app.color.card_border'),
-          radius: 999,
+          radius: RADIUS_PILL,
         })
         .width('100%')
         .height(SLOT_BUTTON_HEIGHT)
@@ -158,7 +160,7 @@ struct TodayMediumCard {
 
       Column({ space: 5 }) {
         Row() {
-          Text(`${this.card.recorded}`).fontSize(22).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
+          Text(`${this.card.recorded}`).fontSize(FS_SECTION).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
           Text(`/${this.card.total}`).fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ left: 1, bottom: 1 })
         }
         .alignItems(VerticalAlign.Bottom)
@@ -167,16 +169,16 @@ struct TodayMediumCard {
           Row()
             .width(`${widgetProgressPercent(this.card.recorded, this.card.total)}%`)
             .height('100%')
-            .borderRadius(999)
+            .borderRadius(RADIUS_PILL)
             .backgroundColor(this.card.allReached ? $r('app.color.gold_fill') : $r('app.color.ink'))
         }
         .width('100%')
         .height(2.5)
-        .borderRadius(999)
+        .borderRadius(RADIUS_PILL)
         .backgroundColor($r('app.color.rule'))
 
         Text(this.card.smallSummary)
-          .fontSize(11)
+          .fontSize(FS_WIDGET_MICRO)
           .fontColor(this.card.allReached ? $r('app.color.gold_text') : $r('app.color.muted'))
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -213,7 +215,7 @@ struct TodayMediumCard {
       .margin({ left: 12 })
       Blank()
       Row() {
-        Text(`${this.card.recorded}`).fontSize(26).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
+        Text(`${this.card.recorded}`).fontSize(FS_TAB_TITLE).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
         Text(`/${this.card.total}`).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
       }
       .alignItems(VerticalAlign.Bottom)
@@ -255,7 +257,7 @@ struct TodayMediumCard {
               Row()
                 .width(1)
                 .height('74%')
-                .borderRadius(999)
+                .borderRadius(RADIUS_PILL)
                 .backgroundColor($r('app.color.hairline'))
                 .flexShrink(0)
               if (this.card.rows.length >= 2) {

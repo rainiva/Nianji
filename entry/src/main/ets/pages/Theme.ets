@@ -4,8 +4,10 @@
  */
 export { FONT_KAI } from '../presentation/FontPrefs'; // 霞鹜文楷子集（ADR-025），由首页注册
 
+export const FS_WIDGET_MICRO: number = 11;
 export const FS_META: number = 12;
 export const FS_NOTE: number = 13;
+export const FS_WIDGET_TITLE: number = 14;
 export const FS_BODY: number = 15;
 export const FS_VALUE: number = 17;
 export const FS_NAME: number = 18;
