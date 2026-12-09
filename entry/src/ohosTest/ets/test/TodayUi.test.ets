@@ -91,14 +91,14 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await saveTask(driver);
       // 未记录顺序卡第 2 行独享续读品目，底部进度轨同行显示紧凑部次坐标。
       expect(await shows(driver, '续读 第1品 甲品')).assertTrue();
-      expect(await shows(driver, '第 1 部 0/3')).assertTrue();
+      expect(await shows(driver, '第 1 部 0 / 3')).assertTrue();
       await tapText(driver, '记录品数');
       await settled(driver, ON.id('sequence-count'), 4500);
       expect(await shows(driver, '第 1～2 品')).assertTrue();
       expect(await shows(driver, '甲品 至 乙品')).assertTrue();
       await tapText(driver, '今日记为 2 品');
       expect(await shows(driver, '第1～2品')).assertTrue();
-      expect(await shows(driver, '第 1 部 2/3')).assertTrue();
+      expect(await shows(driver, '第 1 部 2 / 3')).assertTrue();
       // 等记录面板收起再点这一行，否则这一下落在正在收起的面板遮罩上。
       await gone(driver, ON.id('record-close'));
       await settled(driver, ON.text('第1～2品'));
@@ -110,7 +110,7 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await tapText(driver, '今日记为 3 品');
       expect(await shows(driver, '第1～3品')).assertTrue();
       expect(await shows(driver, '读完一部')).assertTrue();
-      expect(await shows(driver, '第 2 部 0/3')).assertTrue();
+      expect(await shows(driver, '第 2 部 0 / 3')).assertTrue();
     });
 
     it('fixedChapterTaskDefaultsToItsChapterAndRecordsTheGoal', 0, async (): Promise<void> => {

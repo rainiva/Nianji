@@ -1,5 +1,5 @@
 /** 统计列表的纯显示投影；详情继续使用同一 StatsPageModel，不保存第二份统计状态。 */
-import { sectionNoteText, type ChapterRow, type ChapterTable, type StatsPageModel, type TaskSection } from './StatsSections';
+import { sectionGoldTag, sectionNoteText, type ChapterRow, type ChapterTable, type StatsPageModel, type TaskSection } from './StatsSections';
 import { grouped } from './Format';
 
 export type StatsListRowKind = 'TASK' | 'TABLE' | 'ARCHIVED';
@@ -13,6 +13,7 @@ export interface StatsListRow {
   value: string;
   note: string;
   noteGold: boolean;
+  noteGoldTag: string; // 曾达旧长期目标且新目标进行中时为“曾圆满”，与顶栏“已圆满 N 项”平账
   muted: boolean; // 无累计进展的 0 进度日课行，名称与数值降为次要色
 }
 
@@ -28,6 +29,7 @@ function taskRow(section: TaskSection): StatsListRow {
     value: `${section.value} ${section.unit}`,
     note: sectionNoteText(section),
     noteGold: section.newGoalAction,
+    noteGoldTag: sectionGoldTag(section),
     muted: zeroProgress,
   };
 }
@@ -47,13 +49,13 @@ export function statsListRows(model: StatsPageModel): StatsListRow[] {
   for (const table of model.tables) {
     rows.push({
       kind: 'TABLE', key: `table:${table.scriptureId}`, taskId: '', scriptureId: table.scriptureId,
-      title: table.title, value: '', note: tableSourceNote(table), noteGold: false, muted: false,
+      title: table.title, value: '', note: tableSourceNote(table), noteGold: false, noteGoldTag: '', muted: false,
     });
   }
   if (model.archived.length > 0) {
     rows.push({
       kind: 'ARCHIVED', key: 'archived', taskId: '', scriptureId: '', title: '已归档',
-      value: `${grouped(model.archived.length)} 项`, note: '', noteGold: false, muted: true,
+      value: `${grouped(model.archived.length)} 项`, note: '', noteGold: false, noteGoldTag: '', muted: true,
     });
   }
   return rows;

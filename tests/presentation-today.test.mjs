@@ -41,12 +41,12 @@ test('any date shares the today header overview, including empty, untargeted and
 test('overview drops double denominators, highlights reached counts in gold and shows 全部达标 when all goals are met', () => {
   for (const [summary, tasks, expected, allReached] of [
     [{ recorded: 10, total: 12, reached: 9, targeted: 12 }, [task()],
-      [[plain('已记 '), bold('10/12'), plain(' ·')], [plain('达标 '), gold('9')]], false],
+      [[plain('已记 '), bold('10 / 12'), plain(' ·')], [plain('达标 '), gold('9')]], false],
     [{ recorded: 2, total: 3, reached: 2, targeted: 2 }, [task()],
-      [[plain('已记 '), bold('2/3'), plain(' ·')], [gold('全部达标')]], true],
+      [[plain('已记 '), bold('2 / 3'), plain(' ·')], [gold('全部达标')]], true],
     [{ recorded: 1, total: 2, reached: 0, targeted: 1 }, [task()],
-      [[plain('已记 '), bold('1/2'), plain(' ·')], [plain('达标 '), bold('0')]], false],
-    [{ recorded: 1, total: 1, reached: 0, targeted: 0 }, [task()], [[plain('已记 '), bold('1/1')]], false],
+      [[plain('已记 '), bold('1 / 2'), plain(' ·')], [plain('达标 '), bold('0')]], false],
+    [{ recorded: 1, total: 1, reached: 0, targeted: 0 }, [task()], [[plain('已记 '), bold('1 / 1')]], false],
     [{ recorded: 0, total: 0, reached: 0, targeted: 0 }, [], [], false],
   ]) {
     const day = view(summary, tasks);
@@ -74,9 +74,9 @@ test('unsegmented circles group after five only when there are six or more', () 
 test('the header promotes the date as the main title, shows the single-denominator summary and the lotus state', () => {
   assert.deepEqual(todayHeader(view({ recorded: 4, total: 6, reached: 1, targeted: 5 }), at(6, 21, 36)), {
     title: '11月6日', weekLabel: '周五', beforeCutoff: false, dateText: '11月6日 周五', hint: null,
-    summaryLine: '已记 4/6 · 达标 1',
-    summaryParts: [plain('已记 '), bold('4/6'), plain(' · 达标 '), gold('1')],
-    summarySegments: [[plain('已记 '), bold('4/6'), plain(' ·')], [plain('达标 '), gold('1')]],
+    summaryLine: '已记 4 / 6 · 达标 1',
+    summaryParts: [plain('已记 '), bold('4 / 6'), plain(' · 达标 '), gold('1')],
+    summarySegments: [[plain('已记 '), bold('4 / 6'), plain(' ·')], [plain('达标 '), gold('1')]],
     allReached: false,
     allOffPlan: false,
     progressRatio: 4 / 6,
@@ -86,10 +86,10 @@ test('the header promotes the date as the main title, shows the single-denominat
   assert.equal(todayHeader(view({ recorded: 0, total: 2, reached: 0, targeted: 1 }), at(6, 10, 5)).progressRatio, 0);
   const full = todayHeader(view({ recorded: 2, total: 3, reached: 2, targeted: 2 }), at(6, 10, 5));
   assert.deepEqual([full.lotus, full.lotusLabel, full.allReached, full.summaryLine, full.progressRatio],
-    ['FULL', '今天有目标的日课全部达标', true, '已记 2/3 · 全部达标', 2 / 3]);
+    ['FULL', '今天有目标的日课全部达标', true, '已记 2 / 3 · 全部达标', 2 / 3]);
   const untargeted = todayHeader(view({ recorded: 1, total: 1, reached: 0, targeted: 0 }), at(6, 10, 5));
   assert.deepEqual([untargeted.summaryLine, untargeted.summaryParts, untargeted.lotus, untargeted.progressRatio],
-    ['已记 1/1', [plain('已记 '), bold('1/1')], 'PARTIAL', 1]);
+    ['已记 1 / 1', [plain('已记 '), bold('1 / 1')], 'PARTIAL', 1]);
   const empty = todayHeader(view({ recorded: 0, total: 0, reached: 0, targeted: 0 }, []), at(6, 10, 5));
   assert.deepEqual([empty.summaryLine, empty.summaryParts, empty.lotus, empty.lotusLabel, empty.allOffPlan, empty.progressRatio],
     [null, [], null, null, false, 0]);
@@ -248,7 +248,7 @@ test('a sequential row is a tall card with compact bottom track coordinates and 
   assert.deepEqual([
     row.cardKind, row.tallCard, row.sequenceProgressRatio, row.nameNote, row.sequenceProgressText,
     row.sequenceFinishedTag, row.valueText, row.note, row.primaryLabel, row.primaryAction,
-  ], ['SEQUENTIAL', true, 7 / 28, '第 6 部 · 7 / 28 品', '第 6 部 7/28', null, '未记录', '续读 第8品 五百弟子受记品', '记录品数', 'OPEN_PANEL']);
+  ], ['SEQUENTIAL', true, 7 / 28, '第 6 部 · 7 / 28 品', '第 6 部 7 / 28', null, '未记录', '续读 第8品 五百弟子受记品', '记录品数', 'OPEN_PANEL']);
   assert.equal(row.circles.segments[0].fills.length, 2);
   assert.equal(row.accessibilityText, '法华经，第 6 部 · 7 / 28 品，进度 0 圈，共 2 圈，未记录，目标 2 品');
 });
@@ -258,12 +258,12 @@ test('a recorded sequential row names only today chapters plus an independent fi
   const row = taskRow(reading({ actual: 3, status: 'REACHED', mode: 'SEQUENTIAL',
     sequence: sequenceState({ progressChapters: 10, nextChapter: 11, nextChapterTitle: '法师品', day }) }));
   assert.deepEqual([row.nameNote, row.sequenceProgressText, row.valueText, row.note, row.sequenceFinishedTag, row.primaryLabel],
-    ['第 6 部 · 10 / 28 品', '第 6 部 10/28', '3 品', '第8～10品', null, null]);
+    ['第 6 部 · 10 / 28 品', '第 6 部 10 / 28', '3 品', '第8～10品', null, null]);
   const crossing = taskRow(reading({ actual: 4, status: 'REACHED', mode: 'SEQUENTIAL', sequence: sequenceState({
     totalBooks: 6, progressChapters: 2, nextChapter: 3, nextChapterTitle: '譬喻品',
     day: { quantity: 4, startChapter: 27, chapterTitles: [], booksCompletedOnDay: 1 } }) }));
   assert.deepEqual([crossing.note, crossing.sequenceFinishedTag, crossing.sequenceProgressText],
-    ['第27～2品', '读完一部', '第 7 部 2/28']);
+    ['第27～2品', '读完一部', '第 7 部 2 / 28']);
 });
 
 test('a sequential row without a goal draws no circles', () => {

@@ -18,7 +18,7 @@ struct DateCell {
   private color(): ResourceColor {
     if (this.day.selected) return $r('app.color.ink');
     if (this.day.state !== 'FUTURE') return $r('app.color.text');
-    return $r('app.color.control');
+    return $r('app.color.placeholder');
   }
 
   build() {
@@ -44,7 +44,6 @@ struct DateCell {
     .borderRadius(RADIUS_FIELD)
     .attributeModifier(new ChoiceFrame(this.day.selected, RADIUS_FIELD, false, true,
       $r('app.color.paper'), $r('app.color.control'), 0.75, 0.5, $r('app.color.ink_border_btn')))
-    .opacity(this.day.state === 'FUTURE' ? 0.4 : 1)
     .enabled(!this.hidden && this.day.state !== 'FUTURE')
     .accessibilityLevel(this.hidden ? 'no-hide-descendants' : 'auto')
     .accessibilityGroup(true)

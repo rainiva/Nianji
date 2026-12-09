@@ -16,11 +16,11 @@ test('quantity rows say goal progress or recorded days in words and keep values 
     task({ taskId: 'none', total: 500, recordedDays: 24 }),
     task({ taskId: 'done', total: 100, longGoal: 100 }),
   ]));
-  assert.deepEqual(rows.map(r => [r.key, r.value, r.note, r.noteGold]), [
-    ['task:lotus', '425,400 声', '长期目标 1,000,000 声 · 已完成 42%', false],
-    ['task:row', '18 遍', '已完成 18 / 30 遍', false],
-    ['task:none', '500 声', '记过 24 天', false],
-    ['task:done', '100 声', '已达长期目标，继续累计', true],
+  assert.deepEqual(rows.map(r => [r.key, r.value, r.note, r.noteGold, r.noteGoldTag]), [
+    ['task:lotus', '425,400 声', '目标 1,000,000 声 · 42%', false, ''],
+    ['task:row', '18 遍', '已完成 18 / 30 遍', false, ''],
+    ['task:none', '500 声', '记过 24 天', false, ''],
+    ['task:done', '100 声', '已达长期目标，继续累计', true, ''],
   ]);
   assert.ok(rows.every(row => !Object.hasOwn(row, 'pagoda')));
   assert.ok(rows.every(row => !Object.hasOwn(row, 'valueGold')));
@@ -29,10 +29,10 @@ test('quantity rows say goal progress or recorded days in words and keep values 
 test('sequence rows retain book totals and progress, goal and reached notes', () => {
   const reading = changes => task({ kind: 'SEQUENTIAL', unit: '品', scriptureId: 's', sequence, total: 5, ...changes });
   const rows = statsListRows(page([reading({}), reading({ taskId: 'goal', longGoal: 10 }), reading({ taskId: 'done', longGoal: 5 })]));
-  assert.deepEqual(rows.map(r => [r.value, r.note, r.noteGold]), [
-    ['5 部', '第 6 部 · 7 / 28 品', false],
-    ['5 部', '已完成 5 / 10 部', false],
-    ['5 部', '已完成 5 / 5 部', true],
+  assert.deepEqual(rows.map(r => [r.value, r.note, r.noteGold, r.noteGoldTag]), [
+    ['5 部', '第 6 部 · 7 / 28 品', false, ''],
+    ['5 部', '目标 10 部 · 第 6 部 7 / 28', false, ''],
+    ['5 部', '已达长期目标，继续累计', true, ''],
   ]);
 });
 
@@ -61,7 +61,7 @@ test('goal boundaries, over-goal totals and custom units retain one source of pr
   ]));
   assert.deepEqual(rows.map(r => [r.value, r.note, r.noteGold]), [
     ['31 圈', '已达长期目标，继续累计', true],
-    ['1 拜', '长期目标 31 拜 · 已完成 3%', false],
+    ['1 拜', '目标 31 拜 · 3%', false],
     ['12 遍', '华严经 第4卷 · 已完成 12 / 30 遍', false],
   ]);
 });
@@ -87,7 +87,25 @@ test('zero progress task rows are muted while started sequential tasks stay norm
 
 test('a share below one percent says so instead of showing zero', () => {
   const rows = statsListRows(page([task({ total: 50, longGoal: 100000 }), task({ taskId: 'zero', total: 0, longGoal: 100000 })]));
-  assert.deepEqual(rows.map(r => r.note), ['长期目标 100,000 声 · 已完成不到 1%', '长期目标 100,000 声 · 已完成 0%']);
+  assert.deepEqual(rows.map(r => r.note), ['目标 100,000 声 · 不到 1%', '目标 100,000 声 · 0%']);
+});
+
+test('previously reached tasks carry a gold 曾圆满 tag so active gold rows reconcile with header goldCount', () => {
+  const model = page([
+    task({ taskId: 're-aimed', total: 73400, longGoal: 100000, replacedGoals: [{ goal: 50000, totalOnReplacedDay: 51000 }] }),
+    task({ taskId: 'done', total: 51000, longGoal: 50000 }),
+    task({ taskId: 'pending', total: 422, longGoal: 1080 }),
+  ]);
+  const rows = statsListRows(model);
+  assert.equal(model.goldCount, 2);
+  assert.equal(rows.filter(r => r.noteGold || r.noteGoldTag !== '').length, model.goldCount);
+  assert.deepEqual(rows.map(r => [r.key, r.note, r.noteGold, r.noteGoldTag]), [
+    ['task:re-aimed', '目标 100,000 声 · 73%', false, '曾圆满'],
+    ['task:done', '已达长期目标，继续累计', true, ''],
+    ['task:pending', '目标 1,080 声 · 39%', false, ''],
+  ]);
+  assert.equal(model.pondLotuses[0].noteGoldTag, '曾圆满');
+  assert.equal(model.pondLotuses[1].noteGoldTag, '');
 });
 
 test('standalone table note names only the sources actually recorded', () => {

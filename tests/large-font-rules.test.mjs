@@ -130,7 +130,7 @@ test('multi-part captions have semantic segments without losing their complete t
   assert.deepEqual(freePanel.freeDateSegments('2026-11-10'), ['11月10日']);
   assert.deepEqual(freePanel.freeCaptionSegments('共 3 品次'), ['共 3 品次 ·', '不计入顺序通读']);
   const model = statsPage({ tasks: [], scriptures: [], recordedDays: 1, reachedDays: 0 });
-  assert.deepEqual(model.daysSegments.map(parts => parts.map(part => part.text).join('')), ['记录 1 天 ·', '达标 0 天']);
+  assert.deepEqual(model.daysSegments.map(parts => parts.map(part => part.text).join('')), ['记录 1 天 ·', '全达标 0 天']);
   assert.deepEqual(model.daysSegments.flat().filter(part => part.strong).map(part => part.text), ['1', '0']);
   for (const [name, binding] of [['history/HistoryPage', 'dayTitleSegments'], ['today/FreeSheet', 'freeDateSegments'], ['today/FreeSheet', 'freeCaptionSegments'], ['today/RecordSheet', 'panelTitleSegments'], ['today/SequenceSheet', 'sequenceTitleSegments'], ['history/HistoryRow', 'dotSegments']]) {
     const source = read(name);
@@ -317,5 +317,22 @@ test('every NavDestination page uses the shared PageHeader with capped single-li
     const source = readFileSync(file, 'utf8');
     assert.match(source, /\bPageHeader\(/, file.pathname);
     assert.doesNotMatch(source, /\bICON_BACK\b/, file.pathname);
+  }
+});
+
+// 顶雾向列表延展 FOG_TAIL(24vp)：顶雾层必须不拦截触摸，且不得被无 Transparent 透传的嵌套 Stack 撑高盖住首条内容点击。
+test('top edge fog never blocks touches on the first list item beneath FOG_TAIL', () => {
+  for (const file of pages()) {
+    const source = readFileSync(file, 'utf8');
+    if (!source.includes("EdgeFog({ edge: 'TOP'")) continue;
+    assert.match(source, /EdgeFog\(\{ edge: 'TOP'[\s\S]{0,160}\.hitTestBehavior\(HitTestMode\.None\)/, file.pathname);
+    const wrapped = /Stack\(\{ alignContent: Alignment\.Top \}\)\s*\{\s*Column\(\)\s*\{\s*EdgeFog\(\{ edge: 'TOP'/.test(source);
+    if (wrapped) {
+      assert.match(source, /\.hitTestBehavior\(HitTestMode\.Transparent\)/, `${file.pathname} nested top fog Stack must pass touches through`);
+    }
+  }
+  for (const name of ['today/TodayPage', 'history/HistoryPage']) {
+    const source = read(name);
+    assert.doesNotMatch(source, /Stack\(\{ alignContent: Alignment\.Top \}\)\s*\{\s*Column\(\)\s*\{\s*EdgeFog\(\{ edge: 'TOP'/, name);
   }
 });

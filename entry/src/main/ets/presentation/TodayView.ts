@@ -153,7 +153,7 @@ export function offPlanGroupTitle(tasks: DayTask[]): string {
   return onlyPaused ? `已暂停 · ${tasks.length} 项` : `不在计划内 · ${tasks.length} 项`;
 }
 
-/** 今日页去双分母概览：“已记 X/Y · 达标 Z”或金色“已记 X/Y · 全部达标”；无计划内日课时返回空。 */
+/** 今日页去双分母概览：“已记 X / Y · 达标 Z”或金色“已记 X / Y · 全部达标”；无计划内日课时返回空。 */
 export function daySummary(view: DayView): DaySummaryText {
   const summary = view.summary;
   const summaryParts: TextPart[] = [];
@@ -161,7 +161,7 @@ export function daySummary(view: DayView): DaySummaryText {
   const hasPlanned = view.tasks.length > 0 && summary.total > 0;
   const allReached = hasPlanned && summary.targeted > 0 && summary.reached === summary.targeted;
   if (hasPlanned) {
-    const recorded: TextPart[] = [textPart('已记 ', false), textPart(`${summary.recorded}/${summary.total}`, true)];
+    const recorded: TextPart[] = [textPart('已记 ', false), textPart(`${summary.recorded} / ${summary.total}`, true)];
     summaryParts.push(...recorded);
     segments.push(recorded);
     if (allReached) {
@@ -217,7 +217,7 @@ export function todayPreviewHead(now: ClockReading, dayStartHour: number = DEFAU
 /** 首帧 onAreaChange 回调前估算今日页双行页头高度（含状态栏安全区），避免首帧下方卡片错位跳动。 */
 export function todayHeaderEstimate(safeAreaTop: number, fontScale: number): number {
   const scale: number = Math.min(CHROME_MAX_FONT_SCALE, Math.max(1, fontScale));
-  const titleRow: number = Math.max(42, Math.ceil(26 * scale * 1.35));
+  const titleRow: number = Math.max(48, Math.ceil(26 * scale * 1.35));
   const noteLine: number = Math.ceil(13 * Math.max(1, fontScale) * 1.35);
   const secondRow: number = stackedAt(fontScale) ? noteLine * 2 + 4 : noteLine;
   return safeAreaTop + 12 + titleRow + 4 + secondRow + 8;
@@ -326,7 +326,7 @@ function sequenceNameNote(task: DayTask, sequence: SequenceStateView): string {
 }
 
 function sequenceProgressText(sequence: SequenceStateView): string {
-  return `第 ${sequence.totalBooks + 1} 部 ${sequence.progressChapters}/${sequence.chapterCount}`;
+  return `第 ${sequence.totalBooks + 1} 部 ${sequence.progressChapters} / ${sequence.chapterCount}`;
 }
 
 function fixedPrefix(task: DayTask): string | null {

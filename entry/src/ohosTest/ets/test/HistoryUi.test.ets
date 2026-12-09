@@ -366,7 +366,7 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       // 顺序历史行左右分层：左为当日品目与深灰绿“读完一部”，右为紧凑部次坐标，不显示“下次”。
       expect(await driver.waitForComponent(ON.text('第3品', MatchPattern.CONTAINS), 5000) !== null).assertTrue();
       expect(await driver.waitForComponent(ON.text('读完一部', MatchPattern.CONTAINS), 5000) !== null).assertTrue();
-      expect(await driver.waitForComponent(ON.text('第 2 部 0/3', MatchPattern.CONTAINS), 5000) !== null).assertTrue();
+      expect(await driver.waitForComponent(ON.text('第 2 部 0 / 3', MatchPattern.CONTAINS), 5000) !== null).assertTrue();
     });
 
     it('confirmingTheImpactRewritesLaterStarts', 0, async (): Promise<void> => {
@@ -386,7 +386,7 @@ export default function historyUiTests(context: common.UIAbilityContext): void {
       await selectDay(driver, day.today, day.today);
       const row = await taskRow(driver, 'history-row-', name);
       expect(await driver.waitForComponent(ON.text('第2品', MatchPattern.CONTAINS), 5000) !== null).assertTrue();
-      expect(await driver.waitForComponent(ON.text('第 1 部 2/3', MatchPattern.CONTAINS), 5000) !== null).assertTrue();
+      expect(await driver.waitForComponent(ON.text('第 1 部 2 / 3', MatchPattern.CONTAINS), 5000) !== null).assertTrue();
       await openTask(driver, name);
       expect(await (await byId(driver, 'sequence-count')).getText()).assertEqual('1');
       expect(await shows(driver, '第 2 品')).assertTrue();

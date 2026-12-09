@@ -88,8 +88,9 @@ test('cells omit weekdays under the one header row; recorded days carry an ink d
   assert.match(strip, /ForEach\(dateStrip\([\s\S]*?\.weekdays,/);
   assert.match(strip, /DateCell\(\{ day: cell\.day, hidden: this\.cellHidden\(row, cell\),[^\n]*\n\s*\.layoutWeight\(1\)\n\s*\.opacity\(this\.cellOpacity\(row, cell\)\)/,
     'the strip fades cells itself, inside the unfold animation or vertical drag');
-  assert.match(strip, /return \$r\('app\.color\.control'\)/);
-  assert.match(strip, /this\.day\.state === 'FUTURE' \? 0\.4 : 1/);
+  // 未来日期改用 placeholder 浅墨、不再叠 0.4 透明度造成双重降权蒸发。
+  assert.match(strip, /return \$r\('app\.color\.placeholder'\)/);
+  assert.doesNotMatch(strip, /this\.day\.state === 'FUTURE' \? 0\.4 : 1/);
   assert.match(strip, /\.enabled\(!this\.hidden && this\.day\.state !== 'FUTURE'\)/);
   assert.match(strip, /if \(!this\.hidden && this\.day\.state !== 'FUTURE'\) this\.onSelect/);
   // 收起的行与整月时的邻月格换掉查找 ID，测试与读屏不会找到看不见的日期。
@@ -235,16 +236,16 @@ test('sequential history rows split left reading facts and right book coordinate
   const row = historyRow(task({ kind: 'SEQUENTIAL', unit: '品', actual: 1, target: 1, status: 'REACHED', sequence }));
   assert.deepEqual([row.valueText, row.valueTag], ['1 品', '· 已达标']);
   assert.equal(Object.hasOwn(row, 'nameNote'), false);
-  assert.equal(row.note, '第3品 · 读完一部 · 第 2 部 0/3');
-  assert.deepEqual([row.subNote, row.subHighlight, row.subTrail], ['第3品', '读完一部', '第 2 部 0/3']);
+  assert.equal(row.note, '第3品 · 读完一部 · 第 2 部 0 / 3');
+  assert.deepEqual([row.subNote, row.subHighlight, row.subTrail], ['第3品', '读完一部', '第 2 部 0 / 3']);
   const partial = historyRow(task({ kind: 'SEQUENTIAL', unit: '品', actual: 5, target: null, status: 'RECORDED', sequence: {
     totalBooks: 0, progressChapters: 5, chapterCount: 13, nextChapter: 6, nextChapterTitle: '如来赞叹品',
     day: { startChapter: 1, quantity: 5, booksCompletedOnDay: 0 },
   } }));
-  assert.equal(partial.note, '第1～5品 · 第 1 部 5/13');
-  assert.deepEqual([partial.subNote, partial.subHighlight, partial.subTrail], ['第1～5品', null, '第 1 部 5/13']);
+  assert.equal(partial.note, '第1～5品 · 第 1 部 5 / 13');
+  assert.deepEqual([partial.subNote, partial.subHighlight, partial.subTrail], ['第1～5品', null, '第 1 部 5 / 13']);
   const unrec = historyRow(task({ kind: 'SEQUENTIAL', unit: '品', sequence: { ...sequence, day: null } }));
-  assert.deepEqual([unrec.note, unrec.subNote, unrec.subHighlight, unrec.subTrail], ['第 2 部 0/3', '第 2 部 0/3', null, null]);
+  assert.deepEqual([unrec.note, unrec.subNote, unrec.subHighlight, unrec.subTrail], ['第 2 部 0 / 3', '第 2 部 0 / 3', null, null]);
 });
 
 test('history accessibility keeps progress and target information and appends archived state', () => {

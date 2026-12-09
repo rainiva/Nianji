@@ -381,7 +381,7 @@ export struct HistoryPage {
       if (this.tasks.length === 0) {
         Text('这一天还没有日课').fontSize(FS_BODY).fontColor($r('app.color.muted')).margin({ bottom: SPACE_M })
       } else {
-        // 已记录一组润玉大卡（默认展示前 4 条，总数 <= 5 全展，>= 6 卡底单一展开/收起）。
+        // H2 日课闭环：已记录润玉大卡紧接未记录折叠行，计划内日课视觉合拢，与今日页阅读顺序镜像同构。
         if (this.groups.recordedCount > 0) {
           Column() {
             this.recordedSummaryLine()
@@ -424,81 +424,14 @@ export struct HistoryPage {
           }
           .width('100%')
           .alignItems(HorizontalAlign.Start)
-          .margin({ bottom: SPACE_L })
+          .margin({ bottom: this.groups.unrecorded.length > 0 ? SPACE_S : SPACE_L })
         } else {
           Text(this.view.date === this.today ? '今天还没有日课记录' : '这一天还没有日课记录，可直接在下方补记')
-            .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_M })
+            .fontSize(FS_NOTE).fontColor($r('app.color.muted')).margin({ bottom: SPACE_S })
         }
       }
 
-      // 当天自由选品（已有记录时独立润玉轻卡）。
-      if (this.view.freeDays.length > 0) {
-        Column({ space: SPACE_S }) {
-          Text(`自由选品 ${this.view.freeDays.length}`).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-          Column() {
-            ForEach(this.view.freeDays, (line: FreeDayLine, index: number): void => {
-              Column() {
-                if (index > 0) {
-                  Row() {
-                    Row().width('100%').height(1).backgroundColor($r('app.color.rule')).animation(null)
-                  }.width('100%').padding({ left: SPACE_S, right: SPACE_S })
-                }
-                Column({ space: SPACE_XS }) {
-                  Flex({
-                    direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
-                    alignItems: ItemAlign.Start,
-                    justifyContent: FlexAlign.SpaceBetween,
-                    space: { main: LengthMetrics.vp(SPACE_S) },
-                  }) {
-                    Text(freeSummaryRows(line).scriptureTitle)
-                      .fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
-                      .maxLines(stackedAt(this.textScale.fontScale) ? 3 : 2)
-                      .textOverflow({ overflow: TextOverflow.Ellipsis })
-                      .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
-                      .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
-                    Row({ space: SPACE_XS }) {
-                      Text(freeSummaryRows(line).countText)
-                        .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
-                        .maxLines(1)
-                      Icon({ fixed: true, path: ICON_CHEVRON, iconSize: 16, color: $r('app.color.muted') }).flexShrink(0)
-                    }
-                    .alignItems(VerticalAlign.Center)
-                    .padding({ top: stackedAt(this.textScale.fontScale) ? 0 : 2 })
-                    .flexShrink(0)
-                  }
-                  .width('100%')
-                  if (freeSummaryRows(line).detail !== '') {
-                    Text(freeSummaryRows(line).detail)
-                      .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-                      .maxLines(stackedAt(this.textScale.fontScale) ? undefined : 2)
-                      .textOverflow({ overflow: TextOverflow.Ellipsis })
-                      .width('100%')
-                  }
-                }
-                .id(`history-free-${index}`)
-                .width('100%')
-                .constraintSize({ minHeight: MIN_TOUCH })
-                .alignItems(HorizontalAlign.Start)
-                .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-                .accessibilityGroup(true)
-                .accessibilityText(freeSummaryLine(line))
-                .attributeModifier(cardRestFeedback)
-                .onClick((): void => this.openFree(line.scriptureId))
-              }.width('100%')
-            }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
-          }
-          .width('100%')
-          .backgroundColor($r('app.color.surface'))
-          .borderRadius(RADIUS_CARD)
-          .border({ width: 1, color: $r('app.color.card_border'), radius: RADIUS_CARD })
-          .clip(true)
-        }
-        .width('100%')
-        .alignItems(HorizontalAlign.Start)
-        .margin({ bottom: SPACE_L })
-      }
-
-      // 未记录退回宣纸面平铺：有已记默认收起、0 已记自动展开，折叠箭头统一使用 ExpandChevron。
+      // 未记录紧随已记录下方退回宣纸面平铺（去孤立底横线），有已记默认收起、0 已记自动展开。
       if (this.groups.unrecorded.length > 0) {
         Column() {
           Row() {
@@ -510,10 +443,12 @@ export struct HistoryPage {
             }.alignItems(VerticalAlign.Center)
           }
           .id('history-unrecorded-toggle')
-          .width('100%')
+          .width('calc(100% + 20vp)')
+          .margin({ left: -10, right: -10 })
+          .padding({ left: 10, right: 10 })
           .constraintSize({ minHeight: MIN_TOUCH })
           .alignItems(VerticalAlign.Center)
-          .border({ width: { bottom: 1 }, color: $r('app.color.rule') })
+          .attributeModifier(pressFeedback)
           .accessibilityGroup(true)
           .accessibilityText(`未记录 ${this.groups.unrecorded.length} 项，${this.unrecExpanded ? '已展开' : '已收起'}`)
           .onClick((): void => {
@@ -538,7 +473,7 @@ export struct HistoryPage {
         }
         .width('100%')
         .alignItems(HorizontalAlign.Start)
-        .margin({ bottom: SPACE_M })
+        .margin({ bottom: SPACE_L })
       }
 
       if (this.groups.offPlan.length > 0) {
@@ -554,6 +489,106 @@ export struct HistoryPage {
         })
       }
 
+      // 自由选品：就近在眉标右侧提供无框深灰绿“＋ 记录／补记”，0 条时静置轻入口一行、不画多余通栏大胶囊。
+      if (this.view.freeDays.length > 0 || this.view.date <= this.today) {
+        Column({ space: SPACE_S }) {
+          Flex({
+            wrap: FlexWrap.Wrap,
+            justifyContent: FlexAlign.SpaceBetween,
+            alignItems: ItemAlign.Center,
+            space: { main: LengthMetrics.vp(SPACE_S), cross: LengthMetrics.vp(SPACE_XS) },
+          }) {
+            Text(this.view.freeDays.length > 0 ? `自由选品 ${this.view.freeDays.length}` : '自由选品')
+              .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+            if (this.view.date <= this.today) {
+              Row({ space: SPACE_XS }) {
+                Icon({ fixed: true, path: ICON_PLUS, iconSize: 14, color: $r('app.color.ink') })
+                  .accessibilityLevel('no').flexShrink(0)
+                Text(this.view.date === this.today ? '记录' : '补记')
+                  .fontSize(FS_NOTE).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+                  .maxLines(1)
+              }
+              .id('history-free-add')
+              .alignItems(VerticalAlign.Center)
+              .padding({ left: SPACE_S, right: SPACE_XS, top: SPACE_XS, bottom: SPACE_XS })
+              .margin({ top: -SPACE_XS, bottom: -SPACE_XS, right: -SPACE_XS })
+              .borderRadius(RADIUS_PILL)
+              .responseRegion([{ x: 0, y: -9, width: '100%', height: MIN_TOUCH }, { x: 0, y: 0, width: '100%', height: '100%' }])
+              .attributeModifier(pressFeedback)
+              .accessibilityGroup(true)
+              .accessibilityText(this.view.date === this.today ? '记录自由选品' : '补记自由选品')
+              .enabled(!this.busy)
+              .onClick((): void => this.openFree(null))
+            }
+          }
+          .width('100%')
+
+          if (this.view.freeDays.length > 0) {
+            Column() {
+              ForEach(this.view.freeDays, (line: FreeDayLine, index: number): void => {
+                Column() {
+                  if (index > 0) {
+                    Row() {
+                      Row().width('100%').height(1).backgroundColor($r('app.color.rule')).animation(null)
+                    }.width('100%').padding({ left: SPACE_S, right: SPACE_S })
+                  }
+                  Column({ space: SPACE_XS }) {
+                    Flex({
+                      direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+                      alignItems: ItemAlign.Start,
+                      justifyContent: FlexAlign.SpaceBetween,
+                      space: { main: LengthMetrics.vp(SPACE_S) },
+                    }) {
+                      Text(freeSummaryRows(line).scriptureTitle)
+                        .fontFamily(this.fonts.name).fontSize(FS_NAME).fontColor($r('app.color.text'))
+                        .maxLines(stackedAt(this.textScale.fontScale) ? 3 : 2)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+                        .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
+                      Row({ space: SPACE_XS }) {
+                        Text(freeSummaryRows(line).countText)
+                          .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
+                          .maxLines(1)
+                        Icon({ fixed: true, path: ICON_CHEVRON, iconSize: 16, color: $r('app.color.muted') }).flexShrink(0)
+                      }
+                      .alignItems(VerticalAlign.Center)
+                      .padding({ top: stackedAt(this.textScale.fontScale) ? 0 : 2 })
+                      .flexShrink(0)
+                    }
+                    .width('100%')
+                    if (freeSummaryRows(line).detail !== '') {
+                      Text(freeSummaryRows(line).detail)
+                        .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+                        .maxLines(stackedAt(this.textScale.fontScale) ? undefined : 2)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .width('100%')
+                    }
+                  }
+                  .id(`history-free-${index}`)
+                  .width('100%')
+                  .constraintSize({ minHeight: MIN_TOUCH })
+                  .alignItems(HorizontalAlign.Start)
+                  .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+                  .accessibilityGroup(true)
+                  .accessibilityText(freeSummaryLine(line))
+                  .attributeModifier(cardRestFeedback)
+                  .onClick((): void => this.openFree(line.scriptureId))
+                }.width('100%')
+              }, (line: FreeDayLine): string => freeSummaryLine(line) + line.scriptureId)
+            }
+            .width('100%')
+            .backgroundColor($r('app.color.surface'))
+            .borderRadius(RADIUS_CARD)
+            .border({ width: 1, color: $r('app.color.card_border'), radius: RADIUS_CARD })
+            .clip(true)
+          }
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .margin({ bottom: SPACE_L })
+      }
+
+      // 回向与备注：有内容时走共用宣纸落款块（去左侧竖线）；无内容且允许补记时同构提供眉标右侧“＋ 添加”。
       if (this.view.note !== undefined && this.view.note !== null) {
         Column() {
           DailyNoteStrip({
@@ -565,62 +600,36 @@ export struct HistoryPage {
         }
         .width('100%')
         .margin({ bottom: SPACE_M })
-      }
-
-      // 底部自由选品与回向入口：48vp 全圆胶囊极轻细描边按钮；仅当日无备注时并排「＋ 回向与备注」。
-      if (this.view.date <= this.today) {
+      } else if (this.view.date <= this.today) {
         Flex({
-          direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
-          space: { main: LengthMetrics.vp(SPACE_S) },
+          wrap: FlexWrap.Wrap,
+          justifyContent: FlexAlign.SpaceBetween,
+          alignItems: ItemAlign.Center,
+          space: { main: LengthMetrics.vp(SPACE_S), cross: LengthMetrics.vp(SPACE_XS) },
         }) {
-          Button({ type: ButtonType.Capsule }) {
-            Row({ space: SPACE_XS }) {
-              Icon({ fixed: true, path: ICON_PLUS, iconSize: 16, color: $r('app.color.ink') })
-              Text(this.view.date === this.today ? '记录自由选品' : '补记自由选品')
-                .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
-                .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
-                .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-            }.width('100%').justifyContent(FlexAlign.Center).alignItems(VerticalAlign.Center)
+          Text('回向与备注')
+            .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+          Row({ space: SPACE_XS }) {
+            Icon({ fixed: true, path: ICON_PLUS, iconSize: 14, color: $r('app.color.ink') })
+              .accessibilityLevel('no').flexShrink(0)
+            Text('添加')
+              .fontSize(FS_NOTE).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+              .maxLines(1)
           }
-          .id('history-free-add')
-          .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
-          .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
-          .height(stackedAt(this.textScale.fontScale) ? undefined : MIN_TOUCH)
-          .constraintSize({ minHeight: MIN_TOUCH })
+          .id('history-note-add')
+          .alignItems(VerticalAlign.Center)
+          .padding({ left: SPACE_S, right: SPACE_XS, top: SPACE_XS, bottom: SPACE_XS })
+          .margin({ top: -SPACE_XS, bottom: -SPACE_XS, right: -SPACE_XS })
           .borderRadius(RADIUS_PILL)
-          .backgroundColor(Color.Transparent)
-          .border({ width: 1, color: $r('app.color.ink_border_soft'), radius: RADIUS_PILL })
+          .responseRegion([{ x: 0, y: -9, width: '100%', height: MIN_TOUCH }, { x: 0, y: 0, width: '100%', height: '100%' }])
+          .attributeModifier(pressFeedback)
           .accessibilityGroup(true)
-          .accessibilityText(this.view.date === this.today ? '记录自由选品' : '补记自由选品')
+          .accessibilityText('添加回向与备注')
           .enabled(!this.busy)
-          .onClick((): void => this.openFree(null))
-
-          if (this.view.note === undefined || this.view.note === null) {
-            Button({ type: ButtonType.Capsule }) {
-              Row({ space: SPACE_XS }) {
-                Icon({ fixed: true, path: ICON_PLUS, iconSize: 16, color: $r('app.color.ink') })
-                Text('回向与备注')
-                  .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
-                  .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
-                  .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-              }.width('100%').justifyContent(FlexAlign.Center).alignItems(VerticalAlign.Center)
-            }
-            .id('history-note-add')
-            .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
-            .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
-            .height(stackedAt(this.textScale.fontScale) ? undefined : MIN_TOUCH)
-            .constraintSize({ minHeight: MIN_TOUCH })
-            .borderRadius(RADIUS_PILL)
-            .backgroundColor(Color.Transparent)
-            .border({ width: 1, color: $r('app.color.ink_border_soft'), radius: RADIUS_PILL })
-            .accessibilityGroup(true)
-            .accessibilityText('添加回向与备注')
-            .enabled(!this.busy)
-            .onClick((): void => this.openNote())
-          }
+          .onClick((): void => this.openNote())
         }
         .width('100%')
-        .margin({ top: SPACE_S })
+        .margin({ bottom: SPACE_M })
       }
     }
   }
@@ -672,66 +681,64 @@ export struct HistoryPage {
       .parallelGesture(PanGesture({ direction: PanDirection.Up, distance: 24 })
         .onActionStart((): void => this.foldMonth()))
 
-      // 顶部渐进羽化毛玻璃 + 历史页头 + 轻跟手两档拖拽周/月日历 + 静止 0.5vp 发丝底线（顶雾从状态栏最顶像素起覆盖）。
-      Stack({ alignContent: Alignment.Top }) {
-        Column() {
-          EdgeFog({ edge: 'TOP', active: this.topFog })
-        }
-        .width('100%')
-        .height(this.currentChromeHeight() + FOG_TAIL)
-        .hitTestBehavior(HitTestMode.None)
-
-        Column() {
-          this.pageHead()
-          Column() {
-            DateStrip({
-              selected: this.displayDate(),
-              today: this.displayToday(),
-              recordedDates: this.recordedDates,
-              expanded: this.expanded,
-              dragProgress: this.dragProgress,
-              onSelect: (date: string): void => this.select(date),
-              onShift: (weeks: number): void => this.shift(weeks),
-              onRowHeightChange: (height: number, extraRows: number): void => {
-                if (height > 0) this.calRowHeight = height;
-              },
-            }).padding({ left: TAB_GUTTER, right: TAB_GUTTER })
-            Row() {
-              Row().width(28).height(3).borderRadius(RADIUS_PILL).backgroundColor($r('app.color.control')).opacity(0.45)
-            }
-            .width('100%').justifyContent(FlexAlign.Center)
-            .padding({ top: 12, bottom: 8 })
-            .accessibilityLevel('no')
-            .onClick((): void => this.unfold(!this.expanded))
-          }
-          .width('100%')
-          // 轻跟手两档垂直拖拽：拉住日历或把手上下轻拖实时展开/收起，松手吸附至周条或整月两态。
-          .parallelGesture(
-            PanGesture({ direction: PanDirection.Vertical, distance: 8 })
-              .onActionUpdate((event: GestureEvent): void => this.onCalendarDragUpdate(event.offsetY))
-              .onActionEnd((event: GestureEvent): void => this.onCalendarDragEnd(event.offsetY))
-              .onActionCancel((): void => this.unfold(this.expanded))
-          )
-          // 静止时 0.5vp 极淡发丝线轻托日历，滚动起雾时平滑消融进宣纸雾。
-          Row()
-            .width('100%')
-            .height(0.5)
-            .backgroundColor($r('app.color.hairline'))
-            .opacity(this.topFog ? 0 : 1)
-            .animation({ duration: motionReduced() ? 0 : FOG_FADE_MS, curve: Curve.EaseOut })
-            .accessibilityLevel('no')
-        }
-        .width('100%')
-        .padding({ top: this.safeArea.top })
-        .onAreaChange((oldArea: Area, newArea: Area): void => {
-          // 仅在周条静止态校准基础高度，避免动画中 onAreaChange 提前按终态覆盖导致下方内容瞬移。
-          if (!this.expanded && this.dragProgress === null) {
-            const next = Number(newArea.height);
-            if (next > 0 && Math.abs(next - this.topChromeHeight) > 0.5) this.topChromeHeight = next;
-          }
-        })
+      // 顶部渐进羽化毛玻璃（独立于页头且不拦截触摸，避免 FOG_TAIL 羽化尾盖住列表顶部点击）。
+      Column() {
+        EdgeFog({ edge: 'TOP', active: this.topFog })
       }
       .width('100%')
+      .height(this.currentChromeHeight() + FOG_TAIL)
+      .hitTestBehavior(HitTestMode.None)
+
+      // 历史页头 + 轻跟手两档拖拽周/月日历 + 静止 0.5vp 发丝底线（高度严格限于页头与日历本身）。
+      Column() {
+        this.pageHead()
+        Column() {
+          DateStrip({
+            selected: this.displayDate(),
+            today: this.displayToday(),
+            recordedDates: this.recordedDates,
+            expanded: this.expanded,
+            dragProgress: this.dragProgress,
+            onSelect: (date: string): void => this.select(date),
+            onShift: (weeks: number): void => this.shift(weeks),
+            onRowHeightChange: (height: number, extraRows: number): void => {
+              if (height > 0) this.calRowHeight = height;
+            },
+          }).padding({ left: TAB_GUTTER, right: TAB_GUTTER })
+          Row() {
+            Row().width(28).height(3).borderRadius(RADIUS_PILL).backgroundColor($r('app.color.control')).opacity(0.45)
+          }
+          .width('100%').justifyContent(FlexAlign.Center)
+          .padding({ top: 12, bottom: 8 })
+          .accessibilityLevel('no')
+          .onClick((): void => this.unfold(!this.expanded))
+        }
+        .width('100%')
+        // 轻跟手两档垂直拖拽：拉住日历或把手上下轻拖实时展开/收起，松手吸附至周条或整月两态。
+        .parallelGesture(
+          PanGesture({ direction: PanDirection.Vertical, distance: 8 })
+            .onActionUpdate((event: GestureEvent): void => this.onCalendarDragUpdate(event.offsetY))
+            .onActionEnd((event: GestureEvent): void => this.onCalendarDragEnd(event.offsetY))
+            .onActionCancel((): void => this.unfold(this.expanded))
+        )
+        // 静止时 0.5vp 极淡发丝线轻托日历，滚动起雾时平滑消融进宣纸雾。
+        Row()
+          .width('100%')
+          .height(0.5)
+          .backgroundColor($r('app.color.hairline'))
+          .opacity(this.topFog ? 0 : 1)
+          .animation({ duration: motionReduced() ? 0 : FOG_FADE_MS, curve: Curve.EaseOut })
+          .accessibilityLevel('no')
+      }
+      .width('100%')
+      .padding({ top: this.safeArea.top })
+      .onAreaChange((oldArea: Area, newArea: Area): void => {
+        // 仅在周条静止态校准基础高度，避免动画中 onAreaChange 提前按终态覆盖导致下方内容瞬移。
+        if (!this.expanded && this.dragProgress === null) {
+          const next = Number(newArea.height);
+          if (next > 0 && Math.abs(next - this.topChromeHeight) > 0.5) this.topChromeHeight = next;
+        }
+      })
 
       // 底部渐进羽化雾：内容压在透明底栏下方时起雾，滚到底退散；底雾直抵底部手势条最底像素。
       Column() {

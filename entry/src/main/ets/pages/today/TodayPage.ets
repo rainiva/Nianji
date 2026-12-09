@@ -718,7 +718,6 @@ export struct TodayPage {
         .width(MIN_TOUCH)
         .flexShrink(0)
         .height(MIN_TOUCH)
-        .margin({ top: -6 })
         .stateEffect(false)
         .attributeModifier(circlePressFeedback)
         .accessibilityText('新建')
@@ -732,7 +731,7 @@ export struct TodayPage {
         }
         .id('today-settings').width(MIN_TOUCH).height(MIN_TOUCH)
         .flexShrink(0)
-        .margin({ top: -6, right: -TAB_GUTTER })
+        .margin({ right: -TAB_GUTTER })
         .stateEffect(false).attributeModifier(circlePressFeedback)
         .accessibilityText('设置')
         .enabled(!this.busy)
@@ -746,7 +745,8 @@ export struct TodayPage {
         })
       }
       .width('100%')
-      .alignItems(VerticalAlign.Top)
+      .constraintSize({ minHeight: MIN_TOUCH })
+      .alignItems(VerticalAlign.Center)
 
       // 第 2 行：左农历与斋日入口（按压底色仅贴合文字本身，长文案仍可折行），右去双分母进度；关闭农历时进度自动左落。
       if (this.header !== null && (this.dateLines !== null || this.header.summaryLine !== null)) {
@@ -1036,39 +1036,37 @@ export struct TodayPage {
         if (event.type === TouchType.Down) this.menuShown = false;
       })
 
-      // 顶部渐进羽化雾 + 无框双行页头（静止清透，滚动起雾；顶雾从状态栏最顶像素起覆盖）。
-      Stack({ alignContent: Alignment.Top }) {
-        Column() {
-          EdgeFog({ edge: 'TOP', active: this.topFog })
-        }
-        .width('100%')
-        .height(this.headerHeight + FOG_TAIL)
-        .hitTestBehavior(HitTestMode.None)
-
-        Column() {
-          this.pageHead()
-          if (this.systemRestoreNotice !== null) {
-            Row({ space: SPACE_S }) {
-              Text(this.systemRestoreNotice).id('today-system-restore-notice')
-                .fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
-              Button('关闭').id('today-system-restore-dismiss')
-                .fontSize(FS_NOTE)
-                .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_NOTE }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-                .constraintSize({ minWidth: MIN_TOUCH, minHeight: MIN_TOUCH })
-                .enabled(!this.dismissingNotice).onClick((): void => { this.dismissSystemRestoreNotice(); })
-            }.width('100%').alignItems(VerticalAlign.Top)
-              .padding({ left: TAB_GUTTER, right: TAB_GUTTER, bottom: 10 })
-              .transition(expandEffect())
-          }
-        }
-        .width('100%')
-        .padding({ top: this.safeArea.top })
-        .onAreaChange((oldArea: Area, newArea: Area): void => {
-          const next = Number(newArea.height);
-          if (next > 0 && Math.abs(next - this.headerHeight) > 0.5) this.headerHeight = next;
-        })
+      // 顶部渐进羽化雾（静止清透，滚动起雾；独立于页头且不拦截触摸，避免 FOG_TAIL 羽化尾盖住首张卡片顶部点击）。
+      Column() {
+        EdgeFog({ edge: 'TOP', active: this.topFog })
       }
       .width('100%')
+      .height(this.headerHeight + FOG_TAIL)
+      .hitTestBehavior(HitTestMode.None)
+
+      // 无框双行页头（高度严格为 headerHeight，拦截页头区触摸而不侵入下方列表）。
+      Column() {
+        this.pageHead()
+        if (this.systemRestoreNotice !== null) {
+          Row({ space: SPACE_S }) {
+            Text(this.systemRestoreNotice).id('today-system-restore-notice')
+              .fontSize(FS_NOTE).fontColor($r('app.color.muted')).layoutWeight(1)
+            Button('关闭').id('today-system-restore-dismiss')
+              .fontSize(FS_NOTE)
+              .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_NOTE }).fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
+              .constraintSize({ minWidth: MIN_TOUCH, minHeight: MIN_TOUCH })
+              .enabled(!this.dismissingNotice).onClick((): void => { this.dismissSystemRestoreNotice(); })
+          }.width('100%').alignItems(VerticalAlign.Top)
+            .padding({ left: TAB_GUTTER, right: TAB_GUTTER, bottom: 10 })
+            .transition(expandEffect())
+        }
+      }
+      .width('100%')
+      .padding({ top: this.safeArea.top })
+      .onAreaChange((oldArea: Area, newArea: Area): void => {
+        const next = Number(newArea.height);
+        if (next > 0 && Math.abs(next - this.headerHeight) > 0.5) this.headerHeight = next;
+      })
 
       // 底部渐进羽化雾：内容压在透明底栏下方时自然起雾，滚到底退散；底雾直抵底部手势条最底像素。
       Column() {

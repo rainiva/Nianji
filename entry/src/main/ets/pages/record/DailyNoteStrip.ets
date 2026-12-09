@@ -1,7 +1,7 @@
 /**
- * 今日页与历史页共用的每日回向与备注宣纸落款块：
+ * 今日页与历史页共用的每日回向与备注宣纸落款块（B3 定稿）：
  * 上方「回向与备注」眉标静置在宣纸上（与全站分组眉标一致，不参与按压态）；
- * 下方「2vp 细竖线 + 正文 + 垂直居中轻右箭头」作为独立可点行，采用外扩热区保证按压底色不贴字。
+ * 下方正文与眉标严格左对齐（不叠左侧装饰竖线，避免与历史状态竖签撞义），配垂直居中轻右箭头与外扩按压热区。
  */
 import { Icon, ICON_CHEVRON } from '../Icon';
 import { pressFeedback } from '../PressFeedback';
@@ -22,16 +22,11 @@ export struct DailyNoteStrip {
         .width('100%')
 
       Row({ space: SPACE_S }) {
-        Row() {
-          Text(this.content)
-            .fontSize(FS_BODY)
-            .fontColor($r('app.color.text'))
-            .lineHeight(FS_BODY * 1.6)
-            .width('100%')
-        }
-        .layoutWeight(1)
-        .padding({ left: SPACE_S })
-        .border({ width: { left: 2 }, color: $r('app.color.rule') })
+        Text(this.content)
+          .fontSize(FS_BODY)
+          .fontColor($r('app.color.text'))
+          .lineHeight(FS_BODY * 1.6)
+          .layoutWeight(1)
 
         Icon({ path: ICON_CHEVRON, iconSize: 16, color: $r('app.color.muted') })
           .flexShrink(0)

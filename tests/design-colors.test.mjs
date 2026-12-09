@@ -63,8 +63,8 @@ test('solid fills use ink_fill, and text on a fill appears only beside ink_fill'
   for (const file of etsFiles(pages)) {
     const source = readFileSync(file, 'utf8');
     for (const arg of callArguments(source, '.backgroundColor')) {
-      // 例外：未达标满圈、顺序通读 2vp 经卷推进细线、历史页 2vp 细竖签、自由选品经典 Tab 2vp 短墨签均为极细/小圆点装饰且不写字。
-      if (file.endsWith('CountCirclesView.ets') && arg === "dot.fill >= 1 && !this.reached ? $r('app.color.ink') : $r('app.color.ink_fill')") continue;
+      // 例外：未达标满圈、顺序通读 3vp 经卷推进细线、历史页 2vp 细竖签、自由选品经典 Tab 2vp 短墨签均为极细/小圆点装饰且不写字。
+      if (file.endsWith('CountCirclesView.ets') && arg === "this.reached ? $r('app.color.ink_fill')\n              : (dot.fill >= 1 ? $r('app.color.ink') : $r('app.color.circle_partial'))") continue;
       if (file.endsWith('TaskRow.ets') && arg === "this.row.reached ? $r('app.color.ink_fill') : $r('app.color.ink')") continue;
       if (file.endsWith('HistoryRow.ets') && arg === "this.row.reached ? $r('app.color.gold_fill') : $r('app.color.ink')") continue;
       if (file.endsWith('FreeSheet.ets') && arg === "$r('app.color.ink')") continue;
@@ -147,12 +147,12 @@ test('record sheet previous amount centres beside the target chip in fixed natur
   assert.doesNotMatch(sheet, /gripSideAdapter|GripSideAdapter/);
 });
 
-// 今日页记数圈不用金色：纯空圈（dot.fill <= 0）圈线柔化为 ink_border_btn（68% 柔灰绿），未达标时半满为 ink_fill、满圈为 ink 实心且圈线均为 ink；已达标行满圈与圈线柔化退后为 ink_fill；圈线一律 1，不随填充变粗细（2026-11-28 精修）。
+// 今日页记数圈不用金色：纯空圈（dot.fill <= 0）圈线柔化为 ink_border_btn（80% 柔灰绿），未达标时半满用 circle_partial（>= 3:1）、满圈为 ink 实心且圈线均为 ink；已达标行满圈与圈线柔化退后为 ink_fill；圈线一律 1，不随填充变粗细。
 test('today count circles never turn gold: empty rings soften to ink_border_btn, reached full circles soften to ink_fill and every ring is 1 wide', () => {
   const view = read('entry/src/main/ets/pages/today/CountCirclesView.ets');
   assert.doesNotMatch(view, /gold_fill|gold_text|\.gold\b/);
   assert.match(view, /@Param reached: boolean = false/);
-  assert.match(view, /dot\.fill >= 1 && !this\.reached \? \$r\('app\.color\.ink'\) : \$r\('app\.color\.ink_fill'\)/);
+  assert.match(view, /this\.reached \? \$r\('app\.color\.ink_fill'\)\s*: \(dot\.fill >= 1 \? \$r\('app\.color\.ink'\) : \$r\('app\.color\.circle_partial'\)\)/);
   assert.match(view, /\.border\(\{\s*width: 1,\s*color: dot\.fill <= 0\s*\? \$r\('app\.color\.ink_border_btn'\)\s*: \(this\.reached && dot\.fill >= 1 \? \$r\('app\.color\.ink_fill'\) : \$r\('app\.color\.ink'\)\),?\s*\}\)/);
   assert.doesNotMatch(view, /width:\s*[^\n]*dot\.fill/);
   assert.doesNotMatch(view, /dot\.fill > 0 \?/);
@@ -179,7 +179,10 @@ test('today page uses paper canvas, jade cards, edge fog and three task fingerpr
   assert.match(row, /this\.row\.sequenceFinishedTag/);
   assert.match(row, /this\.row\.subtaskNote/);
   assert.match(row, /this\.row\.scaleNote/);
-  assert.match(row, /if \(this\.row\.scaleNote !== null && !this\.showInlineTitleHint\(\)\)/);
+  // 方案 B + B2 精修：未记录普通卡隐去换算注脚保持等高，打开面板用无框深灰绿配右箭头，进度底轨 3vp + track_bg。
+  assert.match(row, /return this\.row\.scaleNote !== null && this\.row\.recorded && !this\.row\.reached;/);
+  assert.match(row, /panelActionTrigger\(\): void[\s\S]*?ICON_CHEVRON[\s\S]*?app\.color\.ink/);
+  assert.match(row, /\.height\(3\)\s*\.borderRadius\(RADIUS_PILL\)\s*\.backgroundColor\(\$r\('app\.color\.track_bg'\)\)/);
   assert.match(row, /cardDoneFeedback : cardRestFeedback/);
   assert.match(row, /CountCirclesView\(\{ circles: this\.row\.circles, animate: this\.animate, reached: this\.row\.reached \}\)/);
   assert.match(row, /minWidth: stackedAt\(this\.textScale\.fontScale\) \? undefined : TODAY_BUTTON_MIN_WIDTH/);
@@ -288,7 +291,7 @@ test('OutlineWideButton following fields, notes or rows has SPACE_M top margin',
   assert.ok(outlineButtonsAfterFields(sample).some(button => !/\.margin\(\{[^}]*top:\s*SPACE_(?:M|L)\b/.test(button.chain)));
 });
 
-// 今日页右上角新建与设置按钮统一为 48vp 完整圆形淡墨按压态，整体右移使设置按钮右缘刚好贴合屏幕边缘。
+// 今日页右上角新建与设置按钮统一为 48vp 完整圆形淡墨按压态，整体右移使设置按钮右缘贴边，且三主屏一级标题行统一 48vp 垂直居中不跳动。
 test('today header add and settings buttons share circular press feedback flush to the right edge', () => {
   const page = read('entry/src/main/ets/pages/today/TodayPage.ets');
   const addStart = page.indexOf(".id('today-add')");
@@ -297,8 +300,12 @@ test('today header add and settings buttons share circular press feedback flush 
   const start = page.indexOf(".id('today-settings')");
   const block = page.slice(start, page.indexOf('.onClick(', start));
   assert.match(block, /\.width\(MIN_TOUCH\)\.height\(MIN_TOUCH\)/);
-  assert.match(block, /\.margin\(\{ top: -6, right: -TAB_GUTTER \}\)/);
+  assert.match(block, /\.margin\(\{ right: -TAB_GUTTER \}\)/);
   assert.match(block, /\.stateEffect\(false\)\.attributeModifier\(circlePressFeedback\)/);
+  assert.match(page, /\.constraintSize\(\{ minHeight: MIN_TOUCH \}\)\s*\.alignItems\(VerticalAlign\.Center\)/);
+  // 三主屏页头对齐守护：今日、历史、统计均以 48vp 行高垂直居中，防止切 Tab 标题上下跳动。
+  const statsPage = read('entry/src/main/ets/pages/stats/StatsPage.ets');
+  assert.match(statsPage, /\.constraintSize\(\{ minHeight: MIN_TOUCH \}\)\.alignItems\(VerticalAlign\.Center\)/);
 });
 
 // 历史页采用 paper 通底 + 方案 B 渐进羽化雾 + 0.5vp 发丝底线 + 一组润玉大卡配 2vp 细竖签 + 实线微描边自由选品；统计页空态同回归 paper 且底雾随滚动启停。
@@ -311,13 +318,16 @@ test('history uses paper canvas, jade recorded card and hairline fog while stats
   assert.match(historyPage, /EdgeFog\(\{ edge: 'TOP', active: this\.topFog \}\)/);
   assert.match(historyPage, /\.height\(0\.5\)\s*\.backgroundColor\(\$r\('app\.color\.hairline'\)\)/);
   assert.match(historyPage, /\.id\('history-lunar'\)[\s\S]{0,600}?\.margin\(\{ bottom: SPACE_L \}\)/);
-  const freeAdd = historyPage.slice(historyPage.lastIndexOf('Button(', historyPage.indexOf(".id('history-free-add')")), historyPage.indexOf('.onClick((): void => this.openFree(null))'));
-  assert.match(freeAdd, /Button\(\{ type: ButtonType\.Capsule \}\)/);
-  assert.match(freeAdd, /\.height\(stackedAt\(this\.textScale\.fontScale\) \? undefined : MIN_TOUCH\)/);
-  assert.match(freeAdd, /\.constraintSize\(\{ minHeight: MIN_TOUCH \}\)/);
-  assert.match(freeAdd, /\.borderRadius\(RADIUS_PILL\)/);
-  assert.match(freeAdd, /\.border\(\{ width: 1, color: \$r\('app\.color\.ink_border_soft'\), radius: RADIUS_PILL \}\)/);
-  assert.doesNotMatch(freeAdd, /ButtonType\.Normal|RADIUS_CARD/);
+  // 历史页 H2 精修：日课闭环（已记录 -> 未记录 -> 自由选品 -> 备注），自由选品与回向入口就近右置无框轻入口，去未记录孤立底线与底部巨型胶囊。
+  assert.ok(historyPage.indexOf("this.groups.recordedCount > 0") < historyPage.indexOf("id('history-unrecorded-toggle')"), 'unrecorded must follow recorded directly');
+  assert.ok(historyPage.indexOf("id('history-unrecorded-toggle')") < historyPage.indexOf("id('history-free-add')"), 'free section follows plan tasks');
+  assert.ok(historyPage.indexOf("id('history-free-add')") < historyPage.indexOf("id('history-note-add')"), 'note section sits at bottom');
+  const unrecRow = historyPage.slice(historyPage.indexOf("id('history-unrecorded-toggle')"), historyPage.indexOf('if (this.unrecExpanded)'));
+  assert.doesNotMatch(unrecRow, /\.border\(\{ width: \{ bottom: 1 \}/);
+  const freeAdd = historyPage.slice(historyPage.lastIndexOf('Row({ space: SPACE_XS })', historyPage.indexOf(".id('history-free-add')")), historyPage.indexOf('.onClick((): void => this.openFree(null))'));
+  assert.match(freeAdd, /ICON_PLUS/);
+  assert.match(freeAdd, /\.attributeModifier\(pressFeedback\)/);
+  assert.doesNotMatch(freeAdd, /ButtonType\.Capsule|ink_border_soft/);
 
   const historyRow = read('entry/src/main/ets/pages/history/HistoryRow.ets');
   assert.match(historyRow, /\.width\(this\.accentBarWidth\(\)\)\s*\.height\(this\.accentBarHeight\(\)\)\s*\.borderRadius\(RADIUS_PILL\)/);
@@ -333,6 +343,11 @@ test('history uses paper canvas, jade recorded card and hairline fog while stats
   assert.match(statsPage, /LotusMark\(\{ state: 'EMPTY', markSize: 72, label: '', seamColor: \$r\('app\.color\.paper'\) \}\)/);
   assert.doesNotMatch(statsPage, /PagodaMark/);
   assert.match(statsPage, /if \(this\.row\.kind === 'ARCHIVED'\)/);
+  // 统计页 L1 精修守护：无框展开标与 ⓘ 图标不叠加双重低 opacity 雾化。
+  const expandBlock = statsPage.slice(statsPage.indexOf('ICON_EXPAND_POND'), statsPage.indexOf(".id('stats-pond-entry')"));
+  assert.doesNotMatch(expandBlock, /\.opacity\(0\./);
+  const infoBlock = statsPage.slice(statsPage.indexOf("id('stats-info-trigger')"), statsPage.indexOf(".accessibilityText('口径说明')"));
+  assert.doesNotMatch(infoBlock, /\.opacity\(0\./);
 
   const pondPage = read('entry/src/main/ets/pages/stats/LotusPondPage.ets');
   assert.match(pondPage, /PageHeader\(\{/);
@@ -646,7 +661,8 @@ test('bottom sheets share unified header geometry, note sheet avoids keyboard wi
   const noteStrip = read('entry/src/main/ets/pages/record/DailyNoteStrip.ets');
   assert.match(noteStrip, /ICON_CHEVRON/);
   assert.match(noteStrip, /\.width\('calc\(100% \+ 20vp\)'\)/);
-  // 眉标静置在按压行之外，避免压灰区块标题
+  // B3 定稿：宣纸无卡落款去掉左侧装饰竖线（防与历史页状态竖签语义冲突），眉标静置在按压行之外。
+  assert.doesNotMatch(noteStrip, /\.border\(\{ width: \{ left: 2 \}/);
   assert.ok(noteStrip.indexOf("Text('回向与备注')") < noteStrip.indexOf('.id(this.stripId)'));
 
   // 禁止在带圆角或 surface 实底的独立组件链上误挂 flatPressFeedback（它会将圆角刷 0、底色刷透明）

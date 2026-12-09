@@ -62,6 +62,7 @@ export interface SequencePart {
   roundRatio: number;     // 0..1 极细墨青经卷推进线比例
   nextText: string;       // 推进线下方“续读 第6品 如来赞叹品”
   listProgressText: string;
+  compactProgressText: string; // 与长期目标同行展示的紧凑进度：“第 3 部 3 / 13”
   split: string;
   goalText: string;
   reached: boolean;
@@ -131,6 +132,7 @@ export interface PondLotusItem {
   value: string;
   note: string;
   noteGold: boolean;
+  noteGoldTag: string; // 曾达旧长期目标且当前已换更高目标时为“曾圆满”，与顶栏“已圆满 N 项”平账
   stage: LotusStage;
   subProgress: number;
   totalGrowth: number;
@@ -156,7 +158,7 @@ export interface StatsPageModel {
 const REACHED_TEXT: string = '已达长期目标，继续累计';
 const EXPLANATION: ExplanationItem[] = [
   { term: '记录天', text: '记了任一项日课或自由选品的一天。' },
-  { term: '达标天', text: '设了目标的日课全部达标的一天。不计连续天数。' },
+  { term: '全达标天', text: '设了目标的日课全部达标的一天。不计连续天数。' },
   { term: '有长期目标的莲花', text: '按累计进度分六档开合，达标后玉瓣染淡金并定格。' },
   { term: '没设长期目标的莲花', text: '按记过的天数由花苞渐开至盛放，不转淡金。' },
 ];
@@ -283,6 +285,7 @@ function sequencePart(task: TaskStats, sequence: SequenceStats): SequencePart {
     roundRatio: roundRatio,
     nextText: next,
     listProgressText: `第 ${grouped(task.total + 1)} 部 · ${roundCountText}`,
+    compactProgressText: `第 ${grouped(task.total + 1)} 部 ${grouped(sequence.progressChapters)} / ${grouped(sequence.chapterCount)}`,
     split: split,
     goalText: task.longGoal === null ? '' : `已完成 ${grouped(task.total)} / ${amount(task.longGoal, '部')}`,
     reached: task.longGoal !== null && task.total >= task.longGoal,
@@ -295,24 +298,35 @@ function sequencePart(task: TaskStats, sequence: SequenceStats): SequencePart {
   return part;
 }
 
-/** 生成列表与画卷小笺共用的进度说明（单一真源）。 */
+/** 生成列表与画卷小笺共用的进度说明（单一真源）：大目标与详情同写作“目标 N 单位 · X%”，顺序通读带长期目标时展示本轮进度去重。 */
 export function sectionNoteText(section: TaskSection): string {
   const goal = section.goal;
   const sequence = section.sequence;
   let note: string;
-  if (sequence !== null) note = sequence.goalText === '' ? sequence.listProgressText : sequence.goalText;
-  else if (section.reachedText !== '') note = section.reachedText;
-  else if (goal !== null && goal.progress === 'SHARE') {
-    note = `长期目标 ${section.longGoalText} · ${goal.facts[0]}`;
+  if (sequence !== null) {
+    if (section.reachedText !== '') note = section.reachedText;
+    else if (section.longGoalText !== '') note = `目标 ${section.longGoalText} · ${sequence.compactProgressText}`;
+    else note = sequence.listProgressText;
+  } else if (section.reachedText !== '') {
+    note = section.reachedText;
+  } else if (goal !== null && goal.progress === 'SHARE') {
+    note = goal.heroSubText;
   } else if (goal !== null && goal.progress === 'COUNT') {
     note = goal.facts[0];
-  } else note = `记过 ${grouped(section.recordedDays)} 天`;
+  } else {
+    note = `记过 ${grouped(section.recordedDays)} 天`;
+  }
   if (section.fixedChapter !== null) {
     const chapter = section.fixedChapter;
     const context: string = `${chapter.scriptureTitle} 第${grouped(chapter.ordinal)}${chapter.unit}`;
     note = `${context} · ${note}`;
   }
   return note;
+}
+
+/** 曾达成旧长期目标但当前新目标尚未达成时给出淡金尾注“曾圆满”，使列表与顶栏“已圆满 N 项”完全平账。 */
+export function sectionGoldTag(section: TaskSection): string {
+  return section.lotus.gold && !section.newGoalAction ? '曾圆满' : '';
 }
 
 function taskSection(task: TaskStats, year: number): TaskSection {
@@ -434,6 +448,7 @@ export function statsPage(view: StatsView): StatsPageModel {
     value: `${section.value} ${section.unit}`,
     note: sectionNoteText(section),
     noteGold: section.newGoalAction,
+    noteGoldTag: sectionGoldTag(section),
     stage: section.lotus.stage,
     subProgress: section.lotus.subProgress,
     totalGrowth: section.lotus.totalGrowth,
@@ -445,7 +460,7 @@ export function statsPage(view: StatsView): StatsPageModel {
     .map((line: ArchivedLine): LotusStage => line.stage);
   const daysSegments: TextPart[][] = [
     [{ text: '记录 ', strong: false }, { text: grouped(view.recordedDays), strong: true }, { text: ' 天 ·', strong: false }],
-    [{ text: '达标 ', strong: false }, { text: grouped(view.reachedDays), strong: true }, { text: ' 天', strong: false }],
+    [{ text: '全达标 ', strong: false }, { text: grouped(view.reachedDays), strong: true }, { text: ' 天', strong: false }],
   ];
   const daysText: TextPart[] = daysSegments[0].concat([{ text: ' ', strong: false }], daysSegments[1]);
   const page: StatsPageModel = {

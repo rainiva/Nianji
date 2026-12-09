@@ -60,6 +60,10 @@ struct StatsTaskRowItem {
                   Text(part).fontSize(FS_NOTE).width('100%')
                     .fontColor(this.row.noteGold ? $r('app.color.gold_text') : $r('app.color.muted'))
                 }, (part: string, index: number): string => `${index}-${part}`)
+                if (this.row.noteGoldTag !== '') {
+                  Text(this.row.noteGoldTag).fontSize(FS_NOTE).width('100%')
+                    .fontColor($r('app.color.gold_text'))
+                }
               }.width('100%').alignItems(HorizontalAlign.Start)
             }
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
@@ -71,9 +75,20 @@ struct StatsTaskRowItem {
               .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
               .width('100%')
             if (this.row.note !== '') {
-              Text(this.row.note).fontSize(FS_NOTE).width('100%')
-                .fontColor(this.row.noteGold ? $r('app.color.gold_text') : $r('app.color.muted'))
-                .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text() {
+                Span(this.row.note)
+                  .fontColor(this.row.noteGold ? $r('app.color.gold_text') : $r('app.color.muted'))
+                if (this.row.noteGoldTag !== '') {
+                  Span(' · ')
+                    .fontColor($r('app.color.muted'))
+                  Span(this.row.noteGoldTag)
+                    .fontColor($r('app.color.gold_text'))
+                }
+              }
+              .fontSize(FS_NOTE)
+              .width('100%')
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           Text(this.row.value).id(`stats-row-value-${this.row.taskId}`)
@@ -92,7 +107,7 @@ struct StatsTaskRowItem {
       .attributeModifier(flatPressFeedback)
       .onClick((): void => this.onOpen())
       .accessibilityGroup(true)
-      .accessibilityText([this.row.title, this.row.value, this.row.note].filter((part: string): boolean => part !== '').join('，'))
+      .accessibilityText([this.row.title, this.row.value, this.row.note, this.row.noteGoldTag].filter((part: string): boolean => part !== '').join('，'))
     }
     .width('100%')
     .alignItems(HorizontalAlign.Center)
@@ -277,7 +292,6 @@ export struct StatsPage {
     }
     .id('stats-info-trigger')
     .width(24).height(24).flexShrink(0)
-    .opacity(0.75)
     .responseRegion({ x: -12, y: -12, width: MIN_TOUCH, height: MIN_TOUCH })
     .stateEffect(false).attributeModifier(circlePressFeedback)
     .accessibilityText('口径说明')
@@ -377,19 +391,18 @@ export struct StatsPage {
                 interactive: false,
                 play: this.pondPlay,
               })
-              // 右下极淡无底色微型展开角标，轻柔提示可点入整屏莲池画卷（略贴底角避开右下荷叶茎脚）
+              // 右下无底无框极轻展开角标（L1 精修：去 0.6 雾化保清晰可读，不贴实体按钮框）
               Row() {
-                Icon({ path: ICON_EXPAND_POND, iconSize: 14, color: $r('app.color.muted') })
+                Icon({ path: ICON_EXPAND_POND, iconSize: 15, color: $r('app.color.muted') })
               }
               .padding({ right: SPACE_M, bottom: SPACE_XS })
-              .opacity(0.60)
               .hitTestBehavior(HitTestMode.None)
               .accessibilityLevel('no')
             }
             .id('stats-pond-entry')
             .width('100%')
             .height(POND_HOME_HEIGHT)
-            .margin({ top: -14 })
+            .margin({ top: this.model.archivedStages.length > 0 ? -16 : -36 })
             .accessibilityGroup(true)
             .accessibilityText('打开莲池画卷')
             .onClick((): void => this.openPond())
@@ -405,7 +418,7 @@ export struct StatsPage {
                     showRule: index > 0,
                     onOpen: (): void => this.openRow(row),
                   })
-                }, (row: StatsListRow): string => `${row.key}|${row.value}|${row.note}|${row.noteGold}|${row.muted}`)
+                }, (row: StatsListRow): string => `${row.key}|${row.value}|${row.note}|${row.noteGold}|${row.noteGoldTag}|${row.muted}`)
               }
               .id('stats-summary-card')
               .width('100%')

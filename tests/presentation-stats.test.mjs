@@ -50,10 +50,10 @@ test('a large long goal is shown as a share, with the exact figures in words', (
   assert.equal(page.empty, false);
   assert.equal(page.goldCount, 0);
   assert.equal(page.goldSummaryText, '');
-  assert.equal(page.daysText.map(p => p.text).join(''), '记录 126 天 · 达标 98 天');
+  assert.equal(page.daysText.map(p => p.text).join(''), '记录 126 天 · 全达标 98 天');
   assert.deepEqual(page.daysSegments.map(parts => parts.map(p => [p.text, p.strong])), [
     [['记录 ', false], ['126', true], [' 天 ·', false]],
-    [['达标 ', false], ['98', true], [' 天', false]],
+    [['全达标 ', false], ['98', true], [' 天', false]],
   ]);
   const s = page.sections[0];
   assert.deepEqual([s.taskId, s.name, s.headNote, s.value, s.unit, s.reachedText], ['t1', '念佛', '', '425,400', '声', '']);
@@ -196,7 +196,7 @@ test('the explanation describes recorded days, reached days and both lotus modes
   const page = statsPage(view());
   assert.deepEqual(page.explanation.map(item => [item.term, item.text]), [
     ['记录天', '记了任一项日课或自由选品的一天。'],
-    ['达标天', '设了目标的日课全部达标的一天。不计连续天数。'],
+    ['全达标天', '设了目标的日课全部达标的一天。不计连续天数。'],
     ['有长期目标的莲花', '按累计进度分六档开合，达标后玉瓣染淡金并定格。'],
     ['没设长期目标的莲花', '按记过的天数由花苞渐开至盛放，不转淡金。'],
   ]);

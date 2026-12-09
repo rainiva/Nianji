@@ -36,6 +36,7 @@ struct PondSelectionSlip {
   @Require @Param valueText: string;
   @Require @Param noteText: string;
   @Param noteGold: boolean = false;
+  @Param noteGoldTag: string = '';
   @Param actionLabel: string = '查看详情';
   @Event onAction: () => void = (): void => {};
 
@@ -56,9 +57,15 @@ struct PondSelectionSlip {
               .fontColor($r('app.color.text'))
           }
           if (this.noteText !== '') {
-            Text(this.noteText)
+            Text() {
+              Span(this.noteText)
+                .fontColor(this.noteGold ? $r('app.color.gold_text') : $r('app.color.muted'))
+              if (this.noteGoldTag !== '') {
+                Span(' · ').fontColor($r('app.color.muted'))
+                Span(this.noteGoldTag).fontColor($r('app.color.gold_text'))
+              }
+            }
               .fontSize(FS_NOTE)
-              .fontColor(this.noteGold ? $r('app.color.gold_text') : $r('app.color.muted'))
               .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
           }
@@ -74,9 +81,15 @@ struct PondSelectionSlip {
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           if (this.noteText !== '') {
-            Text(this.noteText)
+            Text() {
+              Span(this.noteText)
+                .fontColor(this.noteGold ? $r('app.color.gold_text') : $r('app.color.muted'))
+              if (this.noteGoldTag !== '') {
+                Span(' · ').fontColor($r('app.color.muted'))
+                Span(this.noteGoldTag).fontColor($r('app.color.gold_text'))
+              }
+            }
               .fontSize(FS_NOTE)
-              .fontColor(this.noteGold ? $r('app.color.gold_text') : $r('app.color.muted'))
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
           }
@@ -110,7 +123,7 @@ struct PondSelectionSlip {
     .clip(true)
     .attributeModifier(cardRestFeedback)
     .accessibilityGroup(true)
-    .accessibilityText([this.title, this.valueText, this.noteText, this.actionLabel].filter((p: string): boolean => p !== '').join('，'))
+    .accessibilityText([this.title, this.valueText, this.noteText, this.noteGoldTag, this.actionLabel].filter((p: string): boolean => p !== '').join('，'))
     .onClick((): void => this.onAction())
     .transition(appearEffect())
   }
@@ -325,6 +338,7 @@ export struct LotusPondPage {
               valueText: this.selectedItem.value,
               noteText: this.selectedItem.note,
               noteGold: this.selectedItem.noteGold,
+              noteGoldTag: this.selectedItem.noteGoldTag,
               actionLabel: '查看详情',
               onAction: (): void => this.openTask(this.selectedItem!.taskId),
             })

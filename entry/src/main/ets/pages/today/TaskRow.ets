@@ -12,16 +12,16 @@ import {
   TODAY_CARD_TALL_MIN_HEIGHT, TODAY_TOUCH_REGION
 } from '../Theme';
 import { CountCirclesView } from './CountCirclesView';
-import { cardDoneFeedback, cardRestFeedback, noPressFeedback, pillPressFeedback } from '../PressFeedback';
+import { cardDoneFeedback, cardRestFeedback, noPressFeedback, pillPressFeedback, pressFeedback } from '../PressFeedback';
 
 /**
- * 今日页独立润玉轻卡（三级视觉纵深 + 纯排版左对齐垂线定稿）：
- * - 未记录常规字号：左右分栏、按钮（全圆胶囊 68% ink 通透细描边）垂直居中于整卡右端；
- *   左列严格两行，普通记数短名（<= 5 字）同行轻附 FS_META“每圈 N 声”；顺序通读第 2 行独享下次品目，
- *   底缘配 2vp 内缩圆头经卷推进轨与同行右侧 FS_META 紧凑部次坐标；固定品第 2 行纯文字展示经源出处。
- * - 已记录常规字号：数字回流第 1 行右上角，第 2 行通宽展开（顺序通读只留当日区间与深灰绿“读完一部”高亮）；
- *   顺序通读底缘 L3 推进轨与坐标保持与未记录同位，打卡零跳动；普通日课纯圈换算注脚降为 FS_META。
- * - 已达标实底微退；大字号下按钮、底轨坐标与副行自动上下堆叠不裁切。
+ * 今日页独立润玉轻卡（方案 B 等高对称网格 + B2 按钮语义分治）：
+ * - 未记录快捷直记（RECORD_TARGET）：左右分栏，右侧通透空心绿框胶囊垂直居中于整卡右端；
+ *   普通记数左列严格两行（名称 + 记数圈），隐去“每圈 N 单位”注脚保持所有未记录卡严格等高（点开记录面板可见完整换算）。
+ * - 未记录打开面板（OPEN_PANEL，顺序通读与无目标日课）：右上改为无框深灰绿文字配右箭头（“记录品数 >”/“记录 >”），
+ *   与一键直记胶囊明确区隔，同时解放第 2 行全宽以从容展示长经品目；顺序通读底缘配 3vp 柔和经卷推进轨与同行部次坐标。
+ * - 已记录常规字号：数字回流第 1 行右上角，第 2 行通宽展开；未达标普通日课在右下角保留“每圈 N 单位”，已达标实底微退并收净注脚。
+ * - 大字号下按钮、底轨坐标与副行自动上下堆叠不裁切。
  */
 @ComponentV2
 export struct TaskRow {
@@ -70,14 +70,7 @@ export struct TaskRow {
   }
 
   private showScaleNote(): boolean {
-    return this.row.scaleNote !== null && !this.row.reached;
-  }
-
-  /** 未记录态普通记数短经名（<= 5 字）可将“每圈 N 声”轻放标题同行右侧，消灭第 3 行；长经名绝对优先保名。 */
-  private showInlineTitleHint(): boolean {
-    if (this.row.cardKind !== 'COUNT' || this.row.recorded || this.row.scaleNote === null) return false;
-    if (this.row.name.length > 5 || this.row.scaleNote.includes('·')) return false;
-    return this.row.circles !== null && this.row.circles.overflowText === null && this.row.circles.segments.length === 1;
+    return this.row.scaleNote !== null && this.row.recorded && !this.row.reached;
   }
 
   @Builder
@@ -96,7 +89,7 @@ export struct TaskRow {
         .fontSize(FS_NOTE)
         .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_NOTE })
         .fontWeight(FontWeight.Medium)
-        // 全圆胶囊通透细描边（68% ink）：外方内圆呼应记数圆圈与全应用弹窗按钮，不抢润玉卡面焦点。
+        // 全圆胶囊通透细描边（80% ink）：外方内圆呼应记数圆圈与全应用弹窗按钮，不抢润玉卡面焦点。
         .fontColor($r('app.color.ink'))
         .border({ width: 1, color: $r('app.color.ink_border_btn'), radius: RADIUS_PILL })
         .stateEffect(false)
@@ -107,6 +100,37 @@ export struct TaskRow {
         .enabled(!this.busy)
         .hitTestBehavior(this.preview ? HitTestMode.None : HitTestMode.Default)
         .onClick((): void => this.onPrimary())
+    }
+  }
+
+  /** 无框打开面板轻入口（B2：顺序通读“记录品数 >”与无目标日课“记录 >”，与一键直记胶囊清晰区分）。 */
+  @Builder
+  panelActionTrigger(): void {
+    if (this.row.primaryLabel !== null) {
+      Row({ space: SPACE_XS }) {
+        Text(this.row.primaryLabel)
+          .fontSize(FS_NOTE)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.ink'))
+          .maxLines(1)
+        Icon({ path: ICON_CHEVRON, iconSize: 15, color: $r('app.color.ink') })
+          .accessibilityLevel('no')
+          .flexShrink(0)
+      }
+      .alignItems(VerticalAlign.Center)
+      .justifyContent(stackedAt(this.textScale.fontScale) ? FlexAlign.Center : FlexAlign.End)
+      .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
+      .constraintSize({ minHeight: stackedAt(this.textScale.fontScale) ? MIN_TOUCH : undefined })
+      .padding({ left: SPACE_S, right: SPACE_XS, top: SPACE_XS, bottom: SPACE_XS })
+      .margin(stackedAt(this.textScale.fontScale) ? 0 : { top: -SPACE_XS, bottom: -SPACE_XS, right: -SPACE_XS })
+      .borderRadius(RADIUS_PILL)
+      .attributeModifier(pressFeedback)
+      .responseRegion(stackedAt(this.textScale.fontScale)
+        ? { x: 0, y: 0, width: '100%', height: '100%' } : TODAY_TOUCH_REGION)
+      .flexShrink(0)
+      .enabled(!this.busy)
+      .hitTestBehavior(this.preview ? HitTestMode.None : HitTestMode.Default)
+      .onClick((): void => this.onPrimary())
     }
   }
 
@@ -127,9 +151,9 @@ export struct TaskRow {
     }
     .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
     .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
-    .height(2)
+    .height(3)
     .borderRadius(RADIUS_PILL)
-    .backgroundColor($r('app.color.rule'))
+    .backgroundColor($r('app.color.track_bg'))
     .clip(true)
     .accessibilityLevel('no')
   }
@@ -188,38 +212,20 @@ export struct TaskRow {
     .flexShrink(0)
   }
 
-  /** 常规字号未记录态：左右分栏，按钮垂直居中于卡片右端，左列收束为紧致两行。 */
+  /** 常规字号未记录快捷直记态（方案 B）：左右分栏，按钮垂直居中于卡片右端，普通日课左列严格两行（隐去换算注脚）。 */
   @Builder
   unrecordedCompactBody(): void {
     Row({ space: SPACE_S }) {
       Column({ space: SPACE_XS }) {
-        Row({ space: SPACE_S }) {
-          Text(this.row.name)
-            .fontFamily(this.fonts.name)
-            .fontSize(FS_NAME)
-            .fontColor($r('app.color.text'))
-            .maxLines(2)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .flexShrink(1)
-          if (this.showInlineTitleHint()) {
-            Text(this.row.scaleNote!)
-              .fontSize(FS_META)
-              .fontColor($r('app.color.muted'))
-              .maxLines(1)
-              .flexShrink(0)
-          }
-        }
-        .width('100%')
-        .alignItems(VerticalAlign.Bottom)
+        Text(this.row.name)
+          .fontFamily(this.fonts.name)
+          .fontSize(FS_NAME)
+          .fontColor($r('app.color.text'))
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
 
-        if (this.row.cardKind === 'SEQUENTIAL') {
-          Text(this.row.note ?? '')
-            .fontSize(FS_NOTE)
-            .fontColor($r('app.color.muted'))
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .width('100%')
-        } else if (this.row.cardKind === 'FIXED') {
+        if (this.row.cardKind === 'FIXED') {
           if (this.row.fixedSource !== null) {
             Text(this.row.fixedSource)
               .fontSize(FS_NOTE)
@@ -233,19 +239,9 @@ export struct TaskRow {
               .width('100%')
               .margin({ top: SPACE_XS })
           }
-        } else {
-          if (this.row.circles !== null) {
-            CountCirclesView({ circles: this.row.circles, animate: this.animate, reached: this.row.reached })
-              .width('100%')
-          }
-          if (this.row.scaleNote !== null && !this.showInlineTitleHint()) {
-            Text(this.row.scaleNote)
-              .fontSize(FS_META)
-              .fontColor($r('app.color.muted'))
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .width('100%')
-          }
+        } else if (this.row.circles !== null) {
+          CountCirclesView({ circles: this.row.circles, animate: this.animate, reached: this.row.reached })
+            .width('100%')
         }
       }
       .layoutWeight(1)
@@ -275,6 +271,8 @@ export struct TaskRow {
         .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
       if (this.row.recorded) {
         this.recordedValue()
+      } else if (this.row.primaryAction === 'OPEN_PANEL' && !stackedAt(this.textScale.fontScale)) {
+        this.panelActionTrigger()
       }
     }
     .width('100%')
@@ -430,7 +428,7 @@ export struct TaskRow {
 
   build() {
     Column() {
-      if (!this.row.recorded && !stackedAt(this.textScale.fontScale)) {
+      if (!this.row.recorded && this.row.primaryAction === 'RECORD_TARGET' && !stackedAt(this.textScale.fontScale)) {
         this.unrecordedCompactBody()
       } else {
         this.topRow()
@@ -447,7 +445,11 @@ export struct TaskRow {
       }
       if (!this.row.recorded && stackedAt(this.textScale.fontScale)) {
         Column() {
-          this.primaryActionButton()
+          if (this.row.primaryAction === 'OPEN_PANEL') {
+            this.panelActionTrigger()
+          } else {
+            this.primaryActionButton()
+          }
         }.width('100%').margin({ top: SPACE_S })
       }
     }
