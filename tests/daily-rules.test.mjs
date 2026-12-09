@@ -262,3 +262,19 @@ test('the total after saving swaps that day\'s saved amount for the new one', ()
   assert.equal(totalAfterSave(12000, 320, null), 11680);
   assert.equal(totalAfterSave(0, null, null), 0);
 });
+
+test('off-plan and paused tasks stay out of today numerator/denominator and reach checks while still counting recordedDays', () => {
+  assert.deepEqual(todaySummary([
+    { target: 100, actual: 100, planned: true },
+    { target: 200, actual: 200, planned: false },
+    { target: 300, actual: null, planned: false },
+  ]), { recorded: 1, total: 1, reached: 1, targeted: 1 });
+  assert.deepEqual(practiceDayStats([
+    // 只有非计划日课临时记了：算记录天，不算达标天
+    { date: '2026-11-01', tasks: [{ target: 100, actual: 100, planned: false }], freeChapterInstances: 0 },
+    // 计划内达标 + 计划外未记：算记录天、算达标天
+    { date: '2026-11-02', tasks: [{ target: 100, actual: 100, planned: true }, { target: 200, actual: null, planned: false }], freeChapterInstances: 0 },
+    // 全暂停无记录：都不算
+    { date: '2026-11-03', tasks: [{ target: 100, actual: null, planned: false }], freeChapterInstances: 0 },
+  ]), { recordedDays: 2, reachedDays: 1 });
+});

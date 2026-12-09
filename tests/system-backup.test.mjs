@@ -60,18 +60,25 @@ test('different incoming restores, persists notice before cleanup, preserves loc
   assert.equal(JSON.parse(files.published).payload.settings.system_restore_notice, undefined);
   const notice = await s.backups.readSystemRestoreNotice(); await s.backups.restore(await source()); assert.deepEqual(await s.backups.readSystemRestoreNotice(), notice);
 });
-test('a version 1 system backup from an older install restores on a new phone', async () => {
-  const {s, files, system} = await harness();
-  const text = await source();
-  const b = JSON.parse(text); b.schemaVersion = 1; b.backupFormatVersion = 1; delete b.payload.longGoalHistory;
-  b.payloadHashSha256 = createHash('sha256').update(canonicalJson(b.payload)).digest('hex');
-  files.incoming = canonicalJson(b);
-  await system.importIncoming();
-  assert.equal((await s.backups.readSystemRestoreNotice()).kind, 'SUCCESS');
-  assert.equal(files.failed, null);
-  const restored = JSON.parse(await s.backups.exportBackup(at)).payload;
-  assert.equal(restored.tasks.length, 2);
-  assert.deepEqual(restored.longGoalHistory, []);
+test('version 1 and version 2 system backups from older installs restore on a new phone', async () => {
+  for (const version of [1, 2]) {
+    const {s, files, system} = await harness();
+    const text = await source();
+    const b = JSON.parse(text); b.schemaVersion = version; b.backupFormatVersion = version;
+    if (version < 2) delete b.payload.longGoalHistory;
+    delete b.payload.scheduleVersions; delete b.payload.pauses; delete b.payload.dailyNotes;
+    b.payloadHashSha256 = createHash('sha256').update(canonicalJson(b.payload)).digest('hex');
+    files.incoming = canonicalJson(b);
+    await system.importIncoming();
+    assert.equal((await s.backups.readSystemRestoreNotice()).kind, 'SUCCESS');
+    assert.equal(files.failed, null);
+    const restored = JSON.parse(await s.backups.exportBackup(at)).payload;
+    assert.equal(restored.tasks.length, 2);
+    if (version < 2) assert.deepEqual(restored.longGoalHistory, []);
+    assert.deepEqual(restored.scheduleVersions, []);
+    assert.deepEqual(restored.pauses, []);
+    assert.deepEqual(restored.dailyNotes, []);
+  }
 });
 test('content errors quarantine incoming once and retain original dataset', async () => {
   for (const code of ['BACKUP_NOT_JSON','BACKUP_NOT_NIANJI','BACKUP_TOO_NEW','BACKUP_DAMAGED','BACKUP_INVALID','BACKUP_INCONSISTENT']) {

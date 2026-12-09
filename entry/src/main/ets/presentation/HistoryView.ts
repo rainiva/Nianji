@@ -3,7 +3,7 @@ import type { DayTask, DayView } from '../application/DayQueryService';
 import { addDays, DEFAULT_DAY_START_HOUR, practiceDate, type LocalClock, type LocalDate } from '../domain/LocalDate';
 import { amount, monthDay, weekday } from './Format';
 import { CHROME_MAX_FONT_SCALE } from './TextScale';
-import { taskRow, type ValueTone } from './TodayView';
+import { offPlanGroupTitle, taskRow, type ValueTone } from './TodayView';
 import { LatestRead } from './LatestRead';
 import type { LunarLines } from './LunarText';
 
@@ -68,12 +68,15 @@ export interface HistoryRowModel {
   subHighlight: string | null; // 紧随 subNote 的独立高亮标签（如顺序已记“读完一部”，用 ink 深灰绿点亮）
   subTrail: string | null;     // 卡片副行右侧 L3 坐标（顺序已记“第 1 部 5/13”，与今日页右下角同位同档）
   backfill: boolean;           // 当天没有记录：退回纸面平铺，行尾画“＋ 记录／补记”轻入口
+  offPlanReason: 'SCHEDULE' | 'PAUSED' | null; // 非计划日或暂停日原因；计划内为 null
   accessibilityText: string;
 }
 
 export interface HistoryDayGroups {
   recorded: HistoryRowModel[];
   unrecorded: HistoryRowModel[];
+  offPlan: HistoryRowModel[];
+  offPlanTitle: string;
   recordedCount: number;
   reachedCount: number;
   allReached: boolean;
@@ -342,22 +345,31 @@ export function historyRow(task: DayTask, isToday: boolean = false, taskIndex: n
     subHighlight: subHighlight,
     subTrail: subTrail,
     backfill: task.actual === null,
+    offPlanReason: task.planned === false ? (task.offPlanReason ?? 'SCHEDULE') : null,
     accessibilityText: task.archived ? `${spoken}，已归档` : spoken,
     archivedTag: task.archived ? '已归档' : null,
   };
   return model;
 }
 
-/** 按当天是否已记录分组，并给出默认折叠态（前 4 条、总数 <= 5 全展；未记录无论是否空白日统一默认收起）。 */
+/** 按当天记录与计划状态分三组：已记录（含计划外临时补记）/ 计划内未记录 / 计划外或已暂停且未记录。 */
 export function historyDayGroups(view: DayView, today: LocalDate): HistoryDayGroups {
   const tasks = historyTasks(view, today);
   const isToday = view.date === today;
   const recorded: HistoryRowModel[] = [];
   const unrecorded: HistoryRowModel[] = [];
+  const offPlan: HistoryRowModel[] = [];
+  const offPlanRaw: DayTask[] = [];
   tasks.forEach((task: DayTask, index: number): void => {
     const model = historyRow(task, isToday, index);
-    if (model.backfill) unrecorded.push(model);
-    else recorded.push(model);
+    if (!model.backfill) {
+      recorded.push(model);
+    } else if (task.planned === false) {
+      offPlan.push(model);
+      offPlanRaw.push(task);
+    } else {
+      unrecorded.push(model);
+    }
   });
   const collapsible = recorded.length > HISTORY_RECORDED_NO_COLLAPSE_MAX;
   const reachedCount = view.summary.reached;
@@ -365,6 +377,8 @@ export function historyDayGroups(view: DayView, today: LocalDate): HistoryDayGro
   const groups: HistoryDayGroups = {
     recorded: recorded,
     unrecorded: unrecorded,
+    offPlan: offPlan,
+    offPlanTitle: offPlanRaw.length > 0 ? offPlanGroupTitle(offPlanRaw) : '',
     recordedCount: recorded.length,
     reachedCount: reachedCount,
     allReached: allReached,

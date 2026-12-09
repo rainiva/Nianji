@@ -1,7 +1,7 @@
 /** 面板请求携带打开时的日期；页面整体替换请求，宿主不追踪请求内部的变化。 */
 import type { DayTask } from '../application/DayQueryService';
 
-export type SheetKind = 'TASK' | 'FREE';
+export type SheetKind = 'TASK' | 'FREE' | 'NOTE';
 
 export interface SheetRequest {
   id: number;

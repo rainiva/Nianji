@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import type { DayTask } from '../../application/DayQueryService';
 import { DEFAULT_FONT_SCALE, DEFAULT_FONT_STYLE, FontScale, FontStyle } from '../../domain/FontPreferences';
+import { EVERY_DAY_SCHEDULE } from '../../domain/Schedule';
 import { appServices } from '../../infrastructure/AppServices';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { applyFontScale, systemFollowPaused } from '../../infrastructure/FontScaleAdapter';
@@ -42,6 +43,10 @@ const PREVIEW_COUNT_TASK: DayTask = {
   scriptureId: null,
   fixedChapter: null,
   sequence: null,
+  planned: true,
+  offPlanReason: null,
+  schedule: EVERY_DAY_SCHEDULE,
+  pause: null,
 };
 
 const PREVIEW_SEQUENCE_TASK: DayTask = {
@@ -73,6 +78,10 @@ const PREVIEW_SEQUENCE_TASK: DayTask = {
       booksCompletedOnDay: 1,
     },
   },
+  planned: true,
+  offPlanReason: null,
+  schedule: EVERY_DAY_SCHEDULE,
+  pause: null,
 };
 
 const PREVIEW_ROWS: TaskRowModel[] = [taskRow(PREVIEW_COUNT_TASK), taskRow(PREVIEW_SEQUENCE_TASK)];

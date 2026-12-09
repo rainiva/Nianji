@@ -106,3 +106,28 @@ test('date checks force calendar normalization so older SQLite cannot pass impos
   assert.ok(checks.length > 0);
   for (const check of checks) assert.match(check, /^date\(\w+, '\+0 days'\)$/, check);
 });
+
+test('v3 tables enforce schedule, pause and daily_note constraints', () => {
+  assert.equal(SCHEMA_VERSION, 3);
+  const { run } = open();
+  // task_schedule_version
+  run("INSERT INTO task_schedule_version VALUES ('SV1','TCOUNT','2026-11-01','{\"kind\":\"EVERY_DAY\"}',1)");
+  rejects(() => run("INSERT INTO task_schedule_version VALUES ('SV2','TCOUNT','2026-11-01','{\"kind\":\"EVERY_DAY\"}',1)"));
+  rejects(() => run("INSERT INTO task_schedule_version VALUES ('SV3','MISSING','2026-11-02','{\"kind\":\"EVERY_DAY\"}',1)"));
+  rejects(() => run("INSERT INTO task_schedule_version VALUES ('SV4','TCOUNT','2026-02-30','{\"kind\":\"EVERY_DAY\"}',1)"));
+  // task_pause
+  run("INSERT INTO task_pause VALUES ('P1','TCOUNT','2026-12-09',NULL,1,1)");
+  run("INSERT INTO task_pause VALUES ('P2','TCOUNT','2026-11-01','2026-11-05',1,1)");
+  rejects(() => run("INSERT INTO task_pause VALUES ('P3','TCOUNT','2026-12-09','2026-12-09',1,1)"));
+  rejects(() => run("INSERT INTO task_pause VALUES ('P4','TCOUNT','2026-12-09','2026-12-08',1,1)"));
+  rejects(() => run("INSERT INTO task_pause VALUES ('P5','MISSING','2026-12-09',NULL,1,1)"));
+  rejects(() => run("INSERT INTO task_pause VALUES ('P6','TCOUNT','2026-02-30',NULL,1,1)"));
+  rejects(() => run("INSERT INTO task_pause VALUES ('P7','TCOUNT','2026-12-09','2026-02-30',1,1)"));
+  // daily_note
+  run("INSERT INTO daily_note VALUES ('2026-12-09','愿以此功德',1,1)");
+  rejects(() => run("INSERT INTO daily_note VALUES ('2026-12-09','重复',1,1)"));
+  rejects(() => run("INSERT INTO daily_note VALUES ('2026-02-30','坏日期',1,1)"));
+  rejects(() => run("INSERT INTO daily_note VALUES ('2026-12-10','',1,1)"));
+  rejects(() => run("INSERT INTO daily_note VALUES ('2026-12-10',' 有空格 ',1,1)"));
+  rejects(() => run(`INSERT INTO daily_note VALUES ('2026-12-10','${'佛'.repeat(101)}',1,1)`));
+});

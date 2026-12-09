@@ -22,7 +22,9 @@ import { LoadFailure, SegmentLine } from '../form/FormParts';
 import { cardRestFeedback, circlePressFeedback, pillPressFeedback, pressFeedback } from '../PressFeedback';
 import { Icon, ICON_BACK, ICON_CHEVRON, ICON_PLUS } from '../Icon';
 import { expandAnimation, ExpandChevron, expandEffect, unfoldAnimation } from '../Motion';
+import { DailyNoteStrip } from '../record/DailyNoteStrip';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
+import { OffPlanGroup } from '../record/OffPlanGroup';
 import {
   FOG_FADE_MS, FOG_TAIL, FS_BODY, FS_DAY_TITLE, FS_META, FS_NAME, FS_NOTE, FS_SECTION, FS_TAB_TITLE,
   MIN_TOUCH, RADIUS_CARD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, TABBAR_HEIGHT, TAB_GUTTER
@@ -31,7 +33,7 @@ import { HistoryRow } from './HistoryRow';
 import { DateStrip } from './DateStrip';
 
 const EMPTY_GROUPS: HistoryDayGroups = {
-  recorded: [], unrecorded: [], recordedCount: 0, reachedCount: 0, allReached: false,
+  recorded: [], unrecorded: [], offPlan: [], offPlanTitle: '', recordedCount: 0, reachedCount: 0, allReached: false,
   collapsible: false, hiddenCount: 0, defaultUnrecordedOpen: false,
 };
 
@@ -239,6 +241,19 @@ export struct HistoryPage {
     if (view.date > this.today && (scriptureId === null || !view.freeDays.some((line: FreeDayLine): boolean => line.scriptureId === scriptureId))) return;
     const request: SheetRequest = {
       id: ++this.requestId, kind: 'FREE', date: view.date, task: null, scriptureId: scriptureId,
+      dayScriptureIds: view.freeDays.map((line: FreeDayLine): string => line.scriptureId),
+    };
+    this.busy = true;
+    this.sheetRequest = request;
+  }
+
+  private openNote(): void {
+    const view = this.view;
+    if (view === null || view.date !== this.selected || this.loading || this.busy || this.loadError !== null) return;
+    const hasNote = view.note !== undefined && view.note !== null;
+    if (view.date > this.today && !hasNote) return;
+    const request: SheetRequest = {
+      id: ++this.requestId, kind: 'NOTE', date: view.date, task: null, scriptureId: null,
       dayScriptureIds: view.freeDays.map((line: FreeDayLine): string => line.scriptureId),
     };
     this.busy = true;
@@ -526,29 +541,86 @@ export struct HistoryPage {
         .margin({ bottom: SPACE_M })
       }
 
-      // 底部自由选品入口：48vp 全圆胶囊极轻细描边按钮（“方为卡片、圆为按钮”，与全站通栏次要入口同源）。
-      if (this.view.date <= this.today) {
-        Button({ type: ButtonType.Capsule }) {
-          Row({ space: SPACE_XS }) {
-            Icon({ fixed: true, path: ICON_PLUS, iconSize: 16, color: $r('app.color.ink') })
-            Text(this.view.date === this.today ? '记录自由选品' : '补记自由选品')
-              .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
-              .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
-              .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
-          }.width('100%').justifyContent(FlexAlign.Center).alignItems(VerticalAlign.Center)
+      if (this.groups.offPlan.length > 0) {
+        OffPlanGroup({
+          tasks: this.tasks.filter((task: DayTask): boolean => task.actual === null && task.planned === false),
+          allowResume: false,
+          busy: this.busy,
+          groupId: 'history-off-plan-toggle',
+          onOpenTask: (taskId: string): void => {
+            const idx = this.tasks.findIndex((item: DayTask): boolean => item.taskId === taskId);
+            if (idx >= 0) this.openTask(idx);
+          },
+        })
+      }
+
+      if (this.view.note !== undefined && this.view.note !== null) {
+        Column() {
+          DailyNoteStrip({
+            content: this.view.note,
+            stripId: 'history-daily-note',
+            busy: this.busy,
+            onOpen: (): void => this.openNote(),
+          })
         }
-        .id('history-free-add')
         .width('100%')
-        .height(stackedAt(this.textScale.fontScale) ? undefined : MIN_TOUCH)
-        .constraintSize({ minHeight: MIN_TOUCH })
-        .borderRadius(RADIUS_PILL)
-        .backgroundColor(Color.Transparent)
-        .border({ width: 1, color: $r('app.color.ink_border_soft'), radius: RADIUS_PILL })
-        .accessibilityGroup(true)
-        .accessibilityText(this.view.date === this.today ? '记录自由选品' : '补记自由选品')
-        .enabled(!this.busy)
+        .margin({ bottom: SPACE_M })
+      }
+
+      // 底部自由选品与回向入口：48vp 全圆胶囊极轻细描边按钮；仅当日无备注时并排「＋ 回向与备注」。
+      if (this.view.date <= this.today) {
+        Flex({
+          direction: stackedAt(this.textScale.fontScale) ? FlexDirection.Column : FlexDirection.Row,
+          space: { main: LengthMetrics.vp(SPACE_S) },
+        }) {
+          Button({ type: ButtonType.Capsule }) {
+            Row({ space: SPACE_XS }) {
+              Icon({ fixed: true, path: ICON_PLUS, iconSize: 16, color: $r('app.color.ink') })
+              Text(this.view.date === this.today ? '记录自由选品' : '补记自由选品')
+                .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+                .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
+                .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
+            }.width('100%').justifyContent(FlexAlign.Center).alignItems(VerticalAlign.Center)
+          }
+          .id('history-free-add')
+          .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+          .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
+          .height(stackedAt(this.textScale.fontScale) ? undefined : MIN_TOUCH)
+          .constraintSize({ minHeight: MIN_TOUCH })
+          .borderRadius(RADIUS_PILL)
+          .backgroundColor(Color.Transparent)
+          .border({ width: 1, color: $r('app.color.ink_border_soft'), radius: RADIUS_PILL })
+          .accessibilityGroup(true)
+          .accessibilityText(this.view.date === this.today ? '记录自由选品' : '补记自由选品')
+          .enabled(!this.busy)
+          .onClick((): void => this.openFree(null))
+
+          if (this.view.note === undefined || this.view.note === null) {
+            Button({ type: ButtonType.Capsule }) {
+              Row({ space: SPACE_XS }) {
+                Icon({ fixed: true, path: ICON_PLUS, iconSize: 16, color: $r('app.color.ink') })
+                Text('回向与备注')
+                  .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.ink'))
+                  .maxLines(1).minFontSize(FS_NOTE).maxFontSize(FS_BODY)
+                  .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
+              }.width('100%').justifyContent(FlexAlign.Center).alignItems(VerticalAlign.Center)
+            }
+            .id('history-note-add')
+            .layoutWeight(stackedAt(this.textScale.fontScale) ? 0 : 1)
+            .width(stackedAt(this.textScale.fontScale) ? '100%' : undefined)
+            .height(stackedAt(this.textScale.fontScale) ? undefined : MIN_TOUCH)
+            .constraintSize({ minHeight: MIN_TOUCH })
+            .borderRadius(RADIUS_PILL)
+            .backgroundColor(Color.Transparent)
+            .border({ width: 1, color: $r('app.color.ink_border_soft'), radius: RADIUS_PILL })
+            .accessibilityGroup(true)
+            .accessibilityText('添加回向与备注')
+            .enabled(!this.busy)
+            .onClick((): void => this.openNote())
+          }
+        }
+        .width('100%')
         .margin({ top: SPACE_S })
-        .onClick((): void => this.openFree(null))
       }
     }
   }

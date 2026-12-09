@@ -138,3 +138,9 @@ test('today reorder rejects missing, duplicate, extra and invisible ids', () => 
   }
   assert.deepEqual(input, before);
 });
+
+test('today reorder keeps off-plan collapsed tasks in place when visibleIds restricts draggable slots', () => {
+  const input = [task('p1', 0), task('off', 1), task('p2', 2), task('arch', 3, today)];
+  assert.deepEqual(taskManage.todayReorder(input, ['p2', 'p1'], today, ['p1', 'p2']),
+    ['p2', 'off', 'p1', 'arch']);
+});

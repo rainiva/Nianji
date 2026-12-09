@@ -9,6 +9,7 @@ import type { SqlExecutor } from '../../../main/ets/application/SqlPort';
 import { SCHEMA_VERSION } from '../../../main/ets/domain/Schema';
 import { practiceToday } from '../../../main/ets/application/SettingsService';
 import { ReadOnlyRdbDatabase } from '../../../main/ets/infrastructure/ReadOnlyRdbDatabase';
+import { systemLunarPort } from '../../../main/ets/infrastructure/LunarCalendar';
 import { clockReading, SystemClock } from '../../../main/ets/infrastructure/SystemClock';
 import { loadWidget, type WidgetSnapshot } from '../../../main/ets/presentation/WidgetView';
 
@@ -64,19 +65,21 @@ export default function databaseTests(context: common.UIAbilityContext): void {
     it('readOnlyConnectionReadsTheCardAndRefusesAnotherSchema', 0, async (): Promise<void> => {
       const writer = await open();
       await seed(writer);
+      await writer.run("INSERT INTO task_goal_version VALUES ('G1','T','2026-11-01',10,'[]',1)");
       const today = await practiceToday(writer, new SystemClock());
       await writer.run(INSERT_RECORD, ['R1', today, 5]);
       const reader = await ReadOnlyRdbDatabase.open(context, TEST_DB);
       expect(reader === null).assertFalse();
       const cards: WidgetSnapshot[] = await Promise.all([
-        loadWidget(reader as ReadOnlyRdbDatabase, clockReading()), loadWidget(reader as ReadOnlyRdbDatabase, clockReading())]);
+        loadWidget(reader as ReadOnlyRdbDatabase, clockReading(), systemLunarPort),
+        loadWidget(reader as ReadOnlyRdbDatabase, clockReading(), systemLunarPort)]);
       for (const snapshot of cards) {
         expect(snapshot.card.countText).assertEqual('1/1');
         expect(snapshot.card.rows[0].name).assertEqual('念佛');
         expect(snapshot.card.rows[0].valueText).assertEqual('5');
       }
       await writer.run(INSERT_RECORD, ['R2', '2026-11-02', 6]);
-      expect((await loadWidget(reader as ReadOnlyRdbDatabase, clockReading())).card.countText).assertEqual('1/1');
+      expect((await loadWidget(reader as ReadOnlyRdbDatabase, clockReading(), systemLunarPort)).card.countText).assertEqual('1/1');
       await (reader as ReadOnlyRdbDatabase).close();
       await writer.run("UPDATE app_meta SET value = '999' WHERE key = 'schema_version'");
       expect(await ReadOnlyRdbDatabase.open(context, TEST_DB) === null).assertTrue();

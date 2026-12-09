@@ -3,6 +3,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import type { SqlReadDatabase } from '../application/SqlPort';
 import { QUICK_UNDO_MS, type QuickUndo } from '../presentation/TodayView';
 import { loadWidget, WIDGET_MIN_REFRESH_MINUTES, withUndo, type WidgetSnapshot } from '../presentation/WidgetView';
+import { systemLunarPort } from './LunarCalendar';
 import { clockReading } from './SystemClock';
 import { pushCards } from './WidgetCards';
 
@@ -63,7 +64,7 @@ export class WidgetPublisher {
     try {
       const forms: formInfo.RunningFormInfo[] = await formProvider.getPublishedRunningFormInfos();
       if (forms.length === 0) return;
-      const snapshot = await loadWidget(this.db, clockReading());
+      const snapshot = await loadWidget(this.db, clockReading(), systemLunarPort);
       const shown: WidgetSnapshot = undo === null ? snapshot
         : { card: withUndo(snapshot.card, undo), refreshMinutes: WIDGET_MIN_REFRESH_MINUTES };
       await pushCards(forms.map((form: formInfo.RunningFormInfo): string => form.formId), shown);

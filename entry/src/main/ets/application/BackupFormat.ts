@@ -2,11 +2,13 @@
 import type { SqlRow } from './SqlPort';
 
 export const BACKUP_FORMAT: string = 'nianji-backup';
-export const BACKUP_FORMAT_VERSION: number = 2;
-/** 仍能读入的最早格式与结构版本：版本 1 的备份没有长期目标历史，读入时按空处理（ADR-029）。 */
+export const BACKUP_FORMAT_VERSION: number = 3;
+/** 仍能读入的最早格式与结构版本：版本 1 缺长期目标历史及 v3 三表，版本 2 缺 v3 三表，读入时按空处理（ADR-029 / ADR-034）。 */
 export const OLDEST_READABLE_VERSION: number = 1;
 /** 版本 2 起才有的表；读版本 1 的备份时这些键必须不存在，读入后补成空数组。 */
 export const ADDED_IN_VERSION_2: string[] = ['longGoalHistory'];
+/** 版本 3 起才有的表；读版本 1、2 的备份时这些键必须不存在，读入后补成空数组。 */
+export const ADDED_IN_VERSION_3: string[] = ['scheduleVersions', 'pauses', 'dailyNotes'];
 export interface BackupColumn { name: string; type: string; nullable: boolean; pk: number; }
 export interface BackupTable { key: string; table: string; columns: BackupColumn[]; }
 function table(key: string, name: string, fields: string): BackupTable {
@@ -22,8 +24,11 @@ export const BACKUP_TABLES: BackupTable[] = [
   table('chapters', 'scripture_chapter', 'id:t:p scripture_id:t:! ordinal:i:! title:t:!'),
   table('tasks', 'task', 'id:t:p kind:t:! name:t:! unit:t:? scripture_id:t:? fixed_chapter_id:t:? active_from:t:! archived_from:t:? baseline_quantity:i:! baseline_books:i:! baseline_progress:i:! long_goal:i:? record_revision:i:! sort_order:i:! created_at_ms:i:! updated_at_ms:i:!'),
   table('goalVersions', 'task_goal_version', 'id:t:p task_id:t:! effective_from:t:! daily_target:i:? subtask_plan_json:t:! created_at_ms:i:!'),
-  // 恢复按本表顺序写入，所以历史排在任务之后；清空时倒序，历史先于任务删除。
+  // 恢复按本表顺序写入，所以依赖 task 的子表排在任务之后；清空时倒序，子表先于任务删除。
   table('longGoalHistory', 'task_long_goal_history', 'id:t:p task_id:t:! long_goal:i:! replaced_on:t:! created_at_ms:i:!'),
+  table('scheduleVersions', 'task_schedule_version', 'id:t:p task_id:t:! effective_from:t:! schedule_json:t:! created_at_ms:i:!'),
+  table('pauses', 'task_pause', 'id:t:p task_id:t:! start_date:t:! resume_date:t:? created_at_ms:i:! updated_at_ms:i:!'),
+  table('dailyNotes', 'daily_note', 'local_date:t:p content:t:! created_at_ms:i:! updated_at_ms:i:!'),
   table('dailyRecords', 'daily_record', 'id:t:p task_id:t:! local_date:t:! mode:t:! actual_quantity:i:? seq_confirmed_start_ordinal:i:? row_revision:i:! note:t:? created_at_ms:i:! updated_at_ms:i:!'),
   table('subtaskDetails', 'daily_subtask_detail', 'record_id:t:!:1 subtask_key:t:!:2 title_snapshot:t:! actual_quantity:i:!'),
   table('freeDays', 'free_chapter_day', 'id:t:p scripture_id:t:! local_date:t:! note:t:? row_revision:i:! created_at_ms:i:! updated_at_ms:i:!'),
@@ -32,6 +37,7 @@ export const BACKUP_TABLES: BackupTable[] = [
 
 export interface BackupPayload {
   scriptures: SqlRow[]; chapters: SqlRow[]; tasks: SqlRow[]; goalVersions: SqlRow[]; longGoalHistory: SqlRow[];
+  scheduleVersions: SqlRow[]; pauses: SqlRow[]; dailyNotes: SqlRow[];
   dailyRecords: SqlRow[]; subtaskDetails: SqlRow[]; freeDays: SqlRow[]; freeItems: SqlRow[];
   settings: Record<string, string>;
 }

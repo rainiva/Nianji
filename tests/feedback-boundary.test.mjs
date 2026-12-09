@@ -10,9 +10,11 @@ import { feedbackUrl, privacyPolicyUrl } from '../entry/src/main/ets/presentatio
 const root = new URL('../entry/src/main/', import.meta.url);
 const LINK = 'presentation/FeedbackLink.ts';
 const OPENER = 'infrastructure/FeedbackLink.ets';
+const CLIPBOARD = 'infrastructure/Clipboard.ets';
 const ABOUT = 'pages/settings/AboutPage.ets';
 const PRIVACY_FALLBACK = 'https://agreement-drcn.hispace.dbankcloud.cn/index.html?lang=zh&agreementId=2099202333559757568';
 const NETWORK = /@kit\.NetworkKit|@ohos\.net\.|@kit\.RemoteCommunicationKit|@hms\.collaboration\.rcp|@ohos\.request\b|@kit\.ArkWeb|@ohos\.web\.webview|\bWeb\s*\(/;
+const PASTEBOARD = /\bpasteboard\b|getSystemPasteboard/;
 
 function permissionViolations(names) {
   // Fail closed: any new permission needs review, including every network permission.
@@ -21,13 +23,14 @@ function permissionViolations(names) {
   return names.filter(name => !allowed.has(name));
 }
 
-/** 任何文件都不能碰网络接口或内嵌网页；网址字面量只在 LINK 里，打开链接只在 OPENER 里。 */
+/** 任何文件都不能碰网络接口或内嵌网页；网址字面量只在 LINK 里，打开链接只在 OPENER 里，剪贴板只在 CLIPBOARD 里。 */
 function networkViolations(files) {
   return files.flatMap(([name, source]) => {
     const problems = [];
     if (NETWORK.test(source)) problems.push(`${name}: network API`);
     if (name !== LINK && /\b(?:https?|wss?|ftp):\/\//i.test(source)) problems.push(`${name}: URL literal`);
     if (name !== OPENER && /\bopenLink\s*\(/.test(source)) problems.push(`${name}: openLink`);
+    if (name !== CLIPBOARD && PASTEBOARD.test(source)) problems.push(`${name}: pasteboard`);
     return problems;
   });
 }
@@ -96,4 +99,6 @@ test('network guard rejects permissions, network use, web views, URLs and links 
   }
   assert.deepEqual(networkViolations([['presentation/X.ts', "const u = 'https://a.cn';"]]), ['presentation/X.ts: URL literal']);
   assert.deepEqual(networkViolations([['pages/X.ets', 'context.openLink(url);']]), ['pages/X.ets: openLink']);
+  assert.deepEqual(networkViolations([['pages/X.ets', 'pasteboard.getSystemPasteboard();']]), ['pages/X.ets: pasteboard']);
+  assert.deepEqual(networkViolations([[CLIPBOARD, 'pasteboard.getSystemPasteboard();']]), []);
 });

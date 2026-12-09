@@ -1,3 +1,5 @@
+import { LengthMetrics } from '@kit.ArkUI';
+import { EVERY_DAY_SCHEDULE, type ScheduleSpec } from '../../domain/Schedule';
 import { safeAreaSignal } from '../../infrastructure/SafeAreaSignal';
 import { textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
@@ -12,11 +14,12 @@ import {
 import { CountTaskFields, CountFieldsForm, CountFormRow } from './CountTaskFields';
 import { SequenceTaskFields } from './SequenceTaskFields';
 import { FixedTaskFields } from './FixedTaskFields';
+import { ScheduleSheet } from './ScheduleSheet';
 import { SAVE_BAR_FLAT, SAVE_BAR_RAISED, SegmentSwitch } from '../form/FormParts';
 import { PageHeader } from '../form/PageHeader';
 import type { ScripturePickParam, ScripturePickResult } from '../scripture/ScripturePickPage';
 import {
-  FS_BODY, FS_META, FS_NOTE, FS_VALUE, GUTTER, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S,
+  FS_BODY, FS_META, FS_NOTE, FS_VALUE, GUTTER, RADIUS_PILL, RADIUS_SHEET, SPACE_L, SPACE_M, SPACE_S,
   WIDE_BUTTON_HEIGHT
 } from '../Theme';
 import { appearEffect, expandAnimation, expandEffect } from '../Motion';
@@ -42,6 +45,7 @@ class CountState implements CountFieldsForm {
   @Trace baseline: string = '';
   @Trace activeFrom: string = '';
   @Trace subtasks: FormRow[] = [];
+  @Trace schedule: ScheduleSpec = EVERY_DAY_SCHEDULE;
   @Trace customUnit: boolean = false;
   @Trace more: boolean = false;
 
@@ -66,6 +70,7 @@ class SequenceState implements SequenceForm {
   @Trace baselineBooks: string = '';
   @Trace baselineProgress: string = '';
   @Trace activeFrom: string = '';
+  @Trace schedule: ScheduleSpec = EVERY_DAY_SCHEDULE;
   @Trace more: boolean = false;
 
   set(field: string, value: string): void {
@@ -94,6 +99,7 @@ export struct TaskCreatePage {
   @Local busy: boolean = false;
   // 表单内容是否还压在保存栏下：决定保存栏是否浮起投影；顶部滚动时开启渐进柔雾。
   @Local barRaised: boolean = false;
+  @Local scheduleShown: boolean = false;
   @Local headerHeight: number = 60 + safeAreaSignal.top;
   @Local topFog: boolean = false;
   private formScroller: Scroller = new Scroller();
@@ -202,6 +208,30 @@ export struct TaskCreatePage {
     } finally { this.busy = false; }
   }
 
+  private currentSchedule(): ScheduleSpec {
+    if (this.kind === 'SEQUENTIAL') return this.sequence.schedule;
+    if (this.kind === 'FIXED') return this.fixed.schedule;
+    return this.count.schedule;
+  }
+
+  private setCurrentSchedule(spec: ScheduleSpec): void {
+    if (this.kind === 'SEQUENTIAL') this.sequence.schedule = spec;
+    else if (this.kind === 'FIXED') this.fixed.schedule = spec;
+    else this.count.schedule = spec;
+  }
+
+  @Builder
+  scheduleSheetContent(): void {
+    ScheduleSheet({
+      initial: this.currentSchedule(),
+      onConfirm: (spec: ScheduleSpec): void => {
+        this.setCurrentSchedule(spec);
+        this.scheduleShown = false;
+      },
+      onCancel: (): void => { this.scheduleShown = false; },
+    })
+  }
+
   @Builder
   kindHintLine(): void {
     Text(kindHint(this.kind) ?? '').id('task-kind-hint').fontSize(FS_META).fontColor($r('app.color.muted'))
@@ -237,10 +267,11 @@ export struct TaskCreatePage {
               if (this.kind === 'COUNT') {
                 Column() {
                 CountTaskFields({ form: this.count, today: this.today, names: this.names, errors: this.errors,
-                  customUnit: this.count.customUnit, more: this.count.more,
+                  customUnit: this.count.customUnit, more: this.count.more, schedule: this.count.schedule,
                   onInput: (field: TaskField, value: string): void => this.count.set(field, value),
                   onUnit: (custom: boolean, unit: string): void => { this.count.customUnit = custom; this.count.unit = unit; },
                   onMore: (): void => { this.count.more = !this.count.more; },
+                  onSchedule: (): void => { this.scheduleShown = true; },
                   onAddRow: (): void => { this.count.subtasks = this.count.subtasks.concat([new FormRow(this.nextRowId++)]); },
                   onRemoveRow: (id: number): void => {
                     this.count.subtasks = this.count.subtasks.filter((row: FormRow): boolean => row.id !== id);
@@ -256,18 +287,21 @@ export struct TaskCreatePage {
               } else if (this.kind === 'SEQUENTIAL') {
                 Column() {
                 SequenceTaskFields({ form: this.sequence, selection: this.sequencePick, today: this.today,
-                  names: this.names, errors: this.errors, more: this.sequence.more,
+                  names: this.names, errors: this.errors, more: this.sequence.more, schedule: this.sequence.schedule,
                   onInput: (field: string, value: string): void => this.sequence.set(field, value),
                   onPick: (): void => this.pickScripture(false), onMore: (): void => { this.sequence.more = !this.sequence.more; },
+                  onSchedule: (): void => { this.scheduleShown = true; },
                   onStartDate: (): void => this.pickStartDate() })
                 }.width('100%').transition(expandEffect())
               } else {
                 Column() {
                 FixedTaskFields({ form: this.fixed, selection: this.fixedPick, today: this.today,
                   names: this.names, errors: this.errors, customUnit: this.fixed.customUnit, more: this.fixed.more,
+                  schedule: this.fixed.schedule,
                   onInput: (field: TaskField, value: string): void => this.fixed.set(field, value),
                   onUnit: (custom: boolean, unit: string): void => { this.fixed.customUnit = custom; this.fixed.unit = unit; },
                   onPick: (): void => this.pickScripture(true), onMore: (): void => { this.fixed.more = !this.fixed.more; },
+                  onSchedule: (): void => { this.scheduleShown = true; },
                   onStartDate: (): void => this.pickStartDate() })
                 }.width('100%').transition(expandEffect())
               }
@@ -299,6 +333,15 @@ export struct TaskCreatePage {
           .padding({ left: GUTTER, right: GUTTER, top: 12, bottom: 20 + safeAreaSignal.bottom })
           .attributeModifier(this.barRaised ? SAVE_BAR_RAISED : SAVE_BAR_FLAT)
       }.width('100%').height('100%')
+        .bindSheet(this.scheduleShown, this.scheduleSheetContent(), {
+          height: stackedAt(textScaleSignal.fontScale) ? SheetSize.LARGE : SheetSize.FIT_CONTENT,
+          dragBar: true,
+          showClose: false,
+          backgroundColor: $r('app.color.paper'),
+          radius: LengthMetrics.vp(RADIUS_SHEET),
+          maskColor: $r('app.color.scrim'),
+          onDisappear: (): void => { this.scheduleShown = false; },
+        })
     }.hideTitleBar(true).backgroundColor($r('app.color.paper'))
   }
 }

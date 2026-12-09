@@ -2,10 +2,12 @@
 import { prepareDatabase } from '../../entry/src/main/ets/application/DatabaseSetup.ts';
 import { ScriptureService } from '../../entry/src/main/ets/application/ScriptureService.ts';
 import { SettingsService } from '../../entry/src/main/ets/application/SettingsService.ts';
+import { DailyNoteService } from '../../entry/src/main/ets/application/DailyNoteService.ts';
 import { DailyRecordService } from '../../entry/src/main/ets/application/DailyRecordService.ts';
 import { FreeChapterService } from '../../entry/src/main/ets/application/FreeChapterService.ts';
 import { SequenceService } from '../../entry/src/main/ets/application/SequenceService.ts';
 import { DayQueryService } from '../../entry/src/main/ets/application/DayQueryService.ts';
+import { ReviewService } from '../../entry/src/main/ets/application/ReviewService.ts';
 import { StatsService } from '../../entry/src/main/ets/application/StatsService.ts';
 import { TaskService } from '../../entry/src/main/ets/application/TaskService.ts';
 import { openNodeDatabase } from './node-sql.mjs';
@@ -59,7 +61,20 @@ export function failingAt(db, fragment, n, options = {}) {
   };
 }
 
-export async function openServices(local, datasetPrefix = 'dataset') {
+// 默认测试农历端口：支持按日期自定义映射，缺省时返回稳定非斋日非初一十五的常规日。
+export function fakeLunarPort(overrides = {}) {
+  return {
+    overrides,
+    lunarOf(date) {
+      if (typeof overrides === 'function') return overrides(date);
+      if (overrides[date]) return overrides[date];
+      const day = Number(date.slice(8, 10));
+      return { month: Number(date.slice(5, 7)), day: ((day - 1) % 29) + 1, leap: false, smallMonth: false };
+    },
+  };
+}
+
+export async function openServices(local, datasetPrefix = 'dataset', lunar = fakeLunarPort()) {
   const raw = await openPreparedDatabase(':memory:', datasetPrefix);
   const serial = new SerialDatabase(raw);
   // Keep own methods so existing fault wrappers can copy this test port safely.
@@ -71,14 +86,16 @@ export async function openServices(local, datasetPrefix = 'dataset') {
   const digest = { async sha256Hex(text) { return createHash('sha256').update(text).digest('hex'); } };
   const backupStore = new MemoryBackupStore();
   return {
-    db, ids, clock, settings, digest, backupStore,
+    db, ids, clock, settings, digest, backupStore, lunar,
     backups: new BackupService(db, digest, backupStore),
     scriptures: new ScriptureService(db, ids, clock),
     tasks: new TaskService(db, ids, clock, settings),
     records: new DailyRecordService(db, ids, clock, settings),
+    notes: new DailyNoteService(db, clock, settings),
     freeDays: new FreeChapterService(db, ids, clock, settings),
     sequences: new SequenceService(db, ids, clock, settings),
-    days: new DayQueryService(db, settings),
-    stats: new StatsService(db, settings),
+    days: new DayQueryService(db, settings, lunar),
+    stats: new StatsService(db, settings, lunar),
+    reviews: new ReviewService(db, settings, lunar),
   };
 }

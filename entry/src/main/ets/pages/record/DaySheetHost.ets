@@ -10,6 +10,7 @@ import { FreeSheetFlow, FreeSheetState, ScriptureChoiceWithChapters } from '../.
 import { reopenAfterCreate, SheetRequest, SheetSessions } from '../../presentation/SheetSessions';
 import type { ScriptureEditParam } from '../scripture/ScriptureEditPage';
 import { FreeSheet } from '../today/FreeSheet';
+import { NoteSheet } from '../today/NoteSheet';
 import { RecordSheet } from '../today/RecordSheet';
 import { SequenceSheet } from '../today/SequenceSheet';
 import { RADIUS_SHEET } from '../Theme';
@@ -32,6 +33,7 @@ export struct DaySheetHost {
   @Local sheetTotal: number = 0;
   @Local sheetTitles: string[] = [];
   @Local sheetScriptureTitle: string = '';
+  @Local sheetNote: string | null = null;
   @Local sheetSession: number = 0;
   @Local options: SheetOptions = {};
   @Local textScale: TextScaleSignal = textScaleSignal;
@@ -86,7 +88,10 @@ export struct DaySheetHost {
       let total = 0;
       let titles: string[] = [];
       let scriptureTitle = '';
-      if (request.kind === 'FREE') {
+      let note: string | null = null;
+      if (request.kind === 'NOTE') {
+        note = await services.notes.getNote(date);
+      } else if (request.kind === 'FREE') {
         const flow = this.makeFreeFlow(request, date, session, services);
         this.freeFlow = flow;
         this.freeState = flow.state;
@@ -105,6 +110,7 @@ export struct DaySheetHost {
       this.sheetTotal = total;
       this.sheetTitles = titles;
       this.sheetScriptureTitle = scriptureTitle;
+      this.sheetNote = note;
       this.sheetSession = session;
       this.options = this.optionsFor(session);
       this.presentedSession = session;
@@ -158,6 +164,7 @@ export struct DaySheetHost {
       this.active = null;
       this.sheetTitles = [];
       this.sheetScriptureTitle = '';
+      this.sheetNote = null;
       this.sheetTotal = 0;
       this.presentedSession = null;
       this.createAfterClose = null;
@@ -219,7 +226,15 @@ export struct DaySheetHost {
   @Builder
   sheetContent(): void {
     if (this.active !== null) {
-      if (this.active.kind === 'FREE' && this.freeFlow !== null && this.freeState !== null) {
+      if (this.active.kind === 'NOTE') {
+        NoteSheet({
+          date: this.sheetDate,
+          today: this.today,
+          initialNote: this.sheetNote,
+          session: this.sheetSession,
+          onDone: (saved: boolean, session: number): void => this.done(saved, session, null),
+        })
+      } else if (this.active.kind === 'FREE' && this.freeFlow !== null && this.freeState !== null) {
         FreeSheet({
           date: this.sheetDate, today: this.today, session: this.sheetSession,
           flow: this.freeFlow, state: this.freeState,

@@ -1,6 +1,7 @@
 import type { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BackupService } from '../application/BackupService';
+import { DailyNoteService } from '../application/DailyNoteService';
 import { DailyRecordService } from '../application/DailyRecordService';
 import { participatesInSystemBackup, prepareDatabase } from '../application/DatabaseSetup';
 import { SystemBackup } from '../application/SystemBackup';
@@ -15,6 +16,7 @@ import { canUndoCardRecord, cardRecordTask, type PendingCardUndo } from '../pres
 import { saveVibration } from './Feedback';
 import { FreeChapterService } from '../application/FreeChapterService';
 import { ScriptureService } from '../application/ScriptureService';
+import { ReviewService } from '../application/ReviewService';
 import { SequenceService } from '../application/SequenceService';
 import { SerialDatabase } from '../application/SerialDatabase';
 import { SettingsService } from '../application/SettingsService';
@@ -22,6 +24,7 @@ import { applyFontStyle } from './FontSignal';
 import type { SqlDatabase } from '../application/SqlPort';
 import { StatsService } from '../application/StatsService';
 import { TaskService } from '../application/TaskService';
+import { systemLunarPort } from './LunarCalendar';
 import { RdbDatabase } from './RdbDatabase';
 import { SystemClock } from './SystemClock';
 import { UuidGenerator } from './UuidGenerator';
@@ -37,8 +40,10 @@ export class AppServices {
   readonly sequences: SequenceService;
   readonly freeDays: FreeChapterService;
   readonly records: DailyRecordService;
+  readonly notes: DailyNoteService;
   readonly days: DayQueryService;
   readonly stats: StatsService;
+  readonly reviews: ReviewService;
   readonly backups: BackupService;
   readonly backupStore: FileBackupStore;
   /** 桌面卡片推送；只在真实数据库上启用，测试库为 null。 */
@@ -57,8 +62,10 @@ export class AppServices {
     this.sequences = new SequenceService(db, ids, clock, this.settings);
     this.freeDays = new FreeChapterService(db, ids, clock, this.settings);
     this.records = new DailyRecordService(db, ids, clock, this.settings);
-    this.days = new DayQueryService(db, this.settings);
-    this.stats = new StatsService(db, this.settings);
+    this.notes = new DailyNoteService(db, clock, this.settings);
+    this.days = new DayQueryService(db, this.settings, systemLunarPort);
+    this.stats = new StatsService(db, this.settings, systemLunarPort);
+    this.reviews = new ReviewService(db, this.settings, systemLunarPort);
     this.backupStore = new FileBackupStore(filesDir);
     this.backups = new BackupService(db, new DeviceDigest(), this.backupStore);
     this.widgets = publishWidgets ? new WidgetPublisher(db) : null;

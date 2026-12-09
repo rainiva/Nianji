@@ -1,4 +1,5 @@
 import { i18n } from '@kit.LocalizationKit';
+import type { LunarPort } from '../application/LunarPort';
 import { addDays } from '../domain/LocalDate';
 import type { LocalDate } from '../domain/LocalDate';
 import type { LunarDay } from '../domain/Observances';
@@ -33,3 +34,8 @@ export function lunarDayOf(date: LocalDate): LunarDay {
   const lunar: LunarDay = { month: today.month, day: today.day, leap: today.leap, smallMonth: probe.day !== 30 };
   return lunar;
 }
+
+/** 注入应用层服务与桌面卡片的只读农历端口。 */
+export const systemLunarPort: LunarPort = {
+  lunarOf: (date: LocalDate): LunarDay => lunarDayOf(date),
+};

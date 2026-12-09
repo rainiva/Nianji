@@ -25,10 +25,14 @@ import type { FreeDayTarget, FreeItemInput } from '../../../main/ets/application
 import type { RowVersion } from '../../../main/ets/application/RowVersion';
 import { SequenceService } from '../../../main/ets/application/SequenceService';
 import { DayQueryService } from '../../../main/ets/application/DayQueryService';
+import { DailyNoteService } from '../../../main/ets/application/DailyNoteService';
+import { ReviewService } from '../../../main/ets/application/ReviewService';
 import { StatsService } from '../../../main/ets/application/StatsService';
+import { systemLunarPort } from '../../../main/ets/infrastructure/LunarCalendar';
 import { RuleViolation } from '../../../main/ets/domain/DailyRecord';
 import type { TaskKind } from '../../../main/ets/domain/DailyRecord';
 import { SCHEMA_V1_STATEMENTS } from './SchemaV1';
+import { SCHEMA_V2_STATEMENTS } from './SchemaV2';
 import type { LocalClock } from '../../../main/ets/domain/LocalDate';
 import { defaultChapterTitles } from '../../../main/ets/domain/Scripture';
 import type { ScriptureSpec } from '../../../main/ets/domain/Scripture';
@@ -159,7 +163,7 @@ export default function servicesTests(context: common.UIAbilityContext): void {
       expect(stored.oneHandMode).assertEqual('FOLLOW_GRIP');
     });
 
-    // 第一次结构迁移（版本 1 → 2）在 ArkData 上执行：手机上已有记录的旧库升级后原有的行不变，新表可写。
+    // 第一次结构迁移（版本 1 → 3）在 ArkData 上执行：手机上已有记录的旧库升级后原有的行不变，新表可写。
     it('versionOneDatabaseMigratesOnArkData', 0, async (): Promise<void> => {
       const opened = await RdbDatabase.open(context, TEST_DB);
       db = opened;
@@ -178,13 +182,38 @@ export default function servicesTests(context: common.UIAbilityContext): void {
       const tasksBefore: string = await rowsText(opened, taskSql, taskColumns);
       const recordsBefore: string = await rowsText(opened, recordSql, recordColumns);
       await prepareDatabase(opened, new UuidGenerator());
-      expect(await rowsText(opened, "SELECT value FROM app_meta WHERE key = 'schema_version'", ['value'])).assertEqual('2');
+      expect(await rowsText(opened, "SELECT value FROM app_meta WHERE key = 'schema_version'", ['value'])).assertEqual('3');
       expect(await rowsText(opened, "SELECT value FROM app_meta WHERE key = 'dataset_id'", ['value'])).assertEqual('old-dataset');
       expect(await rowsText(opened, taskSql, taskColumns)).assertEqual(tasksBefore);
       expect(await rowsText(opened, recordSql, recordColumns)).assertEqual(recordsBefore);
       const services = new AppServices(new SerialDatabase(opened), backupFilesDir);
       await services.tasks.updateDetails('T1', { name: '念佛', unit: '声', longGoal: 20000, baselineQuantity: 0 });
       expect(await rowsText(opened, 'SELECT long_goal FROM task_long_goal_history', ['long_goal'])).assertEqual('10000');
+      await services.notes.setNote('2026-03-01', '愿诸众生安乐');
+      expect(await rowsText(opened, 'SELECT content FROM daily_note', ['content'])).assertEqual('愿诸众生安乐');
+    });
+
+    // 版本 2 → 3 迁移在 ArkData 上执行：保留原有任务、长期目标历史与记录，同时开启周期/暂停/备注三张新表。
+    it('versionTwoDatabaseMigratesToV3OnArkData', 0, async (): Promise<void> => {
+      const opened = await RdbDatabase.open(context, TEST_DB);
+      db = opened;
+      await opened.run('PRAGMA foreign_keys = ON');
+      for (const statement of SCHEMA_V2_STATEMENTS) await opened.run(statement);
+      await opened.run("INSERT INTO app_meta(key, value) VALUES ('dataset_id', 'v2-dataset')");
+      await opened.run("INSERT INTO task(id, kind, name, unit, active_from, long_goal, created_at_ms, updated_at_ms) " +
+        "VALUES ('T1', 'COUNT', '念佛', '声', '2026-01-01', 20000, 1, 2)");
+      await opened.run("INSERT INTO task_goal_version VALUES ('G1', 'T1', '2026-01-01', 1000, '[]', 1)");
+      await opened.run("INSERT INTO task_long_goal_history VALUES ('H1', 'T1', 10000, '2026-02-01', 2)");
+      await opened.run("INSERT INTO daily_record(id, task_id, local_date, mode, actual_quantity, created_at_ms, updated_at_ms) " +
+        "VALUES ('R1', 'T1', '2026-03-01', 'DIRECT', 1200, 1, 1)");
+      await prepareDatabase(opened, new UuidGenerator());
+      expect(await rowsText(opened, "SELECT value FROM app_meta WHERE key = 'schema_version'", ['value'])).assertEqual('3');
+      expect(await rowsText(opened, "SELECT value FROM app_meta WHERE key = 'dataset_id'", ['value'])).assertEqual('v2-dataset');
+      expect(await rowsText(opened, 'SELECT long_goal FROM task_long_goal_history', ['long_goal'])).assertEqual('10000');
+      const services = new AppServices(new SerialDatabase(opened), backupFilesDir);
+      await services.tasks.changeSchedule('T1', { kind: 'WEEKLY', weekdays: [1, 3, 5] }, 'TODAY');
+      expect(await rowsText(opened, 'SELECT schedule_json FROM task_schedule_version', ['schedule_json']))
+        .assertEqual('{"kind":"WEEKLY","weekdays":[1,3,5]}');
     });
 
     it('taskWithNewScriptureIsAtomicAndLocksTheScripture', 0, async (): Promise<void> => {
@@ -341,7 +370,7 @@ export default function servicesTests(context: common.UIAbilityContext): void {
       const records = new DailyRecordService(opened, ids, clock, settings);
       const freeDays = new FreeChapterService(opened, ids, clock, settings);
       const sequences = new SequenceService(opened, ids, clock, settings);
-      const days = new DayQueryService(opened, settings);
+      const days = new DayQueryService(opened, settings, systemLunarPort);
       const chant = await tasks.createTask(newTask(definition('COUNT', 0), '2026-11-01', 500, null));
       const reading = await tasks.createTask(newTask(definition('SEQUENTIAL', 0), '2026-11-01', null, scriptureSpec(8)));
       const scriptureId = (await tasks.getTask(reading)).task.definition.scriptureId as string;
@@ -374,7 +403,7 @@ export default function servicesTests(context: common.UIAbilityContext): void {
       const records = new DailyRecordService(opened, ids, clock, settings);
       const freeDays = new FreeChapterService(opened, ids, clock, settings);
       const sequences = new SequenceService(opened, ids, clock, settings);
-      const stats = new StatsService(opened, settings);
+      const stats = new StatsService(opened, settings, systemLunarPort);
       const chant = await tasks.createTask(newTask(definition('COUNT', 0), '2026-11-01', 500, null));
       const reading = await tasks.createTask(newTask(definition('SEQUENTIAL', 0), '2026-11-01', null, scriptureSpec(8)));
       const scriptureId = (await tasks.getTask(reading)).task.definition.scriptureId as string;
@@ -514,8 +543,8 @@ export default function servicesTests(context: common.UIAbilityContext): void {
       const settings = new SettingsService(serial, clock);
       const tasks = new TaskService(serial, ids, clock, settings);
       const records = new DailyRecordService(serial, ids, clock, settings);
-      const days = new DayQueryService(serial, settings);
-      const stats = new StatsService(serial, settings);
+      const days = new DayQueryService(serial, settings, systemLunarPort);
+      const stats = new StatsService(serial, settings, systemLunarPort);
       const taskId = await tasks.createTask(newTask(definition('COUNT', 0), '2026-11-05', 500, null));
       const results = await Promise.all([
         days.dayView('2026-11-05').then((): string => 'view'),
@@ -526,6 +555,47 @@ export default function servicesTests(context: common.UIAbilityContext): void {
       expect(results.join(',')).assertEqual('view,saved,stats,total');
       expect(await stats.savedTotal(taskId)).assertEqual(500);
       expect((await days.dayView('2026-11-05')).tasks[0].actual).assertEqual(500);
+    });
+
+    it('schedulePauseNoteAndReviewWorkOnArkData', 0, async (): Promise<void> => {
+      const opened = await open();
+      const ids = new UuidGenerator();
+      const settings = new SettingsService(opened, clock);
+      const tasks = new TaskService(opened, ids, clock, settings);
+      const records = new DailyRecordService(opened, ids, clock, settings);
+      const notes = new DailyNoteService(opened, clock, settings);
+      const days = new DayQueryService(opened, settings, systemLunarPort);
+      const reviews = new ReviewService(opened, settings, systemLunarPort);
+
+      // 2026-11-05 为周四（weekday=4）；设为每周一三五，当天不在计划内。
+      const spec: NewTask = {
+        definition: definition('COUNT', 0),
+        activeFrom: '2026-11-01',
+        goal: { dailyTarget: 500, subtasks: [] },
+        newScripture: null,
+        schedule: { kind: 'WEEKLY', weekdays: [1, 3, 5] },
+      };
+      const id = await tasks.createTask(spec);
+      const before = await days.dayView('2026-11-05');
+      expect(before.tasks[0].planned).assertFalse();
+      expect(before.tasks[0].offPlanReason).assertEqual('SCHEDULE');
+      expect(before.summary.total).assertEqual(0);
+
+      // 暂停后恢复，写当天备注并记一笔（11-04 为周三计划日）
+      await tasks.pauseTask(id, '2026-11-05', '2026-11-10');
+      expect((await days.dayView('2026-11-05')).tasks[0].offPlanReason).assertEqual('PAUSED');
+      await tasks.resumeTask(id);
+      const wed: RecordTarget = { taskId: id, date: '2026-11-04', expected: null };
+      await records.setDailyQuantity(wed, 600);
+      await notes.setNote('2026-11-04', '愿以此功德普及于一切');
+
+      const review = await reviews.rangeReview('2026-11-01', '2026-11-05');
+      expect(review.recordedDays).assertEqual(1);
+      expect(review.reachedDays).assertEqual(1);
+      expect(review.tasks.length).assertEqual(1);
+      expect(review.tasks[0].total).assertEqual(600);
+      expect(review.notes.length).assertEqual(1);
+      expect(review.notes[0].content).assertEqual('愿以此功德普及于一切');
     });
   });
 }

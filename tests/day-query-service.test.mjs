@@ -191,7 +191,38 @@ test('the desktop card computes the same day from a connection that can only rea
   const { practiceToday } = await import('../entry/src/main/ets/application/SettingsService.ts');
   // 只有 query 与 read，没有 run、update、transaction：卡片的只读连接就是这样。
   const readOnly = { query: services.db.query, read: services.db.read };
-  const card = new DayQueryService(readOnly, { today: () => practiceToday(readOnly, services.clock) });
+  const card = new DayQueryService(readOnly, { today: () => practiceToday(readOnly, services.clock) }, services.lunar);
   assert.deepEqual(await card.dayView(D), await services.days.dayView(D));
   assert.equal(await practiceToday(readOnly, services.clock), await services.settings.today());
+});
+
+test('dayView marks off-plan schedule and paused tasks and excludes them from summary denominator', async () => {
+  const s = await openServices({ year: 2026, month: 11, day: 5, hour: 10 }); // 2026-11-05 is Thursday (4)
+  const daily = await s.tasks.createTask({
+    definition: { kind: 'COUNT', name: '每天念佛', unit: '声', scriptureId: null, fixedChapterId: null,
+      baselineQuantity: 0, baselineBooks: 0, baselineProgress: 0, longGoal: null },
+    activeFrom: '2026-11-01', goal: { dailyTarget: 100, subtasks: [] }, newScripture: null,
+  });
+  const weekend = await s.tasks.createTask({
+    definition: { kind: 'COUNT', name: '周末功课', unit: '遍', scriptureId: null, fixedChapterId: null,
+      baselineQuantity: 0, baselineBooks: 0, baselineProgress: 0, longGoal: null },
+    activeFrom: '2026-11-01', goal: { dailyTarget: 10, subtasks: [] },
+    schedule: { kind: 'WEEKLY', weekdays: [6, 7] }, newScripture: null,
+  });
+  const paused = await s.tasks.createTask({
+    definition: { kind: 'COUNT', name: '暂停功课', unit: '遍', scriptureId: null, fixedChapterId: null,
+      baselineQuantity: 0, baselineBooks: 0, baselineProgress: 0, longGoal: null },
+    activeFrom: '2026-11-01', goal: { dailyTarget: 7, subtasks: [] }, newScripture: null,
+  });
+  await s.tasks.pauseTask(paused, '2026-11-05', '2026-11-08');
+  await s.records.setDailyQuantity({ taskId: daily, date: '2026-11-05', expected: null }, 100);
+  await s.records.setDailyQuantity({ taskId: weekend, date: '2026-11-05', expected: null }, 5);
+
+  const view = await s.days.dayView('2026-11-05');
+  assert.deepEqual(view.summary, { recorded: 1, total: 1, reached: 1, targeted: 1 });
+  assert.deepEqual(view.tasks.map(t => [t.name, t.planned, t.offPlanReason]), [
+    ['每天念佛', true, null],
+    ['周末功课', false, 'SCHEDULE'],
+    ['暂停功课', false, 'PAUSED'],
+  ]);
 });

@@ -13,7 +13,7 @@ test('task and scripture deletes require holding only when history records exist
 });
 
 test('record deletes keep the one-tap confirm', () => {
-  for (const page of ['pages/today/RecordSheet.ets', 'pages/today/FreeSheet.ets', 'pages/today/SequenceSheet.ets']) {
+  for (const page of ['pages/today/RecordSheet.ets', 'pages/today/FreeSheet.ets', 'pages/today/SequenceSheet.ets', 'pages/today/NoteSheet.ets']) {
     assert.doesNotMatch(read(page), /hold: true/, page);
   }
 });
@@ -25,10 +25,11 @@ test('record sheet trash icon matches the close icon size', () => {
     assert.ok(call, icon);
     return call[0].match(/iconSize: (\w+)/)?.[1] ?? 'default';
   };
-  for (const page of ['pages/today/RecordSheet.ets', 'pages/today/FreeSheet.ets', 'pages/today/SequenceSheet.ets']) {
+  for (const page of ['pages/today/RecordSheet.ets', 'pages/today/FreeSheet.ets', 'pages/today/SequenceSheet.ets', 'pages/form/SheetHeader.ets']) {
     const source = read(page);
     assert.equal(iconSize(source, 'ICON_TRASH'), iconSize(source, 'ICON_CLOSE'), page);
   }
+  assert.match(read('pages/today/NoteSheet.ets'), /SheetHeader\(\{/);
 });
 
 test('a hold button ignores plain taps unless the screen reader is on, warns on early release, and fires only when completed', () => {

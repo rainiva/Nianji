@@ -6,18 +6,22 @@
 import { dayActual, isArchivedBy, isEffectiveOn, RuleViolation, type TaskKind } from '../domain/DailyRecord';
 import { dayStatus, goalOn, type DayStatus, type GoalVersion, type SubtaskPlan } from '../domain/Goals';
 import { isValidLocalDate, type LocalDate } from '../domain/LocalDate';
+import type { LunarDay } from '../domain/Observances';
+import { isPausedOn, isScheduledOn, scheduleOn, type PauseSpan, type ScheduleSpec } from '../domain/Schedule';
 import type { AnchorConflict, DayProjection } from '../domain/Sequential';
 import { todaySummary, type TaskDay, type TodaySummary } from '../domain/Stats';
+import { findDailyNote } from './DailyNoteRepository';
 import { findRecord, recordDatesBetween, subtaskDetails, type SubtaskDetail } from './DailyRecordRepository';
 import {
   findFreeDay, freeDayDatesBetween, freeDayScripturesOn, type StoredFreeDay, type StoredFreeItem
 } from './FreeChapterRepository';
+import type { LunarPort } from './LunarPort';
 import type { RowVersion } from './RowVersion';
 import type { ChapterRecord } from './ScriptureRepository';
 import { requireScripture } from './ScriptureService';
 import { readSequence, type SequenceSnapshot } from './SequenceService';
 import type { SqlQuery, SqlReadDatabase } from './SqlPort';
-import { allTasks, goalVersions, type TaskRecord } from './TaskRepository';
+import { allTasks, goalVersions, scheduleVersions, taskPauses, type StoredPause, type TaskRecord } from './TaskRepository';
 import { windowOf } from './TaskService';
 
 export type RecordMode = 'DIRECT' | 'SUBTASK' | 'SEQUENTIAL';
@@ -58,12 +62,18 @@ export interface FixedChapterView {
   title: string;
 }
 
+export type OffPlanReason = 'SCHEDULE' | 'PAUSED';
+
 export interface DayTask {
   taskId: string;
   name: string;
   kind: TaskKind;
   unit: string;                 // 数量任务的单位；顺序任务取经典的分段单位
   archived: boolean;            // 今天起已不再出现（归档日不晚于今天）；历史页标“已归档”
+  planned: boolean;             // 当天是否在重复周期内且未暂停
+  offPlanReason: OffPlanReason | null; // 不在计划内的原因；既暂停又不在周期内时优先为 PAUSED
+  schedule: ScheduleSpec;       // 当天生效的重复周期
+  pause: PauseSpan | null;      // 若当天处于暂停中，返回命中的暂停区间
   target: number | null;        // 当日生效的目标
   subtasks: SubtaskLine[];      // 当日配置的子项，按配置顺序；没有子任务为空
   mode: RecordMode | null;      // 当天记录的方式；未记录为 null
@@ -96,6 +106,7 @@ export interface DayView {
   tasks: DayTask[];
   freeDays: FreeDayLine[];
   summary: TodaySummary;  // 只算日课，不含自由选品
+  note?: string | null;   // 当日一行回向与备注；无内容为 null
 }
 
 function subtaskLines(goal: GoalVersion | null, details: SubtaskDetail[]): SubtaskLine[] {
@@ -141,9 +152,27 @@ function sequenceView(sequence: SequenceSnapshot, date: LocalDate): SequenceStat
   return state;
 }
 
-async function dayTask(sql: SqlQuery, task: TaskRecord, date: LocalDate, today: LocalDate): Promise<DayTask> {
+async function dayTask(
+  sql: SqlQuery, task: TaskRecord, date: LocalDate, today: LocalDate, lunarOf: (d: LocalDate) => LunarDay
+): Promise<DayTask> {
   const goal = goalOn(await goalVersions(sql, task.id), date);
   const target = goal === null ? null : goal.dailyTarget;
+  const schedules = await scheduleVersions(sql, task.id);
+  const schedule = scheduleOn(schedules, date);
+  const pauses: PauseSpan[] = (await taskPauses(sql, task.id)).map((item: StoredPause): PauseSpan => ({
+    startDate: item.startDate, resumeDate: item.resumeDate,
+  }));
+  let activePause: PauseSpan | null = null;
+  for (const item of pauses) {
+    if (item.startDate <= date && (item.resumeDate === null || date < item.resumeDate)) {
+      activePause = item;
+      break;
+    }
+  }
+  const paused = activePause !== null || isPausedOn(pauses, date);
+  const scheduled = isScheduledOn(schedule, date, lunarOf);
+  const planned = !paused && scheduled;
+  const offPlanReason: OffPlanReason | null = paused ? 'PAUSED' : (scheduled ? null : 'SCHEDULE');
   const record = await findRecord(sql, task.id, date);
   const actual = record === null ? null : dayActual(record.entry);
   const details = record !== null && record.entry.mode === 'SUBTASK' ? await subtaskDetails(sql, record.id) : [];
@@ -177,6 +206,10 @@ async function dayTask(sql: SqlQuery, task: TaskRecord, date: LocalDate, today: 
     kind: task.definition.kind,
     unit: unit,
     archived: isArchivedBy(windowOf(task), today),
+    planned: planned,
+    offPlanReason: offPlanReason,
+    schedule: schedule,
+    pause: activePause,
     target: target,
     subtasks: subtaskLines(goal, details),
     mode: record === null ? null : record.entry.mode,
@@ -229,10 +262,12 @@ export interface TodayPort {
 export class DayQueryService {
   private readonly db: SqlReadDatabase;
   private readonly settings: TodayPort;
+  private readonly lunar: LunarPort;
 
-  constructor(db: SqlReadDatabase, settings: TodayPort) {
+  constructor(db: SqlReadDatabase, settings: TodayPort, lunar: LunarPort) {
     this.db = db;
     this.settings = settings;
+    this.lunar = lunar;
   }
 
   /**
@@ -242,16 +277,27 @@ export class DayQueryService {
   async dayView(date: LocalDate): Promise<DayView> {
     if (!isValidLocalDate(date)) throw new RuleViolation('INVALID_DATE', `Invalid date: ${date}`);
     const today = await this.settings.today();
+    let cachedLunar: LunarDay | null = null;
+    const lunarOf = (d: LocalDate): LunarDay => {
+      if (d === date) {
+        if (cachedLunar === null) cachedLunar = this.lunar.lunarOf(d);
+        return cachedLunar;
+      }
+      return this.lunar.lunarOf(d);
+    };
     return this.db.read(async (tx): Promise<DayView> => {
       const tasks: DayTask[] = [];
       for (const task of await allTasks(tx)) {
-        if (isEffectiveOn(windowOf(task), date)) tasks.push(await dayTask(tx, task, date, today));
+        if (isEffectiveOn(windowOf(task), date)) tasks.push(await dayTask(tx, task, date, today, lunarOf));
       }
       const summary = todaySummary(tasks.map((task: DayTask): TaskDay => {
-        const day: TaskDay = { target: task.target, actual: task.actual };
+        const day: TaskDay = { target: task.target, actual: task.actual, planned: task.planned };
         return day;
       }));
-      const view: DayView = { date: date, tasks: tasks, freeDays: await freeDayLines(tx, date), summary: summary };
+      const view: DayView = {
+        date: date, tasks: tasks, freeDays: await freeDayLines(tx, date), summary: summary,
+        note: await findDailyNote(tx, date),
+      };
       return view;
     });
   }

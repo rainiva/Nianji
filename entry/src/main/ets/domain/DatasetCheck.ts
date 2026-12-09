@@ -1,7 +1,9 @@
 /** 恢复时整库的跨行不变量。只验证，不归一化回写、不依赖今天或数据库。 */
+import { normalizeDailyNote } from './DailyNote';
 import { isEffectiveOn, normalizeEntry, normalizeFreeDay, RuleViolation, type DailyEntry, type FreeItem, type TaskWindow } from './DailyRecord';
 import { goalOn, validateGoalVersion, type GoalVersion } from './Goals';
 import { isValidLocalDate } from './LocalDate';
+import { parseScheduleSpec, validatePauseSpans, type PauseSpan } from './Schedule';
 import { checkSequentialBaseline, validateTaskDefinition, type TaskDefinition } from './TaskRules';
 import { projectSequential, findAnchorConflicts, type Baseline, type SequentialDay } from './Sequential';
 
@@ -21,11 +23,23 @@ export interface DatasetEntry {
   entry: DailyEntry;
 }
 
+export interface DatasetScheduleRow {
+  effectiveFrom: string;
+  scheduleJson: string;
+}
+
+export interface DatasetDailyNote {
+  date: string;
+  content: string;
+}
+
 export interface DatasetTask {
   id: string;
   definition: TaskDefinition;
   window: TaskWindow;
   goals: GoalVersion[];
+  schedules?: DatasetScheduleRow[];
+  pauses?: PauseSpan[];
   entries: DatasetEntry[];
   sequence: SequentialDay[];
 }
@@ -53,6 +67,7 @@ export interface Dataset {
   tasks: DatasetTask[];
   detailParents: DatasetDetailParent[];
   freeDays: DatasetFreeDay[];
+  dailyNotes?: DatasetDailyNote[];
 }
 
 function inconsistent(message: string): never {
@@ -75,6 +90,11 @@ function checkTask(task: DatasetTask, scriptures: Map<string, DatasetScripture>)
   if (task.goals.length === 0) inconsistent(`日课 ${task.id} 缺少目标版本`);
   // 日界改晚后 TODAY 可早于开始日；首版与开始日不要求相等。
   for (const goal of task.goals) validateGoalVersion(goal, definition.kind);
+  for (const schedule of (task.schedules ?? [])) {
+    if (!isValidLocalDate(schedule.effectiveFrom)) inconsistent(`日课 ${task.id} 的重复周期生效日无效`);
+    parseScheduleSpec(schedule.scheduleJson);
+  }
+  validatePauseSpans(task.pauses ?? []);
   for (const dated of task.entries) {
     // 日界改晚可以留下“明天”的记录；这里只验证真实日期与任务窗口。
     if (!isValidLocalDate(dated.date) || !isEffectiveOn(task.window, dated.date)) {
@@ -129,6 +149,15 @@ export function checkDataset(dataset: Dataset): void {
       if (normalizeFreeDay(scripture.chapterCount, items) === null) inconsistent(`自由选品 ${day.id} 没有明细`);
     } catch (error) {
       inconsistent(`自由选品 ${day.id}：${(error as Error).message}`);
+    }
+  }
+  for (const note of (dataset.dailyNotes ?? [])) {
+    if (!isValidLocalDate(note.date)) inconsistent(`每日备注 ${note.date} 的日期无效`);
+    try {
+      const normalized = normalizeDailyNote(note.content);
+      if (normalized === null || normalized !== note.content) inconsistent(`每日备注 ${note.date} 内容不规范`);
+    } catch (error) {
+      inconsistent(`每日备注 ${note.date}：${(error as Error).message}`);
     }
   }
 }

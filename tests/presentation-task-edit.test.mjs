@@ -27,7 +27,27 @@ test('count edit prefills details and the latest goal, with keys carried by rows
   assert.equal(initial.recordCount, 3);
   assert.equal(initial.sequence, null);
   assert.deepEqual(initial.count, { name: '念佛', unit: '声', longGoal: '1000000', baseline: '3000', activeFrom: '2026-11-03', dailyTarget: '500',
+    schedule: { kind: 'EVERY_DAY' },
     subtasks: [{ key: 'k1', name: '早课', target: '200' }, { key: 'k2', name: '晚课', target: '300' }] });
+});
+
+test('schedule-only and combined goal+schedule edits surface the right effectiveStartTitle', () => {
+  const onlySched = draft();
+  onlySched.count.schedule = { kind: 'LUNAR_TEN_FAST' };
+  const r1 = build(onlySched);
+  assert.equal(r1.showGoalStart, true);
+  assert.equal(r1.effectiveStartTitle, '新周期生效');
+  assert.deepEqual(r1.edit.schedule, { spec: { kind: 'LUNAR_TEN_FAST' }, start: 'TOMORROW' });
+
+  const both = draft();
+  both.count.dailyTarget = '600';
+  both.count.subtasks.push({ key: null, name: '加课', target: '100' });
+  both.count.schedule = { kind: 'WEEKLY', weekdays: [6, 7] };
+  both.goalStart = 'TODAY';
+  const r2 = build(both);
+  assert.equal(r2.showGoalStart, true);
+  assert.equal(r2.effectiveStartTitle, '新设置生效');
+  assert.deepEqual(r2.edit.schedule, { spec: { kind: 'WEEKLY', weekdays: [6, 7] }, start: 'TODAY' });
 });
 
 test('renaming alone does not create a goal or start-date change', () => {

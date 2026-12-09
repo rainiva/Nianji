@@ -3,9 +3,11 @@ import type { ScriptureView } from '../application/ScriptureService';
 import { windowOf, type GoalInput, type GoalStart, type TaskEdit, type TaskView } from '../application/TaskService';
 import { isArchivedBy, type TaskKind } from '../domain/DailyRecord';
 import { addDays, type LocalDate } from '../domain/LocalDate';
+import { EVERY_DAY_SCHEDULE, sameScheduleSpec, type ScheduleSpec } from '../domain/Schedule';
 import type { Baseline } from '../domain/Sequential';
 import { canDeleteTask } from '../domain/TaskRules';
 import { grouped, monthDay } from './Format';
+import { scheduleSummary } from './ScheduleForm';
 import { parseCountForm, parseSequenceForm, type FieldError, type FormResult, type SequenceForm, type SubtaskRow, type TaskForm } from './TaskForm';
 
 export interface EditInitial {
@@ -28,7 +30,8 @@ export interface EditResult {
   baseline: Baseline | null; // 顺序日课改了使用前进度且合法时返回拟议基线，由保存入口统一预览与提交
   errors: FieldError[];
   unitConfirmLine: string | null;
-  showGoalStart: boolean;
+  showGoalStart: boolean; // 目标或重复周期任一改动时显示生效时间开关
+  effectiveStartTitle: string; // “新目标生效” / “新周期生效” / “新设置生效”
 }
 
 export interface EditActions {
@@ -44,6 +47,9 @@ function optionalText(value: number | null): string {
 export function editInitial(view: TaskView, scripture: ScriptureView | null): EditInitial {
   const definition = view.task.definition;
   const latest = view.goals[view.goals.length - 1];
+  const latestSchedule: ScheduleSpec = view.pendingSchedule !== undefined && view.pendingSchedule !== null
+    ? view.pendingSchedule.spec
+    : (view.currentSchedule ?? EVERY_DAY_SCHEDULE);
   const initial: EditInitial = { kind: definition.kind, count: null, sequence: null, recordCount: view.recordCount };
   if (definition.kind === 'SEQUENTIAL') {
     const form: SequenceForm = {
@@ -52,6 +58,7 @@ export function editInitial(view: TaskView, scripture: ScriptureView | null): Ed
       segmentUnit: scripture === null ? '' : scripture.scripture.segmentUnit,
       dailyTarget: optionalText(latest.dailyTarget), longGoal: optionalText(definition.longGoal),
       baselineBooks: String(definition.baselineBooks), baselineProgress: String(definition.baselineProgress), activeFrom: view.task.activeFrom,
+      schedule: latestSchedule,
     };
     initial.sequence = form;
   } else {
@@ -62,10 +69,19 @@ export function editInitial(view: TaskView, scripture: ScriptureView | null): Ed
         const row: SubtaskRow = { key: subtask.key, name: subtask.name, target: String(subtask.target) };
         return row;
       }),
+      schedule: latestSchedule,
     };
     initial.count = form;
   }
   return initial;
+}
+
+/** 存在尚未生效的周期变更时，在重复周期行下轻示。 */
+export function pendingScheduleNote(view: TaskView, today: LocalDate): string | null {
+  if (view.pendingSchedule === undefined || view.pendingSchedule === null) return null;
+  const when = view.pendingSchedule.effectiveFrom === addDays(today, 1)
+    ? '明天起' : `${monthDay(view.pendingSchedule.effectiveFrom)}起`;
+  return `${when}生效（当前：${scheduleSummary(view.currentSchedule)}）`;
 }
 
 function sameGoal(left: GoalInput, right: GoalInput): boolean {
@@ -83,9 +99,17 @@ export function buildTaskEdit(draft: EditDraft, today: LocalDate): EditResult {
     : parseSequenceForm(draft.sequence as SequenceForm);
   const original: FormResult = draft.initial.count !== null ? parseCountForm(draft.initial.count) : parseSequenceForm(draft.initial.sequence as SequenceForm);
   const errors: FieldError[] = parsed.errors.slice();
-  const result: EditResult = { edit: null, baseline: null, errors: errors, unitConfirmLine: null, showGoalStart: false };
+  const result: EditResult = {
+    edit: null, baseline: null, errors: errors, unitConfirmLine: null, showGoalStart: false, effectiveStartTitle: '新目标生效',
+  };
   if (parsed.task === null || original.task === null) return result;
-  result.showGoalStart = !sameGoal(parsed.task.goal, original.task.goal);
+  const goalChanged = !sameGoal(parsed.task.goal, original.task.goal);
+  const nextSchedule = parsed.task.schedule ?? EVERY_DAY_SCHEDULE;
+  const oldSchedule = original.task.schedule ?? EVERY_DAY_SCHEDULE;
+  const scheduleChanged = !sameScheduleSpec(nextSchedule, oldSchedule);
+  result.showGoalStart = goalChanged || scheduleChanged;
+  result.effectiveStartTitle = goalChanged && scheduleChanged ? '新设置生效'
+    : (scheduleChanged ? '新周期生效' : '新目标生效');
   if (draft.count !== null && draft.initial.count !== null && draft.initial.recordCount > 0
     && draft.count.unit.trim() !== draft.initial.count.unit.trim() && !draft.unitConfirmed) {
     result.unitConfirmLine = `已有 ${grouped(draft.initial.recordCount)} 天记录，单位从「${draft.initial.count.unit}」改为「${draft.count.unit}」只改显示，不换算数量`;
@@ -95,8 +119,9 @@ export function buildTaskEdit(draft: EditDraft, today: LocalDate): EditResult {
   const edit: TaskEdit = {
     details: { name: definition.name, unit: definition.unit, longGoal: definition.longGoal, baselineQuantity: definition.baselineQuantity },
     activeFrom: parsed.task.activeFrom === original.task.activeFrom ? null : parsed.task.activeFrom,
-    goal: result.showGoalStart ? { goal: parsed.task.goal, start: draft.goalStart } : null,
+    goal: goalChanged ? { goal: parsed.task.goal, start: draft.goalStart } : null,
   };
+  if (scheduleChanged) edit.schedule = { spec: nextSchedule, start: draft.goalStart };
   result.edit = edit;
   if (draft.sequence !== null && baselineChanged(draft)) {
     result.baseline = { completedBooks: definition.baselineBooks, progressChapters: definition.baselineProgress };
@@ -192,6 +217,7 @@ function withBaseline(form: SequenceForm, baseline: Baseline): SequenceForm {
     name: form.name, scriptureId: form.scriptureId, chapterCount: form.chapterCount, segmentUnit: form.segmentUnit,
     dailyTarget: form.dailyTarget, longGoal: form.longGoal, activeFrom: form.activeFrom,
     baselineBooks: String(baseline.completedBooks), baselineProgress: String(baseline.progressChapters),
+    schedule: form.schedule,
   };
   return updated;
 }

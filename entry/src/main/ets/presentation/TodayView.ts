@@ -53,11 +53,12 @@ export interface TodayHeader {
   beforeCutoff: boolean;
   dateText: string;              // “11月23日 周一”
   hint: string | null;           // 尚未到日界时间时提示仍记为前一天
-  summaryLine: string | null;    // 概览整句，读屏用；没有日课时为 null
+  summaryLine: string | null;    // 概览整句，读屏用；没有计划内日课时为 null
   summaryParts: TextPart[];      // 同一句拆成段，数字加粗、达标着金
   summarySegments: TextPart[][]; // 大字号优先整段换行，分隔点留在前段
-  allReached: boolean;           // 有目标日课全部达标时为真（莲花转金、显示“全部达标”）
-  progressRatio: number;         // 今日已记录占比（0..1），没有日课时为 0
+  allReached: boolean;           // 有目标的计划内日课全部达标时为真（莲花转金、显示“全部达标”）
+  allOffPlan: boolean;           // 有生效日课但今日全部不在计划内或已暂停
+  progressRatio: number;         // 今日计划内已记录占比（0..1），没有计划内日课时为 0
   lotus: LotusState | null;
   lotusLabel: string | null;     // 莲花的读屏文字
 }
@@ -146,13 +147,20 @@ export interface DaySummaryText {
   allReached: boolean;
 }
 
-/** 今日页去双分母概览：“已记 X/Y · 达标 Z”或金色“已记 X/Y · 全部达标”；无日课时返回空。 */
+/** 折叠区标题：组内仅有暂停项时写“已暂停 · N 项”，含周期外或混合时写“不在计划内 · N 项”。 */
+export function offPlanGroupTitle(tasks: DayTask[]): string {
+  const onlyPaused = tasks.length > 0 && tasks.every((task: DayTask): boolean => task.offPlanReason === 'PAUSED');
+  return onlyPaused ? `已暂停 · ${tasks.length} 项` : `不在计划内 · ${tasks.length} 项`;
+}
+
+/** 今日页去双分母概览：“已记 X/Y · 达标 Z”或金色“已记 X/Y · 全部达标”；无计划内日课时返回空。 */
 export function daySummary(view: DayView): DaySummaryText {
   const summary = view.summary;
   const summaryParts: TextPart[] = [];
   const segments: TextPart[][] = [];
-  const allReached = view.tasks.length > 0 && summary.targeted > 0 && summary.reached === summary.targeted;
-  if (view.tasks.length > 0) {
+  const hasPlanned = view.tasks.length > 0 && summary.total > 0;
+  const allReached = hasPlanned && summary.targeted > 0 && summary.reached === summary.targeted;
+  if (hasPlanned) {
     const recorded: TextPart[] = [textPart('已记 ', false), textPart(`${summary.recorded}/${summary.total}`, true)];
     summaryParts.push(...recorded);
     segments.push(recorded);
@@ -182,9 +190,11 @@ export function todayLunarText(lunar: LunarLines): string {
   return lunar.marks !== null ? `${lunar.lunar} · ${lunar.marks}` : lunar.lunar;
 }
 
-/** 三档莲花；没有日课时不画。今日页与桌面卡片共用。 */
+/** 三档莲花；没有日课时不画，全在计划外或已暂停时保持静雅未达标态 EMPTY。今日页与桌面卡片共用。 */
 export function dayLotus(view: DayView): LotusState | null {
-  return view.tasks.length === 0 ? null : lotusOf(view.summary.recorded, view.summary.reached, view.summary.targeted);
+  if (view.tasks.length === 0) return null;
+  if (view.summary.total === 0) return 'EMPTY';
+  return lotusOf(view.summary.recorded, view.summary.reached, view.summary.targeted);
 }
 
 export interface TodayPreviewHead {
@@ -232,6 +242,7 @@ export function todayHeader(view: DayView, now: ClockReading): TodayHeader {
     summaryParts: summary.parts,
     summarySegments: summary.segments,
     allReached: summary.allReached,
+    allOffPlan: view.tasks.length > 0 && view.summary.total === 0,
     progressRatio: view.summary.total === 0 ? 0 : Math.min(1, view.summary.recorded / view.summary.total),
     lotus: lotus,
     lotusLabel: lotus === null ? null : LOTUS_LABELS.get(lotus) as string,

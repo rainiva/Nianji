@@ -408,7 +408,8 @@ export struct SegmentSwitch {
         Row()
           .width(`${100 / this.options.length}%`).height(this.itemHeight()).borderRadius(RADIUS_PILL)
           .backgroundColor($r('app.color.seg_thumb'))
-          .shadow({ radius: 6, color: $r('app.color.shadow'), offsetY: 1 })
+          .border({ width: 0.5, color: $r('app.color.undo_border'), radius: RADIUS_PILL })
+          .shadow({ radius: 4, color: $r('app.color.undo_shadow'), offsetY: 1 })
           // 百分比位移以滑块自身宽度为基准，首帧就落在选中格；测量后几何位置保持一致。
           .translate({ x: this.innerWidth === 0 ? `${this.selectedIndex() * 100}%`
             : this.selectedIndex() * this.innerWidth / this.options.length })
@@ -435,7 +436,6 @@ export struct SegmentSwitch {
         .onAreaChange((oldArea: Area, newArea: Area): void => { this.innerWidth = Number(newArea.width); })
     }.width('100%').padding(3).borderRadius(RADIUS_PILL)
       .backgroundColor($r('app.color.seg_track'))
-      .border({ width: 0.75, color: $r('app.color.card_border'), radius: RADIUS_PILL })
       .enabled(this.canSelect)
   }
 }

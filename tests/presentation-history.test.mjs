@@ -151,11 +151,31 @@ test('unrecorded history rows show muted back-filling text with no secondary not
   assert.deepEqual(row, {
     taskId: 't1', taskIndex: 0, name: '念佛', archivedTag: null,
     valueText: '补记', valueTag: null, valueTone: 'MUTED', reached: false, dropReachedTag: false,
-    note: null, subNote: null, subHighlight: null, subTrail: null, backfill: true,
+    note: null, subNote: null, subHighlight: null, subTrail: null, backfill: true, offPlanReason: null,
     accessibilityText: '念佛，进度 0 圈，共 10 圈，未记录，目标 3,000 声',
   });
   assert.equal(historyRow(task(), true).valueText, '记录');
   assert.equal(historyRow(task(), false).valueText, '补记');
+});
+
+test('historyDayGroups splits recorded (including off-plan recorded), planned unrecorded and off-plan unrecorded', () => {
+  const view = {
+    date: '2026-11-05',
+    freeDays: [],
+    summary: { recorded: 1, total: 2, reached: 1, targeted: 1 },
+    tasks: [
+      task({ taskId: 'p1', name: '计划已记', planned: true, offPlanReason: null, actual: 3000, status: 'REACHED' }),
+      task({ taskId: 'p2', name: '计划未记', planned: true, offPlanReason: null, actual: null, status: 'NOT_RECORDED' }),
+      task({ taskId: 'o1', name: '暂停临时记', planned: false, offPlanReason: 'PAUSED', actual: 100, status: 'RECORDED' }),
+      task({ taskId: 'o2', name: '暂停未记', planned: false, offPlanReason: 'PAUSED', actual: null, status: 'NOT_RECORDED' }),
+    ],
+  };
+  const groups = history.historyDayGroups(view, '2026-11-05');
+  assert.deepEqual(groups.recorded.map(r => r.taskId), ['p1', 'o1']);
+  assert.deepEqual(groups.unrecorded.map(r => r.taskId), ['p2']);
+  assert.deepEqual(groups.offPlan.map(r => r.taskId), ['o2']);
+  assert.equal(groups.offPlanTitle, '已暂停 · 1 项');
+  assert.equal(groups.allReached, true);
 });
 
 test('historyDayGroups splits recorded and unrecorded rows with a 4-item default limit and <=5 full expansion', () => {

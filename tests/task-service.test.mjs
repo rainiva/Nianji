@@ -435,3 +435,94 @@ test('an edit without goal or start date changes only the details', async () => 
   assert.deepEqual([view.task.definition.unit, view.task.activeFrom, targets(view)],
     ['遍', '2026-11-02', [['2026-11-02', 500]]]);
 });
+
+test('tasks support versioned schedules on create, edit, changeSchedule and activeFrom rebase', async () => {
+  const { clock, tasks } = await openServices();
+  const id = await tasks.createTask(newTask(countDef(), {
+    activeFrom: '2026-11-01',
+    schedule: { kind: 'WEEKLY', weekdays: [6, 7] },
+  }));
+  let view = await tasks.getTask(id);
+  assert.deepEqual(view.currentSchedule, { kind: 'WEEKLY', weekdays: [6, 7] });
+  assert.equal(view.pendingSchedule, null);
+
+  // 明天起改为十斋日（today = 2026-11-05 -> effectiveFrom = 2026-11-06）
+  await tasks.changeSchedule(id, { kind: 'LUNAR_TEN_FAST' }, 'TOMORROW');
+  view = await tasks.getTask(id);
+  assert.deepEqual(view.currentSchedule, { kind: 'WEEKLY', weekdays: [6, 7] });
+  assert.deepEqual(view.pendingSchedule, { effectiveFrom: '2026-11-06', spec: { kind: 'LUNAR_TEN_FAST' } });
+
+  // 今天起改周期会覆盖今天并删掉更晚的待生效版本
+  await tasks.editTask(id, {
+    details: { name: '念佛', unit: '声', longGoal: null, baselineQuantity: 0 },
+    activeFrom: null,
+    goal: null,
+    schedule: { spec: { kind: 'LUNAR_FIRST_FIFTEENTH' }, start: 'TODAY' },
+  });
+  view = await tasks.getTask(id);
+  assert.deepEqual(view.currentSchedule, { kind: 'LUNAR_FIRST_FIFTEENTH' });
+  assert.equal(view.pendingSchedule, null);
+  assert.deepEqual(view.schedules.map(s => s.effectiveFrom), ['2026-11-01', '2026-11-05']);
+
+  // 推后开始日期到 2026-11-05 删掉 11-01；再提前到 2026-10-20 移首版
+  await tasks.changeActiveFrom(id, '2026-11-05');
+  assert.deepEqual((await tasks.getTask(id)).schedules.map(s => s.effectiveFrom), ['2026-11-05']);
+  await tasks.changeActiveFrom(id, '2026-10-20');
+  assert.deepEqual((await tasks.getTask(id)).schedules.map(s => s.effectiveFrom), ['2026-10-20']);
+
+  // 默认每天创建的任务后改周期，再提前开始日期不得把未来周期回溯到旧历史
+  const legacyId = await tasks.createTask(newTask(countDef({ name: '大悲咒' }), { activeFrom: '2026-11-01' }));
+  await tasks.changeSchedule(legacyId, { kind: 'LUNAR_TEN_FAST' }, 'TOMORROW');
+  await tasks.changeActiveFrom(legacyId, '2026-10-15');
+  const legacyView = await tasks.getTask(legacyId);
+  assert.deepEqual(legacyView.currentSchedule, { kind: 'EVERY_DAY' });
+  assert.deepEqual(legacyView.pendingSchedule, { effectiveFrom: '2026-11-06', spec: { kind: 'LUNAR_TEN_FAST' } });
+
+  // 已生效归档日课拒绝改周期
+  clock.local = { year: 2026, month: 11, day: 5, hour: 10 };
+  await tasks.archiveTask(legacyId, '2026-11-05');
+  await assert.rejects(tasks.changeSchedule(legacyId, { kind: 'EVERY_DAY' }, 'TODAY'), violation('TASK_ARCHIVED'));
+});
+
+test('pause lifecycle handles today/future start, same-day resume deletion, past-start truncation, adjacent re-pause and archive/delete', async () => {
+  const { db, clock, tasks } = await openServices();
+  const id = await tasks.createTask(newTask(countDef(), { activeFrom: '2026-11-01' }));
+
+  // 拒绝过去开始日与非法区间
+  await assert.rejects(tasks.pauseTask(id, '2026-11-04', null), violation('PAST_PAUSE_START'));
+  await assert.rejects(tasks.pauseTask(id, '2026-11-05', '2026-11-05'), violation('INVALID_PAUSE_RANGE'));
+
+  // 今天起暂停并在今天立即恢复：直接删行，绝不触发 resume_date > start_date CHECK 失败
+  await tasks.pauseTask(id, '2026-11-05', '2026-11-10');
+  assert.deepEqual((await tasks.getTask(id)).activePause, { startDate: '2026-11-05', resumeDate: '2026-11-10' });
+  await tasks.resumeTask(id);
+  assert.equal((await tasks.getTask(id)).activePause, null);
+  assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM task_pause WHERE task_id = ?', [id]), [{ n: 0 }]);
+
+  // 未来暂停可取消
+  await tasks.pauseTask(id, '2026-11-06', null);
+  assert.deepEqual((await tasks.getTask(id)).activePause, { startDate: '2026-11-06', resumeDate: null });
+  await tasks.cancelPause(id);
+  assert.equal((await tasks.getTask(id)).activePause, null);
+
+  // 今天开始手动暂停，次日提前恢复：截断为 2026-11-06 保留历史段，并可于 11-06 再次暂停形成相邻区间
+  await tasks.pauseTask(id, '2026-11-05', null);
+  clock.local = { year: 2026, month: 11, day: 6, hour: 10 };
+  await tasks.resumeTask(id);
+  assert.equal((await tasks.getTask(id)).activePause, null);
+  await tasks.pauseTask(id, '2026-11-06', '2026-11-09');
+  const rows = await db.query('SELECT start_date, resume_date FROM task_pause WHERE task_id = ? ORDER BY start_date', [id]);
+  assert.deepEqual(rows, [
+    { start_date: '2026-11-05', resume_date: '2026-11-06' },
+    { start_date: '2026-11-06', resume_date: '2026-11-09' },
+  ]);
+
+  // 归档生效后拒绝暂停与恢复，删除时连同周期与暂停一并清理
+  await tasks.changeSchedule(id, { kind: 'WEEKLY', weekdays: [1, 3, 5] }, 'TODAY');
+  await tasks.archiveTask(id, '2026-11-06');
+  await assert.rejects(tasks.pauseTask(id, '2026-11-06', null), violation('TASK_ARCHIVED'));
+  await assert.rejects(tasks.resumeTask(id), violation('TASK_ARCHIVED'));
+  await tasks.deleteTask(id);
+  assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM task_schedule_version WHERE task_id = ?', [id]), [{ n: 0 }]);
+  assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM task_pause WHERE task_id = ?', [id]), [{ n: 0 }]);
+});

@@ -2,7 +2,7 @@
 import { RuleViolation } from '../domain/DailyRecord';
 import { isValidLocalDate } from '../domain/LocalDate';
 import { SCHEMA_VERSION } from '../domain/Schema';
-import { ADDED_IN_VERSION_2, BACKUP_FORMAT, BACKUP_FORMAT_VERSION, BACKUP_TABLES, canonicalJson, OLDEST_READABLE_VERSION, type BackupDocument, type BackupSummary, type BackupTable } from './BackupFormat';
+import { ADDED_IN_VERSION_2, ADDED_IN_VERSION_3, BACKUP_FORMAT, BACKUP_FORMAT_VERSION, BACKUP_TABLES, canonicalJson, OLDEST_READABLE_VERSION, type BackupDocument, type BackupSummary, type BackupTable } from './BackupFormat';
 import type { Digest } from './BackupPorts';
 import { parseSettings } from './SettingsService';
 
@@ -55,9 +55,12 @@ export async function parseBackup(text: string, digest: Digest): Promise<BackupD
     if (typeof version === 'number' && version > supported) throw new RuleViolation('BACKUP_TOO_NEW', '这份备份由更新的念迹导出');
     if ((version as number) < OLDEST_READABLE_VERSION) invalid(`${key} 不受支持`);
   }
-  // 两个版本号一起升：版本 1 的备份两者都是 1，版本 2 两者都是 2；混搭不是念迹导出的文件。
+  // 两个版本号一起升：版本 1/2/3 各自一致；混搭不是念迹导出的文件。
   if (doc['backupFormatVersion'] !== doc['schemaVersion']) invalid('格式版本与结构版本不一致');
-  const legacy = doc['schemaVersion'] === OLDEST_READABLE_VERSION;
+  const version = doc['schemaVersion'] as number;
+  const absentKeys: string[] = [];
+  if (version < 2) absentKeys.push(...ADDED_IN_VERSION_2);
+  if (version < 3) absentKeys.push(...ADDED_IN_VERSION_3);
   if (typeof doc['datasetId'] !== 'string' || (doc['datasetId'] as string).trim().length === 0) invalid('缺少数据集身份');
   if (!isBackupTime(doc['exportedAt'])) invalid('备份时间不正确');
   const payload = objectOf(doc['payload'], 'payload');
@@ -70,8 +73,8 @@ export async function parseBackup(text: string, digest: Digest): Promise<BackupD
   }
   if (await digest.sha256Hex(canonicalPayload) !== doc['payloadHashSha256']) throw new RuleViolation('BACKUP_DAMAGED', '备份内容与摘要不符');
   for (const spec of BACKUP_TABLES) {
-    if (legacy && ADDED_IN_VERSION_2.includes(spec.key)) {
-      if (payload[spec.key] !== undefined) invalid(`版本 1 的备份不应有 ${spec.key}`);
+    if (absentKeys.includes(spec.key)) {
+      if (payload[spec.key] !== undefined) invalid(`版本 ${version} 的备份不应有 ${spec.key}`);
       continue;
     }
     checkRows(payload[spec.key], spec);
@@ -79,8 +82,8 @@ export async function parseBackup(text: string, digest: Digest): Promise<BackupD
   const settings = objectOf(payload['settings'], 'settings');
   try { parseSettings(settings as Record<string, string>); }
   catch (error) { invalid(`设置不正确：${(error as Error).message}`); }
-  // 摘要已按原文核对；读入后把版本 1 缺的表补成空数组，之后的恢复与比较按当前格式处理。
-  if (legacy) for (const key of ADDED_IN_VERSION_2) payload[key] = [];
+  // 摘要已按原文核对；读入后把旧版本缺的表补成空数组，之后的恢复与比较按当前格式处理。
+  for (const key of absentKeys) payload[key] = [];
   return parsed as BackupDocument;
 }
 

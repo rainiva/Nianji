@@ -70,12 +70,16 @@ export function reorderedIds(tasks: TaskRecord[], activeOrder: string[], today: 
   return activeOrder.concat(archived);
 }
 
-/** 今日拖动只替换今天可见的槽位，未来生效和已归档日课保留全局排序位置。 */
-export function todayReorder(tasks: TaskRecord[], todayOrder: string[], today: LocalDate): string[] {
+/** 今日拖动只替换今天可见主列表的槽位，折叠区（非计划/已暂停）、未来生效和已归档日课保留原全局排序位置。 */
+export function todayReorder(tasks: TaskRecord[], todayOrder: string[], today: LocalDate, visibleIds?: string[]): string[] {
   const sorted: TaskRecord[] = sortedTasks(tasks);
-  const visible: Set<string> = new Set<string>(sorted
+  const effective: Set<string> = new Set<string>(sorted
     .filter((task: TaskRecord): boolean => isEffectiveOn(windowOf(task), today))
     .map((task: TaskRecord): string => task.id));
+  const visible: Set<string> = visibleIds === undefined ? effective : new Set<string>(visibleIds);
+  if (visibleIds !== undefined && (visible.size !== visibleIds.length || visibleIds.some((id: string): boolean => !effective.has(id)))) {
+    throw new Error('Today order does not match today tasks');
+  }
   if (todayOrder.length !== visible.size || new Set<string>(todayOrder).size !== visible.size
     || todayOrder.some((id: string): boolean => !visible.has(id))) {
     throw new Error('Today order does not match today tasks');

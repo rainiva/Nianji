@@ -19,8 +19,8 @@ test('Today aligns cards, empty state and free-day cards to unified TAB_GUTTER w
     'ListItem must stay screen-wide so swiped cards slide cleanly past the left screen edge instead of losing their left border');
   // 只数列表内的行；列表外的浮层（如撤销条）另有自己的边距。
   const items = list.slice(0, list.indexOf(".id('today-list')"));
-  assert.equal((items.match(/\.padding\(\{ left: TAB_GUTTER, right: TAB_GUTTER \}\)/g) ?? []).length, 3,
-    'task cards, load failure and empty state share TAB_GUTTER');
+  assert.equal((items.match(/\.padding\(\{ left: TAB_GUTTER, right: TAB_GUTTER \}\)/g) ?? []).length, 4,
+    'task cards, off-plan group, load failure and empty state share TAB_GUTTER');
   assert.match(list, /\.padding\(\{ left: TAB_GUTTER, right: TAB_GUTTER, top: SPACE_M \}\)/);
 });
 

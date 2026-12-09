@@ -8,16 +8,19 @@ import type { ScriptureView } from '../../application/ScriptureService';
 import type { SequencePreview } from '../../application/SequenceService';
 import type { GoalStart, TaskEdit, TaskView } from '../../application/TaskService';
 import { RuleViolation } from '../../domain/DailyRecord';
+import type { LocalDate } from '../../domain/LocalDate';
+import { EVERY_DAY_SCHEDULE, type ScheduleSpec } from '../../domain/Schedule';
 import type { Baseline } from '../../domain/Sequential';
 import { defaultArchiveDate } from '../../domain/TaskRules';
 import { appServices } from '../../infrastructure/AppServices';
 import { errorMessage, retryable } from '../../presentation/Errors';
 import { localDate } from '../../presentation/Format';
+import { pauseActionRow } from '../../presentation/ScheduleForm';
 import { baselineImpactView, impactActions, ImpactActions, ImpactView, showsBookChange } from '../../presentation/SequencePanel';
 import {
   afterBaselineSaved, archiveNote, archivedSummary, baselineChanged, buildTaskEdit, deleteNote, deleteRequiresHold,
   EditConfirmAction, editConfirmButton, editConfirmNote, editConfirmTitle, EditDraft, EditInitial, EditResult,
-  editActions, editInitial, isArchivedEdit, startDateNote, unarchiveNote
+  editActions, editInitial, isArchivedEdit, pendingScheduleNote, startDateNote, unarchiveNote
 } from '../../presentation/TaskEditForm';
 import {
   FieldError, SequenceForm, SubtaskRow, TaskField, TaskForm, taskErrorField, UNIT_CHOICES
@@ -33,6 +36,8 @@ import {
 } from '../Theme';
 import { CountFieldsForm, CountFormRow, CountTaskFields } from './CountTaskFields';
 import { FixedTaskFields } from './FixedTaskFields';
+import { PauseSheet } from './PauseSheet';
+import { ScheduleSheet } from './ScheduleSheet';
 import { SequenceTaskFields } from './SequenceTaskFields';
 import { appearEffect, expandEffect } from '../Motion';
 
@@ -61,11 +66,13 @@ class EditCount implements CountFieldsForm {
   @Trace longGoal: string = '';
   @Trace baseline: string = '';
   @Trace activeFrom: string = '';
+  @Trace schedule: ScheduleSpec = EVERY_DAY_SCHEDULE;
   @Trace subtasks: EditRow[] = [];
   constructor(form: TaskForm | null = null) {
     if (form === null) return;
     this.name = form.name; this.unit = form.unit; this.dailyTarget = form.dailyTarget;
     this.longGoal = form.longGoal; this.baseline = form.baseline; this.activeFrom = form.activeFrom;
+    this.schedule = form.schedule ?? EVERY_DAY_SCHEDULE;
     this.subtasks = form.subtasks.map((row: SubtaskRow, index: number): EditRow => new EditRow(index, row));
   }
   set(field: TaskField, value: string): void {
@@ -89,11 +96,13 @@ class EditSequence implements SequenceForm {
   @Trace baselineBooks: string = '';
   @Trace baselineProgress: string = '';
   @Trace activeFrom: string = '';
+  @Trace schedule: ScheduleSpec = EVERY_DAY_SCHEDULE;
   constructor(form: SequenceForm | null = null) {
     if (form === null) return;
     this.name = form.name; this.scriptureId = form.scriptureId; this.chapterCount = form.chapterCount;
     this.segmentUnit = form.segmentUnit; this.dailyTarget = form.dailyTarget; this.longGoal = form.longGoal;
     this.baselineBooks = form.baselineBooks; this.baselineProgress = form.baselineProgress; this.activeFrom = form.activeFrom;
+    this.schedule = form.schedule ?? EVERY_DAY_SCHEDULE;
   }
   set(field: string, value: string): void {
     if (field === 'name') this.name = value;
@@ -105,7 +114,7 @@ class EditSequence implements SequenceForm {
   }
 }
 
-type EditSheetKind = 'NONE' | 'ARCHIVE' | 'UNARCHIVE' | 'DELETE' | 'IMPACT';
+type EditSheetKind = 'NONE' | 'ARCHIVE' | 'UNARCHIVE' | 'DELETE' | 'IMPACT' | 'SCHEDULE' | 'PAUSE';
 type EditRetry = 'LOAD' | 'SAVE' | 'CONFIRM' | 'ACTION';
 
 /**
@@ -229,7 +238,7 @@ export struct TaskEditPage {
   private presentSheet(kind: EditSheetKind): void {
     const session = ++this.sheetSession;
     this.sheetKind = kind;
-    this.sheetOptionsValue = this.sheetOptions(session, kind === 'IMPACT');
+    this.sheetOptionsValue = this.sheetOptions(session, kind === 'IMPACT' || kind === 'SCHEDULE' || kind === 'PAUSE');
     this.sheetShown = true;
   }
 
@@ -350,6 +359,73 @@ export struct TaskEditPage {
     });
   }
 
+  private openScheduleSheet(): void {
+    if (this.busy) return;
+    this.failure = null;
+    this.presentSheet('SCHEDULE');
+  }
+
+  private async handlePauseRow(): Promise<void> {
+    if (this.view === null || this.busy) return;
+    const row = pauseActionRow(this.view.activePause, this.today);
+    if (row.mode === 'RESUME_MANUAL') {
+      this.busy = true;
+      this.failure = null;
+      try {
+        const services = await appServices();
+        await services.tasks.resumeTask(this.taskId);
+        await this.load();
+      } catch (error) {
+        this.failed(error as Error, 'ACTION');
+      } finally { this.busy = false; }
+      return;
+    }
+    this.failure = null;
+    this.presentSheet('PAUSE');
+  }
+
+  private async savePause(startDate: LocalDate, resumeDate: LocalDate | null): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.failure = null;
+    try {
+      const services = await appServices();
+      await services.tasks.pauseTask(this.taskId, startDate, resumeDate);
+      this.closeSheet();
+      await this.load();
+    } catch (error) {
+      this.failed(error as Error, 'ACTION');
+    } finally { this.busy = false; }
+  }
+
+  private async clearPause(): Promise<void> {
+    if (this.busy || this.view === null || this.view.activePause === null) return;
+    this.busy = true;
+    this.failure = null;
+    try {
+      const services = await appServices();
+      if (this.view.activePause.startDate > this.today) await services.tasks.cancelPause(this.taskId);
+      else await services.tasks.resumeTask(this.taskId);
+      this.closeSheet();
+      await this.load();
+    } catch (error) {
+      this.failed(error as Error, 'ACTION');
+    } finally { this.busy = false; }
+  }
+
+  private currentSchedule(): ScheduleSpec {
+    return this.initial?.kind === 'SEQUENTIAL' ? this.sequence.schedule : this.count.schedule;
+  }
+
+  private setSchedule(spec: ScheduleSpec): void {
+    if (this.initial?.kind === 'SEQUENTIAL') this.sequence.schedule = spec;
+    else this.count.schedule = spec;
+  }
+
+  private scheduleHint(): string | null {
+    return this.view === null ? null : pendingScheduleNote(this.view, this.today);
+  }
+
   private openActionSheet(action: EditConfirmAction): void {
     if (this.view === null || this.busy) return;
     this.failure = null;
@@ -429,20 +505,26 @@ export struct TaskEditPage {
     } else if (this.initial?.kind === 'SEQUENTIAL') {
       SequenceTaskFields({ form: this.sequence, selection: this.selection, today: this.today, errors: this.errors,
         more: this.more, editMode: true, baselineDirty: baselineChanged(this.draft()), startNote: this.dateNote(),
+        schedule: this.sequence.schedule, scheduleNote: this.scheduleHint(),
         onInput: (field: string, value: string): void => { this.sequence.set(field, value); },
-        onMore: (): void => { this.more = !this.more; }, onStartDate: (): void => this.pickStartDate() })
+        onMore: (): void => { this.more = !this.more; }, onSchedule: (): void => this.openScheduleSheet(),
+        onStartDate: (): void => this.pickStartDate() })
     } else if (this.view?.task.definition.fixedChapterId !== null) {
       FixedTaskFields({ form: this.count, selection: this.selection, today: this.today, errors: this.errors,
         customUnit: this.customUnit, more: this.more, editMode: true, startNote: this.dateNote(),
+        schedule: this.count.schedule, scheduleNote: this.scheduleHint(),
         onInput: (field: TaskField, value: string): void => this.countInput(field, value),
         onUnit: (custom: boolean, value: string): void => this.unit(custom, value),
-        onMore: (): void => { this.more = !this.more; }, onStartDate: (): void => this.pickStartDate() })
+        onMore: (): void => { this.more = !this.more; }, onSchedule: (): void => this.openScheduleSheet(),
+        onStartDate: (): void => this.pickStartDate() })
     } else {
       CountTaskFields({ form: this.count, today: this.today, errors: this.errors, customUnit: this.customUnit,
         more: this.more, startNote: this.dateNote(),
+        schedule: this.count.schedule, scheduleNote: this.scheduleHint(),
         onInput: (field: TaskField, value: string): void => this.countInput(field, value),
         onUnit: (custom: boolean, value: string): void => this.unit(custom, value),
-        onMore: (): void => { this.more = !this.more; }, onStartDate: (): void => this.pickStartDate(),
+        onMore: (): void => { this.more = !this.more; }, onSchedule: (): void => this.openScheduleSheet(),
+        onStartDate: (): void => this.pickStartDate(),
         onAddRow: (): void => {
           this.count.subtasks = this.count.subtasks.concat([new EditRow(this.nextRow++, { key: null, name: '', target: '' })]);
         },
@@ -462,6 +544,15 @@ export struct TaskEditPage {
     if (this.view !== null) {
       Column() {
         Row().width('100%').height(1).backgroundColor($r('app.color.rule')).margin({ bottom: SPACE_S })
+        if (!this.archived()) {
+          ActionRow({
+            rowId: 'task-edit-pause',
+            title: pauseActionRow((this.view as TaskView).activePause, this.today).title,
+            note: pauseActionRow((this.view as TaskView).activePause, this.today).note,
+            onOpen: (): void => { this.handlePauseRow(); },
+          })
+          Row().width('100%').height(1).backgroundColor($r('app.color.rule'))
+        }
         if (editActions(this.view as TaskView, this.today).archive) {
           ActionRow({
             rowId: 'task-edit-archive',
@@ -505,7 +596,7 @@ export struct TaskEditPage {
     if (stackedAt(textScaleSignal.fontScale)) {
       Column({ space: SPACE_S }) {
         Column({ space: SPACE_XS }) {
-          Text('新目标生效').fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
+          Text(this.result().effectiveStartTitle).fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
           Text('不影响历史记录').fontSize(FS_META).fontColor($r('app.color.muted'))
         }.width('100%').alignItems(HorizontalAlign.Start)
         SegmentSwitch({
@@ -521,7 +612,7 @@ export struct TaskEditPage {
     } else {
       Row({ space: SPACE_M }) {
         Column({ space: SPACE_XS }) {
-          Text('新目标生效').fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
+          Text(this.result().effectiveStartTitle).fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
           Text('不影响历史记录').fontSize(FS_META).fontColor($r('app.color.muted'))
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
         Column() {
@@ -633,6 +724,26 @@ export struct TaskEditPage {
   editSheet(): void {
     if (this.sheetKind === 'IMPACT') {
       this.impactSheetContent()
+    } else if (this.sheetKind === 'SCHEDULE') {
+      ScheduleSheet({
+        initial: this.currentSchedule(),
+        onConfirm: (spec: ScheduleSpec): void => {
+          this.setSchedule(spec);
+          this.closeSheet();
+        },
+        onCancel: (): void => this.closeSheet(),
+      })
+    } else if (this.sheetKind === 'PAUSE' && this.view !== null) {
+      PauseSheet({
+        today: this.today,
+        existing: this.view.activePause,
+        hasTodayRecord: this.view.lastRecordDate === this.today,
+        busy: this.busy,
+        failure: this.failure,
+        onSave: (startDate: LocalDate, resumeDate: LocalDate | null): void => { this.savePause(startDate, resumeDate); },
+        onClearPause: (): void => { this.clearPause(); },
+        onCancel: (): void => this.closeSheet(),
+      })
     } else if (this.sheetKind !== 'NONE' && this.view !== null) {
       ConfirmSheetBody({
         title: editConfirmTitle(this.sheetKind as EditConfirmAction, this.taskName()),

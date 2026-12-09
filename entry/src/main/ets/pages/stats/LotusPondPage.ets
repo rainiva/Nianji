@@ -20,7 +20,7 @@ import { LoadFailure } from '../form/FormParts';
 import { PageHeader } from '../form/PageHeader';
 import { Icon, ICON_CHEVRON } from '../Icon';
 import { appearEffect } from '../Motion';
-import { flatPressFeedback } from '../PressFeedback';
+import { cardRestFeedback } from '../PressFeedback';
 import {
   FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH, RADIUS_CARD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S,
   SPACE_XS, TAB_GUTTER
@@ -108,7 +108,7 @@ struct PondSelectionSlip {
     .shadow({ radius: 14, color: $r('app.color.undo_shadow'), offsetX: 0, offsetY: 4 })
     .alignItems(VerticalAlign.Center)
     .clip(true)
-    .attributeModifier(flatPressFeedback)
+    .attributeModifier(cardRestFeedback)
     .accessibilityGroup(true)
     .accessibilityText([this.title, this.valueText, this.noteText, this.actionLabel].filter((p: string): boolean => p !== '').join('，'))
     .onClick((): void => this.onAction())

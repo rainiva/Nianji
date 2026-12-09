@@ -1,3 +1,4 @@
+import { EVERY_DAY_SCHEDULE, type ScheduleSpec } from '../../domain/Schedule';
 import { FieldError, TaskField } from '../../presentation/TaskForm';
 import { chapterLabel } from '../../presentation/Format';
 import { FieldLabel, FieldNote } from '../form/FormParts';
@@ -20,10 +21,13 @@ export struct FixedTaskFields {
   @Param more: boolean = false;
   @Param editMode: boolean = false;
   @Param startNote: string | null = null;
+  @Param schedule: ScheduleSpec = EVERY_DAY_SCHEDULE;
+  @Param scheduleNote: string | null = null;
   @Event onInput: (field: TaskField, value: string) => void = (field: TaskField, value: string): void => {};
   @Event onUnit: (custom: boolean, unit: string) => void = (custom: boolean, unit: string): void => {};
   @Event onPick: () => void = (): void => {};
   @Event onMore: () => void = (): void => {};
+  @Event onSchedule: () => void = (): void => {};
   @Event onStartDate: () => void = (): void => {};
 
   private scriptureError(): string | null {
@@ -53,9 +57,11 @@ export struct FixedTaskFields {
       }.alignItems(HorizontalAlign.Start).width('100%').margin({ bottom: SPACE_M })
       CountTaskFields({ form: this.form, today: this.today, names: this.names, errors: this.errors,
         customUnit: this.customUnit, more: this.more, fixed: true, startNote: this.startNote,
+        schedule: this.schedule, scheduleNote: this.scheduleNote,
         onInput: (field: TaskField, value: string): void => this.onInput(field, value),
         onUnit: (custom: boolean, unit: string): void => this.onUnit(custom, unit),
-        onMore: (): void => this.onMore(), onStartDate: (): void => this.onStartDate() })
+        onMore: (): void => this.onMore(), onSchedule: (): void => this.onSchedule(),
+        onStartDate: (): void => this.onStartDate() })
     }.alignItems(HorizontalAlign.Start).width('100%')
   }
 }

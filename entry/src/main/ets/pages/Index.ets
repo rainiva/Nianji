@@ -16,6 +16,7 @@ import { StatsTaskPage } from './stats/StatsTaskPage';
 import { StatsTablePage } from './stats/StatsTablePage';
 import { StatsArchivedPage } from './stats/StatsArchivedPage';
 import { LotusPondPage } from './stats/LotusPondPage';
+import { ReviewPage } from './stats/ReviewPage';
 import { TaskCreatePage } from './task/TaskCreatePage';
 import { TaskEditPage } from './task/TaskEditPage';
 import { TaskManagePage } from './task/TaskManagePage';
@@ -87,6 +88,8 @@ struct Index {
       StatsArchivedPage({ stack: this.stack })
     } else if (name === 'stats-pond') {
       LotusPondPage({ stack: this.stack })
+    } else if (name === 'stats-review') {
+      ReviewPage({ stack: this.stack })
     } else if (name === 'scripture-pick') {
       ScripturePickPage({ stack: this.stack })
     } else if (name === 'scripture-edit') {
@@ -193,6 +196,7 @@ struct Index {
           .scrollable(false)
           .animationDuration(0)
           .barBackgroundColor(Color.Transparent)
+          .expandSafeArea([SafeAreaType.KEYBOARD])
           .onChange((index: number): void => {
             this.tab = index;
             this.triggerTabFade();

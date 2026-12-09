@@ -5,12 +5,13 @@
  */
 import { RuleViolation } from '../domain/DailyRecord';
 import { BackupRollbackError } from '../application/BackupService';
+import { MAX_DAILY_NOTE_LENGTH } from '../domain/DailyNote';
 import { DAY_START_HOUR_MAX } from '../domain/LocalDate';
 import { MAX_CHAPTERS, MAX_DAILY_QUANTITY } from '../domain/Sequential';
 import { grouped } from './Format';
 
 /** BACKUP 的通用错误只用于服务已确认回滚的失败；提交后失败必须使用专门错误码。 */
-export type ErrorContext = 'RECORD' | 'TASK' | 'TASK_EDIT' | 'SCRIPTURE' | 'SETTINGS' | 'LOAD' | 'BACKUP';
+export type ErrorContext = 'RECORD' | 'NOTE' | 'TASK' | 'TASK_EDIT' | 'SCRIPTURE' | 'SETTINGS' | 'LOAD' | 'BACKUP';
 
 const BACKUP_MESSAGES: Map<string, string> = new Map<string, string>([
   ['BACKUP_NOT_JSON', '文件格式不对，原数据没有改动。请选择完整的念迹备份'],
@@ -40,6 +41,12 @@ const RECORD_MESSAGES: Map<string, string> = new Map<string, string>([
   ['TASK_NOT_FOUND', '这项日课已不存在，原记录没有改动。请回到今日页刷新'],
 ]);
 
+const NOTE_MESSAGES: Map<string, string> = new Map<string, string>([
+  ['NOTE_TOO_LONG', `回向与备注最多 ${MAX_DAILY_NOTE_LENGTH} 字，原内容没有改动`],
+  ['FUTURE_DATE', '不能给未来的日期写回向与备注，原内容没有改动'],
+  ['INVALID_DATE', '日期无效，原内容没有改动'],
+]);
+
 const TASK_MESSAGES: Map<string, string> = new Map<string, string>([
   ['MISSING_SCRIPTURE', '请选择经典'],
   ['INCOMPLETE_FIXED_CHAPTER', '请选择经典与品'],
@@ -53,6 +60,7 @@ const TASK_MESSAGES: Map<string, string> = new Map<string, string>([
   ['INVALID_BASELINE', '使用前累计须是 0 或正整数'],
   ['FUTURE_DATE', '开始日期不能晚于今天'],
   ['INVALID_DATE', '开始日期无效'],
+  ['INVALID_SCHEDULE', '重复周期至少选择一天'],
 ]);
 
 const SCRIPTURE_MESSAGES: Map<string, string> = new Map<string, string>([
@@ -77,6 +85,10 @@ const TASK_EDIT_MESSAGES: Map<string, string> = new Map<string, string>([
   ['RECORDS_AFTER_ARCHIVE', '归档日须晚于最后一条记录，原记录没有改动'],
   ['RECORDS_BEFORE_ACTIVE', '开始日期不能晚于第一条记录，原记录没有改动'],
   ['TASK_LIST_CHANGED', '日课列表刚在别处改过，已重新载入，原记录没有改动。请再调整一次'],
+  ['PAST_PAUSE_START', '暂停开始日期不能早于今天，日课没有改动'],
+  ['INVALID_PAUSE_RANGE', '恢复日期须晚于开始暂停日期，日课没有改动'],
+  ['PAUSE_OVERLAP', '暂停日期与已有暂停记录重叠，日课没有改动'],
+  ['TASK_ARCHIVED', '已归档日课只能修改名称，原记录没有改动'],
 ]);
 
 function taskEditMessage(code: string): string | undefined {
@@ -92,6 +104,7 @@ function taskEditMessage(code: string): string | undefined {
 
 const FALLBACKS: Map<ErrorContext, string> = new Map<ErrorContext, string>([
   ['RECORD', '没有保存成功，原记录没有改动'],
+  ['NOTE', '没有保存成功，原内容没有改动'],
   ['TASK', '没有保存成功，日课没有建立。请重试'],
   ['TASK_EDIT', '没有保存成功，日课没有改动'],
   ['SCRIPTURE', '没有保存成功，经典没有改动。请重试'],
@@ -100,10 +113,11 @@ const FALLBACKS: Map<ErrorContext, string> = new Map<ErrorContext, string>([
   ['BACKUP', '没有完成，原数据没有改动。请重试'],
 ]);
 
-/** 不涉及修习记录的失败（打开反馈网页、版本号、许可全文），不说“记录没有改动”。 */
+/** 不涉及修习记录的失败（打开反馈网页、版本号、许可全文、剪贴板复制），不说“记录没有改动”。 */
 export const FEEDBACK_OPEN_FAILED: string = '没能打开浏览器，请稍后再试';
 export const VERSION_READ_FAILED: string = '没能读出版本号，可以返回后重新进入';
 export const LICENSE_READ_FAILED: string = '没能读出许可全文，请重试';
+export const CLIPBOARD_COPY_FAILED: string = '没能复制到剪贴板，请稍后再试';
 
 export function errorMessage(error: Error, context: ErrorContext): string {
   const fallback = FALLBACKS.get(context) as string;
@@ -115,6 +129,7 @@ export function errorMessage(error: Error, context: ErrorContext): string {
   if (context === 'BACKUP') return BACKUP_MESSAGES.get((error as RuleViolation).code) ?? fallback;
   if (context === 'TASK_EDIT') return taskEditMessage((error as RuleViolation).code) ?? fallback;
   if (context === 'SETTINGS') return SETTINGS_MESSAGES.get((error as RuleViolation).code) ?? fallback;
+  if (context === 'NOTE') return NOTE_MESSAGES.get((error as RuleViolation).code) ?? fallback;
   const messages = context === 'RECORD' ? RECORD_MESSAGES : (context === 'SCRIPTURE' ? SCRIPTURE_MESSAGES : TASK_MESSAGES);
   return messages.get((error as RuleViolation).code) ?? fallback;
 }

@@ -346,11 +346,12 @@ test('history uses paper canvas, jade recorded card and hairline fog while stats
   assert.match(detailParts, /年度累计/);
   assert.doesNotMatch(detailParts, /PagodaCanvas|GoalCircles|展开分来源/);
 
-  // 分段切换在深色 surface 面板上不能与面板同色隐身，外槽必须带柔和边框。
+  // 分段切换采用方案 A 轻玉无框槽（半透明微墨/微雾 seg_track 适配宣纸与润玉双底，seg_thumb 配极淡细边与柔影，无硬外框）。
   const darkColors = appColors('entry/src/main/resources/dark/element/color.json');
   assert.notEqual(darkColors.seg_track, darkColors.surface, 'dark seg_track must contrast against surface');
   const formParts = read('entry/src/main/ets/pages/form/FormParts.ets');
-  assert.match(formParts, /\.backgroundColor\(\$r\('app\.color\.seg_track'\)\)\s*\.border\(\{ width: 0\.75, color: \$r\('app\.color\.card_border'\), radius: RADIUS_PILL \}\)/);
+  assert.match(formParts, /\.backgroundColor\(\$r\('app\.color\.seg_thumb'\)\)\s*\.border\(\{ width: 0\.5, color: \$r\('app\.color\.undo_border'\), radius: RADIUS_PILL \}\)\s*\.shadow\(\{ radius: 4, color: \$r\('app\.color\.undo_shadow'\), offsetY: 1 \}\)/);
+  assert.match(formParts, /\.backgroundColor\(\$r\('app\.color\.seg_track'\)\)\s*\.enabled\(this\.canSelect\)/);
 });
 
 // 二级长浏览页与所有表单滚动页统一通过 PageHeader(fog: true) 接入顶部 EdgeFog 渐进柔雾，表单底栏坚持实底 SaveBarFrame 不使用毛玻璃。
@@ -362,6 +363,7 @@ test('secondary browse and form pages share PageHeader top fog while memorial pa
   for (const path of [
     'entry/src/main/ets/pages/today/MemorialPage.ets',
     'entry/src/main/ets/pages/stats/StatsDetailPage.ets',
+    'entry/src/main/ets/pages/stats/ReviewPage.ets',
     'entry/src/main/ets/pages/settings/SettingsPage.ets',
     'entry/src/main/ets/pages/settings/HelpPage.ets',
     'entry/src/main/ets/pages/settings/LicensePage.ets',
@@ -505,7 +507,7 @@ test('today undo bar is a floating jade slip that fades and closes before other 
   assert.doesNotMatch(bar, /Divider\(/);
   const page = read('entry/src/main/ets/pages/today/TodayPage.ets');
   assert.match(page, /QuickUndoBar\(\{ undo: this\.undoNotice[\s\S]*?\.alignItems\(HorizontalAlign\.Center\)[\s\S]*?\.hitTestBehavior\(HitTestMode\.Transparent\)\s*\.transition\(appearEffect\(\)\)/);
-  for (const method of ['openSheet', 'openFree', 'createTask', 'editTask', 'openMemorials', 'manageTasks', 'requestArchive']) {
+  for (const method of ['openSheet', 'openFree', 'openNote', 'createTask', 'editTask', 'openMemorials', 'manageTasks', 'requestArchive']) {
     const start = page.indexOf(`private ${method}(`) >= 0 ? page.indexOf(`private ${method}(`) : page.indexOf(`private async ${method}(`);
     assert.ok(start >= 0, method);
     assert.match(page.slice(start, page.indexOf('\n  }\n', start)), /this\.clearUndo\(\)/, method);
@@ -569,4 +571,98 @@ test('pages and widgets use Theme tokens for font sizes, pill/card radii and sem
   assert.deepEqual(fontSizeOffenders, [], 'use FS_* constants from Theme.ets instead of raw fontSize numbers');
   assert.deepEqual(radiusOffenders, [], 'use RADIUS_* constants from Theme.ets instead of raw radii');
   assert.deepEqual(hexOffenders, [], 'use $r("app.color.*") semantic tokens instead of raw hex colors');
+});
+
+// 永久门禁（根治按压态贴字）：全站挂载 pressFeedback / flatPressFeedback 的非居中可点容器必须显式带左右内边距。
+function checkPressableHorizontalPadding(source, label) {
+  const offenders = [];
+  for (const match of source.matchAll(/\.attributeModifier\((?:[^)]*\b(?:pressFeedback|flatPressFeedback)\b[^)]*)\)/g)) {
+    // 向前回溯到当前组件体闭合行（行首仅含空白与 '}'），再覆盖向后到当前修饰链末尾
+    const before = source.slice(Math.max(0, match.index - 1200), match.index);
+    const blockClose = [...before.matchAll(/\n[ \t]*\}/g)].at(-1);
+    const head = blockClose ? before.slice(blockClose.index) : before;
+    const after = source.slice(match.index, Math.min(source.length, match.index + match[0].length + 400));
+    const tailEnd = after.search(/\n[ \t]*(?:[A-Z]\w*\(|if\s*\(|else\b|\})/);
+    const chain = head + (tailEnd >= 0 ? after.slice(0, tailEnd) : after);
+    if (/\.justifyContent\(\s*FlexAlign\.Center\s*\)/.test(chain)) continue;
+    const hasHorizontalPadding =
+      /\.padding\([^)]*\{[^}]*\bleft\s*:[^}]*\bright\s*:/.test(chain)
+      || /\.padding\([^)]*\{[^}]*\bright\s*:[^}]*\bleft\s*:/.test(chain)
+      || /\.padding\(\s*(?:[1-9]\d*|SPACE_[SML]|GUTTER)\s*\)/.test(chain);
+    if (!hasHorizontalPadding) {
+      const line = source.slice(0, match.index).split('\n').length;
+      offenders.push(`${label}:${line}`);
+    }
+  }
+  return offenders;
+}
+
+test('every left-aligned pressable row declares horizontal padding so press wash never hugs text edges', () => {
+  const pages = fileURLToPath(new URL('../entry/src/main/ets/pages', import.meta.url));
+  const offenders = etsFiles(pages).flatMap(file => checkPressableHorizontalPadding(readFileSync(file, 'utf8'), file));
+  assert.deepEqual(offenders, [], 'pressFeedback / flatPressFeedback rows must declare horizontal padding (or expand with calc(100% + 20vp) + negative margin)');
+  // 负向自测：只写上下 padding 没写左右 padding 的按压行必须被拦截
+  assert.equal(
+    checkPressableHorizontalPadding(
+      "Row() {\n  Text('测试')\n}\n.padding({ top: SPACE_S, bottom: SPACE_S })\n.attributeModifier(pressFeedback)\n.onClick(() => {})",
+      'sample'
+    ).length,
+    1
+  );
+});
+
+// 永久门禁（根治半屏页头不统一、键盘遮挡与格子双态冲突）：
+// 1. 新建半屏统一复用 SheetHeader，并与 RecordSheet/FreeSheet/SequenceSheet 保持同位同尺寸同色；
+// 2. NoteSheet 接入 keyboardHeightChange 避让，Index Tabs 扩展键盘安全区不顶飞底栏；
+// 3. ScheduleSheet 格子用单一 ScheduleCellFrame 修饰器，不与 pressFeedback 混写。
+test('bottom sheets share unified header geometry, note sheet avoids keyboard without lifting tabs, and schedule cells avoid modifier conflict', () => {
+  const sheetHeader = read('entry/src/main/ets/pages/form/SheetHeader.ets');
+  assert.match(sheetHeader, /Icon\(\{\s*fixed:\s*true,\s*path:\s*ICON_TRASH,\s*color:\s*\$r\('app\.color\.muted'\)\s*\}\)/);
+  assert.match(sheetHeader, /Icon\(\{\s*fixed:\s*true,\s*path:\s*ICON_CLOSE,\s*color:\s*\$r\('app\.color\.text'\)\s*\}\)/);
+  assert.match(sheetHeader, /\.margin\(\{\s*top:\s*-12,\s*right:\s*-12\s*\}\)/);
+  for (const path of [
+    'entry/src/main/ets/pages/today/NoteSheet.ets',
+    'entry/src/main/ets/pages/task/ScheduleSheet.ets',
+    'entry/src/main/ets/pages/task/PauseSheet.ets',
+    'entry/src/main/ets/pages/stats/ReportSheet.ets',
+  ]) {
+    const source = read(path);
+    assert.match(source, /SheetHeader\(\{/, path);
+    assert.doesNotMatch(source, /ICON_CLOSE/, `${path} should use shared SheetHeader instead of custom close button`);
+  }
+
+  const noteSheet = read('entry/src/main/ets/pages/today/NoteSheet.ets');
+  assert.match(noteSheet, /keyboardHeightChange/);
+  assert.match(noteSheet, /记一句回向或简短备忘/);
+  assert.doesNotMatch(noteSheet, /记一句今日回向/);
+  const index = read('entry/src/main/ets/pages/Index.ets');
+  assert.match(index, /\.expandSafeArea\(\[SafeAreaType\.KEYBOARD\]\)/);
+
+  const scheduleSheet = read('entry/src/main/ets/pages/task/ScheduleSheet.ets');
+  assert.match(scheduleSheet, /class ScheduleCellFrame implements AttributeModifier<CommonAttribute>/);
+  assert.doesNotMatch(scheduleSheet, /attributeModifier\(pressFeedback\)/);
+  assert.match(scheduleSheet, /\.padding\(\{ left: SPACE_M, right: SPACE_M, top: SPACE_S, bottom: SPACE_M \}\)/);
+
+  const noteStrip = read('entry/src/main/ets/pages/record/DailyNoteStrip.ets');
+  assert.match(noteStrip, /ICON_CHEVRON/);
+  assert.match(noteStrip, /\.width\('calc\(100% \+ 20vp\)'\)/);
+  // 眉标静置在按压行之外，避免压灰区块标题
+  assert.ok(noteStrip.indexOf("Text('回向与备注')") < noteStrip.indexOf('.id(this.stripId)'));
+
+  // 禁止在带圆角或 surface 实底的独立组件链上误挂 flatPressFeedback（它会将圆角刷 0、底色刷透明）
+  const pagesDir = fileURLToPath(new URL('../entry/src/main/ets/pages', import.meta.url));
+  const flatConflicts = [];
+  for (const file of etsFiles(pagesDir)) {
+    const source = readFileSync(file, 'utf8');
+    for (const match of source.matchAll(/\.attributeModifier\(\s*flatPressFeedback\s*\)/g)) {
+      const before = source.slice(Math.max(0, match.index - 800), match.index);
+      const blockClose = [...before.matchAll(/\n[ \t]*\}/g)].at(-1);
+      const chain = blockClose ? before.slice(blockClose.index) : before;
+      if (/\.borderRadius\(RADIUS_(?:CARD|FIELD|PILL)\)|\.backgroundColor\(\$r\('app\.color\.surface'\)\)/.test(chain)) {
+        const line = source.slice(0, match.index).split('\n').length;
+        flatConflicts.push(`${file}:${line}`);
+      }
+    }
+  }
+  assert.deepEqual(flatConflicts, [], 'flatPressFeedback resets radius to 0 and background to Transparent; use CardPressFeedback for rounded surfaces');
 });

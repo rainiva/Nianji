@@ -31,7 +31,9 @@ import {
 } from '../Theme';
 import { appearEffect, expandAnimation, expandEffect, rowEnterExitEffect } from '../Motion';
 import { LotusMark } from './LotusMark';
+import { DailyNoteStrip } from '../record/DailyNoteStrip';
 import { DaySheetHost, SheetRequest } from '../record/DaySheetHost';
+import { OffPlanGroup } from '../record/OffPlanGroup';
 import { QuickUndoBar } from './QuickUndoBar';
 import { TaskRow } from './TaskRow';
 import type { TaskEditParam } from '../task/TaskEditPage';
@@ -224,7 +226,8 @@ export struct TodayPage {
     this.dragStarted = false;
     this.draggingId = '';
     if (this.busy) return;
-    const order = moveItem(this.rows.map((row: TaskRowModel): string => row.taskId), from, to);
+    const currentIds = this.rows.map((row: TaskRowModel): string => row.taskId);
+    const order = moveItem(currentIds, from, to);
     const rows = this.rows;
     // 只移动原有对象，保留 ForEach 的落位动画；业务动作另按 id 查当天任务。
     this.rows = order.map((id: string): TaskRowModel => rows.find((row: TaskRowModel): boolean => row.taskId === id) as TaskRowModel);
@@ -233,7 +236,7 @@ export struct TodayPage {
       const services = await appServices();
       const tasks = await services.tasks.listTasks();
       const today = await services.settings.today();
-      await services.tasks.reorderTasks(todayReorder(tasks, order, today));
+      await services.tasks.reorderTasks(todayReorder(tasks, order, today, currentIds));
     } catch (error) {
       this.toast(errorMessage(error as Error, 'TASK_EDIT'));
       await this.reload();
@@ -319,7 +322,9 @@ export struct TodayPage {
       }
       this.header = todayHeader(view, clockReading());
       this.dateLines = lunarShown ? withLunar([this.header.dateText], lunarDayOf(view.date)) : null;
-      const rows = view.tasks.map((task: DayTask): TaskRowModel => taskRow(task));
+      const rows = view.tasks
+        .filter((task: DayTask): boolean => task.planned !== false)
+        .map((task: DayTask): TaskRowModel => taskRow(task));
       const membershipChanged = rowSetChanged(this.rows.map((row: TaskRowModel): string => row.taskId),
         rows.map((row: TaskRowModel): string => row.taskId));
       // 保存收紧优先沿用 D1 的参数；同时发生行增减时也只提交一次列表动画。
@@ -480,6 +485,21 @@ export struct TodayPage {
     this.sheetRequest = request;
   }
 
+  private async openNote(): Promise<void> {
+    this.listScroller.closeAllSwipeActions();
+    this.menuShown = false;
+    const view = this.view;
+    if (view === null || this.busy) return;
+    if (!(await this.stillToday(view))) return;
+    this.clearUndo();
+    this.busy = true;
+    const request: SheetRequest = {
+      id: ++this.requestId, kind: 'NOTE', date: view.date, task: null, scriptureId: null,
+      dayScriptureIds: view.freeDays.map((line: FreeDayLine): string => line.scriptureId),
+    };
+    this.sheetRequest = request;
+  }
+
   /** 跳页时等新页转场完全盖住今日页后再静默收起左滑卡片，避免推页同时卡片反向回弹晃眼。 */
   private deferCloseSwipes(): void {
     setTimeout((): void => {
@@ -534,6 +554,25 @@ export struct TodayPage {
       this.reload();
     });
     this.deferCloseSwipes();
+  }
+
+  private offPlanTasks(): DayTask[] {
+    if (this.view === null) return [];
+    return this.view.tasks.filter((task: DayTask): boolean => task.planned === false);
+  }
+
+  private async resumePausedTask(taskId: string): Promise<void> {
+    if (this.busy) return;
+    this.clearUndo();
+    this.busy = true;
+    try {
+      const services = await appServices();
+      await services.tasks.resumeTask(taskId);
+      saveVibration();
+      await this.reload();
+    } catch (error) {
+      this.toast(errorMessage(error as Error, 'TASK_EDIT'));
+    } finally { this.busy = false; }
   }
 
   private async requestArchive(taskId: string): Promise<void> {
@@ -596,6 +635,16 @@ export struct TodayPage {
       .alignItems(HorizontalAlign.Start)
       .justifyContent(FlexAlign.Center)
       .onClick((): void => this.createTask())
+      Column({ space: SPACE_XS }) {
+        Text('回向与备注').fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
+        Text('记一句今日回向或简短备忘').fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+      }
+      .id('today-add-note')
+      .constraintSize({ minHeight: 56 })
+      .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+      .alignItems(HorizontalAlign.Start)
+      .justifyContent(FlexAlign.Center)
+      .onClick((): void => { this.openNote(); })
     }
     .alignItems(HorizontalAlign.Start)
     .padding({ top: 6, bottom: 6 })
@@ -825,6 +874,20 @@ export struct TodayPage {
             Column() { this.emptyToday() }.width('100%').padding({ left: TAB_GUTTER, right: TAB_GUTTER })
           }.transition(rowEnterExitEffect())
         } else {
+          if (this.header !== null && this.header.allOffPlan) {
+            ListItem() {
+              Column({ space: SPACE_XS }) {
+                Text('今天没有安排计划内日课')
+                  .fontSize(FS_BODY).fontWeight(FontWeight.Medium).fontColor($r('app.color.text'))
+                Text('展开下方分组可随时临时补记或恢复日课。')
+                  .fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+              }
+              .id('today-all-off-plan')
+              .width('100%')
+              .alignItems(HorizontalAlign.Start)
+              .padding({ left: TAB_GUTTER, right: TAB_GUTTER, top: SPACE_M, bottom: SPACE_S })
+            }
+          }
           ForEach(this.rows, (row: TaskRowModel): void => {
             ListItem() {
               Column() {
@@ -862,6 +925,20 @@ export struct TodayPage {
             .onTouch((event: TouchEvent): void => { this.releaseUnmovedLift(event); })
           }, (row: TaskRowModel): string => row.taskId)
             .onMove(this.busy ? undefined : (from: number, to: number): void => { this.reorder(from, to); }, this.dragEvents())
+        }
+        if (this.loadError === null && this.offPlanTasks().length > 0) {
+          ListItem() {
+            Column() {
+              OffPlanGroup({
+                tasks: this.offPlanTasks(),
+                allowResume: true,
+                busy: this.busy,
+                groupId: 'today-off-plan-toggle',
+                onOpenTask: (taskId: string): void => { this.open(taskId); },
+                onResumeTask: (taskId: string): void => { this.resumePausedTask(taskId); },
+              })
+            }.width('100%').padding({ left: TAB_GUTTER, right: TAB_GUTTER })
+          }.transition(rowEnterExitEffect())
         }
         // 独立于日课/空态分支：仅有自由选品的日子也显示小结（润玉轻卡）。
         if (this.loadError === null && this.view !== null && this.view.freeDays.length > 0) {
@@ -919,6 +996,18 @@ export struct TodayPage {
                 this.freeSectionHeight = Number(newArea.height);
                 this.updateFog();
               })
+          }.transition(rowEnterExitEffect())
+        }
+        if (this.loadError === null && this.view !== null && this.view.note !== undefined && this.view.note !== null) {
+          ListItem() {
+            Column() {
+              DailyNoteStrip({
+                content: this.view.note,
+                stripId: 'today-daily-note',
+                busy: this.busy,
+                onOpen: (): void => { this.openNote(); },
+              })
+            }.width('100%').padding({ left: TAB_GUTTER, right: TAB_GUTTER, top: SPACE_S })
           }.transition(rowEnterExitEffect())
         }
         ListItem() {

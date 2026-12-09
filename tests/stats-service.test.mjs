@@ -233,3 +233,27 @@ test('a task with no records has no recorded days, no year amounts and no replac
   assert.equal(task.taskId, id);
   assert.deepEqual([task.recordedDays, task.startAmount, task.yearAmounts, task.replacedGoals], [0, 0, [], []]);
 });
+
+test('stats overview excludes off-plan and paused tasks from reachedDays while keeping recordedDays and totals', async () => {
+  const s = await openServices({ year: 2026, month: 11, day: 5, hour: 10 }); // 11-05 Thu, 11-06 Fri
+  const daily = await s.tasks.createTask({
+    definition: { kind: 'COUNT', name: '每天', unit: '声', scriptureId: null, fixedChapterId: null,
+      baselineQuantity: 0, baselineBooks: 0, baselineProgress: 0, longGoal: null },
+    activeFrom: '2026-11-01', goal: { dailyTarget: 100, subtasks: [] }, newScripture: null,
+  });
+  const weekend = await s.tasks.createTask({
+    definition: { kind: 'COUNT', name: '周末', unit: '遍', scriptureId: null, fixedChapterId: null,
+      baselineQuantity: 0, baselineBooks: 0, baselineProgress: 0, longGoal: null },
+    activeFrom: '2026-11-01', goal: { dailyTarget: 7, subtasks: [] },
+    schedule: { kind: 'WEEKLY', weekdays: [6, 7] }, newScripture: null,
+  });
+  await s.records.setDailyQuantity({ taskId: daily, date: '2026-11-05', expected: null }, 100);
+  s.clock.local = { year: 2026, month: 11, day: 6, hour: 10 };
+  await s.tasks.pauseTask(daily, '2026-11-06', '2026-11-07');
+  await s.records.setDailyQuantity({ taskId: weekend, date: '2026-11-06', expected: null }, 7);
+
+  const view = await s.stats.overview();
+  assert.equal(view.recordedDays, 2);
+  assert.equal(view.reachedDays, 1);
+  assert.equal(view.tasks.find(t => t.taskId === weekend).total, 7);
+});

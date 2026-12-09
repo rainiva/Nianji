@@ -149,7 +149,9 @@ export class BackupService {
       if (rows.length > 0) settings[key] = String(rows[0]['value']);
     }
     const payload: BackupPayload = { scriptures: arrays['scriptures'], chapters: arrays['chapters'], tasks: arrays['tasks'],
-      goalVersions: arrays['goalVersions'], longGoalHistory: arrays['longGoalHistory'], dailyRecords: arrays['dailyRecords'], subtaskDetails: arrays['subtaskDetails'],
+      goalVersions: arrays['goalVersions'], longGoalHistory: arrays['longGoalHistory'],
+      scheduleVersions: arrays['scheduleVersions'], pauses: arrays['pauses'], dailyNotes: arrays['dailyNotes'],
+      dailyRecords: arrays['dailyRecords'], subtaskDetails: arrays['subtaskDetails'],
       freeDays: arrays['freeDays'], freeItems: arrays['freeItems'], settings: settings };
     const dataset = await tx.query("SELECT value FROM app_meta WHERE key = 'dataset_id'");
     const document: BackupDocument = { format: BACKUP_FORMAT, backupFormatVersion: BACKUP_FORMAT_VERSION, schemaVersion: SCHEMA_VERSION,

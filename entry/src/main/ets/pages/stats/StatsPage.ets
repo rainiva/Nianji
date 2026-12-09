@@ -16,8 +16,9 @@ import { circlePressFeedback, flatPressFeedback, pressFeedback } from '../PressF
 import type { StatsTaskParam } from './StatsTaskPage';
 import type { StatsTableParam } from './StatsTablePage';
 import {
-  FOG_TAIL, FS_BODY, FS_META, FS_NAME, FS_NOTE, FS_SECTION, FS_TAB_TITLE, FS_VALUE, MIN_TOUCH, POND_HOME_HEIGHT,
-  RADIUS_CARD, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, TABBAR_HEIGHT, TAB_GUTTER
+  BUTTON_HEIGHT, FOG_TAIL, FS_BODY, FS_META, FS_NAME, FS_NOTE, FS_SECTION, FS_TAB_TITLE, FS_VALUE, MIN_TOUCH,
+  POND_HOME_HEIGHT, RADIUS_CARD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, TABBAR_HEIGHT, TAB_GUTTER,
+  TOUCH_REGION
 } from '../Theme';
 import { EdgeFog } from '../EdgeFog';
 import { LotusMark } from '../today/LotusMark';
@@ -265,6 +266,10 @@ export struct StatsPage {
     this.stack.pushPathByName('stats-pond', undefined, (): void => { this.reload(); });
   }
 
+  private openReview(): void {
+    this.stack.pushPathByName('stats-review', undefined, (): void => { this.reload(); });
+  }
+
   @Builder
   infoTrigger(): void {
     Button({ type: ButtonType.Circle }) {
@@ -478,11 +483,40 @@ export struct StatsPage {
         .hitTestBehavior(HitTestMode.None)
 
         Column({ space: SPACE_XS }) {
-          Row() {
+          Row({ space: SPACE_S }) {
             Text('统计').fontFamily(this.fonts.title).fontSize(FS_TAB_TITLE).fontColor($r('app.color.text')).layoutWeight(1)
               .maxFontScale(CHROME_MAX_FONT_SCALE)
               .maxLines(1).minFontSize(FS_SECTION).maxFontSize(FS_TAB_TITLE)
               .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
+            Button({ type: ButtonType.Capsule }) {
+              Row({ space: SPACE_XS }) {
+                Text('回顾与报数')
+                  .fontSize(FS_NOTE)
+                  .fontColor($r('app.color.text'))
+                  .maxFontScale(CHROME_MAX_FONT_SCALE)
+                  .maxLines(1)
+                  .minFontSize(FS_META)
+                  .maxFontSize(FS_NOTE)
+                  .heightAdaptivePolicy(TextHeightAdaptivePolicy.MIN_FONT_SIZE_FIRST)
+                Icon({ path: ICON_CHEVRON, iconSize: 14, color: $r('app.color.muted') })
+              }
+              .alignItems(VerticalAlign.Center)
+            }
+            .id('stats-review-entry')
+            .height(stackedAt(this.textScale.fontScale) ? undefined : BUTTON_HEIGHT)
+            .constraintSize({ minHeight: BUTTON_HEIGHT })
+            .padding({ left: 12, right: 10, top: stackedAt(this.textScale.fontScale) ? 6 : 0,
+              bottom: stackedAt(this.textScale.fontScale) ? 6 : 0 })
+            .backgroundColor($r('app.color.surface'))
+            .border({ width: 0.75, color: $r('app.color.card_border'), radius: RADIUS_PILL })
+            .responseRegion(stackedAt(this.textScale.fontScale)
+              ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION)
+            .stateEffect(false)
+            .attributeModifier(pressFeedback)
+            .flexShrink(0)
+            .accessibilityGroup(true)
+            .accessibilityText('回顾与报数')
+            .onClick((): void => this.openReview())
           }.width('100%').constraintSize({ minHeight: MIN_TOUCH }).alignItems(VerticalAlign.Center)
           this.days()
         }

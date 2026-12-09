@@ -5,6 +5,7 @@ import { SqlConstraintError } from '../entry/src/main/ets/application/SqlPort.ts
 import { SCHEMA_VERSION } from '../entry/src/main/ets/domain/Schema.ts';
 import { openNodeDatabase } from './support/node-sql.mjs';
 import { SCHEMA_V1_STATEMENTS } from '../entry/src/ohosTest/ets/test/SchemaV1.ts';
+import { SCHEMA_V2_STATEMENTS } from '../entry/src/ohosTest/ets/test/SchemaV2.ts';
 
 function sequenceIds() {
   let count = 0;
@@ -118,9 +119,35 @@ test('a version 1 database migrates to the current structure and keeps every row
   after.app_meta = after.app_meta.filter(row => row.key !== 'schema_version');
   assert.deepEqual(after, before);
   assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM task_long_goal_history'), [{ n: 0 }]);
+  assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM task_schedule_version'), [{ n: 0 }]);
+  assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM task_pause'), [{ n: 0 }]);
+  assert.deepEqual(await db.query('SELECT COUNT(*) AS n FROM daily_note'), [{ n: 0 }]);
   // 迁移后再次启动不重复迁移。
   await prepareDatabase(db, sequenceIds());
   assert.deepEqual(await structure(db), await structure(fresh));
+});
+
+test('a version 2 database migrates to version 3 and keeps every row including long goal history', async () => {
+  const db = openNodeDatabase();
+  await db.run('PRAGMA foreign_keys = ON');
+  for (const statement of SCHEMA_V2_STATEMENTS) await db.run(statement);
+  for (const sql of [
+    "INSERT INTO app_meta(key, value) VALUES ('dataset_id', 'v2-dataset')",
+    "INSERT INTO task(id, kind, name, unit, active_from, long_goal, created_at_ms, updated_at_ms) VALUES ('T1', 'COUNT', '念佛', '声', '2026-01-01', 20000, 1, 2)",
+    "INSERT INTO task_goal_version VALUES ('G1', 'T1', '2026-01-01', 1000, '[]', 1)",
+    "INSERT INTO task_long_goal_history VALUES ('H1', 'T1', 10000, '2026-06-01', 1)",
+  ]) await db.run(sql);
+  const v2Tables = [...V1_TABLES, 'task_long_goal_history'];
+  const before = await contents(db, v2Tables);
+  await prepareDatabase(db, sequenceIds());
+  const fresh = openNodeDatabase();
+  await prepareDatabase(fresh, sequenceIds());
+  assert.deepEqual(await structure(db), await structure(fresh));
+  assert.equal(await meta(db, 'schema_version'), '3');
+  const after = await contents(db, v2Tables);
+  before.app_meta = before.app_meta.filter(row => row.key !== 'schema_version');
+  after.app_meta = after.app_meta.filter(row => row.key !== 'schema_version');
+  assert.deepEqual(after, before);
 });
 
 test('a migration that fails midway leaves the version 1 database untouched', async () => {

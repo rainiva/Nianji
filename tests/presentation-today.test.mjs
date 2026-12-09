@@ -78,6 +78,7 @@ test('the header promotes the date as the main title, shows the single-denominat
     summaryParts: [plain('已记 '), bold('4/6'), plain(' · 达标 '), gold('1')],
     summarySegments: [[plain('已记 '), bold('4/6'), plain(' ·')], [plain('达标 '), gold('1')]],
     allReached: false,
+    allOffPlan: false,
     progressRatio: 4 / 6,
     lotus: 'PARTIAL', lotusLabel: '今天已有记录',
   });
@@ -90,8 +91,11 @@ test('the header promotes the date as the main title, shows the single-denominat
   assert.deepEqual([untargeted.summaryLine, untargeted.summaryParts, untargeted.lotus, untargeted.progressRatio],
     ['已记 1/1', [plain('已记 '), bold('1/1')], 'PARTIAL', 1]);
   const empty = todayHeader(view({ recorded: 0, total: 0, reached: 0, targeted: 0 }, []), at(6, 10, 5));
-  assert.deepEqual([empty.summaryLine, empty.summaryParts, empty.lotus, empty.lotusLabel, empty.progressRatio],
-    [null, [], null, null, 0]);
+  assert.deepEqual([empty.summaryLine, empty.summaryParts, empty.lotus, empty.lotusLabel, empty.allOffPlan, empty.progressRatio],
+    [null, [], null, null, false, 0]);
+  const allOffPlan = todayHeader(view({ recorded: 0, total: 0, reached: 0, targeted: 0 }, [task({ planned: false, offPlanReason: 'PAUSED' })]), at(6, 10, 5));
+  assert.deepEqual([allOffPlan.summaryLine, allOffPlan.lotus, allOffPlan.allReached, allOffPlan.allOffPlan],
+    [null, 'EMPTY', false, true]);
 });
 
 test('before the day start the header shows yesterday as title with 日界前 and the time hint', () => {

@@ -52,7 +52,7 @@ test('icons use live capped scaling unless explicitly fixed; navigation icons op
   assert.match(icon, /ForEach\(\[this\.renderedSize\(\)\]/, 'Shape must remount when rendered size changes so viewPort rescales');
   for (const file of pages()) {
     for (const match of readFileSync(file, 'utf8').matchAll(/Icon\(\{([^}]+)\}\)/g)) {
-      const fixed = /path: ICON_BACK/.test(match[1]) || /path: ICON_(CLOSE|TRASH)/.test(match[1]) && /Sheet\.ets$/.test(file.pathname)
+      const fixed = /path: ICON_BACK/.test(match[1]) || /path: ICON_(CLOSE|TRASH)/.test(match[1]) && /(?:Sheet|SheetHeader)\.ets$/.test(file.pathname)
         || /\/(Index|HistoryPage)\.ets$/.test(file.pathname)
         || /\/TodayPage\.ets$/.test(file.pathname) && /path: ICON_(PLUS|SETTINGS)/.test(match[1]);
       assert.equal(/fixed: true/.test(match[1]), fixed, `${file.pathname}: ${match[1]}`);
@@ -312,7 +312,7 @@ test('every NavDestination page uses the shared PageHeader with capped single-li
   assert.match(header, /\.maxLines\(1\)/);
   assert.match(header, /\.minFontSize\(FS_BODY\)/);
   const navPages = pages().filter(file => readFileSync(file, 'utf8').includes('NavDestination()'));
-  assert.equal(navPages.length, 15);
+  assert.equal(navPages.length, 16);
   for (const file of navPages) {
     const source = readFileSync(file, 'utf8');
     assert.match(source, /\bPageHeader\(/, file.pathname);

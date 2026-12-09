@@ -185,5 +185,27 @@ export default function todayUiTests(context: common.UIAbilityContext): void {
       await byId(driver, 'today-add');
       expect(await driver.findComponent(ON.id('record-input'))).assertNull();
     });
+
+    it('dailyNoteCanBeWrittenShownAndDeletedInPlace', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      await backToToday(driver);
+      await (await byId(driver, 'today-add')).click();
+      await (await byId(driver, 'today-add-note')).click();
+      await settled(driver, ON.id('note-sheet-input'), 4500);
+      await type(await byId(driver, 'note-sheet-input'), '愿以此功德普及于一切');
+      await closeKeyboard(driver, 'note-sheet-save');
+      await (await byId(driver, 'note-sheet-save')).click();
+      await gone(driver, ON.id('note-sheet-save'));
+      const list = await byId(driver, 'today-list');
+      const strip = await list.scrollSearch(ON.id('today-daily-note'));
+      expect(strip !== null && strip !== undefined).assertTrue();
+      await (strip as Component).click();
+      await settled(driver, ON.id('note-sheet-delete'), 4500);
+      await (await byId(driver, 'note-sheet-delete')).click();
+      await (await byId(driver, 'note-delete-confirm')).click();
+      await gone(driver, ON.id('note-delete-confirm'));
+      await gone(driver, ON.id('today-daily-note'));
+    });
   });
 }

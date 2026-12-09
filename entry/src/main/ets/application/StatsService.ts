@@ -6,17 +6,23 @@
 import { dayActual, isArchivedBy, isEffectiveOn, type TaskKind } from '../domain/DailyRecord';
 import { goalOn, type GoalVersion } from '../domain/Goals';
 import type { LocalDate } from '../domain/LocalDate';
+import type { LunarDay } from '../domain/Observances';
+import { isPausedOn, isScheduledOn, scheduleOn, type PauseSpan, type ScheduleVersion } from '../domain/Schedule';
 import { bookCompletions, chapterVisitCounts, type BookCompletion } from '../domain/Sequential';
 import type { ReplacedGoal, YearAmount } from '../domain/LotusPond';
 import { countTotal, practiceDayStats, type PracticeDay, type TaskDay } from '../domain/Stats';
 import { entriesFrom } from './DailyRecordRepository';
 import { freeChapterCounts, freeInstancesByDate } from './FreeChapterRepository';
+import type { LunarPort } from './LunarPort';
 import { listScriptureIds, type ChapterRecord, type ScriptureRecord } from './ScriptureRepository';
 import { requireScripture } from './ScriptureService';
 import { readSequence } from './SequenceService';
 import type { SettingsService } from './SettingsService';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
-import { allTasks, goalVersions, longGoalHistory, type ReplacedLongGoal, type TaskRecord } from './TaskRepository';
+import {
+  allTasks, goalVersions, longGoalHistory, scheduleVersions, taskPauses,
+  type ReplacedLongGoal, type StoredPause, type TaskRecord
+} from './TaskRepository';
 import { requireTask, windowOf } from './TaskService';
 
 /** 顺序通读的部数与进度。 */
@@ -83,10 +89,12 @@ export interface StatsView {
   scriptures: ScriptureStats[]; // 按经典列表顺序；只列至少有一种来源次数的经
 }
 
-// 一个任务的目标版本与各日实际量（修习日 → 当天实际量）。
+// 一个任务的目标版本、周期版本、暂停区间与各日实际量（修习日 → 当天实际量）。
 interface LoadedTask {
   task: TaskRecord;
   versions: GoalVersion[];
+  schedules: ScheduleVersion[];
+  pauses: PauseSpan[];
   actuals: Map<string, number>;
 }
 
@@ -107,13 +115,30 @@ function zeros(count: number): number[] {
 async function loadTask(sql: SqlExecutor, task: TaskRecord): Promise<LoadedTask> {
   const actuals = new Map<string, number>();
   for (const dated of await entriesFrom(sql, task.id, task.activeFrom)) actuals.set(dated.date, dayActual(dated.entry));
-  const loaded: LoadedTask = { task: task, versions: await goalVersions(sql, task.id), actuals: actuals };
+  const pauses: PauseSpan[] = (await taskPauses(sql, task.id)).map((item: StoredPause): PauseSpan => ({
+    startDate: item.startDate, resumeDate: item.resumeDate,
+  }));
+  const loaded: LoadedTask = {
+    task: task,
+    versions: await goalVersions(sql, task.id),
+    schedules: await scheduleVersions(sql, task.id),
+    pauses: pauses,
+    actuals: actuals,
+  };
   return loaded;
 }
 
 // 只需判定有日记录或自由选品的日子：没有任何记录的日子既不算记录天，也不可能达标。
-// 每个这样的日子按当天生效的日课与当日目标判定。
-function practiceDays(loaded: LoadedTask[], freeByDate: Map<string, number>): PracticeDay[] {
+// 每个这样的日子按当天生效的日课、当日目标、重复周期与暂停区间判定；同日农历在本次查询内局部缓存。
+function practiceDays(loaded: LoadedTask[], freeByDate: Map<string, number>, lunar: LunarPort): PracticeDay[] {
+  const lunarCache = new Map<string, LunarDay>();
+  const lunarOf = (date: LocalDate): LunarDay => {
+    const cached = lunarCache.get(date);
+    if (cached !== undefined) return cached;
+    const computed = lunar.lunarOf(date);
+    lunarCache.set(date, computed);
+    return computed;
+  };
   const dates = new Set<string>();
   for (const item of loaded) {
     item.actuals.forEach((actual: number, date: string): void => {
@@ -130,7 +155,13 @@ function practiceDays(loaded: LoadedTask[], freeByDate: Map<string, number>): Pr
       if (!isEffectiveOn(windowOf(item.task), date)) continue;
       const goal = goalOn(item.versions, date);
       const actual = item.actuals.get(date);
-      const day: TaskDay = { target: goal === null ? null : goal.dailyTarget, actual: actual === undefined ? null : actual };
+      const planned = !isPausedOn(item.pauses, date)
+        && isScheduledOn(scheduleOn(item.schedules, date), date, lunarOf);
+      const day: TaskDay = {
+        target: goal === null ? null : goal.dailyTarget,
+        actual: actual === undefined ? null : actual,
+        planned: planned,
+      };
       tasks.push(day);
     }
     const free = freeByDate.get(date);
@@ -272,12 +303,12 @@ function scriptureStats(counts: SourceCounts): ScriptureStats | null {
   return stats;
 }
 
-async function buildOverview(sql: SqlExecutor, today: LocalDate): Promise<StatsView> {
+async function buildOverview(sql: SqlExecutor, today: LocalDate, lunar: LunarPort): Promise<StatsView> {
   const loaded: LoadedTask[] = [];
   for (const task of await allTasks(sql)) loaded.push(await loadTask(sql, task));
   const freeByDate = new Map<string, number>();
   for (const dated of await freeInstancesByDate(sql)) freeByDate.set(dated.date, dated.count);
-  const days = practiceDayStats(practiceDays(loaded, freeByDate));
+  const days = practiceDayStats(practiceDays(loaded, freeByDate, lunar));
 
   const scriptureIds = await listScriptureIds(sql);
   const sources = new Map<string, SourceCounts>();
@@ -312,10 +343,12 @@ async function buildOverview(sql: SqlExecutor, today: LocalDate): Promise<StatsV
 export class StatsService {
   private readonly db: SqlDatabase;
   private readonly settings: SettingsService;
+  private readonly lunar: LunarPort;
 
-  constructor(db: SqlDatabase, settings: SettingsService) {
+  constructor(db: SqlDatabase, settings: SettingsService, lunar: LunarPort) {
     this.db = db;
     this.settings = settings;
+    this.lunar = lunar;
   }
 
   /**
@@ -333,6 +366,6 @@ export class StatsService {
   /** 统计页的全部数据（已保存的记录）。整份在一个短事务里读完。 */
   async overview(): Promise<StatsView> {
     const today = await this.settings.today();
-    return this.db.transaction(async (tx): Promise<StatsView> => buildOverview(tx, today));
+    return this.db.transaction(async (tx): Promise<StatsView> => buildOverview(tx, today, this.lunar));
   }
 }

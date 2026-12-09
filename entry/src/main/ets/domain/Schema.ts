@@ -4,7 +4,7 @@
  * 跨表规则（记录模式与任务类型、日期区间、子任务键等）由业务服务按 domain 规则函数校验。
  * 不使用 ON DELETE CASCADE：设备上事务连接不执行外键，级联不会触发；子记录由服务显式删除（ADR-022）。
  */
-export const SCHEMA_VERSION: number = 2;
+export const SCHEMA_VERSION: number = 3;
 
 /**
  * 被替换掉的长期目标（版本 2 新增，ADR-029）。当前目标只存在 task.long_goal；改长期目标时把旧值记到这里，
@@ -23,12 +23,45 @@ const LONG_GOAL_HISTORY_STATEMENTS: string[] = [
 ];
 
 /**
- * 旧结构升级的步骤，键为起始版本：键 1 的语句把版本 1 升到 2。
+ * 版本 3 新增表（ADR-034）：重复周期版本、暂停区间、每日一行回向与备注。
+ */
+const V3_STATEMENTS: string[] = [
+  `CREATE TABLE IF NOT EXISTS task_schedule_version (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    effective_from TEXT NOT NULL CHECK (date(effective_from, '+0 days') IS effective_from),
+    schedule_json TEXT NOT NULL CHECK (length(trim(schedule_json)) > 0),
+    created_at_ms INTEGER NOT NULL,
+    UNIQUE (task_id, effective_from),
+    FOREIGN KEY (task_id) REFERENCES task(id) ON DELETE RESTRICT
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_schedule_effective ON task_schedule_version(task_id, effective_from DESC)',
+  `CREATE TABLE IF NOT EXISTS task_pause (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    start_date TEXT NOT NULL CHECK (date(start_date, '+0 days') IS start_date),
+    resume_date TEXT CHECK (resume_date IS NULL OR (date(resume_date, '+0 days') IS resume_date AND resume_date > start_date)),
+    created_at_ms INTEGER NOT NULL,
+    updated_at_ms INTEGER NOT NULL,
+    FOREIGN KEY (task_id) REFERENCES task(id) ON DELETE RESTRICT
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_task_pause_task ON task_pause(task_id, start_date)',
+  `CREATE TABLE IF NOT EXISTS daily_note (
+    local_date TEXT PRIMARY KEY CHECK (date(local_date, '+0 days') IS local_date),
+    content TEXT NOT NULL CHECK (content = trim(content) AND length(content) BETWEEN 1 AND 100),
+    created_at_ms INTEGER NOT NULL,
+    updated_at_ms INTEGER NOT NULL
+  )`,
+];
+
+/**
+ * 旧结构升级的步骤，键为起始版本：键 1 的语句把版本 1 升到 2，键 2 的语句把版本 2 升到 3。
  * 每一步与更新 schema_version 在同一事务里执行；新装直接执行 SCHEMA_STATEMENTS，不走这里。
  * 每步的语句须与 SCHEMA_STATEMENTS 里对应的语句相同，迁移后的结构才与新装一致（由迁移测试比对）。
  */
 export const SCHEMA_MIGRATIONS: Map<number, string[]> = new Map<number, string[]>([
   [1, LONG_GOAL_HISTORY_STATEMENTS],
+  [2, V3_STATEMENTS],
 ]);
 
 export const SCHEMA_STATEMENTS: string[] = [
@@ -155,5 +188,6 @@ export const SCHEMA_STATEMENTS: string[] = [
   'CREATE INDEX IF NOT EXISTS idx_goal_effective ON task_goal_version(task_id, effective_from DESC)',
   'CREATE INDEX IF NOT EXISTS idx_task_active_sort ON task(active_from, archived_from, sort_order)',
   ...LONG_GOAL_HISTORY_STATEMENTS,
+  ...V3_STATEMENTS,
   `INSERT OR IGNORE INTO app_meta(key, value) VALUES('schema_version', '${SCHEMA_VERSION}')`
 ];

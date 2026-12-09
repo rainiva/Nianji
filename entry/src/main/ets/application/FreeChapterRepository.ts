@@ -116,6 +116,51 @@ export async function freeInstancesByDate(sql: SqlExecutor): Promise<DatedCount[
   });
 }
 
+/** from 到 to（含）之间每个有自由选品的修习日及其品次之和，按日期升序。 */
+export async function freeInstancesByDateBetween(
+  sql: SqlQuery, from: LocalDate, to: LocalDate
+): Promise<DatedCount[]> {
+  const rows = await sql.query(
+    'SELECT d.local_date, SUM(i.repeat_count) AS instances FROM free_chapter_day d JOIN free_chapter_item i ON i.free_day_id = d.id ' +
+    'WHERE d.local_date BETWEEN ? AND ? GROUP BY d.local_date ORDER BY d.local_date',
+    [from, to]);
+  return rows.map((row: SqlRow): DatedCount => {
+    const dated: DatedCount = { date: String(row['local_date']), count: Number(row['instances']) };
+    return dated;
+  });
+}
+
+export interface ScriptureRangeInstances {
+  scriptureId: string;
+  title: string;
+  segmentUnit: string;
+  instances: number;
+}
+
+/** from 到 to（含）之间每部经的自由选品品次之和，按经典列表顺序。 */
+export async function freeScriptureInstancesBetween(
+  sql: SqlQuery, from: LocalDate, to: LocalDate
+): Promise<ScriptureRangeInstances[]> {
+  const rows = await sql.query(
+    'SELECT s.id AS scripture_id, s.title, s.segment_unit, SUM(i.repeat_count) AS instances ' +
+    'FROM free_chapter_day d ' +
+    'JOIN free_chapter_item i ON i.free_day_id = d.id ' +
+    'JOIN scripture s ON s.id = d.scripture_id ' +
+    'WHERE d.local_date BETWEEN ? AND ? ' +
+    'GROUP BY s.id, s.title, s.segment_unit ' +
+    'ORDER BY s.rowid',
+    [from, to]);
+  return rows.map((row: SqlRow): ScriptureRangeInstances => {
+    const item: ScriptureRangeInstances = {
+      scriptureId: String(row['scripture_id']),
+      title: String(row['title']),
+      segmentUnit: String(row['segment_unit']),
+      instances: Number(row['instances']),
+    };
+    return item;
+  });
+}
+
 /** 某部经某段的自由选品次数之和。 */
 export interface ChapterCount {
   scriptureId: string;

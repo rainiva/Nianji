@@ -351,3 +351,34 @@ test('form_config.json specifies a valid refresh strategy for every updateEnable
       `${form.name}: updateEnabled cards must choose exactly one of updateDuration (>0) or scheduledUpdateTime (HH:MM)`);
   }
 });
+
+test('widgetCard filters out off-plan/paused tasks and cardRecordTask refuses off-plan quick record', () => {
+  const planned = {
+    taskId: 'p1', name: '计划功课', kind: 'COUNT', unit: '遍', archived: false,
+    planned: true, offPlanReason: null, schedule: { kind: 'EVERY_DAY' }, pause: null,
+    target: 21, subtasks: [], mode: null, actual: null, status: 'NOT_RECORDED',
+    version: null, scriptureId: null, fixedChapter: null, sequence: null,
+  };
+  const paused = {
+    ...planned, taskId: 'o1', name: '已暂停功课', planned: false, offPlanReason: 'PAUSED',
+  };
+  const view = {
+    date: '2026-11-05',
+    tasks: [paused, planned],
+    freeDays: [],
+    summary: { recorded: 0, total: 1, reached: 0, targeted: 1 },
+  };
+  const card = widgetCard(view);
+  assert.deepEqual(card.rows.map(r => r.taskId), ['p1']);
+  assert.equal(card.next?.taskId, 'p1');
+  assert.equal(cardRecordTask('2026-11-05', '2026-11-05', view, 'o1'), null);
+  assert.equal(cardRecordTask('2026-11-05', '2026-11-05', view, 'p1')?.taskId, 'p1');
+
+  const allOff = widgetCard({
+    date: '2026-11-05', tasks: [paused], freeDays: [],
+    summary: { recorded: 0, total: 0, reached: 0, targeted: 0 },
+  });
+  assert.equal(allOff.empty, true);
+  assert.equal(allOff.emptyText, '今日无计划日课');
+  assert.equal(allOff.allReached, false);
+});

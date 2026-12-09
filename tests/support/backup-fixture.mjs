@@ -14,6 +14,10 @@ export async function populateBackup(s) {
   const sequenceId = await s.tasks.createTask({ definition: { ...definition, kind: 'SEQUENTIAL', name: '通读', unit: null, scriptureId }, activeFrom: '2026-11-01', goal: { dailyTarget: null, subtasks: [] }, newScripture: null });
   await s.sequences.confirmEdit(await s.sequences.previewDay(sequenceId, date, 2), true);
   await s.freeDays.replaceFreeChapterDay({ scriptureId, date, expected: null }, [{ chapterId: chapters[0], repeatCount: 2 }]);
+  // V1.1 三表（重复周期、暂停区间与每日回向备注）同样经规范用例写入，保证备份导出覆盖全部业务表。
+  await s.tasks.changeSchedule(countId, { kind: 'WEEKLY', weekdays: [1, 3, 5] }, 'TOMORROW');
+  await s.tasks.pauseTask(sequenceId, '2026-11-06', '2026-11-10');
+  await s.notes.setNote(date, '愿以此功德，庄严佛净土。');
   await s.settings.setDayStartHour(4); await s.settings.setColorMode('DARK');
   return { date, scriptureId, chapters, countId, sequenceId };
 }

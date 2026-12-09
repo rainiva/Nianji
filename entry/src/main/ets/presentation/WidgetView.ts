@@ -3,6 +3,7 @@
  * 小卡与中卡共用；只含日课，不含自由选品。点卡片的参数也在这里编码与解析，卡片与应用两边共用。
  */
 import { DayQueryService, type DayTask, type DayView } from '../application/DayQueryService';
+import type { LunarPort } from '../application/LunarPort';
 import { readSettings } from '../application/SettingsService';
 import type { SqlReadDatabase } from '../application/SqlPort';
 import { minutesUntilNextDayStart, practiceDate, type LocalDate } from '../domain/LocalDate';
@@ -38,11 +39,11 @@ export interface WidgetUndo {
   amountText: string; // “21 遍”
 }
 
-/** 桌面卡片一点即记之前的守卫：卡片仍是今天且该项今天仍可按目标记录时才返回它。 */
+/** 桌面卡片一点即记之前的守卫：卡片仍是今天且该项今天计划内仍可按目标记录时才返回它。 */
 export function cardRecordTask(today: LocalDate, cardDate: LocalDate, view: DayView | null, taskId: string): DayTask | null {
   if (today !== cardDate || view === null) return null;
   const task = view.tasks.find((item: DayTask): boolean => item.taskId === taskId);
-  if (task === undefined || task.archived || taskRow(task).primaryAction !== 'RECORD_TARGET') return null;
+  if (task === undefined || task.archived || task.planned === false || taskRow(task).primaryAction !== 'RECORD_TARGET') return null;
   return task;
 }
 
@@ -133,6 +134,10 @@ export function widgetCard(view: DayView | null): WidgetCard {
   if (view === null) return placeholder(true, '打开念迹', '', '', '念迹，打开念迹');
   const dateText = monthDay(view.date);
   if (view.tasks.length === 0) return placeholder(false, '从一项日课开始', view.date, dateText, `${TITLE}，从一项日课开始`);
+  const plannedTasks = view.tasks.filter((task: DayTask): boolean => task.planned !== false);
+  if (plannedTasks.length === 0) {
+    return placeholder(false, '今日无计划日课', view.date, dateText, `${TITLE}，今日无计划日课`);
+  }
   const summary = view.summary;
   const lotus = dayLotus(view);
   const allReached = lotus === 'FULL';
@@ -143,12 +148,12 @@ export function widgetCard(view: DayView | null): WidgetCard {
     const reachedSpoken = reachedText === null ? '' : `，达标 ${summary.reached} 项，共 ${summary.targeted} 项`;
     spoken = `${TITLE}，已记录 ${summary.recorded} 项，共 ${summary.total} 项${reachedSpoken}，${dateText}`;
   }
-  // 小卡的“下一项”与中卡“记 N”同一判断（今日页的按目标记录）。
-  const nextTask = view.tasks.find((task: DayTask): boolean => taskRow(task).primaryAction === 'RECORD_TARGET');
-  const unrecorded = view.tasks.filter((task: DayTask): boolean => task.actual === null).length;
-  const shownTasks = mediumSlots(view.tasks);
+  // 小卡的“下一项”与中卡“记 N”同一判断（今日页的按目标记录），仅限今日计划内日课。
+  const nextTask = plannedTasks.find((task: DayTask): boolean => taskRow(task).primaryAction === 'RECORD_TARGET');
+  const unrecorded = plannedTasks.filter((task: DayTask): boolean => task.actual === null).length;
+  const shownTasks = mediumSlots(plannedTasks);
   const shownIds = new Set<string>(shownTasks.map((task: DayTask): string => task.taskId));
-  const hiddenTasks = view.tasks.filter((task: DayTask): boolean => !shownIds.has(task.taskId));
+  const hiddenTasks = plannedTasks.filter((task: DayTask): boolean => !shownIds.has(task.taskId));
   const mediumSummary = reachedText === null ? countText : `${countText} · ${reachedText}`;
   const mediumStatus = unrecorded > 0 ? `${countText} · 剩 ${unrecorded} 项`
     : (allReached ? `${countText} · 全部达标` : mediumSummary);
@@ -209,10 +214,10 @@ export interface WidgetSnapshot {
  * 读一次卡片内容：应用用自己的排队连接、卡片扩展用只读连接，走同一个今日查询。
  * 修习日由设置里的日界时间与本机时刻算出，与今日页同一规则。
  */
-export async function loadWidget(db: SqlReadDatabase, now: ClockReading): Promise<WidgetSnapshot> {
+export async function loadWidget(db: SqlReadDatabase, now: ClockReading, lunar: LunarPort): Promise<WidgetSnapshot> {
   const settings = await readSettings(db);
   const today: LocalDate = practiceDate({ year: now.year, month: now.month, day: now.day, hour: now.hour }, settings.dayStartHour);
-  const days = new DayQueryService(db, { today: (): Promise<LocalDate> => Promise.resolve(today) });
+  const days = new DayQueryService(db, { today: (): Promise<LocalDate> => Promise.resolve(today) }, lunar);
   const snapshot: WidgetSnapshot = {
     card: widgetCard(await days.dayView(today)),
     refreshMinutes: Math.max(WIDGET_MIN_REFRESH_MINUTES, minutesUntilNextDayStart(now.hour, now.minute, settings.dayStartHour) + 1),

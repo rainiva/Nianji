@@ -7,6 +7,7 @@ import type { NewTask, SubtaskInput } from '../application/TaskService';
 import { dailyCircles, subtaskCircles, type CircleSegment, type DailyCircles } from '../domain/CountCircles';
 import { RuleViolation } from '../domain/DailyRecord';
 import type { LocalDate } from '../domain/LocalDate';
+import type { ScheduleSpec } from '../domain/Schedule';
 import { checkSequentialBaseline, type TaskDefinition } from '../domain/TaskRules';
 import { MAX_DAILY_QUANTITY } from '../domain/Sequential';
 import { amount, grouped, monthDay } from './Format';
@@ -40,6 +41,7 @@ export interface SequenceForm {
   baselineBooks: string;
   baselineProgress: string;
   activeFrom: LocalDate;
+  schedule?: ScheduleSpec;
 }
 
 export interface SubtaskRow {
@@ -56,6 +58,7 @@ export interface TaskForm {
   baseline: string;    // 使用前累计，空为 0
   activeFrom: LocalDate;
   subtasks: SubtaskRow[];
+  schedule?: ScheduleSpec;
 }
 
 export type TaskField = 'name' | 'unit' | 'dailyTarget' | 'longGoal' | 'baseline' | 'activeFrom' | 'subtasks' | 'scripture';
@@ -128,6 +131,7 @@ export function parseCountForm(form: TaskForm): FormResult {
     goal: { dailyTarget: dailyTarget === undefined ? null : dailyTarget, subtasks: subtasks },
     newScripture: null,
   };
+  if (form.schedule !== undefined) task.schedule = form.schedule;
   const result: FormResult = { task: task, errors: [] };
   return result;
 }
@@ -173,6 +177,7 @@ export function parseSequenceForm(form: SequenceForm): FormResult {
     definition: definition, activeFrom: form.activeFrom,
     goal: { dailyTarget: dailyTarget ?? null, subtasks: [] }, newScripture: null,
   };
+  if (form.schedule !== undefined) task.schedule = form.schedule;
   const result: FormResult = { task: task, errors: [] };
   return result;
 }

@@ -1,6 +1,7 @@
 import { formBindingData, FormExtensionAbility, formInfo } from '@kit.FormKit';
 import type { Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { systemLunarPort } from '../infrastructure/LunarCalendar';
 import { clockReading } from '../infrastructure/SystemClock';
 import { ReadOnlyRdbDatabase } from '../infrastructure/ReadOnlyRdbDatabase';
 import { cardBinding, pushCards } from '../infrastructure/WidgetCards';
@@ -42,7 +43,7 @@ export default class TodayFormAbility extends FormExtensionAbility {
       const db = await ReadOnlyRdbDatabase.open(this.context);
       if (db === null) return null;
       try {
-        return await loadWidget(db, clockReading());
+        return await loadWidget(db, clockReading(), systemLunarPort);
       } finally {
         await db.close();
       }

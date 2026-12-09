@@ -114,3 +114,13 @@ test('an undo refused because the record changed meanwhile says nothing was undo
   assert.equal(quickUndoFailure(rule('STALE_RECORD')), '这条记录刚在别处改过，没有撤销，今日页已刷新');
   assert.notEqual(quickUndoFailure(new Error('disk')), quickUndoFailure(rule('STALE_RECORD')));
 });
+
+test('v1.1 schedule, pause and note errors map to clear context messages', () => {
+  assert.equal(errorMessage(rule('INVALID_SCHEDULE'), 'TASK'), '重复周期至少选择一天');
+  assert.equal(errorMessage(rule('PAST_PAUSE_START'), 'TASK_EDIT'), '暂停开始日期不能早于今天，日课没有改动');
+  assert.equal(errorMessage(rule('INVALID_PAUSE_RANGE'), 'TASK_EDIT'), '恢复日期须晚于开始暂停日期，日课没有改动');
+  assert.equal(errorMessage(rule('PAUSE_OVERLAP'), 'TASK_EDIT'), '暂停日期与已有暂停记录重叠，日课没有改动');
+  assert.equal(errorMessage(rule('TASK_ARCHIVED'), 'TASK_EDIT'), '已归档日课只能修改名称，原记录没有改动');
+  assert.equal(errorMessage(rule('NOTE_TOO_LONG'), 'NOTE'), '回向与备注最多 100 字，原内容没有改动');
+  assert.equal(errorMessage(rule('FUTURE_DATE'), 'NOTE'), '不能给未来的日期写回向与备注，原内容没有改动');
+});

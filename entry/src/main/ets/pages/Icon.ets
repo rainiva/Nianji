@@ -12,6 +12,7 @@ export const ICON_CHECK: string = 'M5 12 L10 17 L19 7';
 export const ICON_SETTINGS: string = 'M7.67 4.5 L16.33 4.5 L20.66 12 L16.33 19.5 L7.67 19.5 L3.34 12 Z '
   + 'M9.1 12 A2.9 2.9 0 1 0 14.9 12 A2.9 2.9 0 1 0 9.1 12';
 export const ICON_CHEVRON: string = 'M9 6 L15 12 L9 18';
+export const ICON_CHEVRON_LEFT: string = 'M15 6 L9 12 L15 18';
 export const ICON_CLOSE: string = 'M6 6 L18 18 M18 6 L6 18';
 export const ICON_BACK: string = 'M15 5 L8 12 L15 19';
 export const ICON_EXPAND: string = 'M6 9 L12 15 L18 9';

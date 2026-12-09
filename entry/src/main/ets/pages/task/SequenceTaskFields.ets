@@ -1,7 +1,9 @@
 import { LengthMetrics } from '@kit.ArkUI';
+import { EVERY_DAY_SCHEDULE, type ScheduleSpec } from '../../domain/Schedule';
 import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { stackedAt } from '../../presentation/TextScale';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
+import { scheduleSummary } from '../../presentation/ScheduleForm';
 import {
   duplicateNameHint, FieldError, largeNumberHint, SequenceForm, startDateText, targetHint, TaskField
 } from '../../presentation/TaskForm';
@@ -27,9 +29,12 @@ export struct SequenceTaskFields {
   @Param editMode: boolean = false;
   @Param baselineDirty: boolean = false;
   @Param startNote: string | null = null;
+  @Param schedule: ScheduleSpec = EVERY_DAY_SCHEDULE;
+  @Param scheduleNote: string | null = null;
   @Event onInput: (field: string, value: string) => void = (field: string, value: string): void => {};
   @Event onPick: () => void = (): void => {};
   @Event onMore: () => void = (): void => {};
+  @Event onSchedule: () => void = (): void => {};
   @Event onStartDate: () => void = (): void => {};
 
   private errorFor(field: TaskField): string | null {
@@ -148,6 +153,26 @@ export struct SequenceTaskFields {
         } })
         FieldNote({ text: targetHint(this.form.dailyTarget, this.form.segmentUnit, []), tone: 'INK' })
         FieldNote({ text: this.errorFor('dailyTarget'), tone: 'ERROR' })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .margin({ bottom: SPACE_M })
+
+      Column() {
+        FieldLabel({ title: '重复周期' })
+        Row({ space: SPACE_S }) {
+          Text(scheduleSummary(this.schedule))
+            .fontSize(FS_VALUE).fontColor($r('app.color.text'))
+            .flexGrow(1).flexShrink(1)
+          Icon({ path: ICON_CHEVRON, iconSize: 18, color: $r('app.color.muted') }).flexShrink(0)
+        }
+        .id('task-schedule')
+        .width('100%')
+        .constraintSize({ minHeight: FIELD_HEIGHT })
+        .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+        .backgroundColor(Color.Transparent)
+        .border({ width: 0.5, color: $r('app.color.control'), radius: RADIUS_FIELD })
+        .onClick((): void => this.onSchedule())
+        FieldNote({ text: this.scheduleNote, tone: 'INFO' })
       }
       .alignItems(HorizontalAlign.Start)
       .margin({ bottom: SPACE_M })

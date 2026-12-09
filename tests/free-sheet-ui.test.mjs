@@ -12,8 +12,9 @@ const section = (source, start, end) => source.slice(source.indexOf(start), sour
 test('plus menu items share padding and a start-aligned parent', () => {
   const menu = section(today, '  addMenu(): void {', '  pageHead(): void {');
   const paddings = [...menu.matchAll(/\.padding\(\{ left: (\d+), right: (\d+), top: (\d+), bottom: (\d+) \}\)/g)];
-  assert.equal(paddings.length, 2);
+  assert.equal(paddings.length, 3);
   assert.deepEqual(paddings[0].slice(1), paddings[1].slice(1));
+  assert.deepEqual(paddings[0].slice(1), paddings[2].slice(1));
   assert.match(menu, /\}\s*\.alignItems\(HorizontalAlign.Start\)\s*\.padding\(\{ top: 6, bottom: 6 \}\)/);
 });
 

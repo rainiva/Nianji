@@ -334,5 +334,32 @@ export default function statsUiTests(context: common.UIAbilityContext): void {
         await byId(driver, `stats-section-${task}`);
       }
     });
+
+    it('statsReviewOpensThreeTabsAndReportSheet', 0, async (): Promise<void> => {
+      requireTestDatabase();
+      const driver = Driver.create();
+      const name = `回顾测试念佛${Date.now()}`;
+      await backToToday(driver);
+      const task: string = await seedCountTask(name, 100);
+      await seedQuantity(task, await seedToday(), 300);
+      await refresh(driver, ON.id('today-row-', MatchPattern.STARTS_WITH).text(name, MatchPattern.CONTAINS));
+      await stats(driver);
+      await (await byId(driver, 'stats-review-entry')).click();
+      await byId(driver, 'review-scroll');
+      await byId(driver, 'review-recorded-days');
+      await byId(driver, 'review-tasks-card');
+      await (await byId(driver, 'review-tab-year')).click();
+      await byId(driver, 'review-period-heading');
+      await (await byId(driver, 'review-tab-custom')).click();
+      await byId(driver, 'review-preset-7D');
+      await (await byId(driver, 'review-generate-report')).click();
+      await byId(driver, 'report-sheet-preview');
+      const sheetScroll = await byId(driver, 'report-sheet-scroll');
+      const taskRow = await sheetScroll.scrollSearch(ON.id(`report-task-${task}`));
+      expect(taskRow !== null && taskRow !== undefined).assertTrue();
+      await (taskRow as Component).click();
+      await (await byId(driver, 'report-sheet-close')).click();
+      await gone(driver, ON.id('report-sheet-preview'));
+    });
   });
 }
