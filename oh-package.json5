@@ -1,7 +1,7 @@
 {
   "modelVersion": "6.0.0",
   "name": "nianji",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "念迹",
   "dependencies": {},
   "devDependencies": { "@ohos/hypium": "1.0.25" }

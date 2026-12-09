@@ -336,3 +336,15 @@ test('top edge fog never blocks touches on the first list item beneath FOG_TAIL'
     assert.doesNotMatch(source, /Stack\(\{ alignContent: Alignment\.Top \}\)\s*\{\s*Column\(\)\s*\{\s*EdgeFog\(\{ edge: 'TOP'/, name);
   }
 });
+
+// 回顾页只读自由选品行不强撑 MIN_TOUCH 制造虚空；底部回向折叠行常规字号外扩 48vp 热区、大字号不截断，展开后平滑上推露明。
+test('review page keeps compact read-only free rows, full touch bounds and scroll-into-view on notes expand', () => {
+  const source = read('stats/ReviewPage');
+  const freeRow = source.slice(source.indexOf("id(`review-free-"), source.indexOf("// 当期回向与备注折叠区"));
+  assert.doesNotMatch(freeRow, /minHeight:\s*MIN_TOUCH/);
+  const notesBlock = source.slice(source.indexOf("id('review-notes-toggle')"), source.lastIndexOf('build() {'));
+  assert.match(notesBlock, /\.responseRegion\(stackedAt\(this\.textScale\.fontScale\)[\s\S]{0,120}MIN_TOUCH/);
+  assert.match(notesBlock, /this\.pendingScrollNotes = expanding;/);
+  assert.match(notesBlock, /this\.revealExpandedNotes\(newArea\);/);
+  assert.match(source, /revealExpandedNotes\(area: Area\): void[\s\S]*?this\.scroller\.scrollTo\(\{[\s\S]*?motionReduced\(\)/);
+});

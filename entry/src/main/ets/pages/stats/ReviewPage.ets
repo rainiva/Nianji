@@ -5,6 +5,7 @@
 import type { LocalDate } from '../../domain/LocalDate';
 import type { RangeFreeItem, RangeMilestone, RangeNoteItem, RangeReviewView, RangeTaskItem } from '../../domain/RangeStats';
 import { appServices, appSignals, AppSignals } from '../../infrastructure/AppServices';
+import { motionReduced } from '../../infrastructure/Feedback';
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { SafeAreaSignal, safeAreaSignal } from '../../infrastructure/SafeAreaSignal';
 import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
@@ -26,7 +27,7 @@ import { CardPressFeedback, circlePressFeedback, pressFeedback } from '../PressF
 import { LotusMark } from '../today/LotusMark';
 import { ReportSheet } from './ReportSheet';
 import {
-  FS_BODY, FS_DAY_TITLE, FS_META, FS_NAME, FS_NOTE, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH,
+  EXPAND_MS, FS_BODY, FS_DAY_TITLE, FS_META, FS_NAME, FS_NOTE, FS_TITLE, FS_VALUE, GUTTER, MIN_TOUCH,
   NOTICE_MS, RADIUS_CARD, RADIUS_FIELD, RADIUS_PILL, RADIUS_SHEET, SPACE_L, SPACE_M, SPACE_S, SPACE_XS
 } from '../Theme';
 
@@ -213,6 +214,9 @@ export struct ReviewPage {
   private scroller: Scroller = new Scroller();
   private reader: LatestRead<RangeReviewView> = new LatestRead<RangeReviewView>();
   private toastTimer: number | null = null;
+  private pendingScrollNotes: boolean = false;
+  private scrollViewportTop: number = 0;
+  private scrollViewportBottom: number = 0;
 
   aboutToDisappear(): void {
     this.clearToastTimer();
@@ -298,6 +302,7 @@ export struct ReviewPage {
     if (next === this.tab) return;
     this.tab = next;
     this.notesExpanded = false;
+    this.pendingScrollNotes = false;
     this.reload();
   }
 
@@ -314,6 +319,7 @@ export struct ReviewPage {
       this.year = nextYear;
     }
     this.notesExpanded = false;
+    this.pendingScrollNotes = false;
     this.reload();
   }
 
@@ -323,6 +329,7 @@ export struct ReviewPage {
     this.customFrom = range.from;
     this.customTo = range.to;
     this.notesExpanded = false;
+    this.pendingScrollNotes = false;
     this.reload();
   }
 
@@ -349,8 +356,30 @@ export struct ReviewPage {
           if (this.customFrom > picked) this.customFrom = picked;
         }
         this.notesExpanded = false;
+        this.pendingScrollNotes = false;
         this.reload();
       },
+    });
+  }
+
+  /** 展开底部回向与备注后，将展开内容顺滑推入视野（最多露出约 220vp 防长列表滚过头，且不把标题推出顶栏）。 */
+  private revealExpandedNotes(area: Area): void {
+    const listHeight = Number(area.height);
+    if (!this.pendingScrollNotes || listHeight <= 0 || this.scrollViewportBottom <= 0) return;
+    this.pendingScrollNotes = false;
+    const listTop = Number(area.globalPosition.y);
+    const desiredVisible = Math.min(listHeight, 220);
+    const needed = (listTop + desiredVisible + SPACE_M) - this.scrollViewportBottom;
+    if (needed <= 4) return;
+    const maxSafePush = Math.max(0, (listTop - MIN_TOUCH) - (this.scrollViewportTop + this.headerHeight + SPACE_M));
+    const push = Math.min(needed, maxSafePush);
+    if (push <= 4) return;
+    const offset = this.scroller.currentOffset();
+    const currentY = offset === undefined ? 0 : offset.yOffset;
+    this.scroller.scrollTo({
+      xOffset: 0,
+      yOffset: currentY + push,
+      animation: motionReduced() ? false : { duration: EXPAND_MS, curve: Curve.EaseOut },
     });
   }
 
@@ -610,14 +639,13 @@ export struct ReviewPage {
           .alignItems(HorizontalAlign.Start)
         }
 
-        // 宣纸面自由选品列表
+        // 宣纸面自由选品列表（只读展示行不强撑 MIN_TOUCH，与上下分组保持匀称 24vp 节拍）
         if (this.view.freeScriptures.length > 0) {
           Column({ space: SPACE_XS }) {
             Text('自由选品')
               .fontSize(FS_META)
               .fontColor($r('app.color.muted'))
               .width('100%')
-              .margin({ bottom: SPACE_XS })
             ForEach(this.view.freeScriptures, (item: RangeFreeItem, index: number): void => {
               Column() {
                 if (index > 0) {
@@ -636,7 +664,10 @@ export struct ReviewPage {
                 }
                 .id(`review-free-${item.scriptureId}`)
                 .width('100%')
-                .constraintSize({ minHeight: MIN_TOUCH })
+                .padding({
+                  top: index === 0 ? SPACE_XS : SPACE_S,
+                  bottom: index === this.view!.freeScriptures.length - 1 ? 0 : SPACE_S,
+                })
                 .alignItems(VerticalAlign.Center)
               }
               .width('100%')
@@ -647,9 +678,9 @@ export struct ReviewPage {
         }
       }
 
-      // 当期回向与备注折叠区（独立于修习记录；即使空白区间有备注也可展开查看）
+      // 当期回向与备注折叠区（独立于修习记录；视觉收紧贴齐分组节拍，常规字号借 responseRegion 维持 48vp 热区，展开后平滑上推）
       if (this.view.notes.length > 0) {
-        Column({ space: SPACE_S }) {
+        Column({ space: stackedAt(this.textScale.fontScale) ? SPACE_S : SPACE_M }) {
           Row({ space: SPACE_S }) {
             Text(`当期回向与备注（${this.view.notes.length}）`)
               .fontSize(FS_NOTE)
@@ -659,16 +690,21 @@ export struct ReviewPage {
           }
           .id('review-notes-toggle')
           .width('calc(100% + 20vp)')
-          .margin({ left: -10, right: -10 })
-          .constraintSize({ minHeight: MIN_TOUCH })
-          .padding({ left: 10, right: 10 })
+          .margin(stackedAt(this.textScale.fontScale)
+            ? { left: -10, right: -10 } : { left: -10, right: -10, top: -SPACE_S, bottom: -SPACE_S })
+          .constraintSize({ minHeight: stackedAt(this.textScale.fontScale) ? MIN_TOUCH : undefined })
+          .padding({ left: 10, right: 10, top: SPACE_S, bottom: SPACE_S })
+          .responseRegion(stackedAt(this.textScale.fontScale)
+            ? { x: 0, y: 0, width: '100%', height: '100%' } : { x: 0, y: -7, width: '100%', height: MIN_TOUCH })
           .alignItems(VerticalAlign.Center)
           .attributeModifier(pressFeedback)
           .accessibilityGroup(true)
           .accessibilityText(`当期回向与备注，共 ${this.view.notes.length} 条，${this.notesExpanded ? '已展开' : '已收起'}`)
           .onClick((): void => {
+            const expanding = !this.notesExpanded;
+            this.pendingScrollNotes = expanding;
             this.getUIContext().animateTo(expandAnimation(), (): void => {
-              this.notesExpanded = !this.notesExpanded;
+              this.notesExpanded = expanding;
             });
           })
 
@@ -682,6 +718,9 @@ export struct ReviewPage {
             .width('100%')
             .alignItems(HorizontalAlign.Start)
             .transition(expandEffect())
+            .onAreaChange((_oldArea: Area, newArea: Area): void => {
+              this.revealExpandedNotes(newArea);
+            })
           }
         }
         .width('100%')
@@ -714,7 +753,7 @@ export struct ReviewPage {
               }
               .width('100%')
               .alignItems(HorizontalAlign.Start)
-              .padding({ left: GUTTER, right: GUTTER, top: SPACE_S, bottom: this.hasReportItems ? SPACE_L : this.safeArea.bottom + SPACE_L })
+              .padding({ left: GUTTER, right: GUTTER, top: SPACE_S, bottom: this.hasReportItems ? SPACE_M : this.safeArea.bottom + SPACE_L })
             }
             .width('100%')
             .alignItems(HorizontalAlign.Start)
@@ -726,6 +765,11 @@ export struct ReviewPage {
           .scrollBar(BarState.Off)
           .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
           .onDidScroll((): void => this.updateFog())
+          .onAreaChange((_oldArea: Area, newArea: Area): void => {
+            const top = Number(newArea.globalPosition.y);
+            this.scrollViewportTop = top;
+            this.scrollViewportBottom = top + Number(newArea.height);
+          })
 
           if (this.hasReportItems) {
             Column() {
