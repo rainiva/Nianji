@@ -37,6 +37,8 @@ test('byte hygiene checks enforce no UTF-8 BOM, valid UTF-8, LF hooks and ASCII 
   assert.deepEqual(checkFileBytesHygiene('.githooks/pre-commit', readFileSync(join(ROOT, '.githooks/pre-commit'))), []);
   assert.deepEqual(checkFileBytesHygiene('.githooks/pre-push', readFileSync(join(ROOT, '.githooks/pre-push'))), []);
   assert.deepEqual(checkFileBytesHygiene('scripts/check.ps1', readFileSync(join(ROOT, 'scripts/check.ps1'))), []);
+  assert.deepEqual(checkFileBytesHygiene('scripts/android-gradle.ps1', readFileSync(join(ROOT, 'scripts/android-gradle.ps1'))), []);
+  assert.deepEqual(checkFileBytesHygiene('android/gradlew', readFileSync(join(ROOT, 'android/gradlew'))), []);
 });
 
 test('added lines guard blocks conflict markers, secrets, @ts-ignore, debugger, .only/.skip and Math.random', () => {

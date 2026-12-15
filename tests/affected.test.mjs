@@ -140,12 +140,24 @@ test('storage foundation is full and docs alone are docs-only', () => {
   assert.deepEqual(full.compile, { main: true, test: true });
   assert.equal(full.nodeTests.length, Object.keys(sources).filter(p => /^tests\/[^/]+\.test\.mjs$/.test(p)).length);
 
-  const docs = select(change('docs/privacy-policy.md', 'a', 'b'));
+  const docs = select(change('docs/design/design-principles.md', 'a', 'b'));
   assert.equal(docs.docsOnly, true);
   assert.equal(docs.full, false);
   assert.equal(docs.tsc, false);
   assert.deepEqual(docs.nodeTests, ['tests/docs-maintenance.test.mjs']);
   assert.deepEqual(docs.compile, { main: false, test: false });
+
+  const privacyChange = select(change('docs/privacy-policy.md', 'a', 'b'));
+  assert.ok(privacyChange.nodeTests.includes('tests/android-offline-and-assets-guard.test.mjs'));
+  assert.ok(privacyChange.nodeTests.includes('tests/docs-maintenance.test.mjs'));
+
+  const androidChange = select(change('android/core-domain/src/main/kotlin/com/app/nianji/domain/NianjiSchemaVersion.kt', 'a', 'b'));
+  assert.equal(androidChange.tsc, false);
+  assert.deepEqual(androidChange.compile, { main: false, test: false });
+  assert.equal(androidChange.files[0].category, 'android');
+  assert.ok(androidChange.nodeTests.includes('tests/android-offline-and-assets-guard.test.mjs'));
+  assert.ok(androidChange.nodeTests.includes('tests/comment-hygiene-guard.test.mjs'));
+  assert.ok(androidChange.nodeTests.includes('tests/architecture-ratchet.test.mjs'));
 
   // Controlled docs / design tokens registered in NODE_TEXT_SCANS still trigger their guards under -Affected.
   const cssChange = select(change('docs/design/design.css', 'a', 'b'));
@@ -256,7 +268,7 @@ test('JSON and human summaries omit removed device selection fields and preserve
   assert.match(text, /全量（存储底座）: 否/);
   assert.match(text, /品牌源稿只有 gen_logo\.py/);
 
-  for (const path of ['scripts/affected.mjs', 'scripts/impact-map.mjs', 'scripts/impact-source.mjs', 'scripts/impact-select.mjs', 'scripts/impact-git.mjs', 'scripts/check.ps1', 'scripts/device-test.ps1', 'tests/affected.test.mjs']) {
+  for (const path of ['scripts/affected.mjs', 'scripts/impact-map.mjs', 'scripts/impact-source.mjs', 'scripts/impact-select.mjs', 'scripts/impact-git.mjs', 'scripts/check.ps1', 'scripts/android-gradle.ps1', 'scripts/device-test.ps1', 'tests/affected.test.mjs']) {
     const bytes = readFileSync(path);
     assert.notDeepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], path);
     const decoded = new TextDecoder('utf-8', { fatal: true }).decode(bytes);

@@ -10,9 +10,9 @@ export { parseCases, changedLines, importsOf, parseDiff } from './impact-source.
 export { selectAffected, categoryOf, countCases, runGroups } from './impact-select.mjs';
 
 export const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const isTextPath = path => /\.(?:mjs|ts|ets|json|json5|md|ps1|txt|css|html)$/.test(path) || path.startsWith('.githooks/') || /^\.git(?:attributes|ignore)$/.test(path);
+const isTextPath = path => /\.(?:mjs|ts|ets|kt|kts|xml|toml|pro|properties|json|json5|md|ps1|txt|css|html)$/.test(path) || path.startsWith('.githooks/') || /^\.git(?:attributes|ignore)$/.test(path);
 
-const SKIPPED_DIRS = ['.git', 'node_modules', 'oh_modules', 'build', '.hvigor', '_archive', '.idea'];
+const SKIPPED_DIRS = ['.git', '.gradle', 'node_modules', 'oh_modules', 'build', '.hvigor', '_archive', '.idea'];
 
 export function loadSources(root = ROOT) {
   // The file list comes from Git so ignored folders (such as a worktree under local/) are never read.

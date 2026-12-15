@@ -6,16 +6,26 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const SOURCES = ['entry/src/main/ets/domain', 'entry/src/main/ets/presentation', 'entry/src/main/ets/pages', 'entry/src/main/ets/widget'];
+const SOURCES = [
+  'entry/src/main/ets/domain',
+  'entry/src/main/ets/presentation',
+  'entry/src/main/ets/pages',
+  'entry/src/main/ets/widget',
+  'android/core-domain/src/main/kotlin',
+  'android/core-presentation/src/main/kotlin',
+  'android/app/src/main/kotlin',
+  'android/app/src/main/res/values',
+];
 const FONT = join(root, 'entry/src/main/resources/rawfile/fonts/LXGWWenKai-Subset.ttf');
 const MANIFEST = join(root, '品牌/字体子集.txt');
 
 function files(dir) {
+  if (!existsSync(dir)) return [];
   const out = [];
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
     if (statSync(full).isDirectory()) out.push(...files(full));
-    else if (name.endsWith('.ts') || name.endsWith('.ets')) out.push(full);
+    else if (name.endsWith('.ts') || name.endsWith('.ets') || name.endsWith('.kt') || name === 'strings.xml') out.push(full);
   }
   return out;
 }

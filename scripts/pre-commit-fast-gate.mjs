@@ -33,7 +33,7 @@ const FORBIDDEN_BINARY_EXTENSIONS = new Set([
 
 const TEXT_EXTENSIONS = new Set([
   '.ts', '.ets', '.js', '.mjs', '.cjs', '.py', '.kt', '.kts', '.java', '.swift',
-  '.xml', '.gradle', '.properties', '.json', '.json5', '.md', '.ps1', '.sh',
+  '.xml', '.gradle', '.properties', '.toml', '.pro', '.json', '.json5', '.md', '.ps1', '.sh',
   '.txt', '.yml', '.yaml', '.svg', '.css', '.html',
 ]);
 
@@ -94,7 +94,7 @@ function isEnvSecretFile(path) {
 
 function isHookOrShellScript(path) {
   const lower = path.toLowerCase();
-  return lower.startsWith('.githooks/') || lower.endsWith('.sh');
+  return lower.startsWith('.githooks/') || lower.endsWith('.sh') || /(?:^|\/)gradlew$/.test(lower);
 }
 
 function isTextCheckedFile(path) {

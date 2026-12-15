@@ -4,6 +4,7 @@
 export const RULES = [
   { pattern: '^\\.claude/settings\\.json$', category: 'hook-config' },
   { pattern: '^(_archive|\\.claude|\\.idea|\\.impeccable|\\.taste-skill)/', category: 'ignore' },
+  { pattern: '^android/', category: 'android' },
   { pattern: '^docs/|\\.md$', category: 'docs' },
   { pattern: '^entry/src/main/ets/(domain/Schema\\.ts|application/(DatabaseSetup|SqlPort|SerialDatabase)\\.ts|infrastructure/(RdbDatabase|AppServices|SystemClock|UuidGenerator)\\.ets|entryability/EntryAbility\\.ets)$', category: 'full' },
   { pattern: '^entry/src/main/(module\\.json5|resources/base/profile/.+)$|^entry/(build-profile|oh-package)\\.json5$|^build-profile(?:\\.[^/]+)?\\.json5$|^oh-package[^/]*\\.json5$|^(?:entry/)?hvigorfile\\.ts$|^hvigor/|^AppScope/app\\.json5$', category: 'full' },
@@ -20,7 +21,6 @@ export const RULES = [
   { pattern: '^entry/src/ohosTest/ets/test/(?:UiHelpers\\.ets|Seed\\.ets|HistoryDates\\.ts|SchemaV1\\.ts|SchemaV2\\.ts)$', category: 'device-helper' },
   { pattern: '^tests/(?:[^/]+\\.test\\.mjs|register-ets\\.mjs|(?:support|fixtures|helpers|evals|sim)/.+)$', category: 'node-test' },
   { pattern: '^scripts/(?:hooks/)?[^/]+\\.(?:mjs|ps1)$|^\\.githooks/|^\\.agents/hooks\\.json$', category: 'script' },
-  { pattern: '^android/', category: 'android' },
   // 品牌源稿只有 gen_logo.py 的缝宽由 presentation-lotus 核对；Lotus.ts 输出走它的导入图，字库清单走 font-coverage。
   { pattern: '^品牌/', category: 'brand' },
   // 反馈服务端（ADR-031）：按导入图挑选电脑端测试；package.json 只在部署时用。
@@ -32,7 +32,7 @@ export const NODE_TEXT_SCANS = {
   'tests/agent-guard.test.mjs': ['scripts/hooks/agent-guard.mjs'],
   'tests/affected.test.mjs': ['entry/**', 'scripts/**', 'tests/**', 'AppScope/**', 'hvigor/**', '*.json5', 'hvigorfile.ts', '.githooks/**', '.gitattributes', '.gitignore'],
   'tests/layering.test.mjs': ['entry/src/main/ets/**'],
-  'tests/font-coverage.test.mjs': ['entry/src/main/ets/domain/**', 'entry/src/main/ets/pages/**', 'entry/src/main/ets/presentation/**', 'entry/src/main/ets/widget/**', 'entry/src/main/resources/rawfile/fonts/**', '品牌/字体子集.txt'],
+  'tests/font-coverage.test.mjs': ['entry/src/main/ets/domain/**', 'entry/src/main/ets/pages/**', 'entry/src/main/ets/presentation/**', 'entry/src/main/ets/widget/**', 'entry/src/main/resources/rawfile/fonts/**', 'android/core-domain/src/main/kotlin/**', 'android/core-presentation/src/main/kotlin/**', 'android/app/src/main/kotlin/**', 'android/app/src/main/res/font/**', 'android/app/src/main/res/values/strings.xml', '品牌/字体子集.txt'],
   'tests/feedback-boundary.test.mjs': ['entry/src/main/ets/**', 'entry/src/main/module.json5'],
   'tests/presentation-scripture-form.test.mjs': ['entry/src/main/ets/**'],
   // 网页脚本由 site.mjs 运行时读出再发给浏览器，不在导入图里。
@@ -78,5 +78,6 @@ export const NODE_TEXT_SCANS = {
   'tests/comment-hygiene-guard.test.mjs': ['entry/src/main/ets/**', 'android/**', 'EXCEPTIONS.md'],
   // 业务与仿真依赖已由静态导入闭包覆盖；此处登记仅满足 affected.test 对 readFileSync 测试的显式声明要求。
   'tests/sim-storage-faults.test.mjs': ['entry/src/main/ets/application/BackupService.ts', 'entry/src/main/ets/application/BackupDataset.ts', 'entry/src/main/ets/application/SystemBackup.ts', 'entry/src/main/ets/application/DatabaseSetup.ts', 'entry/src/main/ets/application/SerialDatabase.ts', 'tests/sim/engine.mjs'],
+  'tests/android-offline-and-assets-guard.test.mjs': ['android/**', 'scripts/sync-android-assets.mjs', 'entry/src/main/resources/base/media/**', 'entry/src/main/resources/dark/media/**', 'entry/src/main/resources/rawfile/fonts/**', 'AppScope/resources/base/media/**', 'docs/privacy-policy.md'],
   'tests/doc-sync-and-high-leverage.test.mjs': ['scripts/doc-sync-check.mjs', 'scripts/high-leverage-check.mjs', 'scripts/hooks/stop-hook.ps1', '.agents/hooks.json', 'ARCHITECTURE.md', 'docs/design/README.md', 'docs/design/design.css', 'README.md', 'AGENTS.md'],
 };

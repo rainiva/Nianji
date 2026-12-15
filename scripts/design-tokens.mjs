@@ -100,7 +100,7 @@ export function buildAndroidColorsKotlin(cssText) {
     ')',
   ];
   return [
-    '// GENERATED FILE — DO NOT EDIT BY HAND.',
+    '// GENERATED FILE - DO NOT EDIT BY HAND.',
     '// Source of truth: docs/design/design.css (regenerate via `node scripts/design-tokens.mjs`).',
     'package com.app.nianji.ui.theme',
     '',

@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normPath, parseArkTs, ts, walkFiles } from './helpers/arkts-ast.mjs';
+import { extractKotlinCommentsAndMasks } from './helpers/kotlin-lexer.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ETS_ROOT = join(ROOT, 'entry/src/main/ets');
@@ -66,152 +67,8 @@ export function extractTsComments(fileRel, source) {
 }
 
 export function extractKotlinCommentsAndCodeMask(source) {
-  const comments = [];
-  const maskChars = [];
-  const n = source.length;
-  let i = 0;
-  let line = 1;
-  // Track nested string template interpolations: ${ ... }
-  const templateStack = [];
-
-  const emit = (ch, masked) => {
-    if (ch === '\n') {
-      line += 1;
-      maskChars.push('\n');
-    } else if (ch === '\r') {
-      maskChars.push('\r');
-    } else {
-      maskChars.push(masked ? ' ' : ch);
-    }
-  };
-
-  const scanNormalString = () => {
-    while (i < n) {
-      const ch = source[i];
-      if (ch === '\\') {
-        emit(ch, true); i += 1;
-        if (i < n) { emit(source[i], true); i += 1; }
-        continue;
-      }
-      if (ch === '$' && source[i + 1] === '{') {
-        emit('$', true); i += 1;
-        emit('{', true); i += 1;
-        templateStack.push({ kind: 'normal', braceDepth: 0 });
-        return;
-      }
-      emit(ch, true); i += 1;
-      if (ch === '"') return;
-    }
-  };
-
-  const scanRawString = () => {
-    while (i < n) {
-      const ch = source[i];
-      if (ch === '$' && source[i + 1] === '{') {
-        emit('$', true); i += 1;
-        emit('{', true); i += 1;
-        templateStack.push({ kind: 'raw', braceDepth: 0 });
-        return;
-      }
-      if (ch === '"') {
-        let quotes = 0;
-        while (i + quotes < n && source[i + quotes] === '"') quotes += 1;
-        for (let k = 0; k < quotes; k++) { emit('"', true); i += 1; }
-        if (quotes >= 3) return;
-        continue;
-      }
-      emit(ch, true); i += 1;
-    }
-  };
-
-  while (i < n) {
-    const ch = source[i];
-    const next = source[i + 1];
-
-    if (templateStack.length > 0) {
-      const top = templateStack.at(-1);
-      if (ch === '{') {
-        top.braceDepth += 1;
-        emit(ch, false); i += 1;
-        continue;
-      }
-      if (ch === '}') {
-        if (top.braceDepth === 0) {
-          emit(ch, true); i += 1;
-          templateStack.pop();
-          if (top.kind === 'raw') scanRawString();
-          else scanNormalString();
-          continue;
-        }
-        top.braceDepth -= 1;
-        emit(ch, false); i += 1;
-        continue;
-      }
-    }
-
-    // Triple-quoted raw string
-    if (ch === '"' && next === '"' && source[i + 2] === '"') {
-      emit('"', true); emit('"', true); emit('"', true); i += 3;
-      scanRawString();
-      continue;
-    }
-    // Regular string literal
-    if (ch === '"') {
-      emit('"', true); i += 1;
-      scanNormalString();
-      continue;
-    }
-    // Char literal
-    if (ch === "'") {
-      emit("'", true); i += 1;
-      while (i < n) {
-        const c = source[i];
-        if (c === '\\') {
-          emit(c, true); i += 1;
-          if (i < n) { emit(source[i], true); i += 1; }
-          continue;
-        }
-        emit(c, true); i += 1;
-        if (c === "'") break;
-      }
-      continue;
-    }
-    // Line comment
-    if (ch === '/' && next === '/') {
-      const start = i;
-      const startLine = line;
-      while (i < n && source[i] !== '\n') { emit(source[i], true); i += 1; }
-      const raw = source.slice(start, i);
-      comments.push({ line: startLine, endLine: startLine, kind: 'line', raw, body: raw.slice(2).trim() });
-      continue;
-    }
-    // Nested block comment (Kotlin supports /* /* */ */)
-    if (ch === '/' && next === '*') {
-      const start = i;
-      const startLine = line;
-      let depth = 1;
-      emit('/', true); emit('*', true); i += 2;
-      while (i < n && depth > 0) {
-        if (source[i] === '/' && source[i + 1] === '*') {
-          depth += 1;
-          emit('/', true); emit('*', true); i += 2;
-        } else if (source[i] === '*' && source[i + 1] === '/') {
-          depth -= 1;
-          emit('*', true); emit('/', true); i += 2;
-        } else {
-          emit(source[i], true); i += 1;
-        }
-      }
-      const raw = source.slice(start, i);
-      const body = depth === 0 && raw.endsWith('*/') && raw.length >= 4
-        ? raw.slice(2, -2).trim()
-        : raw.slice(2).trim();
-      comments.push({ line: startLine, endLine: line, kind: 'block', raw, body });
-      continue;
-    }
-    emit(ch, false); i += 1;
-  }
-  return { comments, codeMask: maskChars.join('') };
+  const { comments, codeMask } = extractKotlinCommentsAndMasks(source);
+  return { comments, codeMask };
 }
 
 export function extractKotlinComments(source) {

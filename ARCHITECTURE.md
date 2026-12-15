@@ -37,7 +37,7 @@
 | `entry/src/main/ets/application/` | 端口（`SqlPort`/`LunarPort`/`BackupPorts`）、仓储、用例服务、备份与一致性核对 | 直接调用 `@kit.*`/`ohos.*`、UI 文案 |
 | `entry/src/main/ets/presentation/` | 平台无关显示模型、文案、表单与面板会话状态机（`SheetSessions`/`SequenceSheetFlow`） | 直接写入数据库、调用平台能力 |
 | `entry/src/main/ets/infrastructure/` & `pages/` & `widget/` | 鸿蒙 ArkData、农历/字号/外链适配、薄 ArkUI 视图、只读桌面卡片进程 | 业务计算、绕过服务直写 SQL、联网请求 |
-| `android/`（规划落地中） | 原生 Kotlin 四模块（`core-domain`/`core-application`/`core-presentation` 纯 JVM + `app` Compose/原生 SQLite），零渠道 SDK、零联网权限 | 在纯核心引入 Android/Java 专属依赖（为未来 iOS 保留 KMP 或 Swift 对等选择权） |
+| `android/` | 原生 Kotlin 四模块（`core-domain`/`core-application`/`core-presentation` 纯 JVM + `app` Compose/原生 SQLite），`minSdk=26`/`targetSdk=35`，零渠道 SDK、零联网权限 | 在纯核心引入 Android/Java 专属依赖、引入 Room/网络库（为未来 iOS 保留 KMP 或 Swift 对等选择权） |
 
 ## 5. 不可逆架构决策（ADR）
 
@@ -49,3 +49,4 @@
 | 2026-11-30 | 移除内置经典模板，经典一律由用户自建；隐私政策采用华为托管（安卓版采用内置离线全文页 + 首启克制弹窗） | 规避应用商店宗教信息服务前置资质风险 |
 | 2026-12-09 | Schema 与备份格式统一升至版本 3（重复周期、暂停、每日回向、回顾报数），无损兼容恢复 v1/v2 旧备份 | 一次结构迁移到位并保证老数据无损升级 |
 | 2026-12-15 | 迁入卷舒确定性优先治理体系（AST 棘轮/单写主/死代码/平台中立/测试质量/BFS/变异/Eval/单向令牌/双层钩子与 Stop Hook），并消融退役旧四份大散文文档与 `commit-msg` 钩子 | 消除过时文档沦为第二真源的毒害，把约束彻底下沉到可执行代码与机器门禁，支撑鸿蒙/安卓/未来 iOS 多端演进 |
+| 2026-12-15 | 启动原生 Android 适配（`android/` 四模块编译期分层 + 原生 `SQLiteDatabase` 直接实现 `SqlPort` + 零 `INTERNET` 权限通用单包 + 内置离线隐私政策全文与首启弹窗） | 与鸿蒙 Schema V3 与 `nianji-backup` JSON 100% 字节级互通，免渠道 SDK 耦合，直接通过 `scripts/design-tokens.mjs` 与 `scripts/sync-android-assets.mjs` 守卫跨端零漂移 |

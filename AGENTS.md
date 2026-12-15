@@ -8,10 +8,10 @@
 |---|---|
 | 分层方向与纯层零平台/零 `Date.now()` 泄露 | `tests/layering.test.mjs`、`tests/platform-neutrality-guard.test.mjs` |
 | SQL 表唯一写者、禁 `REPLACE INTO`、RDB/FS 写网关、禁影子偏好、全局 `let`、`BuildProfile.DEBUG` 与裸错误强转 | `tests/canonical-authority-guard.test.mjs` |
-| 零联网权限、外链与剪贴板边界 | `tests/feedback-boundary.test.mjs`、`tests/feedback-server.test.mjs`、`tests/feedback-web.test.mjs` |
+| 零联网权限、外链、安卓离线分层与共享素材边界 | `tests/feedback-boundary.test.mjs`、`tests/feedback-server.test.mjs`、`tests/feedback-web.test.mjs`、`tests/android-offline-and-assets-guard.test.mjs` |
 | 文件 LOC/状态/Builder/绑定/公开方法/导入双向棘轮、删除门禁、租约与文档精简度 | `scripts/architecture-ratchets.mjs`、`tests/architecture-ratchet.test.mjs` |
 | 死文件、零扇入值导出、孤儿资源与注释卫生（无租约 TODO/HACK、压错、废话/死代码注释） | `tests/dead-code-and-orphan-resources.test.mjs`、`tests/comment-hygiene-guard.test.mjs` |
-| 视觉令牌单向生成、无 `Divider`、滚动条隐藏、大字号、动效、按住删除与莲池/图标契约 | `scripts/design-tokens.mjs`、`tests/design-tokens.test.mjs`、`tests/design-colors.test.mjs`、`tests/scrollbars.test.mjs`、`tests/large-font-rules.test.mjs`、`tests/motion.test.mjs`、`tests/hold-delete.test.mjs`、`tests/font-coverage.test.mjs` |
+| 视觉令牌单向生成、无 `Divider`、滚动条隐藏、大字号、动效、按住删除与莲池/图标契约 | `scripts/design-tokens.mjs`、`scripts/sync-android-assets.mjs`、`tests/design-tokens.test.mjs`、`tests/design-colors.test.mjs`、`tests/scrollbars.test.mjs`、`tests/large-font-rules.test.mjs`、`tests/motion.test.mjs`、`tests/hold-delete.test.mjs`、`tests/font-coverage.test.mjs` |
 | 测试质量（禁只写不读数组、禁兄弟方法覆写、禁聚焦/跳过/`Math.random`）、4 协议 BFS、磁盘 DST 故障仿真、变异与 Eval | `tests/test-quality-guard.test.mjs`、`tests/protocol-bfs-model-check.test.mjs`、`tests/sim-storage-faults.test.mjs`、`scripts/mutation-test.mjs`、`tests/evals/run-evals.mjs` |
 | 提交前 Stage 0（密钥/签名/大文件/BOM/CRLF/ASCII `.ps1`/Schema 升版/LOC 冻结）、变更分流与文档链接 | `scripts/pre-commit-fast-gate.mjs`、`scripts/affected.mjs`、`tests/affected.test.mjs`、`tests/docs-maintenance.test.mjs`、`.githooks/*` |
 

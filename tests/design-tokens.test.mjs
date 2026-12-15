@@ -29,7 +29,7 @@ test('Android Kotlin color emitter formats all light & dark semantic tokens as C
   const css = readFileSync(join(ROOT, DESIGN_CSS_REL), 'utf8');
   const { light } = parseDesignColors(css);
   const kt = buildAndroidColorsKotlin(css);
-  assert.match(kt, /^\/\/ GENERATED FILE — DO NOT EDIT BY HAND\./);
+  assert.match(kt, /^\/\/ GENERATED FILE - DO NOT EDIT BY HAND\./);
   assert.match(kt, /package com\.app\.nianji\.ui\.theme/);
   assert.match(kt, /paper = Color\(0xFFF3EEE2\)/);
   assert.match(kt, /scrim = Color\(0x612B2A27\)/);
@@ -38,6 +38,13 @@ test('Android Kotlin color emitter formats all light & dark semantic tokens as C
 
   if (existsSync(join(ROOT, ANDROID_COLORS_REL))) {
     assert.equal(readFileSync(join(ROOT, ANDROID_COLORS_REL), 'utf8').replaceAll('\r\n', '\n'), kt);
+    const { dark } = parseDesignColors(css);
+    const lightPaper = light.find(([k]) => k === 'paper')?.[1];
+    const darkPaper = dark.find(([k]) => k === 'paper')?.[1];
+    const lightTheme = readFileSync(join(ROOT, 'android/app/src/main/res/values/themes.xml'), 'utf8');
+    const darkTheme = readFileSync(join(ROOT, 'android/app/src/main/res/values-night/themes.xml'), 'utf8');
+    assert.ok(lightTheme.includes(`<color name="nianji_window_bg">${lightPaper}</color>`), `values/themes.xml nianji_window_bg must match --paper (${lightPaper})`);
+    assert.ok(darkTheme.includes(`<color name="nianji_window_bg">${darkPaper}</color>`), `values-night/themes.xml nianji_window_bg must match dark --paper (${darkPaper})`);
   }
 });
 

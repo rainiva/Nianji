@@ -17,6 +17,7 @@
 ## 环境
 
 - DevEco Studio（含 HarmonyOS SDK 26），默认路径 `D:\Apps\DevEco Studio`，其他路径设环境变量 `DEVECO_HOME`。检查脚本使用其自带的 Node（24.x）与 hvigor。首次需运行 `ohpm install` 安装测试框架。
+- Android 轻量工具链（`android/`）：独立 JDK 21 LTS（`D:\Apps\Android\jdk-21*` 或 `ANDROID_JDK_HOME`）、Android CLI 与轻量 SDK API 35（`D:\Apps\Android\Sdk` 或 `ANDROID_HOME`）、Gradle 缓存（`D:\Apps\Android\gradle-home`），由 `scripts/android-gradle.ps1` 自动隔离调用，不改动全局 `JAVA_HOME`。
 - Python 3：仅用于生成品牌资源。
 - 首次克隆后启用提交钩子：`git config core.hooksPath .githooks`。
 - PowerShell 脚本（`scripts/*.ps1`）只写 ASCII 字符：Windows PowerShell 5.1 会按系统编码读取无 BOM 的 UTF-8 脚本，中文会破坏解析。
@@ -38,9 +39,17 @@ node scripts/affected.mjs --base <提交>
 # 提交钩子使用：全部电脑端测试与类型检查，按改动决定是否编译
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Commit
 
-# 单向生成跨端视觉色值（由 docs/design/design.css 生成 color.json 与未来安卓 NianjiColors.kt）
+# 单向生成跨端视觉色值（由 docs/design/design.css 生成 color.json 与安卓 NianjiColors.kt）
 node scripts/design-tokens.mjs
 node scripts/design-tokens.mjs --check
+
+# 同步跨端共享素材至 android/app（莲花 WebP、霞鹜文楷子集、图标、OFL 许可、离线隐私政策）
+node scripts/sync-android-assets.mjs
+node scripts/sync-android-assets.mjs --check
+
+# Android 纯 JVM 核心测试与 Debug 包构建（自动绑定 D 盘 JDK 21 与 SDK）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/android-gradle.ps1 :core-domain:test :core-application:test :core-presentation:test
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/android-gradle.ps1 :app:assembleDebug
 
 # 定向 AST 变异测试与 Rule-to-Guard 确定性 Eval 套件
 node scripts/mutation-test.mjs
@@ -145,6 +154,7 @@ python 品牌/subset_font.py
 ```text
 docs/                 设计规范（design/）与隐私政策底稿（privacy-policy.md）
 entry/src/main/ets/   ArkTS 源码；domain/ 为业务规则
+android/              原生 Android 四模块工程（core-domain/core-application/core-presentation/app）
 AppScope/             应用级配置与图标
 tests/                测试与黄金样例 fixtures/
 server/feedback/      “问题反馈”的网页与服务端（函数计算入口与依赖）

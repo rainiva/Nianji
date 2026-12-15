@@ -98,9 +98,21 @@ try {
   $nodeTests = @(if ($Affected) { $plan.nodeTests } else {
     Get-ChildItem -Path (Join-Path $root 'tests') -Filter '*.test.mjs' -Name | ForEach-Object { "tests/$_" }
   })
-  $typeCheck = -not $Affected -or $plan.tsc
+  $androidOnly = ($Affected -or $Commit) -and $plan.files.Count -gt 0 -and
+    (@($plan.files | Where-Object { $_.category -ne 'android' -and $_.path -ne 'scripts/android-gradle.ps1' }).Count -eq 0)
+  $typeCheck = (-not $Affected -and -not $androidOnly) -or $plan.tsc
   $compileMain = if ($Affected -or $Commit) { $plan.compile.main } else { -not $Quick }
   $compileTest = if ($Affected -or $Commit) { $plan.compile.test } else { -not $Quick }
+  $androidChanged = if ($Affected -or $Commit) {
+    @($plan.files | Where-Object { $_.category -eq 'android' -or $_.path -eq 'scripts/android-gradle.ps1' }).Count -gt 0
+  } else {
+    (-not $Quick) -and (Test-Path -LiteralPath (Join-Path $root 'android/settings.gradle.kts'))
+  }
+  $androidAppChanged = if ($Affected -or $Commit) {
+    @($plan.files | Where-Object { $_.path -like 'android/app/*' -or $_.path -eq 'android/gradle/libs.versions.toml' -or $_.path -eq 'android/build.gradle.kts' }).Count -gt 0
+  } else {
+    $androidChanged
+  }
 
   # Share the commands across modes; Commit checks all host tests before spending time compiling.
   $runHost = {
@@ -131,6 +143,22 @@ try {
       Write-Host '==> PackageHap ohosTest (unsigned)'
       & (Join-Path $PSScriptRoot 'hvigor.ps1') -Task 'ohosTest@PackageHap' -Target ohosTest -NoIncremental
       if ($LASTEXITCODE -ne 0) { throw 'ohosTest PackageHap failed' }
+    }
+    if ($androidChanged) {
+      $hasAndroidJdk = ($env:ANDROID_JDK_HOME -and (Test-Path -LiteralPath (Join-Path $env:ANDROID_JDK_HOME 'bin\java.exe'))) -or
+        (@(Get-ChildItem -Directory -ErrorAction SilentlyContinue 'D:\Apps\Android\jdk-21*' |
+          Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'bin\java.exe') }).Count -gt 0)
+      if ($hasAndroidJdk) {
+        $gradleTasks = @(':core-domain:test', ':core-application:test', ':core-presentation:test')
+        if ($androidAppChanged) { $gradleTasks += ':app:compileDebugKotlin' }
+        Write-Host ('==> Android Gradle (' + ($gradleTasks -join ' ') + ')')
+        & (Join-Path $PSScriptRoot 'android-gradle.ps1') @gradleTasks '--console=plain'
+        if ($LASTEXITCODE -ne 0) { throw 'Android Gradle verification failed' }
+      } elseif ($Affected -or $Commit) {
+        throw 'Android files changed but JDK 21 was not found under ANDROID_JDK_HOME or D:\Apps\Android\jdk-21*; cannot skip verification.'
+      } else {
+        Write-Warning 'Android JDK 21 not found under ANDROID_JDK_HOME or D:\Apps\Android\jdk-21*; skipped Android Gradle tasks in full HarmonyOS check.'
+      }
     }
   }
 

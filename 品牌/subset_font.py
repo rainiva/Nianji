@@ -19,7 +19,13 @@ LICENSE = os.path.join(HERE, "字体", "OFL.txt")
 OUT_DIR = os.path.join(ROOT, "entry", "src", "main", "resources", "rawfile", "fonts")
 OUT_FONT = os.path.join(OUT_DIR, "LXGWWenKai-Subset.ttf")
 MANIFEST = os.path.join(HERE, "字体子集.txt")
-SOURCE_DIRS = [os.path.join(ROOT, "entry", "src", "main", "ets", d) for d in ("domain", "presentation", "pages", "widget")]
+SOURCE_DIRS = [
+    *[os.path.join(ROOT, "entry", "src", "main", "ets", d) for d in ("domain", "presentation", "pages", "widget")],
+    os.path.join(ROOT, "android", "core-domain", "src", "main", "kotlin"),
+    os.path.join(ROOT, "android", "core-presentation", "src", "main", "kotlin"),
+    os.path.join(ROOT, "android", "app", "src", "main", "kotlin"),
+    os.path.join(ROOT, "android", "app", "src", "main", "res", "values"),
+]
 
 
 def gb2312_chars():
@@ -36,9 +42,11 @@ def gb2312_chars():
 def source_chars():
     chars = set()
     for base in SOURCE_DIRS:
+        if not os.path.isdir(base):
+            continue
         for folder, _, names in os.walk(base):
             for name in names:
-                if name.endswith((".ts", ".ets")):
+                if name.endswith((".ts", ".ets", ".kt")) or name == "strings.xml":
                     with open(os.path.join(folder, name), encoding="utf-8") as handle:
                         chars.update(ch for ch in handle.read() if ord(ch) > 0x7E and not ch.isspace())
     return chars
