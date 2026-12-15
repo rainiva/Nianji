@@ -242,6 +242,7 @@ fun NianjiCompactOutlineButton(
     minHeight: Dp = NianjiDimens.ButtonHeight,
     minWidth: Dp = 0.dp,
     enabled: Boolean = true,
+    interactive: Boolean = true,
 ) {
     val colors = NianjiTheme.colors
     val stacked = stackedAt(NianjiTheme.fontScale)
@@ -254,8 +255,15 @@ fun NianjiCompactOutlineButton(
         modifier = modifier
             .defaultMinSize(minWidth = maxOf(minWidth, NianjiDimens.MinTouch), minHeight = NianjiDimens.MinTouch)
             .clip(shape)
-            .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = label },
+            .then(
+                if (interactive) {
+                    Modifier
+                        .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                        .semantics(mergeDescendants = true) { contentDescription = label }
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Row(

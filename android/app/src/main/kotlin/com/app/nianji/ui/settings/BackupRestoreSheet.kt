@@ -49,7 +49,11 @@ import kotlinx.coroutines.launch
 class BackupRestoreController(
     private val launchPicker: () -> Unit,
     private val launchRevert: () -> Unit,
+    private val busyProvider: () -> Boolean,
 ) {
+    val isBusy: Boolean
+        get() = busyProvider()
+
     fun pickBackupFile() = launchPicker()
     fun openRevertConfirm() = launchRevert()
 }
@@ -225,6 +229,7 @@ fun rememberBackupRestoreController(
         BackupRestoreController(
             launchPicker = { pickAction() },
             launchRevert = { revertAction() },
+            busyProvider = { busy || pending != null },
         )
     }
 }

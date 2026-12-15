@@ -243,6 +243,7 @@ fun TaskRowCard(
     onOrder: () -> Unit,
     onArchiveRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    preview: Boolean = false,
 ) {
     val colors = NianjiTheme.colors
     val stacked = stackedAt(NianjiTheme.fontScale)
@@ -272,15 +273,22 @@ fun TaskRowCard(
             .clip(cardShape)
             .background(bgColor)
             .border(BorderStroke(0.75.dp, colors.cardBorder), shape = cardShape)
-            .nianjiClickable(enabled = !busy, role = Role.Button, onClick = onOpen)
-            .semantics(mergeDescendants = true) {
-                contentDescription = row.accessibilityText
-                customActions = listOf(
-                    CustomAccessibilityAction("编辑日课") { onEdit(); true },
-                    CustomAccessibilityAction("调整顺序") { onOrder(); true },
-                    CustomAccessibilityAction("归档日课") { onArchiveRequest(); true },
-                )
-            }
+            .then(
+                if (preview) {
+                    Modifier
+                } else {
+                    Modifier
+                        .nianjiClickable(enabled = !busy, role = Role.Button, onClick = onOpen)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = row.accessibilityText
+                            customActions = listOf(
+                                CustomAccessibilityAction("编辑日课") { onEdit(); true },
+                                CustomAccessibilityAction("调整顺序") { onOrder(); true },
+                                CustomAccessibilityAction("归档日课") { onArchiveRequest(); true },
+                            )
+                        }
+                },
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.Center,
     ) {
@@ -289,6 +297,7 @@ fun TaskRowCard(
                 row = row,
                 animate = animate,
                 busy = busy,
+                preview = preview,
                 onPrimary = onPrimary,
             )
         } else {
@@ -296,6 +305,7 @@ fun TaskRowCard(
                 row = row,
                 stacked = stacked,
                 busy = busy,
+                preview = preview,
                 onPrimary = onPrimary,
             )
             when (row.cardKind) {
@@ -314,6 +324,7 @@ fun TaskRowCard(
             NianjiCompactOutlineButton(
                 label = row.primaryLabel!!,
                 enabled = !busy,
+                interactive = !preview,
                 softBorder = row.primaryAction != RowAction.RECORD_TARGET,
                 minHeight = NianjiDimens.TodayButtonHeight,
                 onClick = onPrimary,
@@ -328,6 +339,7 @@ private fun UnrecordedCompactRow(
     row: TaskRowModel,
     animate: Boolean,
     busy: Boolean,
+    preview: Boolean,
     onPrimary: () -> Unit,
 ) {
     val colors = NianjiTheme.colors
@@ -370,6 +382,7 @@ private fun UnrecordedCompactRow(
             NianjiCompactOutlineButton(
                 label = row.primaryLabel!!,
                 enabled = !busy,
+                interactive = !preview,
                 softBorder = false,
                 minHeight = NianjiDimens.TodayButtonHeight,
                 minWidth = NianjiDimens.TodayButtonMinWidth,
@@ -384,6 +397,7 @@ private fun CardTopRow(
     row: TaskRowModel,
     stacked: Boolean,
     busy: Boolean,
+    preview: Boolean,
     onPrimary: () -> Unit,
 ) {
     val colors = NianjiTheme.colors
@@ -447,6 +461,7 @@ private fun CardTopRow(
                     NianjiCompactOutlineButton(
                         label = row.primaryLabel!!,
                         enabled = !busy,
+                        interactive = !preview,
                         softBorder = true,
                         minHeight = NianjiDimens.TodayButtonHeight,
                         minWidth = NianjiDimens.TodayButtonMinWidth,

@@ -54,7 +54,13 @@ import com.app.nianji.ui.components.NianjiPrimaryButton
 import com.app.nianji.ui.history.HistoryScreen
 import com.app.nianji.ui.scripture.ScriptureEditScreen
 import com.app.nianji.ui.scripture.ScripturePickScreen
-import com.app.nianji.ui.settings.QuickSettingsScreen
+import com.app.nianji.ui.settings.AboutScreen
+import com.app.nianji.ui.settings.DayStartScreen
+import com.app.nianji.ui.settings.FontSettingsScreen
+import com.app.nianji.ui.settings.HelpScreen
+import com.app.nianji.ui.settings.LicenseScreen
+import com.app.nianji.ui.settings.PrivacyPolicyScreen
+import com.app.nianji.ui.settings.SettingsScreen
 import com.app.nianji.ui.settings.rememberBackupRestoreController
 import com.app.nianji.ui.stats.LotusPondScreen
 import com.app.nianji.ui.stats.ReviewScreen
@@ -187,7 +193,7 @@ private fun NianjiAppShell(
     var statsPlaySignal by remember { mutableIntStateOf(0) }
 
     fun popRoute() {
-        if (navigator.currentRoute == NianjiRoute.QuickSettings) {
+        if (navigator.currentRoute == NianjiRoute.Settings) {
             settingsBackupNotice = null
         }
         navigator.pop()
@@ -333,14 +339,19 @@ private fun NianjiAppShell(
                             onBack = { navigator.pop() },
                         )
 
-                        NianjiRoute.QuickSettings -> QuickSettingsScreen(
+                        NianjiRoute.Settings -> SettingsScreen(
                             container = container,
                             services = services,
+                            restoreBusy = restoreController.isBusy,
                             onBack = { popRoute() },
                             onOpenTasks = { navigator.push(NianjiRoute.TaskManage) },
                             onOpenScriptures = {
                                 navigator.push(NianjiRoute.ScripturePick(mode = ScripturePickMode.MANAGE))
                             },
+                            onOpenDayStart = { navigator.push(NianjiRoute.DayStart) },
+                            onOpenFont = { navigator.push(NianjiRoute.FontSettings) },
+                            onOpenHelp = { navigator.push(NianjiRoute.Help) },
+                            onOpenAbout = { navigator.push(NianjiRoute.About) },
                             onRequestRestoreBackup = {
                                 restoreSource = RestoreTriggerSource.SETTINGS
                                 settingsBackupNotice = null
@@ -353,6 +364,36 @@ private fun NianjiAppShell(
                             },
                             backupNotice = settingsBackupNotice,
                             onBackupNotice = { settingsBackupNotice = it },
+                        )
+
+                        NianjiRoute.DayStart -> DayStartScreen(
+                            container = container,
+                            services = services,
+                            onBack = { popRoute() },
+                        )
+
+                        NianjiRoute.FontSettings -> FontSettingsScreen(
+                            container = container,
+                            services = services,
+                            onBack = { popRoute() },
+                        )
+
+                        NianjiRoute.Help -> HelpScreen(
+                            onBack = { popRoute() },
+                        )
+
+                        NianjiRoute.About -> AboutScreen(
+                            onBack = { popRoute() },
+                            onOpenPrivacyPolicy = { navigator.push(NianjiRoute.PrivacyPolicy) },
+                            onOpenLicense = { navigator.push(NianjiRoute.License) },
+                        )
+
+                        NianjiRoute.PrivacyPolicy -> PrivacyPolicyScreen(
+                            onBack = { popRoute() },
+                        )
+
+                        NianjiRoute.License -> LicenseScreen(
+                            onBack = { popRoute() },
                         )
 
                         NianjiRoute.LotusPond -> LotusPondScreen(

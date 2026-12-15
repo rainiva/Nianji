@@ -576,7 +576,7 @@ fun TodayScreen(
                 onOpenNote = { openNoteSheet() },
                 onOpenSettings = {
                     onClearRestoreNotice()
-                    navigator.push(NianjiRoute.QuickSettings)
+                    navigator.push(NianjiRoute.Settings)
                 },
                 onOpenMemorials = {
                     val date = currentView?.date ?: return@TodayHeaderSection

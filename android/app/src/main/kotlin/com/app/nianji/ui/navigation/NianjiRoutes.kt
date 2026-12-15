@@ -73,7 +73,13 @@ sealed interface NianjiRoute {
         val freeReopenTab: MainTab = MainTab.TODAY,
     ) : NianjiRoute
     data class Memorials(val startDate: LocalDate) : NianjiRoute
-    data object QuickSettings : NianjiRoute
+    data object Settings : NianjiRoute
+    data object DayStart : NianjiRoute
+    data object FontSettings : NianjiRoute
+    data object Help : NianjiRoute
+    data object About : NianjiRoute
+    data object PrivacyPolicy : NianjiRoute
+    data object License : NianjiRoute
     data object LotusPond : NianjiRoute
     data class StatsTask(val taskId: String) : NianjiRoute
     data class StatsTable(val scriptureId: String) : NianjiRoute
