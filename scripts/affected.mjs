@@ -52,7 +52,7 @@ export function humanSummary(result) {
   out.push('', '电脑端');
   out.push(...(result.nodeTests.length ? result.nodeTests.map(p => `  ${p}`) : ['  Node 测试: 无']));
   out.push(`  tsc: ${result.tsc ? '是' : '否'}`, `  compile main: ${result.compile.main ? '是' : '否'}`, `  compile test: ${result.compile.test ? '是' : '否'}`);
-  out.push('', '设备用例：由开发者逐条选定（见 docs/quality.md 最小充分回归）');
+  out.push('', '设备用例：由开发者逐条选定（见 AGENTS.md 最小充分回归）');
   out.push('', `全量（存储底座）: ${result.full || '否'}`);
   if (result.files.some(f => f.category === 'brand')) out.push('品牌源稿只有 gen_logo.py 的缝宽由 presentation-lotus 核对；应用输出按页面/资源规则检查，字体清单按 font-coverage 检查。');
   return out.join('\n');

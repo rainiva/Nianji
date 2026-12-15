@@ -6,12 +6,10 @@
 
 | 文档 | 内容 |
 |---|---|
-| [ARCHITECTURE](ARCHITECTURE.md) | 跨端慢变量权威地图、唯一写者与关键 ADR 速查（上限 100 行） |
+| [ARCHITECTURE](ARCHITECTURE.md) | 跨端慢变量权威地图、不做清单、唯一写者与关键 ADR（上限 100 行） |
 | [EXCEPTIONS](EXCEPTIONS.md) | 架构与门禁例外租约登记表（机器校验到期日） |
-| [产品规划](docs/product.md) | 范围、规则含义、交互语义、待决定事项 |
-| [技术设计](docs/technical-design.md) | 架构、规范入口、事实所有者、不变量、重要决策 |
-| [质量与验收](docs/quality.md) | 证据层级、回归要求、验收用例 |
-| [工作清单](docs/work.md) | 未关闭事项与下一步 |
+| [设计规范](docs/design/README.md) | 视觉令牌、审美原则与莲池规范（色值真源 `docs/design/design.css`） |
+| [隐私政策底稿](docs/privacy-policy.md) | 离线隐私政策条款底稿（鸿蒙托管与安卓内置共用） |
 | [AGENTS](AGENTS.md) | AI 执行规则与 Rule ↔ Enforcer 对照表 |
 
 `_archive/` 存放 v0.2～v0.4 的历史原稿，只读。
@@ -71,12 +69,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/device-test.ps1 -Tar
 python -m http.server 8765 --bind 127.0.0.1
 ```
 
-提交钩子 `.githooks/pre-commit` 在工作区存在未暂存修改或未跟踪文件时拒绝提交，先运行 `<1s` Stage 0 快速门禁（`scripts/pre-commit-fast-gate.mjs`），再运行 `check.ps1 -Commit`，最后输出非阻断文档与高杠杆提醒（`scripts/doc-sync-check.mjs`）；`.githooks/pre-push` 在推送前运行完整 `check.ps1`；`.agents/hooks.json` 为 Antigravity 配置回合结束慢变量同步与高杠杆提醒。
-`.githooks/commit-msg` 在提交改了代码（`entry/`、`android/`、`server/`、`scripts/`、`tests/` 等）却没改文档时，要求提交说明里有一行“文档：……”，如“文档：无需更新”，由 `scripts/hooks/commit-docs.mjs` 判断。
+提交钩子 `.githooks/pre-commit` 在工作区存在未暂存修改或未跟踪文件时拒绝提交，先运行 `<1s` Stage 0 快速门禁（`scripts/pre-commit-fast-gate.mjs`），再运行 `check.ps1 -Commit`，最后输出非阻断慢变量文档同步与高杠杆提醒（`scripts/doc-sync-check.mjs`）；`.githooks/pre-push` 在推送前运行完整 `check.ps1`；`.agents/hooks.json` 为 Antigravity 配置回合结束慢变量同步与高杠杆提醒。
 
 ## 反馈服务
 
-`server/feedback/` 是“问题反馈”的网页与服务端（函数计算 HTTP 触发器，Node.js 20）：GET 给浏览器反馈网页（App 用系统浏览器打开，App 本身不联网），POST 接收网页提交，先把反馈存进 OSS，再用邮件推送的 SMTP 把正文和截图附件发到收件邮箱。规则见[技术设计 ADR-031](docs/technical-design.md#重要决策)。
+`server/feedback/` 是“问题反馈”的网页与服务端（函数计算 HTTP 触发器，Node.js 20）：GET 给浏览器反馈网页（App 用系统浏览器打开，App 本身不联网），POST 接收网页提交，先把反馈存进 OSS，再用邮件推送的 SMTP 把正文和截图附件发到收件邮箱。规则见 [ARCHITECTURE.md](ARCHITECTURE.md) 与 `tests/feedback-boundary.test.mjs`。
 
 部署前准备：函数计算（华东1杭州）、私有 OSS 桶、邮件推送发信地址与 SMTP 密码、函数服务角色对该桶的 `oss:GetObject` 与 `oss:PutObject` 权限。
 
@@ -94,7 +91,7 @@ tar -a -c -f ..\feedback.zip aliyun.mjs handler.mjs limits.mjs site.mjs rules.mj
 
 服务端只接受 `Content-Type: application/json`（可带 `charset`）的合法 UTF-8 请求体，否则回 415/400：别的网页用 `text/plain` 发简单请求不触发预检，靠这一层挡住借访客浏览器提交；Windows 命令行里的中文会按控制台代码页（GBK）发出，必须放进 UTF-8 文件：`curl -H "Content-Type: application/json" --data-binary "@body.json" ...`。
 
-在函数计算控制台建函数：运行环境 Node.js 20，请求处理程序 `aliyun.handler`，上传 `feedback.zip`，超时 60 秒；在“弹性配置 → 函数配额”把弹性实例上限设为 2（费用封顶）；HTTP 触发器只允许 GET 与 POST（GET 给反馈网页）、认证方式“无需认证”；在“配置 → 高级配置 → 权限 → 函数角色”绑定带 OSS 权限的服务角色（不绑则运行时拿不到临时凭证，所有请求 502）；再绑定自定义域名并开启 HTTPS。在 OSS 控制台给桶配两条生命周期规则（保存期限见[产品规划·首轮试用前](docs/product.md#一首轮试用前)）：前缀 `feedback/` 的对象 365 天后删除，前缀 `ratelimit/` 的对象 7 天后删除。网页必须走自定义域名打开：函数计算默认域名会给 HTML 响应加下载头，浏览器只会下载不会显示。
+在函数计算控制台建函数：运行环境 Node.js 20，请求处理程序 `aliyun.handler`，上传 `feedback.zip`，超时 60 秒；在“弹性配置 → 函数配额”把弹性实例上限设为 2（费用封顶）；HTTP 触发器只允许 GET 与 POST（GET 给反馈网页）、认证方式“无需认证”；在“配置 → 高级配置 → 权限 → 函数角色”绑定带 OSS 权限的服务角色（不绑则运行时拿不到临时凭证，所有请求 502）；再绑定自定义域名并开启 HTTPS。在 OSS 控制台给桶配两条生命周期规则（保存期限见[隐私政策底稿](docs/privacy-policy.md)）：前缀 `feedback/` 的对象 365 天后删除，前缀 `ratelimit/` 的对象 7 天后删除。网页必须走自定义域名打开：函数计算默认域名会给 HTML 响应加下载头，浏览器只会下载不会显示。
 
 环境变量（值填在函数配置里，不入库）：
 
@@ -146,7 +143,7 @@ python 品牌/subset_font.py
 ## 目录
 
 ```text
-docs/                 四份正式文档；docs/superpowers/plans/ 为实施计划
+docs/                 设计规范（design/）与隐私政策底稿（privacy-policy.md）
 entry/src/main/ets/   ArkTS 源码；domain/ 为业务规则
 AppScope/             应用级配置与图标
 tests/                测试与黄金样例 fixtures/

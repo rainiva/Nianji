@@ -13,7 +13,7 @@
 | 字体角色与大字号排版 | `presentation/TextScale.ts`、`pages/Theme.ets` | `tests/font-coverage.test.mjs`、`tests/large-font-rules.test.mjs` |
 | 审美底线、容器选型与反模式 | [设计原则与品味指南](design-principles.md) | 人工走查 |
 | 莲池与莲花造型规则 | [莲池与莲花设计规范](lotus-pond.md) | `tests/lotus-pond.test.mjs` |
-| 交互规则与文案 | [产品规划](../product.md) | 各模块单元测试 |
+| 交互规则与文案 | `entry/src/main/ets/presentation/` 与 [ARCHITECTURE.md](../../ARCHITECTURE.md) | 各模块单元测试 |
 
 > 说明：本目录下的 `index.html` 与逐屏 `*.html` 仅保留作 1.0 早期视觉参考，不再同步每屏精修细节；实际设计契约一律以上表文档与源码为准。
 

@@ -106,5 +106,23 @@
       "write-only test array",
       "overrides sibling method"
     ]
+  },
+  {
+    "id": "EVAL-09",
+    "ruleRef": "注释卫生（反 AI Slop）：禁止无租约 TODO/HACK、静态压错、装饰横幅、复述型废话注释与注释死代码",
+    "guardModule": "tests/comment-hygiene-guard.test.mjs",
+    "guardFn": "checkCommentHygiene",
+    "mode": "comment-hygiene",
+    "fileRel": "application/NewFeature.ts",
+    "badSnippet": "// TODO: workaround later\n// @ts-ignore\n// ========================\n// Step 1: validate input\n// const old = legacyCall();\n/*\nconst deadA = 1;\nif (deadA) {\n  runOld();\n}\n*/\nexport const v = 1;\n",
+    "goodSnippet": "/** 必须按 UTF-8 字节长度核对，防止中文短写被误判成功。 */\nexport const hint = `ok ${v} // TODO inside template is data`;\n",
+    "expectErrorPatterns": [
+      "forbidden hack/TODO/excuse",
+      "forbidden lint/type suppression",
+      "decorative comment banner",
+      "narrator slop",
+      "commented-out code statement",
+      "inside block comment"
+    ]
   }
 ]

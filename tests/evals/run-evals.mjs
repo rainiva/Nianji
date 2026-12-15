@@ -42,6 +42,9 @@ export async function runRuleEvals() {
     } else if (task.mode === 'files-global-nonbi') {
       badErrs = fn([{ rel: task.fileRel, source: task.badSnippet }], undefined, undefined, false);
       goodErrs = fn([{ rel: task.fileRel, source: task.goodSnippet }], undefined, undefined, false);
+    } else if (task.mode === 'comment-hygiene') {
+      badErrs = fn(task.fileRel, task.badSnippet, { activeLeases: new Map() });
+      goodErrs = fn(task.fileRel, task.goodSnippet, { activeLeases: new Map() });
     } else if (task.guardFn === 'checkTestQuality') {
       if (!prodClassMethods) prodClassMethods = mod.collectProductionClassMethods(ROOT);
       badErrs = fn(task.fileRel, task.badSnippet, prodClassMethods);

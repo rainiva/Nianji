@@ -37,6 +37,12 @@ export const DELETED_LEGACY_FILES = new Set([
   'entry/src/main/ets/pages/stats/PagodaCanvas.ets',
   'entry/src/main/ets/pages/stats/PagodaMark.ets',
   'entry/src/main/ets/presentation/LotusLayout.ts',
+  'docs/product.md',
+  'docs/technical-design.md',
+  'docs/quality.md',
+  'docs/work.md',
+  '.githooks/commit-msg',
+  'scripts/hooks/commit-docs.mjs',
 ]);
 
 const FORBIDDEN_LEASE_EXCUSES = ['暂时这样', '后面再改', '为了兼容', '目前先保留', '以后优化'];
@@ -223,8 +229,8 @@ export function checkDeletedLegacyFiles(repoRoot, deleted = DELETED_LEGACY_FILES
 }
 
 export const AGENT_RULES_LIMITS = {
-  maxLines: 55,
-  maxBytes: 12 * 1024,
+  maxLines: 30,
+  maxBytes: 8 * 1024,
 };
 
 export function checkAgentRuleConciseness(agentsSource, claudeSource, limits = AGENT_RULES_LIMITS) {

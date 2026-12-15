@@ -140,7 +140,7 @@ test('storage foundation is full and docs alone are docs-only', () => {
   assert.deepEqual(full.compile, { main: true, test: true });
   assert.equal(full.nodeTests.length, Object.keys(sources).filter(p => /^tests\/[^/]+\.test\.mjs$/.test(p)).length);
 
-  const docs = select(change('docs/work.md', 'a', 'b'));
+  const docs = select(change('docs/privacy-policy.md', 'a', 'b'));
   assert.equal(docs.docsOnly, true);
   assert.equal(docs.full, false);
   assert.equal(docs.tsc, false);
@@ -252,7 +252,7 @@ test('JSON and human summaries omit removed device selection fields and preserve
   assert.deepEqual(data.files, [{ path: '品牌/字体子集.txt', category: 'brand' }]);
   const text = humanSummary(r);
   assert.match(text, /变更文件\n  品牌\/字体子集\.txt: brand/);
-  assert.match(text, /设备用例：由开发者逐条选定（见 docs\/quality\.md 最小充分回归）/);
+  assert.match(text, /设备用例：由开发者逐条选定（见 AGENTS\.md 最小充分回归）/);
   assert.match(text, /全量（存储底座）: 否/);
   assert.match(text, /品牌源稿只有 gen_logo\.py/);
 

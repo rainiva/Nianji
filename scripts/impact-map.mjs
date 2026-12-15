@@ -18,7 +18,7 @@ export const RULES = [
   { pattern: '^(?:entry/src/main|AppScope)/resources/', category: 'resource' },
   { pattern: '^entry/src/ohosTest/ets/test/[^/]+\\.test\\.ets$', category: 'device-suite' },
   { pattern: '^entry/src/ohosTest/ets/test/(?:UiHelpers\\.ets|Seed\\.ets|HistoryDates\\.ts|SchemaV1\\.ts|SchemaV2\\.ts)$', category: 'device-helper' },
-  { pattern: '^tests/(?:[^/]+\\.test\\.mjs|register-ets\\.mjs|(?:support|fixtures|helpers|evals)/.+)$', category: 'node-test' },
+  { pattern: '^tests/(?:[^/]+\\.test\\.mjs|register-ets\\.mjs|(?:support|fixtures|helpers|evals|sim)/.+)$', category: 'node-test' },
   { pattern: '^scripts/(?:hooks/)?[^/]+\\.(?:mjs|ps1)$|^\\.githooks/|^\\.agents/hooks\\.json$', category: 'script' },
   { pattern: '^android/', category: 'android' },
   // 品牌源稿只有 gen_logo.py 的缝宽由 presentation-lotus 核对；Lotus.ts 输出走它的导入图，字库清单走 font-coverage。
@@ -74,6 +74,9 @@ export const NODE_TEXT_SCANS = {
   'tests/test-quality-guard.test.mjs': ['entry/src/main/ets/**', 'entry/src/ohosTest/ets/test/**', 'tests/**'],
   'tests/design-tokens.test.mjs': ['docs/design/design.css', 'entry/src/main/resources/*/element/color.json', 'scripts/design-tokens.mjs', 'android/**'],
   'tests/pre-commit-fast-gate.test.mjs': ['scripts/pre-commit-fast-gate.mjs', 'scripts/architecture-ratchets.mjs', 'scripts/check.ps1', '.githooks/*'],
-  'tests/evals-contract.test.mjs': ['tests/evals/**', 'tests/helpers/arkts-ast.mjs', 'tests/canonical-authority-guard.test.mjs', 'tests/platform-neutrality-guard.test.mjs', 'tests/architecture-ratchet.test.mjs', 'tests/test-quality-guard.test.mjs'],
-  'tests/doc-sync-and-high-leverage.test.mjs': ['scripts/doc-sync-check.mjs', 'scripts/high-leverage-check.mjs', 'scripts/hooks/stop-hook.ps1', '.agents/hooks.json', 'ARCHITECTURE.md', 'docs/technical-design.md', 'docs/design/README.md', 'docs/design/design.css', 'README.md', 'AGENTS.md'],
+  'tests/evals-contract.test.mjs': ['tests/evals/**', 'tests/helpers/arkts-ast.mjs', 'tests/canonical-authority-guard.test.mjs', 'tests/platform-neutrality-guard.test.mjs', 'tests/architecture-ratchet.test.mjs', 'tests/test-quality-guard.test.mjs', 'tests/comment-hygiene-guard.test.mjs', 'EXCEPTIONS.md'],
+  'tests/comment-hygiene-guard.test.mjs': ['entry/src/main/ets/**', 'android/**', 'EXCEPTIONS.md'],
+  // 业务与仿真依赖已由静态导入闭包覆盖；此处登记仅满足 affected.test 对 readFileSync 测试的显式声明要求。
+  'tests/sim-storage-faults.test.mjs': ['entry/src/main/ets/application/BackupService.ts', 'entry/src/main/ets/application/BackupDataset.ts', 'entry/src/main/ets/application/SystemBackup.ts', 'entry/src/main/ets/application/DatabaseSetup.ts', 'entry/src/main/ets/application/SerialDatabase.ts', 'tests/sim/engine.mjs'],
+  'tests/doc-sync-and-high-leverage.test.mjs': ['scripts/doc-sync-check.mjs', 'scripts/high-leverage-check.mjs', 'scripts/hooks/stop-hook.ps1', '.agents/hooks.json', 'ARCHITECTURE.md', 'docs/design/README.md', 'docs/design/design.css', 'README.md', 'AGENTS.md'],
 };

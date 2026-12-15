@@ -40,8 +40,8 @@ export const DOC_SYNC_RULES = [
       path === 'android/app/src/main/AndroidManifest.xml' ||
       /^android\/core-domain\/src\/main\/.+\/Schema\.kt$/.test(path) ||
       /^build-profile[^/]*\.json5$/.test(path),
-    docs: ['ARCHITECTURE.md', 'docs/technical-design.md'],
-    summary: '数据库结构、跨端模块边界或清单有改动，请核对 ARCHITECTURE.md 与 docs/technical-design.md',
+    docs: ['ARCHITECTURE.md'],
+    summary: '数据库结构、跨端模块边界或清单有改动，请核对 ARCHITECTURE.md',
   },
   {
     id: 'design-source',
@@ -208,7 +208,7 @@ export function formatStopReason(reminders) {
   return [
     '【文档同步提醒】本轮修改涉及慢变量契约或工具链，但对应活文档尚未在本轮核对更新：',
     ...reminders.map(item => `- ${item.summary}（涉及：${summarizeFiles(item.matchedFiles)}）`),
-    '请核对 ARCHITECTURE.md / docs/technical-design.md / docs/design/README.md / README.md / AGENTS.md：确需同步的请立即更新；若未改变对外契约，在回复中简短说明即可结束。',
+    '请核对 ARCHITECTURE.md / docs/design/README.md / README.md / AGENTS.md：确需同步的请立即更新；若未改变对外契约，在回复中简短说明即可结束。',
   ].join('\n');
 }
 
