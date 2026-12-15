@@ -33,6 +33,7 @@ data class NianjiIconGlyph(
 
 object NianjiIcons {
     val Plus = NianjiIconGlyph("M12 4.5 L12 19.5 M4.5 12 L19.5 12")
+    val Minus = NianjiIconGlyph("M5 12 L19 12")
     val Check = NianjiIconGlyph("M5 12 L10 17 L19 7")
     val Settings = NianjiIconGlyph(
         "M7.67 4.5 L16.33 4.5 L20.66 12 L16.33 19.5 L7.67 19.5 L3.34 12 Z " +
@@ -108,7 +109,7 @@ private fun parsePathOrNull(commands: String): Path? {
 }
 
 internal fun allIconGlyphs(): List<NianjiIconGlyph> = listOf(
-    NianjiIcons.Plus, NianjiIcons.Check, NianjiIcons.Settings, NianjiIcons.Chevron,
+    NianjiIcons.Plus, NianjiIcons.Minus, NianjiIcons.Check, NianjiIcons.Settings, NianjiIcons.Chevron,
     NianjiIcons.ChevronLeft, NianjiIcons.Close, NianjiIcons.Back, NianjiIcons.Expand,
     NianjiIcons.ExpandPond, NianjiIcons.DragHandle, NianjiIcons.Info, NianjiIcons.Alert,
     NianjiIcons.Edit, NianjiIcons.Archive, NianjiIcons.Trash, NianjiIcons.Today,

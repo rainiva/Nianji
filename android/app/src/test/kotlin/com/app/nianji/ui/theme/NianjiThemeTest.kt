@@ -45,9 +45,9 @@ class NianjiThemeTest {
     }
 
     @Test
-    fun allTwentyOneIconPathsParseCleanlyWithPathParser() {
+    fun allTwentyTwoIconPathsParseCleanlyWithPathParser() {
         val glyphs = allIconGlyphs()
-        assertEquals(21, glyphs.size)
+        assertEquals(22, glyphs.size)
         for (glyph in glyphs) {
             if (glyph.stroke.isNotEmpty()) {
                 assertTrue(PathParser().parsePathString(glyph.stroke).toNodes().isNotEmpty())

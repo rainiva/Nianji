@@ -41,6 +41,7 @@ fun LinkRow(
     detail: String = "",
     danger: Boolean = false,
     inCard: Boolean = true,
+    enabled: Boolean = true,
 ) {
     val colors = NianjiTheme.colors
     val fonts = NianjiTheme.fonts
@@ -49,7 +50,7 @@ fun LinkRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-            .nianjiClickable(role = Role.Button, onClick = onOpen)
+            .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onOpen)
             .padding(
                 horizontal = if (inCard) 16.dp else 0.dp,
                 vertical = if (inCard) 12.dp else 8.dp,
@@ -107,6 +108,7 @@ fun ActionRow(
     modifier: Modifier = Modifier,
     note: String = "",
     danger: Boolean = false,
+    enabled: Boolean = true,
 ) {
     val colors = NianjiTheme.colors
     Column(
@@ -114,7 +116,7 @@ fun ActionRow(
             .fillMaxWidth()
             .defaultMinSize(minHeight = NianjiDimens.MinTouch)
             .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-            .nianjiClickable(role = Role.Button, onClick = onOpen)
+            .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onOpen)
             .padding(vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
     ) {

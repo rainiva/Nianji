@@ -8,25 +8,28 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import com.app.nianji.domain.FontScale
-import com.app.nianji.domain.FontStyle
-import com.app.nianji.ui.preview.DesignGalleryScreen
+import com.app.nianji.application.ColorMode
+import com.app.nianji.ui.navigation.NianjiRootScreen
 import com.app.nianji.ui.theme.NianjiTheme
 
 class MainActivity : ComponentActivity() {
+    private val appContainer
+        get() = (application as NianjiApp).container
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        appContainer.ensureStarted()
         setContent {
+            val settings by appContainer.settings.collectAsState()
             val systemDark = isSystemInDarkTheme()
-            var darkOverride by rememberSaveable { mutableStateOf<Boolean?>(null) }
-            var fontStyleName by rememberSaveable { mutableStateOf(FontStyle.STANDARD.name) }
-            var fontScaleName by rememberSaveable { mutableStateOf(FontScale.STANDARD.name) }
-            val darkTheme = darkOverride ?: systemDark
+            val darkTheme = when (settings.colorMode) {
+                ColorMode.DARK -> true
+                ColorMode.LIGHT -> false
+                ColorMode.SYSTEM -> systemDark
+            }
 
             LaunchedEffect(darkTheme) {
                 val statusStyle = if (darkTheme) {
@@ -42,18 +45,16 @@ class MainActivity : ComponentActivity() {
 
             NianjiTheme(
                 darkTheme = darkTheme,
-                fontStyle = FontStyle.valueOf(fontStyleName),
-                fontScale = FontScale.valueOf(fontScaleName),
+                fontStyle = settings.fontStyle,
+                fontScale = settings.fontScale,
             ) {
-                DesignGalleryScreen(
-                    darkTheme = darkTheme,
-                    onDarkThemeChange = { darkOverride = it },
-                    fontStyle = FontStyle.valueOf(fontStyleName),
-                    onFontStyleChange = { fontStyleName = it.name },
-                    fontScale = FontScale.valueOf(fontScaleName),
-                    onFontScaleChange = { fontScaleName = it.name },
-                )
+                NianjiRootScreen(container = appContainer)
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        appContainer.onForeground()
     }
 }

@@ -184,12 +184,13 @@ fun NianjiTextField(
     numeric: Boolean = false,
     suffix: String = "",
     singleLine: Boolean = true,
+    enabled: Boolean = true,
 ) {
     val colors = NianjiTheme.colors
     val scale = NianjiTheme.fontScale
     var focused by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
-    val showClear = !numeric && suffix.isEmpty() && focused && value.isNotEmpty()
+    val showClear = enabled && !numeric && suffix.isEmpty() && focused && value.isNotEmpty()
     val fieldShape = RoundedCornerShape(NianjiDimens.RadiusField)
     val minHeight = if (stackedAt(scale)) {
         maxOf(NianjiDimens.FieldHeight, (NianjiDimens.FsValue.value * scale + 26f).dp)
@@ -204,12 +205,13 @@ fun NianjiTextField(
             .clip(fieldShape)
             .border(
                 BorderStroke(
-                    width = if (focused) 1.dp else 0.5.dp,
-                    color = if (focused) colors.ink else colors.control,
+                    width = if (focused && enabled) 1.dp else 0.5.dp,
+                    color = if (focused && enabled) colors.ink else colors.control,
                 ),
                 shape = fieldShape,
             )
-            .pointerInput(focusRequester) {
+            .pointerInput(focusRequester, enabled) {
+                if (!enabled) return@pointerInput
                 detectTapGestures { focusRequester.requestFocus() }
             }
             .padding(
@@ -237,7 +239,8 @@ fun NianjiTextField(
             }
             BasicTextField(
                 value = value,
-                onValueChange = onValueChange,
+                onValueChange = { if (enabled) onValueChange(it) },
+                enabled = enabled,
                 singleLine = singleLine,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
@@ -394,6 +397,7 @@ fun UnitChip(
     selected: Boolean,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val colors = NianjiTheme.colors
     val stacked = stackedAt(NianjiTheme.fontScale)
@@ -407,6 +411,7 @@ fun UnitChip(
             .clip(shape)
             .selectable(
                 selected = selected,
+                enabled = enabled,
                 role = Role.RadioButton,
                 interactionSource = interaction,
                 indication = ripple(bounded = true, color = colors.pressWash),

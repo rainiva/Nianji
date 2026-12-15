@@ -7,10 +7,12 @@ import com.app.nianji.domain.RuleViolation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.io.SyncFailedException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
@@ -123,17 +125,40 @@ class AndroidBackupStore(
             val parsed = Uri.parse(uri)
             val input = appContext.contentResolver.openInputStream(parsed)
                 ?: throw IOException("Cannot open content URI for read")
-            input.use { it.readBytes() }
+            input.use { readLimitedBytes(it, MAX_BACKUP_FILE_BYTES) }
         } else {
-            FileInputStream(resolveLocalFile(uri)).use { it.readBytes() }
+            FileInputStream(resolveLocalFile(uri)).use { readLimitedBytes(it, MAX_BACKUP_FILE_BYTES) }
         }
         return decodeStrictUtf8(bytes)
     }
 
     private fun readOptional(file: File): String? {
         if (!file.exists()) return null
-        val bytes = FileInputStream(file).use { it.readBytes() }
+        val bytes = FileInputStream(file).use { readLimitedBytes(it, MAX_BACKUP_FILE_BYTES) }
         return decodeStrictUtf8(bytes)
+    }
+
+    private fun readLimitedBytes(input: InputStream, maxBytes: Int): ByteArray =
+        readStreamWithinLimit(input, maxBytes)
+
+    companion object {
+        const val MAX_BACKUP_FILE_BYTES: Int = 32 * 1024 * 1024
+
+        internal fun readStreamWithinLimit(input: InputStream, maxBytes: Int): ByteArray {
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(16 * 1024)
+            var total = 0
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > maxBytes) {
+                    throw RuleViolation("BACKUP_NOT_JSON", "备份文件过大，原数据没有改动")
+                }
+                out.write(buffer, 0, read)
+            }
+            return out.toByteArray()
+        }
     }
 
     private fun writeCompleteFile(file: File, text: String) {
