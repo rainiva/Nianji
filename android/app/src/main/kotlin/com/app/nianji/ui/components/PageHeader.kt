@@ -95,8 +95,6 @@ fun NianjiPageHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(if (fog) Color.Transparent else colors.paper)
-                .statusBarsPadding()
-                .padding(start = 0.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
                 .onSizeChanged { sz ->
                     val next = with(density) { sz.height.toDp() }
                     if (next > 0.dp && next != reportedHeight) {
@@ -104,7 +102,9 @@ fun NianjiPageHeader(
                         reportedHeight = next
                         onHeaderHeight?.invoke(next)
                     }
-                },
+                }
+                .statusBarsPadding()
+                .padding(start = 0.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HeaderIconButton(

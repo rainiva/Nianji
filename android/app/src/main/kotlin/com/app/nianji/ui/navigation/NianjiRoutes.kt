@@ -43,6 +43,7 @@ data class NavEntry(
 data class FreeReopenRequest(
     val date: LocalDate,
     val scriptureId: String,
+    val targetTab: MainTab = MainTab.TODAY,
 )
 
 @Immutable
@@ -69,9 +70,15 @@ sealed interface NianjiRoute {
         val scriptureId: String?,
         val callerEntryId: Long? = null,
         val freeReopenDate: LocalDate? = null,
+        val freeReopenTab: MainTab = MainTab.TODAY,
     ) : NianjiRoute
     data class Memorials(val startDate: LocalDate) : NianjiRoute
     data object QuickSettings : NianjiRoute
+    data object LotusPond : NianjiRoute
+    data class StatsTask(val taskId: String) : NianjiRoute
+    data class StatsTable(val scriptureId: String) : NianjiRoute
+    data object StatsArchived : NianjiRoute
+    data object Review : NianjiRoute
 }
 
 /**
@@ -142,12 +149,17 @@ class NianjiNavigator {
         return current.scriptureId
     }
 
-    fun requestFreeReopen(date: LocalDate, scriptureId: String) {
-        pendingFreeReopen = FreeReopenRequest(date = date, scriptureId = scriptureId)
+    fun requestFreeReopen(
+        date: LocalDate,
+        scriptureId: String,
+        targetTab: MainTab = MainTab.TODAY,
+    ) {
+        pendingFreeReopen = FreeReopenRequest(date = date, scriptureId = scriptureId, targetTab = targetTab)
     }
 
-    fun consumeFreeReopen(): FreeReopenRequest? {
-        val current = pendingFreeReopen
+    fun consumeFreeReopen(targetTab: MainTab? = null): FreeReopenRequest? {
+        val current = pendingFreeReopen ?: return null
+        if (targetTab != null && current.targetTab != targetTab) return null
         pendingFreeReopen = null
         return current
     }

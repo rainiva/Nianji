@@ -78,11 +78,11 @@ fun TodayHeaderSection(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .statusBarsPadding()
             .onSizeChanged { sz ->
                 val height = with(density) { sz.height.toDp() }
                 if (height > 0.dp) onHeaderHeight(height)
-            },
+            }
+            .statusBarsPadding(),
     ) {
         Column(
             modifier = Modifier

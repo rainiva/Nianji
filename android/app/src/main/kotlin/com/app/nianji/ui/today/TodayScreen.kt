@@ -70,6 +70,7 @@ import com.app.nianji.ui.components.NoteTone
 import com.app.nianji.ui.components.QuickUndoBar
 import com.app.nianji.ui.components.isScreenReaderActive
 import com.app.nianji.ui.components.rememberNianjiHaptics
+import com.app.nianji.ui.navigation.MainTab
 import com.app.nianji.ui.navigation.NianjiNavigator
 import com.app.nianji.ui.navigation.NianjiRoute
 import com.app.nianji.ui.record.DaySheetHost
@@ -190,9 +191,13 @@ fun TodayScreen(
     }
 
     val reopenReq = navigator.pendingFreeReopen
-    LaunchedEffect(reopenReq, navigator.currentRoute) {
-        if (reopenReq != null && navigator.currentRoute == null) {
-            val target = navigator.consumeFreeReopen()
+    LaunchedEffect(reopenReq, navigator.currentRoute, navigator.selectedTab) {
+        if (reopenReq != null &&
+            reopenReq.targetTab == MainTab.TODAY &&
+            navigator.selectedTab == MainTab.TODAY &&
+            navigator.currentRoute == null
+        ) {
+            val target = navigator.consumeFreeReopen(MainTab.TODAY)
             if (target != null) {
                 val dayIds = view?.freeDays?.map { it.scriptureId } ?: emptyList()
                 sheetRequest = SheetRequest(

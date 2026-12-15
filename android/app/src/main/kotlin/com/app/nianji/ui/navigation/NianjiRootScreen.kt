@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,10 +51,16 @@ import com.app.nianji.presentation.tabBarHeight
 import com.app.nianji.ui.components.NianjiIcon
 import com.app.nianji.ui.components.NianjiIcons
 import com.app.nianji.ui.components.NianjiPrimaryButton
+import com.app.nianji.ui.history.HistoryScreen
 import com.app.nianji.ui.scripture.ScriptureEditScreen
 import com.app.nianji.ui.scripture.ScripturePickScreen
 import com.app.nianji.ui.settings.QuickSettingsScreen
 import com.app.nianji.ui.settings.rememberBackupRestoreController
+import com.app.nianji.ui.stats.LotusPondScreen
+import com.app.nianji.ui.stats.ReviewScreen
+import com.app.nianji.ui.stats.StatsDetailKind
+import com.app.nianji.ui.stats.StatsDetailScreen
+import com.app.nianji.ui.stats.StatsScreen
 import com.app.nianji.ui.task.TaskCreateScreen
 import com.app.nianji.ui.task.TaskEditScreen
 import com.app.nianji.ui.task.TaskManageScreen
@@ -177,6 +184,7 @@ private fun NianjiAppShell(
     var restoreSource by remember { mutableStateOf(RestoreTriggerSource.TODAY) }
     var todayRestoreNotice by remember { mutableStateOf<String?>(null) }
     var settingsBackupNotice by remember { mutableStateOf<String?>(null) }
+    var statsPlaySignal by remember { mutableIntStateOf(0) }
 
     fun popRoute() {
         if (navigator.currentRoute == NianjiRoute.QuickSettings) {
@@ -238,14 +246,17 @@ private fun NianjiAppShell(
                         },
                     )
 
-                    MainTab.HISTORY -> Phase4PendingTabScreen(
-                        title = "历史",
-                        subtitle = "周历与月历补记将在下一步接入。",
+                    MainTab.HISTORY -> HistoryScreen(
+                        container = container,
+                        services = services,
+                        navigator = navigator,
                     )
 
-                    MainTab.STATS -> Phase4PendingTabScreen(
-                        title = "统计",
-                        subtitle = "一池修习、莲池画卷与回顾报数将在下一步接入。",
+                    MainTab.STATS -> StatsScreen(
+                        container = container,
+                        services = services,
+                        navigator = navigator,
+                        playSignal = statsPlaySignal,
                     )
                 }
             }
@@ -253,7 +264,12 @@ private fun NianjiAppShell(
             if (!hasOverlay) {
                 NianjiBottomTabBar(
                     selectedTab = navigator.selectedTab,
-                    onSelectTab = { navigator.selectTab(it) },
+                    onSelectTab = { next ->
+                        if (next == MainTab.STATS && navigator.selectedTab != MainTab.STATS) {
+                            statsPlaySignal += 1
+                        }
+                        navigator.selectTab(next)
+                    },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
@@ -306,7 +322,7 @@ private fun NianjiAppShell(
                                     navigator.deliverScriptureCreated(target, createdId)
                                 }
                                 route.freeReopenDate?.let { originDate ->
-                                    navigator.requestFreeReopen(originDate, createdId)
+                                    navigator.requestFreeReopen(originDate, createdId, route.freeReopenTab)
                                 }
                             },
                         )
@@ -337,6 +353,46 @@ private fun NianjiAppShell(
                             },
                             backupNotice = settingsBackupNotice,
                             onBackupNotice = { settingsBackupNotice = it },
+                        )
+
+                        NianjiRoute.LotusPond -> LotusPondScreen(
+                            container = container,
+                            services = services,
+                            onBack = { popRoute() },
+                            onOpenTask = { taskId -> navigator.push(NianjiRoute.StatsTask(taskId)) },
+                            onOpenArchived = { navigator.push(NianjiRoute.StatsArchived) },
+                        )
+
+                        is NianjiRoute.StatsTask -> StatsDetailScreen(
+                            container = container,
+                            services = services,
+                            kind = StatsDetailKind.TASK,
+                            targetId = route.taskId,
+                            onBack = { popRoute() },
+                            onEditGoal = { taskId ->
+                                navigator.push(NianjiRoute.TaskEdit(taskId, expandMore = true))
+                            },
+                        )
+
+                        is NianjiRoute.StatsTable -> StatsDetailScreen(
+                            container = container,
+                            services = services,
+                            kind = StatsDetailKind.TABLE,
+                            targetId = route.scriptureId,
+                            onBack = { popRoute() },
+                        )
+
+                        NianjiRoute.StatsArchived -> StatsDetailScreen(
+                            container = container,
+                            services = services,
+                            kind = StatsDetailKind.ARCHIVED,
+                            onBack = { popRoute() },
+                        )
+
+                        NianjiRoute.Review -> ReviewScreen(
+                            container = container,
+                            services = services,
+                            onBack = { popRoute() },
                         )
                     }
                 }
@@ -402,34 +458,5 @@ private fun NianjiBottomTabBar(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun Phase4PendingTabScreen(
-    title: String,
-    subtitle: String,
-) {
-    val colors = NianjiTheme.colors
-    val fonts = NianjiTheme.fonts
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.paper)
-            .statusBarsPadding()
-            .padding(horizontal = NianjiDimens.TabGutter, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceM),
-    ) {
-        Text(
-            text = title,
-            fontFamily = fonts.title,
-            fontSize = NianjiDimens.FsTabTitle,
-            color = colors.text,
-        )
-        Text(
-            text = subtitle,
-            fontSize = NianjiDimens.FsBody,
-            color = colors.muted,
-        )
     }
 }

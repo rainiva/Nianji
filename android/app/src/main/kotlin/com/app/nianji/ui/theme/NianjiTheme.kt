@@ -49,6 +49,7 @@ val NianjiKaiFontFamily: FontFamily = FontFamily(
 )
 
 val LocalNianjiColors = staticCompositionLocalOf { LightNianjiColors }
+val LocalNianjiDarkTheme = staticCompositionLocalOf { false }
 val LocalNianjiFonts = staticCompositionLocalOf {
     NianjiFontRoles(
         title = NianjiKaiFontFamily,
@@ -64,6 +65,11 @@ object NianjiTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalNianjiColors.current
+
+    val dark: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalNianjiDarkTheme.current
 
     val fonts: NianjiFontRoles
         @Composable
@@ -232,6 +238,7 @@ fun NianjiTheme(
 
     CompositionLocalProvider(
         LocalNianjiColors provides colors,
+        LocalNianjiDarkTheme provides darkTheme,
         LocalNianjiFonts provides fonts,
         LocalNianjiFontScale provides effectiveScale,
         LocalReducedMotion provides reducedMotion,
