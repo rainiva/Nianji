@@ -1,13 +1,13 @@
 import { FontSignal, fontSignal } from '../../infrastructure/FontSignal';
 import { TextScaleSignal, textScaleSignal } from '../../infrastructure/TextScaleSignal';
 import { CHROME_MAX_FONT_SCALE, iconSizeAt, stackedAt } from '../../presentation/TextScale';
-import { AnimatorResult, LengthMetrics } from '@kit.ArkUI';
-import { motionReduced, screenReaderOn } from '../../infrastructure/Feedback';
+import { LengthMetrics } from '@kit.ArkUI';
+import { motionReduced } from '../../infrastructure/Feedback';
 import { TextPart } from '../../presentation/TodayView';
 import { Icon, ICON_ALERT, ICON_CHEVRON, ICON_CLOSE, ICON_INFO } from '../Icon';
 import { flatPressFeedback, pressFeedback } from '../PressFeedback';
 import {
-  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_META, FS_NAME, FS_NOTE, FS_VALUE, HOLD_DELETE_MS, MIN_TOUCH,
+  BUTTON_HEIGHT, FIELD_HEIGHT, FS_BODY, FS_META, FS_NAME, FS_NOTE, FS_VALUE, MIN_TOUCH,
   OUTLINE_ICON_SIZE, RADIUS_CARD, RADIUS_FIELD, RADIUS_PILL, SPACE_L, SPACE_M, SPACE_S, SPACE_XS, TOUCH_REGION
 } from '../Theme';
 import { appearEffect, expandAnimation, ExpandChevron, expandEffect } from '../Motion';
@@ -139,7 +139,7 @@ export const FIELD_FRAME_FOCUSED: FieldFrame = new FieldFrame(true);
 
 /**
  * 拖动行只切换外观，拖动状态仍由各页面按业务 id 持有。
- * 提起卡片必须与所在列表同底色（日课管理页用 paper，今日页双纸层正文用 surface），
+ * 提起卡片必须与所在列表同底色（当前各卡片列表均用 surface），
  * 否则按下到提起之间会出现底色跳变（2026-11-08 真机发现，提交 7535dc7）。
  * 不加自定义阴影，依赖系统拖动阴影。
  */
@@ -166,103 +166,11 @@ class LiftedItemFrame implements AttributeModifier<CommonAttribute> {
   }
 }
 
-export const LIFTED_CARD: LiftedItemFrame = new LiftedItemFrame(true, $r('app.color.paper'), RADIUS_FIELD, true);
 /** 今日页独立圆角润玉轻卡：本身已有 12vp 圆角与内边距，拖起时不加左右内边距挤压宽度。 */
 export const LIFTED_SURFACE_CARD: LiftedItemFrame = new LiftedItemFrame(true, $r('app.color.surface'), RADIUS_CARD, false);
-export const RESTING_ITEM: LiftedItemFrame = new LiftedItemFrame(false, $r('app.color.paper'), RADIUS_FIELD, false);
 export const RESTING_SURFACE_CARD: LiftedItemFrame = new LiftedItemFrame(false, $r('app.color.surface'), RADIUS_CARD, false);
 
 export const HOLD_DELETE_LABEL: string = '按住删除';
-
-/**
- * 取消始终位于拇指侧，确认或删除留在远侧；业务状态和动作仍由调用页持有。
- * hold：删日课、删经典这类连带全部记录且不能恢复的删除，须按住确认按钮走满进度才生效，点一下不算；屏幕朗读开启时双击即删。
- */
-@ComponentV2
-export struct ConfirmActions {
-  @Param cancelLabel: string = '取消';
-  @Require @Param confirmLabel: string;
-  @Param confirmId: string = '';
-  @Param cancelId: string = '';
-  @Param danger: boolean = false;
-  @Param canAct: boolean = true;
-  @Param hold: boolean = false;
-  @Local holdProgress: number = 0;
-  @Event onCancel: () => void = (): void => {};
-  @Event onConfirm: () => void = (): void => {};
-  private holdAnimator: AnimatorResult | null = null;
-
-  aboutToDisappear(): void {
-    this.holdAnimator?.cancel();
-  }
-
-  // 进度由逐帧回调推进，走满才删；渐变底色不经 animateTo 插值，所以不用它。
-  private startHold(): void {
-    if (!this.canAct || this.holdAnimator !== null) return;
-    const animator: AnimatorResult = this.getUIContext().createAnimator({
-      duration: HOLD_DELETE_MS, easing: 'linear', delay: 0, fill: 'forwards', direction: 'normal', iterations: 1, begin: 0, end: 1
-    });
-    animator.onFrame = (value: number): void => { this.holdProgress = value; };
-    animator.onFinish = (): void => {
-      this.holdAnimator = null;
-      this.holdProgress = 0;
-      this.onConfirm();
-    };
-    this.holdAnimator = animator;
-    animator.play();
-  }
-
-  private stopHold(): void {
-    if (this.holdAnimator === null) return;
-    const animator: AnimatorResult = this.holdAnimator;
-    this.holdAnimator = null;
-    animator.onFinish = (): void => {};
-    animator.cancel();
-    this.holdProgress = 0;
-  }
-
-  build() {
-    Flex({ direction: FlexDirection.Row,
-      alignItems: ItemAlign.Center, justifyContent: FlexAlign.End, space: { main: LengthMetrics.vp(SPACE_S) } }) {
-      if (this.hold) {
-        // 按住时浅 danger 底从左向右铺开作进度。
-        Button(HOLD_DELETE_LABEL).id(this.confirmId === '' ? undefined : this.confirmId).type(ButtonType.Capsule)
-          .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
-          .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT }).padding({ left: 14, right: 14 }).fontSize(FS_BODY)
-          .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
-          .fontColor($r('app.color.danger')).backgroundColor(Color.Transparent).stateEffect(false)
-          .linearGradient({ direction: GradientDirection.Right, colors: [[$r('app.color.danger_wash'), 0],
-            [$r('app.color.danger_wash'), this.holdProgress], [Color.Transparent, this.holdProgress], [Color.Transparent, 1]] })
-          .border({ width: 1, color: $r('app.color.danger'), radius: RADIUS_PILL })
-          .responseRegion(stackedAt(textScaleSignal.fontScale)
-            ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION).enabled(this.canAct)
-          .onTouch((event: TouchEvent): void => {
-            if (event.type === TouchType.Down) this.startHold();
-            else if (event.type === TouchType.Up || event.type === TouchType.Cancel) this.stopHold();
-          })
-          // 点一下不删；读屏的双击无法按住，只在读屏开启时把点按当作确认。
-          .onClick((): void => { if (screenReaderOn()) this.onConfirm(); })
-      } else {
-      Button(this.confirmLabel).id(this.confirmId === '' ? undefined : this.confirmId).type(ButtonType.Capsule)
-        .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
-        .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT }).padding({ left: 14, right: 14 }).fontSize(FS_BODY)
-        .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
-        .fontColor(this.danger ? $r('app.color.danger') : $r('app.color.text'))
-        .backgroundColor(Color.Transparent)
-        .border({ width: 1, color: this.danger ? $r('app.color.danger') : $r('app.color.control'), radius: RADIUS_PILL })
-        .responseRegion(stackedAt(textScaleSignal.fontScale)
-          ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION).enabled(this.canAct).onClick((): void => this.onConfirm())
-      }
-      Button(this.cancelLabel).id(this.cancelId === '' ? undefined : this.cancelId)
-        .height(stackedAt(textScaleSignal.fontScale) ? undefined : BUTTON_HEIGHT)
-        .constraintSize({ minHeight: stackedAt(textScaleSignal.fontScale) ? MIN_TOUCH : BUTTON_HEIGHT }).padding({ left: 8, right: 8 }).fontSize(FS_BODY)
-        .labelStyle({ maxLines: 1, minFontSize: FS_NOTE, maxFontSize: FS_BODY })
-        .fontColor($r('app.color.ink')).backgroundColor(Color.Transparent)
-        .responseRegion(stackedAt(textScaleSignal.fontScale)
-          ? { x: 0, y: 0, width: '100%', height: '100%' } : TOUCH_REGION).enabled(this.canAct).onClick((): void => this.onCancel())
-    }.width('100%') // 主轴末端随方向换边，保证取消贴近握持侧，而不只是排在确认旁边。
-  }
-}
 
 /** 行尾摘要是响应式输入，不能通过带参数的 Builder 捕获初次读取的值。 */
 @ComponentV2

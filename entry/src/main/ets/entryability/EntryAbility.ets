@@ -75,7 +75,7 @@ export default class EntryAbility extends UIAbility {
       this.callee.on(WIDGET_RECORD_METHOD, takeCardRecord);
       this.callee.on(WIDGET_UNDO_METHOD, takeCardUndo);
     } catch (error) {
-      hilog.error(0x0000, 'Nianji', 'card record handler not registered: %{public}s', (error as Error).message);
+      hilog.error(0x0000, 'Nianji', 'card record handler not registered: %{public}s', error instanceof Error ? error.message : String(error));
     }
     const applicationContext = this.context.getApplicationContext();
     this.environmentId = applicationContext.on('environment', {
@@ -132,7 +132,7 @@ export default class EntryAbility extends UIAbility {
       this.callee.off(WIDGET_RECORD_METHOD);
       this.callee.off(WIDGET_UNDO_METHOD);
     } catch (error) {
-      hilog.error(0x0000, 'Nianji', 'card record handler not removed: %{public}s', (error as Error).message);
+      hilog.error(0x0000, 'Nianji', 'card record handler not removed: %{public}s', error instanceof Error ? error.message : String(error));
     }
     if (this.environmentId !== null) {
       this.context.getApplicationContext().off('environment', this.environmentId)

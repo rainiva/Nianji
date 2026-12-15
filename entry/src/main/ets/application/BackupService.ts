@@ -81,7 +81,7 @@ export class BackupService {
         snapshot = await this.snapshotIn(tx, new Date().toISOString());
         await this.replaceIn(tx, incoming);
         try { await checkBackupDataset(tx); }
-        catch (error) { throw new RuleViolation('BACKUP_INCONSISTENT', (error as Error).message); }
+        catch (error) { throw new RuleViolation('BACKUP_INCONSISTENT', error instanceof Error ? error.message : String(error)); }
         try { await this.store.writePending(snapshot as string); pendingWritten = true; }
         catch (_) { throw new RuleViolation('BACKUP_SAVE_CURRENT_FAILED', '恢复前的数据未能另存'); }
       });
@@ -101,7 +101,7 @@ export class BackupService {
       if (snapshot !== null) await this.store.discardPending();
       if (error instanceof SqlConstraintError) throw new RuleViolation('BACKUP_INCONSISTENT', error.message);
       if (error instanceof RuleViolation) throw error;
-      throw new RuleViolation('BACKUP_RESTORE_FAILED', (error as Error).message);
+      throw new RuleViolation('BACKUP_RESTORE_FAILED', error instanceof Error ? error.message : String(error));
     }
     try { await this.store.promotePending(); }
     catch (_) { throw new RuleViolation('BACKUP_PROMOTE_FAILED', '数据已恢复；恢复前的数据仍在暂存文件中'); }

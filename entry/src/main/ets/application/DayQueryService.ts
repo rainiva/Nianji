@@ -6,7 +6,6 @@
 import { dayActual, isArchivedBy, isEffectiveOn, RuleViolation, type TaskKind } from '../domain/DailyRecord';
 import { dayStatus, goalOn, type DayStatus, type GoalVersion, type SubtaskPlan } from '../domain/Goals';
 import { isValidLocalDate, type LocalDate } from '../domain/LocalDate';
-import type { LunarDay } from '../domain/Observances';
 import { isPausedOn, isScheduledOn, scheduleOn, type PauseSpan, type ScheduleSpec } from '../domain/Schedule';
 import type { AnchorConflict, DayProjection } from '../domain/Sequential';
 import { todaySummary, type TaskDay, type TodaySummary } from '../domain/Stats';
@@ -15,14 +14,15 @@ import { findRecord, recordDatesBetween, subtaskDetails, type SubtaskDetail } fr
 import {
   findFreeDay, freeDayDatesBetween, freeDayScripturesOn, type StoredFreeDay, type StoredFreeItem
 } from './FreeChapterRepository';
-import type { LunarPort } from './LunarPort';
+import { cachedLunarLookup, type LunarLookup, type LunarPort } from './LunarPort';
 import type { RowVersion } from './RowVersion';
 import type { ChapterRecord } from './ScriptureRepository';
 import { requireScripture } from './ScriptureService';
 import { readSequence, type SequenceSnapshot } from './SequenceService';
 import type { SqlQuery, SqlReadDatabase } from './SqlPort';
-import { allTasks, goalVersions, scheduleVersions, taskPauses, type StoredPause, type TaskRecord } from './TaskRepository';
-import { windowOf } from './TaskService';
+import { goalVersions } from './TaskGoalRepository';
+import { allTasks, windowOf, type TaskRecord } from './TaskRepository';
+import { scheduleVersions, taskPauses, type StoredPause } from './TaskScheduleRepository';
 
 export type RecordMode = 'DIRECT' | 'SUBTASK' | 'SEQUENTIAL';
 
@@ -153,7 +153,7 @@ function sequenceView(sequence: SequenceSnapshot, date: LocalDate): SequenceStat
 }
 
 async function dayTask(
-  sql: SqlQuery, task: TaskRecord, date: LocalDate, today: LocalDate, lunarOf: (d: LocalDate) => LunarDay
+  sql: SqlQuery, task: TaskRecord, date: LocalDate, today: LocalDate, lunarOf: LunarLookup
 ): Promise<DayTask> {
   const goal = goalOn(await goalVersions(sql, task.id), date);
   const target = goal === null ? null : goal.dailyTarget;
@@ -277,14 +277,7 @@ export class DayQueryService {
   async dayView(date: LocalDate): Promise<DayView> {
     if (!isValidLocalDate(date)) throw new RuleViolation('INVALID_DATE', `Invalid date: ${date}`);
     const today = await this.settings.today();
-    let cachedLunar: LunarDay | null = null;
-    const lunarOf = (d: LocalDate): LunarDay => {
-      if (d === date) {
-        if (cachedLunar === null) cachedLunar = this.lunar.lunarOf(d);
-        return cachedLunar;
-      }
-      return this.lunar.lunarOf(d);
-    };
+    const lunarOf = cachedLunarLookup(this.lunar);
     return this.db.read(async (tx): Promise<DayView> => {
       const tasks: DayTask[] = [];
       for (const task of await allTasks(tx)) {

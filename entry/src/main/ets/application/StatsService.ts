@@ -6,24 +6,21 @@
 import { dayActual, isArchivedBy, isEffectiveOn, type TaskKind } from '../domain/DailyRecord';
 import { goalOn, type GoalVersion } from '../domain/Goals';
 import type { LocalDate } from '../domain/LocalDate';
-import type { LunarDay } from '../domain/Observances';
 import { isPausedOn, isScheduledOn, scheduleOn, type PauseSpan, type ScheduleVersion } from '../domain/Schedule';
 import { bookCompletions, chapterVisitCounts, type BookCompletion } from '../domain/Sequential';
 import type { ReplacedGoal, YearAmount } from '../domain/LotusPond';
 import { countTotal, practiceDayStats, type PracticeDay, type TaskDay } from '../domain/Stats';
 import { entriesFrom } from './DailyRecordRepository';
 import { freeChapterCounts, freeInstancesByDate } from './FreeChapterRepository';
-import type { LunarPort } from './LunarPort';
+import { cachedLunarLookup, type LunarPort } from './LunarPort';
 import { listScriptureIds, type ChapterRecord, type ScriptureRecord } from './ScriptureRepository';
 import { requireScripture } from './ScriptureService';
 import { readSequence } from './SequenceService';
 import type { SettingsService } from './SettingsService';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
-import {
-  allTasks, goalVersions, longGoalHistory, scheduleVersions, taskPauses,
-  type ReplacedLongGoal, type StoredPause, type TaskRecord
-} from './TaskRepository';
-import { requireTask, windowOf } from './TaskService';
+import { goalVersions, longGoalHistory, type ReplacedLongGoal } from './TaskGoalRepository';
+import { allTasks, requireTask, windowOf, type TaskRecord } from './TaskRepository';
+import { scheduleVersions, taskPauses, type StoredPause } from './TaskScheduleRepository';
 
 /** 顺序通读的部数与进度。 */
 export interface SequenceStats {
@@ -131,14 +128,7 @@ async function loadTask(sql: SqlExecutor, task: TaskRecord): Promise<LoadedTask>
 // 只需判定有日记录或自由选品的日子：没有任何记录的日子既不算记录天，也不可能达标。
 // 每个这样的日子按当天生效的日课、当日目标、重复周期与暂停区间判定；同日农历在本次查询内局部缓存。
 function practiceDays(loaded: LoadedTask[], freeByDate: Map<string, number>, lunar: LunarPort): PracticeDay[] {
-  const lunarCache = new Map<string, LunarDay>();
-  const lunarOf = (date: LocalDate): LunarDay => {
-    const cached = lunarCache.get(date);
-    if (cached !== undefined) return cached;
-    const computed = lunar.lunarOf(date);
-    lunarCache.set(date, computed);
-    return computed;
-  };
+  const lunarOf = cachedLunarLookup(lunar);
   const dates = new Set<string>();
   for (const item of loaded) {
     item.actuals.forEach((actual: number, date: string): void => {

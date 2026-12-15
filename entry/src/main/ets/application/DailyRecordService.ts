@@ -16,8 +16,8 @@ import type { IdGenerator } from './Ids';
 import { readThisRow, staleRecord, type RowVersion } from './RowVersion';
 import type { SettingsService } from './SettingsService';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
-import { goalVersions, type TaskRecord } from './TaskRepository';
-import { requireTask, windowOf } from './TaskService';
+import { goalVersions } from './TaskGoalRepository';
+import { requireTask, windowOf, type TaskRecord } from './TaskRepository';
 
 /** 要写的那一天；expected 为读取时的记录身份与版本，读取时当天还没有记录则为 null。 */
 export interface RecordTarget {

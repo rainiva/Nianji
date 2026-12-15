@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_COUNT_UNIT, FIXED_DEFAULTS, UNIT_CHOICES, buildFixedTask, kindHint, buildNewTask, buildSequenceTask,
-  duplicateNameHint, largeNumberHint, startDateText, subtaskSumHint, subtaskSumState, targetHint, taskErrorField
+  duplicateNameHint, largeNumberHint, startDateText, subtaskSumState, targetHint, taskErrorField
 } from '../entry/src/main/ets/presentation/TaskForm.ts';
 import { RuleViolation } from '../entry/src/main/ets/domain/DailyRecord.ts';
 import { errorMessage } from '../entry/src/main/ets/presentation/Errors.ts';
@@ -63,9 +63,6 @@ test('the subtask line checks the sum and three-state tone against the daily goa
   assert.deepEqual(subtaskSumState('500', rows(['早课', '200'], ['晚课', '300'])), { text: '子项合计 500，与每日目标一致', tone: 'MATCH' });
   assert.deepEqual(subtaskSumState('', rows(['早课', '200'])), { text: '设子项须先填每日目标', tone: 'MISSING_TARGET' });
   assert.equal(subtaskSumState('500', rows(['', ''])), null);
-  assert.equal(subtaskSumHint('500', rows(['早课', '200'], ['晚课', '250'])), '子项合计 450，还差 50');
-  assert.equal(subtaskSumHint('', rows(['早课', '200'])), '设子项须先填每日目标');
-  assert.equal(subtaskSumHint('500', rows(['', ''])), null);
 });
 
 test('large numbers show readable Chinese unit hints starting at 10,000', () => {

@@ -1,7 +1,7 @@
 /**
- * 莲池（主页顶部、整屏画卷）与详情页单莲的纯几何排布（零平台依赖，供 Canvas 与 ArkUI 薄绘制）。
+ * 莲池（主页顶部、整屏画卷）纯几何排布与基础花叶原语（零平台依赖，供 Canvas 与 ArkUI 薄绘制）。
  * 所有坐标采用基准场景尺寸（基准高 220vp，页面按实际容器宽高等比缩放），
- * 确保花茎顶端深扎花托彻底零悬空、立叶独立成茎、前排浮叶贴水带柔水纹、零穿叶。
+ * 确保花茎顶端深扎花托彻底零悬空、立叶独立成茎、零穿叶。
  */
 import type { LotusStage } from '../domain/LotusPond';
 
@@ -17,7 +17,6 @@ export interface PondLeafSlot {
   flip: boolean;
   opacity: number;
   backMist: boolean;  // 后排空气透视微柔化
-  waterSeat: boolean; // 贴水浮叶柔水影
 }
 
 /** 独立嫩茎（花茎或立叶茎，均用归一化坐标，由 Canvas 绘圆柱横向受光渐变）。 */
@@ -32,15 +31,6 @@ export interface PondStemSlot {
   widthTop: number;    // 茎顶宽（占 sceneHeight）
   opacity: number;
   ripple: boolean;    // 是否在入水处画一圈极轻水面涟漪
-}
-
-/** 贴水浮叶底缘外侧的柔水纹弧（画在浮叶下方，仅从波浪底缘外侧轻柔荡出）。 */
-export interface WaterlineArc {
-  key: string;
-  cx: number;         // 占 sceneWidth
-  cy: number;         // 占 sceneHeight
-  rx: number;         // 占 sceneHeight
-  ry: number;         // 占 sceneHeight
 }
 
 /** 活跃莲花摆放项。 */
@@ -74,8 +64,6 @@ export interface PondScene {
   backLeaves: PondLeafSlot[];
   midStems: PondStemSlot[];
   midFlowers: PondFlowerSlot[];
-  waterlines: WaterlineArc[];
-  midFrontLeaves: PondLeafSlot[];
   frontStems: PondStemSlot[];
   frontFlowers: PondFlowerSlot[];
   frontLeafStems: PondStemSlot[];
@@ -89,7 +77,7 @@ export interface PondFlowerInput {
   totalGrowth?: number; // 0..1 总体连续生长度（缺省 1）
 }
 
-function clampUnit(value: number): number {
+export function clampUnit(value: number): number {
   if (value <= 0) return 0;
   if (value >= 1) return 1;
   return value;
@@ -117,7 +105,7 @@ export function lotusBaseOffsetRatio(stage: LotusStage): number {
 }
 
 /** 花茎顶端深入花托内部的深度（占花冠方框高度比例），保证彻底零悬空且由正前瓣稳压。 */
-function stemPenetration(stage: LotusStage): number {
+export function stemPenetration(stage: LotusStage): number {
   return stage === 5 || stage === 6 ? 0.118 : 0.088;
 }
 
@@ -173,14 +161,13 @@ const SIX_SLOTS: readonly SlotAnchor[] = [
   { xb: 0.54, yw: 0.89, stemH: 0.156, tx: 0.005, bend: 0.011, scale: 0.88, row: 'FRONT' },
 ];
 
+const SLOT_TABLES: readonly (readonly SlotAnchor[])[] = [
+  [], SINGLE_SLOTS, TWO_SLOTS, THREE_SLOTS, FOUR_SLOTS, FIVE_SLOTS, SIX_SLOTS,
+];
+
 function anchorsFor(count: number): SlotAnchor[] {
   if (count <= 0) return [];
-  if (count === 1) return [...SINGLE_SLOTS];
-  if (count === 2) return [...TWO_SLOTS];
-  if (count === 3) return [...THREE_SLOTS];
-  if (count === 4) return [...FOUR_SLOTS];
-  if (count === 5) return [...FIVE_SLOTS];
-  if (count === 6) return [...SIX_SLOTS];
+  if (count <= 6) return [...SLOT_TABLES[count]];
   // 7 朵以上（整屏长卷漫游）：充裕横向净距，中排花茎深扎 0.805、前排深扎 0.895，花冠零重叠、茎秆零穿帮。
   const slots: SlotAnchor[] = [];
   const pad: number = 0.075;
@@ -264,7 +251,7 @@ export function leafPairOverlapRatio(
 }
 
 /** 由荷叶实体自动派生立叶茎，确保每一根立叶茎 100% 绑定对应荷叶中心，绝无空茎或错位。 */
-function attachLeafStem(
+export function attachLeafStem(
   leaf: PondLeafSlot,
   yw: number,
   widthBottom: number,
@@ -284,6 +271,67 @@ function attachLeafStem(
     opacity: opacity,
     ripple: true,
   };
+}
+
+export function makeLeaf(
+  key: string,
+  leaf: LeafVariant,
+  cx: number,
+  cy: number,
+  widthFactor: number,
+  flip: boolean,
+  backMist: boolean = false,
+): PondLeafSlot {
+  return { key, leaf, cx, cy, widthFactor, flip, opacity: 1, backMist };
+}
+
+function avoidMidStems(
+  leaf: PondLeafSlot,
+  midStems: PondStemSlot[],
+  existing: PondLeafSlot[],
+  sceneWidthVp: number,
+  maxRefHeightVp: number,
+  clampCx: (cx: number, widthFactor: number) => number,
+  triggerRatio: number,
+  stepRatio: number,
+  tryBothSides: boolean,
+): number {
+  let cx: number = leaf.cx;
+  const halfX: number = 0.5 * leaf.widthFactor * (maxRefHeightVp / sceneWidthVp);
+  for (let m: number = 0; m < midStems.length; m++) {
+    const diff: number = cx - midStems[m].xb;
+    if (Math.abs(diff) < halfX * triggerRatio) {
+      const dir: number = diff >= 0 ? 1 : -1;
+      const offsets: number[] = tryBothSides ? [dir * halfX * stepRatio, -dir * halfX * stepRatio] : [dir * halfX * stepRatio];
+      for (let idx: number = 0; idx < offsets.length; idx++) {
+        const tryCx: number = clampCx(midStems[m].xb + offsets[idx], leaf.widthFactor);
+        const trial: PondLeafSlot = makeLeaf(leaf.key, leaf.leaf, tryCx, leaf.cy, leaf.widthFactor, leaf.flip, leaf.backMist);
+        if (!existing.some((other: PondLeafSlot): boolean => leafPairOverlapRatio(trial, other, sceneWidthVp, maxRefHeightVp) > 0.18)) {
+          cx = tryCx;
+          break;
+        }
+      }
+    }
+  }
+  return cx;
+}
+
+function pushBelowFrontFlowers(
+  cx: number,
+  cy: number,
+  halfX: number,
+  halfH: number,
+  frontFlowers: PondFlowerSlot[],
+  maxCy: number,
+): number {
+  let adjusted: number = cy;
+  for (let f: number = 0; f < frontFlowers.length; f++) {
+    if (Math.abs(frontFlowers[f].cx - cx) < halfX + 0.008) {
+      const safeMinCy: number = frontFlowers[f].baseY + halfH + 0.008;
+      if (adjusted < safeMinCy) adjusted = Math.min(maxCy, safeMinCy);
+    }
+  }
+  return adjusted;
 }
 
 /**
@@ -351,12 +399,10 @@ export function buildPondScene(
 
   const backLeafStems: PondStemSlot[] = [];
   const backLeaves: PondLeafSlot[] = [];
-  const midFrontLeaves: PondLeafSlot[] = [];
   const frontLeafStems: PondStemSlot[] = [];
   const frontLeaves: PondLeafSlot[] = [];
-  const waterlines: WaterlineArc[] = [];
 
-  // 全部荷叶离水挺立并自带清晰露出的一截嫩茎（不画贴水无茎浮叶）；同时保证花茎走叶隙不压后排叶正脸产生透视错觉，
+  // 全部荷叶离水挺立并自带清晰露出的一截嫩茎；同时保证花茎走叶隙不压后排叶正脸产生透视错觉，
   // 并且所有荷叶左右留足宣纸呼吸边距，绝不被屏幕或画卷边界硬裁切。
   const maxRefHeightVp: number = scrollableAllowed ? Math.max(safeHeight, 280) : Math.max(safeHeight, 224);
   const clampLeafCx = (cx: number, widthFactor: number): number => {
@@ -381,15 +427,9 @@ export function buildPondScene(
 
   if (active.length <= 1) {
     // 1 项新建花苞 / 仅归档极简宋画小品（3 片大小高低错落荷叶全部离水露茎）
-    const leftBack: PondLeafSlot = {
-      key: 'bl-1-l', leaf: 2, cx: 0.28, cy: 0.65, widthFactor: 0.34, flip: false, opacity: 1, backMist: true, waterSeat: false,
-    };
-    const rightBack: PondLeafSlot = {
-      key: 'bl-1-r', leaf: 4, cx: 0.71, cy: 0.68, widthFactor: 0.23, flip: true, opacity: 1, backMist: false, waterSeat: false,
-    };
-    const frontMid: PondLeafSlot = {
-      key: 'fl-1-c', leaf: 3, cx: 0.49, cy: 0.822, widthFactor: 0.34, flip: false, opacity: 1, backMist: false, waterSeat: false,
-    };
+    const leftBack: PondLeafSlot = makeLeaf('bl-1-l', 2, 0.28, 0.65, 0.34, false, true);
+    const rightBack: PondLeafSlot = makeLeaf('bl-1-r', 4, 0.71, 0.68, 0.23, true, false);
+    const frontMid: PondLeafSlot = makeLeaf('fl-1-c', 3, 0.49, 0.822, 0.34, false, false);
     backLeaves.push(leftBack, rightBack);
     backLeafStems.push(
       attachExposedStem(leftBack, 0.065, 0.835, 0.0060, 0.0044, 0.86),
@@ -401,32 +441,16 @@ export function buildPondScene(
     // 2～6 项一池构图（主页 216vp 完整入画，整屏画卷 4～6 项按横幅比舒展漫游，2～3 项单屏完整零裁叶）：
     // 后排 5 叶刻意落于中排花茎间隙，彻底消除“花茎压叶透视”；前排 6 叶高低错落、长短茎交替，绝不触底平齐。
     const backCandidates: PondLeafSlot[] = [
-      { key: 'bl-1', leaf: 2, cx: clampLeafCx(0.095, 0.31), cy: 0.608, widthFactor: 0.31, flip: false, opacity: 1, backMist: true, waterSeat: false },
-      { key: 'bl-2', leaf: 1, cx: active.length === 6 ? 0.30 : 0.35, cy: 0.568, widthFactor: 0.21, flip: true, opacity: 1, backMist: true, waterSeat: false },
-      { key: 'bl-3', leaf: 3, cx: active.length === 6 ? 0.54 : 0.60, cy: 0.598, widthFactor: 0.29, flip: false, opacity: 1, backMist: true, waterSeat: false },
-      { key: 'bl-4', leaf: 1, cx: active.length === 6 ? 0.76 : 0.81, cy: 0.634, widthFactor: 0.22, flip: false, opacity: 1, backMist: true, waterSeat: false },
-      { key: 'bl-5', leaf: 4, cx: clampLeafCx(0.938, 0.175), cy: 0.648, widthFactor: 0.175, flip: true, opacity: 1, backMist: true, waterSeat: false },
+      makeLeaf('bl-1', 2, clampLeafCx(0.095, 0.31), 0.608, 0.31, false, true),
+      makeLeaf('bl-2', 1, active.length === 6 ? 0.30 : 0.35, 0.568, 0.21, true, true),
+      makeLeaf('bl-3', 3, active.length === 6 ? 0.54 : 0.60, 0.598, 0.29, false, true),
+      makeLeaf('bl-4', 1, active.length === 6 ? 0.76 : 0.81, 0.634, 0.22, false, true),
+      makeLeaf('bl-5', 4, clampLeafCx(0.938, 0.175), 0.648, 0.175, true, true),
     ];
     for (let i: number = 0; i < backCandidates.length; i++) {
       const lf: PondLeafSlot = backCandidates[i];
       lf.cx = clampLeafCx(lf.cx, lf.widthFactor);
-      // 若与某根中排花茎几乎正中重合，微挪至叶隙彻底消灭“花茎竖穿叶面”的透视感
-      for (let m: number = 0; m < midStems.length; m++) {
-        const diff: number = lf.cx - midStems[m].xb;
-        const halfX: number = 0.5 * lf.widthFactor * (maxRefHeightVp / sceneWidthVp);
-        if (Math.abs(diff) < halfX * 0.62) {
-          const dir: number = diff >= 0 ? 1 : -1;
-          const tryCx: number = clampLeafCx(midStems[m].xb + dir * (halfX * 0.78), lf.widthFactor);
-          const trial: PondLeafSlot = {
-            key: lf.key, leaf: lf.leaf, cx: tryCx, cy: lf.cy, widthFactor: lf.widthFactor,
-            flip: lf.flip, opacity: lf.opacity, backMist: lf.backMist, waterSeat: false,
-          };
-          const clash: boolean = backLeaves.some(
-            (other: PondLeafSlot): boolean => leafPairOverlapRatio(trial, other, sceneWidthVp, maxRefHeightVp) > 0.18,
-          );
-          if (!clash) lf.cx = tryCx;
-        }
-      }
+      lf.cx = avoidMidStems(lf, midStems, backLeaves, sceneWidthVp, maxRefHeightVp, clampLeafCx, 0.62, 0.78, false);
       if (!backLeaves.some((other: PondLeafSlot): boolean => leafPairOverlapRatio(lf, other, sceneWidthVp, maxRefHeightVp) > 0.20)) {
         backLeaves.push(lf);
         const wBot: number = lf.leaf === 4 ? 0.0046 : 0.0056;
@@ -438,25 +462,19 @@ export function buildPondScene(
     // 前排 6 叶全员离水露茎：低位大叶露短茎、中位挺水叶露长茎、两翼小嫩叶高低错落
     const liftCx: number = active.length === 4 ? 0.545 : (active.length === 6 ? 0.420 : 0.475);
     const frontSpecs: PondLeafSlot[] = [
-      { key: 'fl-ll', leaf: 4, cx: clampLeafCx(0.062, 0.165), cy: 0.752, widthFactor: 0.165, flip: false, opacity: 1, backMist: false, waterSeat: false },
-      { key: 'fl-l', leaf: 3, cx: clampLeafCx(0.215, 0.33), cy: 0.818, widthFactor: 0.33, flip: false, opacity: 1, backMist: false, waterSeat: false },
-      { key: 'fl-c-lift', leaf: 1, cx: liftCx, cy: 0.768, widthFactor: 0.27, flip: false, opacity: 1, backMist: false, waterSeat: false },
-      { key: 'fl-mr', leaf: 2, cx: 0.625, cy: 0.852, widthFactor: 0.22, flip: true, opacity: 1, backMist: false, waterSeat: false },
-      { key: 'fl-r', leaf: 1, cx: 0.775, cy: 0.818, widthFactor: 0.27, flip: true, opacity: 1, backMist: false, waterSeat: false },
-      { key: 'fl-rr', leaf: 4, cx: clampLeafCx(0.918, 0.175), cy: 0.782, widthFactor: 0.175, flip: true, opacity: 1, backMist: false, waterSeat: false },
+      makeLeaf('fl-ll', 4, clampLeafCx(0.062, 0.165), 0.752, 0.165, false),
+      makeLeaf('fl-l', 3, clampLeafCx(0.215, 0.33), 0.818, 0.33, false),
+      makeLeaf('fl-c-lift', 1, liftCx, 0.768, 0.27, false),
+      makeLeaf('fl-mr', 2, 0.625, 0.852, 0.22, true),
+      makeLeaf('fl-r', 1, 0.775, 0.818, 0.27, true),
+      makeLeaf('fl-rr', 4, clampLeafCx(0.918, 0.175), 0.782, 0.175, true),
     ];
     for (let i: number = 0; i < frontSpecs.length; i++) {
       const lf: PondLeafSlot = frontSpecs[i];
       lf.cx = clampLeafCx(lf.cx, lf.widthFactor);
-      // 若前排叶顶缘轻碰某朵前排花底，下微调让开（同时保留清晰露出短茎）
       const halfX: number = 0.5 * lf.widthFactor * (maxRefHeightVp / sceneWidthVp);
       const halfH: number = 0.5 * lf.widthFactor * leafAspectRatio(lf.leaf);
-      for (let f: number = 0; f < frontFlowers.length; f++) {
-        if (Math.abs(frontFlowers[f].cx - lf.cx) < halfX + 0.008) {
-          const safeMinCy: number = frontFlowers[f].baseY + halfH + 0.008;
-          if (lf.cy < safeMinCy) lf.cy = Math.min(0.862, safeMinCy);
-        }
-      }
+      lf.cy = pushBelowFrontFlowers(lf.cx, lf.cy, halfX, halfH, frontFlowers, 0.862);
       // 窄画布（如 2～3 项整屏 272vp 高）边缘小嫩叶若夹紧后与相邻大叶重叠过高，顺势跳过保清爽疏朗
       if (lf.leaf === 4 && frontLeaves.some((other: PondLeafSlot): boolean => leafPairOverlapRatio(lf, other, sceneWidthVp, maxRefHeightVp) > 0.20)) {
         continue;
@@ -488,30 +506,10 @@ export function buildPondScene(
       const rhythm: number = b === 0 || b === backCount - 1 ? 0 : (((b % 3) - 1) * 0.009);
       const leafBack: LeafVariant = backTypes[b % backTypes.length];
       const wFactor: number = backSizes[b % backSizes.length];
-      let cx: number = clampLeafCx(0.056 + t * 0.888 + rhythm, wFactor);
-      const cy: number = backYs[b % backYs.length];
-      const flip: boolean = b % 2 === 1;
-      const halfX: number = 0.5 * wFactor * (maxRefHeightVp / sceneWidthVp);
-      // 既避开被前排花居中遮挡，也避开被中排花茎竖切正脸造成透视错觉
-      for (let m: number = 0; m < midStems.length; m++) {
-        const diff: number = cx - midStems[m].xb;
-        if (Math.abs(diff) < halfX * 0.58) {
-          const candidates: number[] = diff >= 0 ? [halfX * 0.72, -halfX * 0.72] : [-halfX * 0.72, halfX * 0.72];
-          for (let cIdx: number = 0; cIdx < candidates.length; cIdx++) {
-            const tryCx: number = clampLeafCx(midStems[m].xb + candidates[cIdx], wFactor);
-            const trial: PondLeafSlot = {
-              key: `bl-s-${b}`, leaf: leafBack, cx: tryCx, cy: cy, widthFactor: wFactor, flip: flip, opacity: 1, backMist: true, waterSeat: false,
-            };
-            if (!backLeaves.some((other: PondLeafSlot): boolean => leafPairOverlapRatio(trial, other, sceneWidthVp, maxRefHeightVp) > 0.18)) {
-              cx = tryCx;
-              break;
-            }
-          }
-        }
-      }
-      const slotLeaf: PondLeafSlot = {
-        key: `bl-s-${b}`, leaf: leafBack, cx: cx, cy: cy, widthFactor: wFactor, flip: flip, opacity: 1, backMist: true, waterSeat: false,
-      };
+      const slotLeaf: PondLeafSlot = makeLeaf(
+        `bl-s-${b}`, leafBack, clampLeafCx(0.056 + t * 0.888 + rhythm, wFactor), backYs[b % backYs.length], wFactor, b % 2 === 1, true,
+      );
+      slotLeaf.cx = avoidMidStems(slotLeaf, midStems, backLeaves, sceneWidthVp, maxRefHeightVp, clampLeafCx, 0.58, 0.72, true);
       if (!backLeaves.some((other: PondLeafSlot): boolean => leafPairOverlapRatio(slotLeaf, other, sceneWidthVp, maxRefHeightVp) > 0.20)) {
         backLeaves.push(slotLeaf);
         backLeafStems.push(attachExposedStem(slotLeaf, 0.055, 0.790, leafBack === 4 ? 0.0046 : 0.0056, leafBack === 4 ? 0.0034 : 0.0042, 0.85));
@@ -541,23 +539,14 @@ export function buildPondScene(
         const diff: number = cx - frontFlowers[f].cx;
         if (Math.abs(diff) < halfX + 0.008) {
           const shifted: number = Math.max(0.10, Math.min(0.90, frontFlowers[f].cx + (diff >= 0 ? halfX + 0.012 : -(halfX + 0.012))));
-          const cand: PondLeafSlot = {
-            key: `pad-s-${p}`, leaf: leafPad, cx: shifted, cy: cy, widthFactor: wFactor, flip: flip, opacity: 1, backMist: false, waterSeat: false,
-          };
+          const cand: PondLeafSlot = makeLeaf(`pad-s-${p}`, leafPad, shifted, cy, wFactor, flip);
           if (!placedFronts.some((other: PondLeafSlot): boolean => leafPairOverlapRatio(cand, other, sceneWidthVp, maxRefHeightVp) > 0.18)) {
             cx = shifted;
           }
         }
       }
-      for (let f: number = 0; f < frontFlowers.length; f++) {
-        if (Math.abs(frontFlowers[f].cx - cx) < halfX + 0.008) {
-          const safeMinCy: number = frontFlowers[f].baseY + halfH + 0.008;
-          if (cy < safeMinCy) cy = Math.min(0.842, safeMinCy);
-        }
-      }
-      const padLeaf: PondLeafSlot = {
-        key: `pad-s-${p}`, leaf: leafPad, cx: cx, cy: cy, widthFactor: wFactor, flip: flip, opacity: 1, backMist: false, waterSeat: false,
-      };
+      cy = pushBelowFrontFlowers(cx, cy, halfX, halfH, frontFlowers, 0.842);
+      const padLeaf: PondLeafSlot = makeLeaf(`pad-s-${p}`, leafPad, cx, cy, wFactor, flip);
       if (placedFronts.some((other: PondLeafSlot): boolean => leafPairOverlapRatio(padLeaf, other, sceneWidthVp, maxRefHeightVp) > 0.19)) {
         continue;
       }
@@ -580,10 +569,7 @@ export function buildPondScene(
       const cy: number = budCandidates[k][1];
       const wFactor: number = budCandidates[k][2];
       const cx: number = clampLeafCx(budCandidates[k][0], wFactor);
-      const flip: boolean = k % 2 === 1;
-      const budLeaf: PondLeafSlot = {
-        key: `fl-sbud-${k}`, leaf: 4, cx: cx, cy: cy, widthFactor: wFactor, flip: flip, opacity: 1, backMist: false, waterSeat: false,
-      };
+      const budLeaf: PondLeafSlot = makeLeaf(`fl-sbud-${k}`, 4, cx, cy, wFactor, k % 2 === 1);
       const budTopY: number = budLeaf.cy - 0.5 * budLeaf.widthFactor * leafAspectRatio(budLeaf.leaf);
       const budHalfX: number = 0.5 * budLeaf.widthFactor * (maxRefHeightVp / sceneWidthVp);
       const blocksFrontFlower: boolean = frontFlowers.some(
@@ -608,199 +594,9 @@ export function buildPondScene(
     backLeaves: backLeaves,
     midStems: midStems,
     midFlowers: midFlowers,
-    waterlines: waterlines,
-    midFrontLeaves: midFrontLeaves,
     frontStems: frontStems,
     frontFlowers: frontFlowers,
     frontLeafStems: frontLeafStems,
     frontLeaves: frontLeaves,
   };
-}
-
-/** 详情页「方案 1 · 宋画花叶分离 · 亭亭一枝」确定性几何配置（按 taskId 分配 4 套不同荷叶小品构图，一课一景稳定不跳）。 */
-export interface DetailHeroScene {
-  variant: number;
-  leafStems: PondStemSlot[];
-  backLeaves: PondLeafSlot[];
-  flowerStem: PondStemSlot;
-  flower: PondFlowerSlot;
-  waterlines: WaterlineArc[];
-  frontLeafStems: PondStemSlot[];
-  frontLeaves: PondLeafSlot[];
-}
-
-function detailVariantFor(seed: string): number {
-  if (seed === '') return 0;
-  let hash: number = 2166136261;
-  for (let i: number = 0; i < seed.length; i++) {
-    hash ^= seed.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0) % 4;
-}
-
-function applyDetailLeafGrowth(
-  leafStems: PondStemSlot[],
-  backLeaves: PondLeafSlot[],
-  waterlines: WaterlineArc[],
-  frontLeafStems: PondStemSlot[],
-  frontLeaves: PondLeafSlot[],
-  totalGrowth: number,
-): void {
-  const g: number = clampUnit(totalGrowth);
-  const leafGrow: number = 0.85 + 0.15 * Math.pow(g, 0.72);
-  const budLeafGrow: number = 0.92 + 0.08 * g;
-  const liftDelta: number = (1 - leafGrow) * 0.10;
-  for (let i: number = 0; i < backLeaves.length; i++) {
-    const lf: PondLeafSlot = backLeaves[i];
-    const mul: number = lf.leaf === 4 ? budLeafGrow : leafGrow;
-    lf.widthFactor *= mul;
-    if (lf.leaf !== 4) lf.cy += liftDelta;
-  }
-  for (let i: number = 0; i < leafStems.length; i++) {
-    const st: PondStemSlot = leafStems[i];
-    const owner: PondLeafSlot | undefined = backLeaves.find((l: PondLeafSlot): boolean => `stem-${l.key}` === st.key);
-    if (owner !== undefined) {
-      st.xt = owner.cx;
-      st.yt = owner.cy + 0.012;
-    }
-    st.widthBottom *= (0.86 + 0.14 * leafGrow);
-    st.widthTop *= (0.86 + 0.14 * leafGrow);
-  }
-  for (let i: number = 0; i < frontLeaves.length; i++) {
-    const lf: PondLeafSlot = frontLeaves[i];
-    lf.widthFactor *= (lf.leaf === 4 ? budLeafGrow : leafGrow);
-  }
-  for (let i: number = 0; i < frontLeafStems.length; i++) {
-    const st: PondStemSlot = frontLeafStems[i];
-    const owner: PondLeafSlot | undefined = frontLeaves.find((l: PondLeafSlot): boolean => `stem-${l.key}` === st.key);
-    if (owner !== undefined) {
-      st.xt = owner.cx;
-      st.yt = owner.cy + 0.012;
-    }
-    st.widthBottom *= (0.88 + 0.12 * leafGrow);
-    st.widthTop *= (0.88 + 0.12 * leafGrow);
-  }
-  for (let i: number = 0; i < waterlines.length; i++) {
-    waterlines[i].rx *= leafGrow;
-    waterlines[i].ry *= leafGrow;
-  }
-}
-
-export function buildDetailHeroScene(
-  stage: LotusStage,
-  seed: string = '',
-  subProgress: number = 1,
-  totalGrowth: number = 1,
-): DetailHeroScene {
-  const variant: number = detailVariantFor(seed);
-  const g: number = clampUnit(totalGrowth);
-  const crownScale: number = flowerGrowthScale(stage, subProgress);
-  // 详情单莲修长高挑：花冠适度收清秀（0.60），花茎从 0.625 平滑抽高至 0.525，与下方周边荷叶彻底拉开清晰空间零遮挡。
-  const flowerSizeFactor: number = 0.60 * crownScale;
-  const baseY: number = 0.625 - 0.100 * Math.pow(g, 0.78) - (stage === 4 ? 0.012 : 0);
-  const penY: number = baseY - flowerSizeFactor * stemPenetration(stage);
-
-  let backLeaves: PondLeafSlot[];
-  let frontLeaves: PondLeafSlot[];
-  let leafStems: PondStemSlot[] = [];
-  let frontLeafStems: PondStemSlot[] = [];
-  let flowerStem: PondStemSlot;
-  let flower: PondFlowerSlot;
-  let waterlines: WaterlineArc[];
-
-  if (variant === 1) {
-    // 款式 1（右迎风翻边）：三叶紧密聚拢在单莲身旁（0.29~0.69），全部离水露茎、花叶分离零重叠
-    const leftLeaf: PondLeafSlot = { key: 'dh1-bl-l', leaf: 4, cx: 0.28, cy: 0.688, widthFactor: 0.30, flip: false, opacity: 1, backMist: false, waterSeat: false };
-    const rightLeaf: PondLeafSlot = { key: 'dh1-bl-r', leaf: 2, cx: 0.70, cy: 0.715, widthFactor: 0.40, flip: true, opacity: 1, backMist: false, waterSeat: false };
-    const frontLeaf: PondLeafSlot = { key: 'dh1-fl-c', leaf: 1, cx: 0.395, cy: 0.852, widthFactor: 0.33, flip: false, opacity: 1, backMist: false, waterSeat: false };
-    backLeaves = [leftLeaf, rightLeaf];
-    leafStems = [
-      attachLeafStem(leftLeaf, 0.855, 0.0086, 0.0064, 0.88),
-      attachLeafStem(rightLeaf, 0.865, 0.0108, 0.0082, 0.90),
-    ];
-    flowerStem = {
-      key: 'dh1-fl-stem', xb: 0.525, yw: 0.895, xt: 0.505, yt: penY, bend: -0.016,
-      widthBottom: 0.0145, widthTop: 0.0106, opacity: 1, ripple: true,
-    };
-    flower = { key: `dh1-fl-${stage}`, taskId: seed || 'detail', stage: stage, cx: 0.505, baseY: baseY, sizeFactor: flowerSizeFactor, row: 'MID' };
-    frontLeaves = [frontLeaf];
-    frontLeafStems = [attachLeafStem(frontLeaf, 0.968, 0.0098, 0.0074, 0.88)];
-    waterlines = [];
-  } else if (variant === 2) {
-    // 款式 2（双叶舒卷）：四叶紧密聚拢在单莲核心带（0.30~0.79），全部离水露茎
-    const leftLeaf: PondLeafSlot = { key: 'dh2-bl-l', leaf: 1, cx: 0.30, cy: 0.728, widthFactor: 0.37, flip: true, opacity: 1, backMist: false, waterSeat: false };
-    const rightLeaf: PondLeafSlot = { key: 'dh2-bl-r', leaf: 3, cx: 0.69, cy: 0.675, widthFactor: 0.35, flip: true, opacity: 1, backMist: false, waterSeat: false };
-    const frontLeaf: PondLeafSlot = { key: 'dh2-fl-l', leaf: 3, cx: 0.595, cy: 0.852, widthFactor: 0.32, flip: false, opacity: 1, backMist: false, waterSeat: false };
-    const budRight: PondLeafSlot = { key: 'dh2-fl-r', leaf: 4, cx: 0.79, cy: 0.848, widthFactor: 0.20, flip: true, opacity: 1, backMist: false, waterSeat: false };
-    backLeaves = [leftLeaf, rightLeaf];
-    leafStems = [
-      attachLeafStem(leftLeaf, 0.865, 0.0104, 0.0080, 0.88),
-      attachLeafStem(rightLeaf, 0.848, 0.0100, 0.0076, 0.88),
-    ];
-    flowerStem = {
-      key: 'dh2-fl-stem', xb: 0.468, yw: 0.895, xt: 0.494, yt: penY, bend: 0.015,
-      widthBottom: 0.0145, widthTop: 0.0106, opacity: 1, ripple: true,
-    };
-    flower = { key: `dh2-fl-${stage}`, taskId: seed || 'detail', stage: stage, cx: 0.494, baseY: baseY, sizeFactor: flowerSizeFactor, row: 'MID' };
-    frontLeaves = [frontLeaf, budRight];
-    frontLeafStems = [
-      attachLeafStem(frontLeaf, 0.968, 0.0096, 0.0072, 0.88),
-      attachLeafStem(budRight, 0.945, 0.0076, 0.0056, 0.86),
-    ];
-    waterlines = [];
-  } else if (variant === 3) {
-    // 款式 3（疏影清幽）：四叶紧密聚拢在单莲核心带（0.21~0.70），全部离水露茎
-    const leftLeaf: PondLeafSlot = { key: 'dh3-bl-l', leaf: 3, cx: 0.31, cy: 0.675, widthFactor: 0.35, flip: false, opacity: 1, backMist: false, waterSeat: false };
-    const rightLeaf: PondLeafSlot = { key: 'dh3-bl-r', leaf: 2, cx: 0.70, cy: 0.718, widthFactor: 0.38, flip: true, opacity: 1, backMist: false, waterSeat: false };
-    const frontLeaf: PondLeafSlot = { key: 'dh3-fl-c', leaf: 1, cx: 0.405, cy: 0.852, widthFactor: 0.32, flip: true, opacity: 1, backMist: false, waterSeat: false };
-    const budLeft: PondLeafSlot = { key: 'dh3-fl-l', leaf: 4, cx: 0.21, cy: 0.848, widthFactor: 0.20, flip: false, opacity: 1, backMist: false, waterSeat: false };
-    backLeaves = [leftLeaf, rightLeaf];
-    leafStems = [
-      attachLeafStem(leftLeaf, 0.848, 0.0098, 0.0074, 0.88),
-      attachLeafStem(rightLeaf, 0.865, 0.0108, 0.0082, 0.90),
-    ];
-    flowerStem = {
-      key: 'dh3-fl-stem', xb: 0.532, yw: 0.895, xt: 0.506, yt: penY, bend: -0.015,
-      widthBottom: 0.0145, widthTop: 0.0106, opacity: 1, ripple: true,
-    };
-    flower = { key: `dh3-fl-${stage}`, taskId: seed || 'detail', stage: stage, cx: 0.506, baseY: baseY, sizeFactor: flowerSizeFactor, row: 'MID' };
-    frontLeaves = [frontLeaf, budLeft];
-    frontLeafStems = [
-      attachLeafStem(frontLeaf, 0.968, 0.0096, 0.0072, 0.88),
-      attachLeafStem(budLeft, 0.945, 0.0076, 0.0056, 0.86),
-    ];
-    waterlines = [];
-  } else {
-    // 款式 0（经典舒展）：三叶紧密聚拢在单莲身旁（0.30~0.72），全部离水露茎
-    const leftLeaf: PondLeafSlot = { key: 'dh0-bl-l', leaf: 2, cx: 0.30, cy: 0.715, widthFactor: 0.40, flip: false, opacity: 1, backMist: false, waterSeat: false };
-    const rightLeaf: PondLeafSlot = { key: 'dh0-bl-r', leaf: 4, cx: 0.72, cy: 0.688, widthFactor: 0.30, flip: true, opacity: 1, backMist: false, waterSeat: false };
-    const frontLeaf: PondLeafSlot = { key: 'dh0-fl-c', leaf: 3, cx: 0.605, cy: 0.852, widthFactor: 0.33, flip: false, opacity: 1, backMist: false, waterSeat: false };
-    backLeaves = [leftLeaf, rightLeaf];
-    leafStems = [
-      attachLeafStem(leftLeaf, 0.865, 0.0108, 0.0082, 0.90),
-      attachLeafStem(rightLeaf, 0.855, 0.0086, 0.0064, 0.88),
-    ];
-    flowerStem = {
-      key: 'dh0-fl-stem', xb: 0.475, yw: 0.895, xt: 0.495, yt: penY, bend: 0.016,
-      widthBottom: 0.0145, widthTop: 0.0106, opacity: 1, ripple: true,
-    };
-    flower = { key: `dh0-fl-${stage}`, taskId: seed || 'detail', stage: stage, cx: 0.495, baseY: baseY, sizeFactor: flowerSizeFactor, row: 'MID' };
-    frontLeaves = [frontLeaf];
-    frontLeafStems = [attachLeafStem(frontLeaf, 0.968, 0.0098, 0.0074, 0.88)];
-    waterlines = [];
-  }
-
-  const scene: DetailHeroScene = {
-    variant: variant,
-    leafStems: leafStems,
-    backLeaves: backLeaves,
-    flowerStem: flowerStem,
-    flower: flower,
-    waterlines: waterlines,
-    frontLeafStems: frontLeafStems,
-    frontLeaves: frontLeaves,
-  };
-  applyDetailLeafGrowth(scene.leafStems, scene.backLeaves, scene.waterlines, scene.frontLeafStems, scene.frontLeaves, g);
-  return scene;
 }

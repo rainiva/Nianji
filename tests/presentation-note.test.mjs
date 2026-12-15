@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   noteSheetTitle,
-  noteCharCount,
   noteCountText,
   isNoteOverLimit,
   noteDeleteConfirm,
@@ -13,10 +12,9 @@ test('noteSheetTitle distinguishes today and historical dates', () => {
   assert.equal(noteSheetTitle('2026-12-05', '2026-12-09'), '12月5日 回向与备注');
 });
 
-test('noteCharCount and limit checks count Unicode code points', () => {
-  assert.equal(noteCharCount('  愿以此功德  '), 5);
+test('noteCountText and limit checks count Unicode code points with trim', () => {
   assert.equal(noteCountText('🙏'.repeat(10)), '10 / 100');
-  assert.equal(isNoteOverLimit('🙏'.repeat(100)), false);
+  assert.equal(isNoteOverLimit(`  ${'🙏'.repeat(100)}  `), false);
   assert.equal(isNoteOverLimit('🙏'.repeat(101)), true);
 });
 

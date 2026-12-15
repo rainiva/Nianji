@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as recordPanel from '../entry/src/main/ets/presentation/RecordPanel.ts';
 import {
-  afterSaveText, allSubtasksAtTarget, clearLabel, panelPrefill, panelTitle, parseQuantity, partTarget, previousText,
+  afterSaveText, allSubtasksAtTarget, panelPrefill, panelTitle, parseQuantity, partTarget, previousText,
   quantityPlaceholder, quantitySaveAction, recordDeleteNote, recordDeleteTitle, subtaskProgress, subtaskSaveAction,
-  subtaskSum, subtaskTotalParts, subtaskValues, switchReplaceHint, targetShortcut
+  subtaskSum, subtaskValues, switchReplaceHint, targetShortcut
 } from '../entry/src/main/ets/presentation/RecordPanel.ts';
 
 const today = '2026-11-06';
@@ -55,10 +55,11 @@ test('direct quantities and subtask totals cannot exceed the single-day limit', 
   assert.equal(subtaskSum(['99999999999999999999']).error, '单日最多 1,000,000');
 });
 
-test('deleting a record warns which day and how much the total will decrease', async () => {
-  const { deleteWarning } = await import('../entry/src/main/ets/presentation/RecordPanel.ts');
-  assert.equal(deleteWarning(today, today, 1200, '声'), '删除今日记录？总计将减少 1,200 声');
-  assert.equal(deleteWarning('2026-10-31', today, 21, '遍'), '删除10月31日的记录？总计将减少 21 遍');
+test('deleting a record states which day and how much the total will decrease', () => {
+  assert.equal(recordDeleteTitle(today, today, 1200, '声'), '删除今日 1,200 声记录？');
+  assert.equal(recordDeleteTitle('2026-10-31', today, 21, '遍'), '删除10月31日 21 遍记录？');
+  assert.equal(recordDeleteNote(1200, '声'), '总计将减少 1,200 声');
+  assert.equal(recordDeleteNote(21, '遍'), '总计将减少 21 遍');
 });
 const task = (changes = {}) => ({
   taskId: 't1', name: '念佛', kind: 'COUNT', unit: '声', archived: false, target: 500, subtasks: [],
@@ -86,8 +87,6 @@ test('the save button states the result, today or the chosen day', () => {
   assert.deepEqual(quantitySaveAction(today, today, parseQuantity('700'), '声', false), { label: '今日记为 700 声', enabled: true, danger: false });
   assert.deepEqual(quantitySaveAction('2026-11-04', today, parseQuantity('700'), '声', false), { label: '11月4日记为 700 声', enabled: true, danger: false });
   assert.deepEqual(quantitySaveAction(today, today, parseQuantity(''), '声', false), { label: '请输入今日总数', enabled: false, danger: false });
-  assert.equal(clearLabel(today, today), '删除今日记录');
-  assert.equal(clearLabel('2026-11-04', today), '删除11月4日的记录');
   assert.equal(targetShortcut(3000), '按目标 3,000');
   assert.equal(previousText(task({ mode: 'DIRECT', actual: 1800 })), '已记 1,800 声');
   assert.equal(previousText(task()), null);
@@ -98,7 +97,7 @@ test('a panel opened before the day turned keeps its day and says so once today 
   const now = '2026-11-07';
   assert.equal(panelTitle(opened), '11月6日 · 当天总量');
   assert.deepEqual(quantitySaveAction(opened, now, parseQuantity('700'), '声', false), { label: '11月6日记为 700 声', enabled: true, danger: false });
-  assert.equal(clearLabel(opened, now), '删除11月6日的记录');
+  assert.equal(recordDeleteTitle(opened, now, 700, '声'), '删除11月6日 700 声记录？');
   assert.equal(switchReplaceHint('SUBTASK', 'DIRECT', opened, now), '保存后将替换这天分项记录');
 });
 
@@ -142,18 +141,9 @@ test('the panel opens prefilled with what the day already holds', () => {
   assert.deepEqual(panelPrefill(task({ subtasks: lines(200, 0), mode: 'SUBTASK', actual: 200 })).subtaskTexts, ['200', '']);
 });
 
-test('subtask lines show each part\'s goal with unit and the running total with the number in bold', () => {
+test('subtask lines show each part\'s goal with unit', () => {
   assert.equal(partTarget(1200), '目标 1,200');
   assert.equal(partTarget(500, '声'), '目标 500 声');
-  assert.deepEqual(subtaskTotalParts(subtaskSum(['21', '']), '遍'), [
-    { text: '合计 ', strong: false }, { text: '21', strong: true }, { text: ' 遍', strong: false },
-  ]);
-});
-
-test('sequence deletion warns that later progress is recomputed, not that a total drops', () => {
-  const today = '2026-11-07';
-  assert.equal(recordPanel.sequenceDeleteWarning(today, today), '删除今日记录？之后的进度会重算，有变化时先列出影响再确认');
-  assert.equal(recordPanel.sequenceDeleteWarning('2026-11-02', today), '删除11月2日的记录？之后的进度会重算，有变化时先列出影响再确认');
 });
 
 test('busy text names the running operation', () => {

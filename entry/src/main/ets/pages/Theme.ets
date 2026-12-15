@@ -49,19 +49,12 @@ export const WIDE_BUTTON_HEIGHT: number = 52;
 export const FIELD_HEIGHT: number = 48;
 export const CIRCLE: number = 13;          // 今日与面板的记数圈直径
 export const CIRCLE_GAP: number = 4;
-export const CIRCLE_SMALL: number = 12;
-export const CIRCLE_SMALL_ROW_GAP: number = 8;
-export const CIRCLE_SMALL_COLUMN_GAP: number = 9;
 export const TABBAR_HEIGHT: number = 50;
 
 // 标签切换：内容不平移，只快速淡入
 export const TAB_FADE_MS: number = 150;
 
-// 今日页台账行：未记录的行与已记录（收紧）的行上下内边距，以及记完后收紧的过渡时长
-export const ROW_PAD_TOP: number = 10;
-export const ROW_PAD_BOTTOM: number = 10;
-export const ROW_PAD_TOP_DONE: number = 10;
-export const ROW_PAD_BOTTOM_DONE: number = 10;
+// 今日页台账行：记完后收紧与入出场的过渡时长
 export const ROW_SETTLE_MS: number = 280;
 export const ROW_ENTER_EXIT_MS: number = 250;
 // 顺序通读 2vp 经卷推进线：配合记录面板退场微延迟 120ms 起步，520ms 强缓出落墨收锋，与 10 圈依次填实同频。

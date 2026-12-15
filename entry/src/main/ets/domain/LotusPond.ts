@@ -86,11 +86,6 @@ export function lotusGrowthForGoal(progress: number, reached: boolean): LotusGro
   return { stage: 5, subProgress: clamp01((progress - 0.85) / 0.15), totalGrowth: g };
 }
 
-/** 有长期目标时的开合档位：达标或曾圆满定格第 6 档，未圆满按比例分 1～5 档，0 进度为花苞。 */
-export function lotusStageForGoal(progress: number, reached: boolean): LotusStage {
-  return lotusGrowthForGoal(progress, reached).stage;
-}
-
 /** 没设长期目标时按记录天数先快后慢打开的比例（0 到 1），约一年趋近盛放。 */
 export function noGoalProgress(recordedDays: number): number {
   assertCount(recordedDays, 'recordedDays');
@@ -107,11 +102,6 @@ export function lotusGrowthForDays(recordedDays: number): LotusGrowth {
   if (ratio < 0.62) return { stage: 3, subProgress: clamp01((ratio - 0.32) / 0.30), totalGrowth: ratio };
   if (ratio < 0.93) return { stage: 4, subProgress: clamp01((ratio - 0.62) / 0.31), totalGrowth: ratio };
   return { stage: 5, subProgress: clamp01((ratio - 0.93) / 0.07), totalGrowth: ratio };
-}
-
-/** 没设长期目标时的开合档位：只用 1～5 档，约一年盛放并保持，永不转淡金。 */
-export function lotusStageForDays(recordedDays: number): LotusStage {
-  return lotusGrowthForDays(recordedDays).stage;
 }
 
 /** 远景归档小莲朵数：0 项不画，1 项 1 朵，2 项 2 朵，3 项及以上最多 3 朵。 */

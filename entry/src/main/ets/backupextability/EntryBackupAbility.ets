@@ -22,7 +22,7 @@ export default class EntryBackupAbility extends BackupExtensionAbility {
       hilog.info(0x0000, 'Nianji', 'system restore file: %{public}s', source.slice(root.length + 1));
       return '{"type":"ErrorInfo","errorCode":0,"errorInfo":""}';
     } catch (error) {
-      hilog.error(0x0000, 'Nianji', 'system restore delivery failed: %{public}s', (error as Error).message);
+      hilog.error(0x0000, 'Nianji', 'system restore delivery failed: %{public}s', error instanceof Error ? error.message : String(error));
       return '{"type":"ErrorInfo","errorCode":1,"errorInfo":"Restore file delivery failed"}';
     }
   }

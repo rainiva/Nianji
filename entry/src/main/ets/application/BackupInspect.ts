@@ -81,7 +81,7 @@ export async function parseBackup(text: string, digest: Digest): Promise<BackupD
   }
   const settings = objectOf(payload['settings'], 'settings');
   try { parseSettings(settings as Record<string, string>); }
-  catch (error) { invalid(`设置不正确：${(error as Error).message}`); }
+  catch (error) { invalid(`设置不正确：${error instanceof Error ? error.message : String(error)}`); }
   // 摘要已按原文核对；读入后把旧版本缺的表补成空数组，之后的恢复与比较按当前格式处理。
   for (const key of absentKeys) payload[key] = [];
   return parsed as BackupDocument;

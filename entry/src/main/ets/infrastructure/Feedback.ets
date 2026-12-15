@@ -23,6 +23,6 @@ export function saveVibration(): void {
         hilog.warn(0x0000, 'Nianji', 'vibration failed: %{public}d', error.code);
       });
   } catch (error) {
-    hilog.warn(0x0000, 'Nianji', 'vibration failed: %{public}s', (error as Error).message);
+    hilog.warn(0x0000, 'Nianji', 'vibration failed: %{public}s', error instanceof Error ? error.message : String(error));
   }
 }

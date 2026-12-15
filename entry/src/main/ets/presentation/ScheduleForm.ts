@@ -22,7 +22,7 @@ export const SCHEDULE_OPTIONS: ScheduleOptionItem[] = [
 
 export const WEEKDAY_LABELS: string[] = ['一', '二', '三', '四', '五', '六', '日'];
 
-export const LUNAR_DAY_LABELS: string[] = [
+const LUNAR_DAY_LABELS: string[] = [
   '初一', '初二', '初三', '初四', '初五',
   '初六', '初七', '初八', '初九', '初十',
   '十一', '十二', '十三', '十四', '十五',

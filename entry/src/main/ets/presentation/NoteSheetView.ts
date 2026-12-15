@@ -16,10 +16,6 @@ export function noteSheetTitle(date: LocalDate, today: LocalDate): string {
   return date === today ? '今日回向与备注' : `${monthDay(date)} 回向与备注`;
 }
 
-export function noteCharCount(raw: string): number {
-  return codePointLength(raw.trim());
-}
-
 export function noteCountText(raw: string): string {
   return `${codePointLength(raw)} / ${MAX_DAILY_NOTE_LENGTH}`;
 }

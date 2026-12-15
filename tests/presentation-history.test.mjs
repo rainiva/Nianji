@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as history from '../entry/src/main/ets/presentation/HistoryView.ts';
 import {
-  dayTitle, historyRow, monthGrid, shiftWeek, weekRange, weekStrip
+  dayTitleSegments, historyRow, monthGrid, shiftWeek, weekRange, weekStrip
 } from '../entry/src/main/ets/presentation/HistoryView.ts';
 
 const T = '2026-11-07'; // 周六
@@ -143,8 +143,8 @@ test('a month grid pads to whole weeks starting on Monday', () => {
 });
 
 test('the selected day reads as month, day and weekday, marked when it is today', () => {
-  assert.equal(dayTitle('2026-11-04', T), '11月4日 周三');
-  assert.equal(dayTitle(T, T), '11月7日 周六 · 今天');
+  assert.equal(dayTitleSegments('2026-11-04', T).join(' '), '11月4日 周三');
+  assert.equal(dayTitleSegments(T, T).join(' '), '11月7日 周六 · 今天');
 });
 
 test('unrecorded history rows show muted back-filling text with no secondary note', () => {

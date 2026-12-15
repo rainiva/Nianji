@@ -90,11 +90,11 @@ export function sequencePicker(start: SequenceStart, quantity: number, titles: s
   };
 }
 
-function reachAfter(day: SequentialReach | DayProjection, count: number, unit: string): string {
+function reachAfter(day: SequentialReach, count: number, unit: string): string {
   return `读完后 第 ${day.booksAfterDay + 1} 部 · ${day.progressAfterDay} / ${count} ${unit}`;
 }
 
-function reachFinished(day: SequentialReach | DayProjection): string | null {
+function reachFinished(day: SequentialReach): string | null {
   return day.booksCompletedOnDay === 0 ? null
     : (day.booksCompletedOnDay === 1 ? '读完一部' : `读完 ${day.booksCompletedOnDay} 部`);
 }
@@ -103,13 +103,6 @@ export interface SequenceTaskBrief {
   actual: number | null;
   target: number | null;
   unit: string;
-}
-
-export interface ReadingLines {
-  chapters: string[];      // “第3品 譬喻品”，按顺序列出当天全部品目
-  after: string;           // “读完后 第 6 部 · 4/8 品”
-  next: string;            // “下次第5品 药草喻品”
-  finished: string | null; // 这天读完一部或多部时“读完一部”或“读完 2 部”
 }
 
 export interface ImpactRow {
@@ -208,20 +201,6 @@ export function sequenceDeleteNote(start: SequenceStart | null, actual: number, 
   const completed = chapterCount > 0 ? projectSequentialDay(chapterCount, start, actual).booksCompletedOnDay : 0;
   if (completed > 0) return `累计减少 ${completed} 部，退回第 ${start.chapter} ${unit}`;
   return `进度将退回第 ${start.chapter} ${unit}`;
-}
-
-export function chapterCountText(value: number, unit: string): string {
-  return amount(value, unit);
-}
-
-export function readingLines(day: DayProjection, titles: string[], chapterCount: number, unit: string): ReadingLines {
-  const lines: ReadingLines = {
-    chapters: day.chapterPreview.map((ordinal: number): string => chapterText(ordinal, titles, unit)),
-    after: reachAfter(day, chapterCount, unit),
-    next: `续读 ${chapterText(day.nextChapterAfterDay, titles, unit)}`,
-    finished: reachFinished(day),
-  };
-  return lines;
 }
 
 /** 每一部（只含本应用记录期间完成的）完成于哪天。 */

@@ -10,15 +10,15 @@ import type { LotusStage } from '../../domain/LotusPond';
 import { motionReduced } from '../../infrastructure/Feedback';
 import {
   buildPondScene, leafAspectRatio, lotusBaseOffsetRatio, PondFarSlot, PondFlowerInput, PondFlowerSlot, PondLeafSlot,
-  PondScene, PondStemSlot, WaterlineArc
+  PondScene, PondStemSlot
 } from '../../presentation/PondLayout';
 import type { PondLotusItem } from '../../presentation/StatsSections';
 import { POND_BLOOM_MS, POND_HOME_HEIGHT } from '../Theme';
 import {
-  drawPondWaterBackdrop, drawStemsLayer, drawWaterlineArcs, isDarkAppearance, lotusStageMedia, pondLeafMedia
+  drawPondWaterBackdrop, drawStemsLayer, isDarkAppearance, lotusStageMedia, pondLeafMedia
 } from './LotusMedia';
 
-/** 单独一层 Canvas（用于水晕、某排嫩茎或贴水柔纹，保证严格穿插在对应花叶 Z 轴层级之间）。 */
+/** 单独一层 Canvas（用于水晕或某排嫩茎，保证严格穿插在对应花叶 Z 轴层级之间）。 */
 @ComponentV2
 struct PondCanvasLayer {
   @Require @Param layerWidth: number;
@@ -27,14 +27,13 @@ struct PondCanvasLayer {
   @Param rippleMinX: number = 0.14;
   @Param rippleMaxX: number = 0.86;
   @Param stems: PondStemSlot[] = [];
-  @Param waterlines: WaterlineArc[] = [];
   @Param themeTick: number = 0;
   @Param sceneKey: string = '';
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
   private ready: boolean = false;
 
-  @Monitor('layerWidth', 'layerHeight', 'rippleMinX', 'rippleMaxX', 'stems', 'waterlines', 'themeTick', 'sceneKey')
+  @Monitor('layerWidth', 'layerHeight', 'rippleMinX', 'rippleMaxX', 'stems', 'themeTick', 'sceneKey')
   onRedraw(): void {
     this.draw();
   }
@@ -49,9 +48,6 @@ struct PondCanvasLayer {
       drawPondWaterBackdrop(this.ctx, w, h, dark, false, this.rippleMinX, this.rippleMaxX);
     } else {
       this.ctx.clearRect(0, 0, w, h);
-    }
-    if (this.waterlines.length > 0) {
-      drawWaterlineArcs(this.ctx, w, h, this.waterlines, dark);
     }
     if (this.stems.length > 0) {
       drawStemsLayer(this.ctx, w, h, this.stems, dark, false);
@@ -418,32 +414,7 @@ export struct LotusPondCanvas {
         .accessibilityLevel('no')
       }, (flower: PondFlowerSlot): string => `${flower.key}-${flower.stage}-${Math.round(flower.cx * 1000)}-${Math.round(flower.baseY * 1000)}-${Math.round(flower.sizeFactor * 1000)}`)
 
-      // 6) 前排贴水浮叶柔水纹弧（位于贴水浮叶下方，仅从波浪底缘外侧轻柔荡出）
-      PondCanvasLayer({
-        layerWidth: this.scene.sceneWidthVp,
-        layerHeight: this.pondHeight,
-        waterlines: this.scene.waterlines,
-        themeTick: this.themeTick,
-        sceneKey: this.sceneKey,
-      })
-
-      // 7) 中前排贴水主叶（轻掩中排花茎入水根部）
-      ForEach(this.scene.midFrontLeaves, (leaf: PondLeafSlot): void => {
-        Image(pondLeafMedia(leaf.leaf))
-          .width(this.leafWidth(leaf))
-          .height(this.leafHeight(leaf))
-          .objectFit(ImageFit.Contain)
-          .scale({ x: leaf.flip ? -1 : 1, y: 1 })
-          .opacity(leaf.opacity)
-          .position({
-            x: leaf.cx * this.scene.sceneWidthVp - this.leafWidth(leaf) * 0.5,
-            y: leaf.cy * this.pondHeight - this.leafHeight(leaf) * 0.5,
-          })
-          .hitTestBehavior(HitTestMode.None)
-          .accessibilityLevel('no')
-      }, (leaf: PondLeafSlot): string => `${leaf.key}-${leaf.leaf}-${Math.round(leaf.cx * 1000)}-${Math.round(leaf.cy * 1000)}-${Math.round(leaf.widthFactor * 1000)}`)
-
-      // 8) 前排花茎 + 前排花冠
+      // 6) 前排花茎 + 前排花冠
       PondCanvasLayer({
         layerWidth: this.scene.sceneWidthVp,
         layerHeight: this.pondHeight,
@@ -495,7 +466,7 @@ export struct LotusPondCanvas {
         .accessibilityLevel('no')
       }, (flower: PondFlowerSlot): string => `${flower.key}-${flower.stage}-${Math.round(flower.cx * 1000)}-${Math.round(flower.baseY * 1000)}-${Math.round(flower.sizeFactor * 1000)}`)
 
-      // 9) 前排点睛半卷嫩叶独立短茎 + 前排贴水浮叶与半卷嫩叶
+      // 7) 前排荷叶独立短茎 + 前排荷叶
       PondCanvasLayer({
         layerWidth: this.scene.sceneWidthVp,
         layerHeight: this.pondHeight,
@@ -518,7 +489,7 @@ export struct LotusPondCanvas {
           .accessibilityLevel('no')
       }, (leaf: PondLeafSlot): string => `${leaf.key}-${leaf.leaf}-${Math.round(leaf.cx * 1000)}-${Math.round(leaf.cy * 1000)}-${Math.round(leaf.widthFactor * 1000)}`)
 
-      // 10) 画卷模式交互点击层（顶层清晰热区 >= 48vp；点空白水面收起小笺）
+      // 8) 画卷模式交互点击层（顶层清晰热区 >= 48vp；点空白水面收起小笺）
       if (this.interactive) {
         Stack({ alignContent: Alignment.TopStart }) {
           // 空白水面兜底点击区

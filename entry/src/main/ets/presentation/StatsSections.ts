@@ -185,7 +185,7 @@ function amountIn(years: YearAmount[], year: number): number {
 }
 
 /** 统一一课一莲：有长期目标按比例分 6 档、曾圆满定格染淡金；无长期目标且未曾圆满按记录天数分前 5 档、永不转金。 */
-export function lotusFigureOf(task: TaskStats): LotusFigure {
+function lotusFigureOf(task: TaskStats): LotusFigure {
   const goal: number | null = task.longGoal;
   const reached: boolean = everReached(goal, task.total, task.replacedGoals);
   if (reached) {

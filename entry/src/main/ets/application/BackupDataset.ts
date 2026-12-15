@@ -4,7 +4,8 @@ import { checkDataset, type Dataset, type DatasetDailyNote, type DatasetScriptur
 import { RuleViolation, type TaskWindow } from '../domain/DailyRecord';
 import type { PauseSpan } from '../domain/Schedule';
 import type { SequentialDay } from '../domain/Sequential';
-import { allTasks, goalVersions } from './TaskRepository';
+import { goalVersions } from './TaskGoalRepository';
+import { allTasks } from './TaskRepository';
 import { findScripture } from './ScriptureRepository';
 import { entriesFrom, sequentialDays } from './DailyRecordRepository';
 import type { SqlExecutor, SqlRow } from './SqlPort';

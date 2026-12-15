@@ -226,12 +226,6 @@ export function subtaskSumState(dailyTarget: string, rows: SubtaskRow[]): Subtas
   return { text: `子项合计 ${grouped(sum)}，与每日目标一致`, tone: 'MATCH' };
 }
 
-/** 子项逐行实时核对：“子项合计 450，还差 50”。没有填子项为 null。 */
-export function subtaskSumHint(dailyTarget: string, rows: SubtaskRow[]): string | null {
-  const state = subtaskSumState(dailyTarget, rows);
-  return state === null ? null : state.text;
-}
-
 /** 大数字（≥ 10,000）的易读换算轻注，如“10 万声”，避免多敲或漏敲零。 */
 export function largeNumberHint(text: string, unit: string): string | null {
   const value = parseOptional(text);

@@ -62,11 +62,11 @@ export const SQL_TABLE_WRITERS = new Map([
   ['task', new Set(['entry/src/main/ets/application/TaskRepository.ts'])],
   ['task_goal_version', new Set([
     'entry/src/main/ets/application/DatabaseSetup.ts',
-    'entry/src/main/ets/application/TaskRepository.ts',
+    'entry/src/main/ets/application/TaskGoalRepository.ts',
   ])],
-  ['task_long_goal_history', new Set(['entry/src/main/ets/application/TaskRepository.ts'])],
-  ['task_pause', new Set(['entry/src/main/ets/application/TaskRepository.ts'])],
-  ['task_schedule_version', new Set(['entry/src/main/ets/application/TaskRepository.ts'])],
+  ['task_long_goal_history', new Set(['entry/src/main/ets/application/TaskGoalRepository.ts'])],
+  ['task_pause', new Set(['entry/src/main/ets/application/TaskScheduleRepository.ts'])],
+  ['task_schedule_version', new Set(['entry/src/main/ets/application/TaskScheduleRepository.ts'])],
 ]);
 
 const SQL_IDENT = '(?:(?:"?[a-zA-Z_][a-zA-Z0-9_]*"?|`[a-zA-Z_][a-zA-Z0-9_]*`)\\.)?(?:"([a-zA-Z_][a-zA-Z0-9_]*)"|`([a-zA-Z_][a-zA-Z0-9_]*)`|([a-zA-Z_][a-zA-Z0-9_]*)\\b)';
@@ -383,19 +383,7 @@ export function checkGlobalStateAndDebugGate(
 // ===========================================================================
 // Guard 5: Raw `(error as Error).message` cast ratchet (zero new raw casts)
 // ===========================================================================
-export const FROZEN_RAW_ERROR_CASTS = new Map([
-  ['entry/src/main/ets/application/BackupInspect.ts', 1],
-  ['entry/src/main/ets/application/BackupService.ts', 2],
-  ['entry/src/main/ets/backupextability/EntryBackupAbility.ets', 1],
-  ['entry/src/main/ets/domain/DatasetCheck.ts', 3],
-  ['entry/src/main/ets/entryability/EntryAbility.ets', 2],
-  ['entry/src/main/ets/formability/TodayFormAbility.ets', 1],
-  ['entry/src/main/ets/infrastructure/Feedback.ets', 1],
-  ['entry/src/main/ets/infrastructure/FeedbackLink.ets', 2],
-  ['entry/src/main/ets/infrastructure/SafeAreaSignal.ets', 2],
-  ['entry/src/main/ets/infrastructure/WidgetCards.ets', 1],
-  ['entry/src/main/ets/infrastructure/WidgetPublisher.ets', 1],
-]);
+export const FROZEN_RAW_ERROR_CASTS = new Map([]);
 
 export function checkRawErrorCasts(fileRel, source, ratchets = FROZEN_RAW_ERROR_CASTS) {
   const sf = parseArkTs(fileRel, source);

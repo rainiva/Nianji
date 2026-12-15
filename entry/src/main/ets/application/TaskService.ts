@@ -3,7 +3,7 @@
  * 规则来自 domain（TaskRules、Goals、Scripture、DailyRecord），每个写操作一个事务。
  * 顺序任务的基线修改会改变历史推定，归 SequenceService（计划 B3），这里不提供。
  */
-import { isArchivedBy, normalizeEntry, RuleViolation, type TaskKind, type TaskWindow } from '../domain/DailyRecord';
+import { isArchivedBy, normalizeEntry, RuleViolation, type TaskKind } from '../domain/DailyRecord';
 import { goalChangeEffects, rebaseGoalVersions, validateGoalVersion, type GoalVersion, type SubtaskPlan } from '../domain/Goals';
 import { addDays, type LocalDate } from '../domain/LocalDate';
 import {
@@ -21,12 +21,18 @@ import { createScriptureIn, requireScripture } from './ScriptureService';
 import type { SettingsService } from './SettingsService';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
 import {
-  allTasks, deleteGoalVersion, deleteGoalVersions, deleteLongGoalHistory, deleteScheduleVersion, deleteScheduleVersions,
-  deleteTaskPauseRow, deleteTaskPauses, deleteTaskRow, findTask, goalVersions, insertGoalVersion, insertLongGoalHistory,
-  insertScheduleVersion, insertTask, insertTaskPause, moveGoalVersion, moveScheduleVersion, nextSortOrder,
-  replaceGoalVersion, replaceScheduleVersion, scheduleVersions, setActiveFrom, setArchivedFrom, setSortOrder, taskPauses,
-  updateTaskDetails, updateTaskPause, type StoredPause, type TaskRecord
+  deleteGoalVersion, deleteGoalVersions, deleteLongGoalHistory, goalVersions, insertGoalVersion, insertLongGoalHistory,
+  moveGoalVersion, replaceGoalVersion
+} from './TaskGoalRepository';
+import {
+  allTasks, deleteTaskRow, insertTask, nextSortOrder, requireTask, setActiveFrom, setArchivedFrom, setSortOrder,
+  updateTaskDetails, windowOf, type TaskRecord
 } from './TaskRepository';
+import {
+  deleteScheduleVersion, deleteScheduleVersions, deleteTaskPauseRow, deleteTaskPauses, insertScheduleVersion,
+  insertTaskPause, moveScheduleVersion, replaceScheduleVersion, scheduleVersions, taskPauses, updateTaskPause,
+  type StoredPause
+} from './TaskScheduleRepository';
 
 /** key 为 null 表示新加的子项，由服务分配稳定键；已有子项沿用原键。 */
 export interface SubtaskInput {
@@ -88,17 +94,6 @@ export interface TaskEdit {
   activeFrom: LocalDate | null;
   goal: GoalChange | null;
   schedule?: ScheduleChangeInput | null;
-}
-
-export async function requireTask(sql: SqlExecutor, id: string): Promise<TaskRecord> {
-  const task = await findTask(sql, id);
-  if (task === null) throw new RuleViolation('TASK_NOT_FOUND', `Task ${id} does not exist`);
-  return task;
-}
-
-export function windowOf(task: TaskRecord): TaskWindow {
-  const window: TaskWindow = { kind: task.definition.kind, activeFrom: task.activeFrom, archivedFrom: task.archivedFrom };
-  return window;
 }
 
 /**

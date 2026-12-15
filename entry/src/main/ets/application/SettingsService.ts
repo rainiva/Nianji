@@ -4,7 +4,7 @@
  */
 import { RuleViolation } from '../domain/DailyRecord';
 import { DEFAULT_FONT_STYLE, DEFAULT_FONT_SCALE, isFontStyle, isFontScale, readFontScale, type FontStyle, type FontScale } from '../domain/FontPreferences';
-export { DEFAULT_FONT_STYLE, DEFAULT_FONT_SCALE, type FontStyle, type FontScale } from '../domain/FontPreferences';
+export { type FontStyle, type FontScale } from '../domain/FontPreferences';
 import {
   DAY_START_HOUR_MAX, DEFAULT_DAY_START_HOUR, isValidDayStartHour, practiceDate, type LocalDate
 } from '../domain/LocalDate';

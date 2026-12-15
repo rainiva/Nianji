@@ -128,7 +128,7 @@ export function checkDataset(dataset: Dataset): void {
       checkTask(task, scriptures);
     } catch (error) {
       // 将现有规则的第一处失败附上任务身份，保留拒绝原因，不修补导入数据。
-      inconsistent(`日课 ${task.id}：${(error as Error).message}`);
+      inconsistent(`日课 ${task.id}：${error instanceof Error ? error.message : String(error)}`);
     }
   }
   for (const parent of dataset.detailParents) {
@@ -148,7 +148,7 @@ export function checkDataset(dataset: Dataset): void {
     try {
       if (normalizeFreeDay(scripture.chapterCount, items) === null) inconsistent(`自由选品 ${day.id} 没有明细`);
     } catch (error) {
-      inconsistent(`自由选品 ${day.id}：${(error as Error).message}`);
+      inconsistent(`自由选品 ${day.id}：${error instanceof Error ? error.message : String(error)}`);
     }
   }
   for (const note of (dataset.dailyNotes ?? [])) {
@@ -157,7 +157,7 @@ export function checkDataset(dataset: Dataset): void {
       const normalized = normalizeDailyNote(note.content);
       if (normalized === null || normalized !== note.content) inconsistent(`每日备注 ${note.date} 内容不规范`);
     } catch (error) {
-      inconsistent(`每日备注 ${note.date}：${(error as Error).message}`);
+      inconsistent(`每日备注 ${note.date}：${error instanceof Error ? error.message : String(error)}`);
     }
   }
 }

@@ -2,8 +2,7 @@
 import { isArchivedBy, isEffectiveOn } from '../domain/DailyRecord';
 import type { LocalDate } from '../domain/LocalDate';
 import type { DayTask } from '../application/DayQueryService';
-import type { TaskRecord } from '../application/TaskRepository';
-import { windowOf } from '../application/TaskService';
+import { windowOf, type TaskRecord } from '../application/TaskRepository';
 import { amount, monthDay } from './Format';
 
 export interface ManageRow {

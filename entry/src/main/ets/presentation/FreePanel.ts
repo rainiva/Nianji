@@ -37,9 +37,9 @@ const LONG_CHAPTER_TITLE_LENGTH: number = 10;
 export type FreePickerLayout = 'COMPACT_GRID' | 'TWO_COLUMN_CARDS' | 'ONE_COLUMN_CARDS';
 
 export const FREE_CARD_HEIGHT: number = 58;
-export const FREE_CARD_GAP: number = 8;
-export const FREE_CARD_PITCH: number = FREE_CARD_HEIGHT + FREE_CARD_GAP;
-export const FREE_CARD_GRID_MAX_HEIGHT: number = 216;
+const FREE_CARD_GAP: number = 8;
+const FREE_CARD_PITCH: number = FREE_CARD_HEIGHT + FREE_CARD_GAP;
+const FREE_CARD_GRID_MAX_HEIGHT: number = 216;
 
 /** 整部经只要存在超长段名（如按卷列举多品），已选列表统一采用「上行第N卷 + 下行12vp轻注」两层排版，保持同表节奏一致。 */
 export function isLongChapterLibrary(chapters: ChapterChoice[]): boolean {
@@ -189,8 +189,4 @@ export function freeDeleteTitle(date: LocalDate, today: LocalDate, instances: nu
 
 export function freeDeleteNote(instances: number): string {
   return `统计将减少 ${grouped(instances)} 品次`;
-}
-
-export function freeDeleteWarning(date: LocalDate, today: LocalDate): string {
-  return `删除${date === today ? '今日' : monthDay(date)}的自由选品？`;
 }

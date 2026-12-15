@@ -52,9 +52,6 @@ test('long volume libraries use two-line layout uniformly and picker layout adap
 });
 
 test('free deletion names today or the original calendar date and counts removed instances', () => {
-  assert.equal(typeof panel.freeDeleteWarning, 'function');
-  assert.equal(panel.freeDeleteWarning('2026-11-07', '2026-11-07'), '删除今日的自由选品？');
-  assert.equal(panel.freeDeleteWarning('2026-11-06', '2026-11-07'), '删除11月6日的自由选品？');
   assert.equal(panel.freeDeleteTitle('2026-11-07', '2026-11-07', 4), '删除今日 4 品次记录？');
   assert.equal(panel.freeDeleteTitle('2026-11-06', '2026-11-07', 1200), '删除11月6日 1,200 品次记录？');
   assert.equal(panel.freeDeleteNote(4), '统计将减少 4 品次');

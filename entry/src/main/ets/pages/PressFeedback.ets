@@ -1,7 +1,7 @@
 import { MIN_TOUCH, RADIUS_CARD, RADIUS_PILL } from './Theme';
 
 /** 透明交互区域共用淡墨圆角反馈；两种状态保持同一圆角，避免按下时改变按钮轮廓。 */
-export class PressFeedback implements AttributeModifier<CommonAttribute> {
+class PressFeedback implements AttributeModifier<CommonAttribute> {
   private radius: number | BorderRadiuses;
 
   constructor(radius: number | BorderRadiuses = 10) {

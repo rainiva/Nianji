@@ -30,11 +30,15 @@ const TARGETS = [
   { file: 'entry/src/main/ets/domain/TaskRules.ts', tests: ['tests/daily-rules.test.mjs', 'tests/task-service.test.mjs'] },
   { file: 'entry/src/main/ets/domain/Schedule.ts', tests: ['tests/schedule-rules.test.mjs', 'tests/task-service.test.mjs'] },
   { file: 'entry/src/main/ets/domain/Stats.ts', tests: ['tests/daily-rules.test.mjs', 'tests/stats-service.test.mjs'] },
+  { file: 'entry/src/main/ets/domain/RangeStats.ts', tests: ['tests/range-stats.test.mjs', 'tests/review-service.test.mjs'] },
   { file: 'entry/src/main/ets/domain/CountCircles.ts', tests: ['tests/count-circles.test.mjs'] },
   { file: 'entry/src/main/ets/domain/LotusPond.ts', tests: ['tests/lotus-pond.test.mjs', 'tests/presentation-stats.test.mjs'] },
   { file: 'entry/src/main/ets/domain/DatasetCheck.ts', tests: ['tests/backup-dataset.test.mjs'] },
   { file: 'entry/src/main/ets/presentation/SheetSessions.ts', tests: ['tests/presentation-sheet-sessions.test.mjs', 'tests/protocol-bfs-model-check.test.mjs'] },
   { file: 'entry/src/main/ets/application/SequenceService.ts', tests: ['tests/sequence-service.test.mjs'] },
+  { file: 'entry/src/main/ets/application/BackupService.ts', tests: ['tests/backup-service.test.mjs', 'tests/system-backup.test.mjs'] },
+  { file: 'entry/src/main/ets/application/TaskService.ts', tests: ['tests/task-service.test.mjs'] },
+  { file: 'entry/src/main/ets/application/DailyRecordService.ts', tests: ['tests/daily-record-service.test.mjs'] },
 ];
 
 const OPERATOR_MUTATIONS = new Map([

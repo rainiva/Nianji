@@ -59,10 +59,6 @@ function groupByYear(days: MemorialDay[], startIndex: number): MemorialSection[]
   return sections;
 }
 
-export function memorialSections(days: MemorialDay[]): MemorialSection[] {
-  return groupByYear(days, 0);
-}
-
 /** 方案 A 页面模型：首条独立为“最近／今日”润玉轻卡，其余按公历年归入润玉大卡。 */
 export function memorialPageModel(days: MemorialDay[]): MemorialPageModel {
   if (days.length === 0) {

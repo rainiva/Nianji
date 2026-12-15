@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  archivedPondCount, everReached, goalProgress, lotusGrowthForDays, lotusGrowthForGoal, lotusStageForDays,
-  lotusStageForGoal, NO_GOAL_FULL_DAYS, noGoalProgress, POND_ARCHIVED_MAX, POND_HOME_LIMIT, sequenceGoalProgress,
+  archivedPondCount, everReached, goalProgress, lotusGrowthForDays, lotusGrowthForGoal,
+  NO_GOAL_FULL_DAYS, noGoalProgress, POND_ARCHIVED_MAX, POND_HOME_LIMIT, sequenceGoalProgress,
 } from '../entry/src/main/ets/domain/LotusPond.ts';
+import { buildDetailHeroScene } from '../entry/src/main/ets/presentation/PondDetailLayout.ts';
 import {
-  buildDetailHeroScene, buildPondScene, flowerGrowthScale, leafAspectRatio, leafPairOverlapRatio, lotusBaseOffsetRatio,
+  buildPondScene, flowerGrowthScale, leafAspectRatio, leafPairOverlapRatio, lotusBaseOffsetRatio,
   pondScrollSceneWidth,
 } from '../entry/src/main/ets/presentation/PondLayout.ts';
 
@@ -21,20 +22,20 @@ test('goalProgress and sequenceGoalProgress compute bounded progress ratios', ()
   assert.throws(() => sequenceGoalProgress(0, 28, 28, 10));
 });
 
-test('lotusStageForGoal maps 0 progress to bud, shares to 2..5, and reached to stage 6 gold', () => {
-  assert.equal(lotusStageForGoal(0, false), 1);
-  assert.equal(lotusStageForGoal(0.01, false), 2);
-  assert.equal(lotusStageForGoal(0.249, false), 2);
-  assert.equal(lotusStageForGoal(0.25, false), 3);
-  assert.equal(lotusStageForGoal(0.549, false), 3);
-  assert.equal(lotusStageForGoal(0.55, false), 4);
-  assert.equal(lotusStageForGoal(0.849, false), 4);
-  assert.equal(lotusStageForGoal(0.85, false), 5);
-  assert.equal(lotusStageForGoal(0.999, false), 5);
-  assert.equal(lotusStageForGoal(1, false), 6);
+test('lotusGrowthForGoal maps 0 progress to bud, shares to 2..5, and reached to stage 6 gold', () => {
+  assert.equal(lotusGrowthForGoal(0, false).stage, 1);
+  assert.equal(lotusGrowthForGoal(0.01, false).stage, 2);
+  assert.equal(lotusGrowthForGoal(0.249, false).stage, 2);
+  assert.equal(lotusGrowthForGoal(0.25, false).stage, 3);
+  assert.equal(lotusGrowthForGoal(0.549, false).stage, 3);
+  assert.equal(lotusGrowthForGoal(0.55, false).stage, 4);
+  assert.equal(lotusGrowthForGoal(0.849, false).stage, 4);
+  assert.equal(lotusGrowthForGoal(0.85, false).stage, 5);
+  assert.equal(lotusGrowthForGoal(0.999, false).stage, 5);
+  assert.equal(lotusGrowthForGoal(1, false).stage, 6);
   // 曾经圆满后即使换了更大的新目标导致当前比例降回低位，依然定格第 6 档染淡金
-  assert.equal(lotusStageForGoal(0.05, true), 6);
-  assert.equal(lotusStageForGoal(0, true), 6);
+  assert.equal(lotusGrowthForGoal(0.05, true).stage, 6);
+  assert.equal(lotusGrowthForGoal(0, true).stage, 6);
 });
 
 test('everReached stays true once any current or replaced long goal was achieved', () => {
@@ -45,15 +46,15 @@ test('everReached stays true once any current or replaced long goal was achieved
   assert.equal(everReached(null, 120, [{ goal: 100, totalOnReplacedDay: 105 }]), true);
 });
 
-test('lotusStageForDays opens faster at first, reaches stage 5 around a year, and never turns gold', () => {
+test('lotusGrowthForDays opens faster at first, reaches stage 5 around a year, and never turns gold', () => {
   assert.equal(noGoalProgress(0), 0);
-  assert.equal(lotusStageForDays(0), 1);
-  assert.equal(lotusStageForDays(1), 2);
-  assert.equal(lotusStageForDays(15), 3);
-  assert.equal(lotusStageForDays(90), 4);
-  assert.equal(lotusStageForDays(300), 5);
-  assert.equal(lotusStageForDays(NO_GOAL_FULL_DAYS), 5);
-  assert.equal(lotusStageForDays(3650), 5);
+  assert.equal(lotusGrowthForDays(0).stage, 1);
+  assert.equal(lotusGrowthForDays(1).stage, 2);
+  assert.equal(lotusGrowthForDays(15).stage, 3);
+  assert.equal(lotusGrowthForDays(90).stage, 4);
+  assert.equal(lotusGrowthForDays(300).stage, 5);
+  assert.equal(lotusGrowthForDays(NO_GOAL_FULL_DAYS).stage, 5);
+  assert.equal(lotusGrowthForDays(3650).stage, 5);
   // 先快后慢：前 30 天增量大于后 30 天（300→330）
   assert.ok(noGoalProgress(30) - noGoalProgress(0) > noGoalProgress(330) - noGoalProgress(300));
 });
@@ -116,21 +117,19 @@ test('buildPondScene enforces zero orphan stems, zero flower occlusion, bounded 
       totalGrowth: i / Math.max(1, count - 1),
     }));
     const refH = 272;
-    const maxRefH = 280;
     const scene = buildPondScene(items, [6, 5, 4], 390, true, refH);
 
     // 0) 整屏画卷中所有荷叶左右缘均完整落入画布 [0, 1]，杜绝左右叶被裁切
-    const allPlacedLeaves = scene.backLeaves.concat(scene.midFrontLeaves, scene.frontLeaves);
+    const allPlacedLeaves = scene.backLeaves.concat(scene.frontLeaves);
     for (const lf of allPlacedLeaves) {
       const halfX = 0.5 * lf.widthFactor * (refH / scene.sceneWidthVp);
       assert.ok(lf.cx - halfX >= 0, `count=${count} leaf ${lf.key} left edge clipped (${(lf.cx - halfX).toFixed(3)})`);
       assert.ok(lf.cx + halfX <= 1, `count=${count} leaf ${lf.key} right edge clipped (${(lf.cx + halfX).toFixed(3)})`);
     }
 
-    // 1) 杜绝无头空茎、无茎贴水叶与错位：每一片荷叶都必须离水露出一截真实叶茎，每根叶茎必须严格绑定对应荷叶中心
+    // 1) 杜绝无头空茎与错位：每一片荷叶都必须离水露出一截真实叶茎，每根叶茎必须严格绑定对应荷叶中心
     assert.equal(scene.backLeafStems.length, scene.backLeaves.length, `count=${count} every back leaf must have a visible stem`);
     assert.equal(scene.frontLeafStems.length, scene.frontLeaves.length, `count=${count} every front leaf must have a visible stem`);
-    assert.equal(scene.midFrontLeaves.length, 0, `count=${count} no stemless water-seated midFrontLeaves allowed`);
     for (const stem of scene.backLeafStems) {
       const owner = scene.backLeaves.find((l) => `stem-${l.key}` === stem.key);
       assert.ok(owner, `count=${count} orphan backLeafStem ${stem.key}`);
@@ -144,7 +143,7 @@ test('buildPondScene enforces zero orphan stems, zero flower occlusion, bounded 
       assert.ok(stem.yw > leafBottomY(owner) + 0.015, `count=${count} front leaf ${owner.key} stem must visibly expose below leaf`);
     }
 
-    // 2) 中排花茎入水点必须严格低于所有后排荷叶底缘，前排花茎绝不落入 midFrontLeaves 水平覆盖范围
+    // 2) 中排花茎入水点必须严格低于所有后排荷叶底缘
     for (const stem of scene.midStems) {
       for (const leaf of scene.backLeaves) {
         assert.ok(
@@ -153,18 +152,9 @@ test('buildPondScene enforces zero orphan stems, zero flower occlusion, bounded 
         );
       }
     }
-    for (const stem of scene.frontStems) {
-      for (const leaf of scene.midFrontLeaves) {
-        const halfX = 0.5 * leaf.widthFactor * (maxRefH / scene.sceneWidthVp);
-        assert.ok(
-          Math.abs(stem.xb - leaf.cx) > halfX,
-          `count=${count} frontStem ${stem.key} xb=${stem.xb} overlaps midFrontLeaf ${leaf.key} cx=${leaf.cx}`,
-        );
-      }
-    }
 
     // 3) 荷叶不允许大面积重叠（仅允许轻微轻搭 <= 22%）
-    const allLeaves = scene.backLeaves.concat(scene.midFrontLeaves, scene.frontLeaves);
+    const allLeaves = scene.backLeaves.concat(scene.frontLeaves);
     for (let i = 0; i < allLeaves.length; i++) {
       for (let j = i + 1; j < allLeaves.length; j++) {
         const ratio = leafPairOverlapRatio(allLeaves[i], allLeaves[j], scene.sceneWidthVp, refH);
@@ -175,7 +165,7 @@ test('buildPondScene enforces zero orphan stems, zero flower occlusion, bounded 
       }
     }
 
-    // 4) 前排/中前排荷叶绝不得向上遮挡对应莲花花冠，且任意两朵活跃莲花花冠互不重叠
+    // 4) 前排荷叶绝不得向上遮挡对应莲花花冠，且任意两朵活跃莲花花冠互不重叠
     for (const flower of scene.frontFlowers) {
       for (const leaf of scene.frontLeaves) {
         const halfX = 0.5 * leaf.widthFactor * (refH / scene.sceneWidthVp);
@@ -243,7 +233,7 @@ test('buildPondScene enforces zero orphan stems, zero flower occlusion, bounded 
   const eight = Array.from({ length: 8 }, (_, i) => ({ taskId: `e${i + 1}`, stage: ((i % 5) + 1) }));
   const scroll8 = buildPondScene(eight, [], 390, true);
   assert.equal(scroll8.sceneWidthVp, pondScrollSceneWidth(8, 390));
-  const allLeaves8 = scroll8.backLeaves.concat(scroll8.midFrontLeaves, scroll8.frontLeaves);
+  const allLeaves8 = scroll8.backLeaves.concat(scroll8.frontLeaves);
   assert.ok(allLeaves8.length >= 13, `expected rich leaf layout for 8-task scroll, got ${allLeaves8.length}`);
   const widths = allLeaves8.map((l) => l.widthFactor);
   assert.ok(Math.min(...widths) <= 0.21 && Math.max(...widths) >= 0.38, 'leaves must span small, medium and large tiers');

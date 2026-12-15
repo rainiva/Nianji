@@ -21,8 +21,7 @@ import type { ScriptureRecord } from './ScriptureRepository';
 import { requireScripture } from './ScriptureService';
 import type { SettingsService } from './SettingsService';
 import type { SqlDatabase, SqlExecutor, SqlQuery } from './SqlPort';
-import { requireTask, windowOf } from './TaskService';
-import { bumpRecordRevision, recordRevision, setSequentialBaseline, type TaskRecord } from './TaskRepository';
+import { bumpRecordRevision, recordRevision, requireTask, setSequentialBaseline, windowOf, type TaskRecord } from './TaskRepository';
 
 /** 预览过的修改意图，只由预览生成：改某日段数（date、quantity，0 即删除该日），或改基线（baseline）。 */
 export interface SequenceEdit {

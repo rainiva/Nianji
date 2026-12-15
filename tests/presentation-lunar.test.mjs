@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lunarText, withLunar } from '../entry/src/main/ets/presentation/LunarText.ts';
-import { dayTitle, dayTitleSegments } from '../entry/src/main/ets/presentation/HistoryView.ts';
+import { dayTitleSegments } from '../entry/src/main/ets/presentation/HistoryView.ts';
 
 const day = (month, d, changes = {}) => ({ month, day: d, leap: false, smallMonth: false, ...changes });
 
@@ -35,8 +35,7 @@ test('history titles keep their own segments, today included', () => {
 test('the history title takes the lunar segments only when the switch is on', () => {
   const lines = withLunar(dayTitleSegments('2026-11-22', '2026-11-22'), day(10, 3));
   assert.deepEqual(dayTitleSegments('2026-11-22', '2026-11-22', lines), ['11月22日', '周日 ·', '今天 ·', '十月初三']);
-  assert.equal(dayTitle('2026-11-22', '2026-11-22', lines), '11月22日 周日 · 今天 · 十月初三');
-  assert.equal(dayTitle('2026-11-22', '2026-11-22', null), '11月22日 周日 · 今天');
+  assert.deepEqual(dayTitleSegments('2026-11-22', '2026-11-22', null), ['11月22日', '周日 ·', '今天']);
 });
 
 test('marked days get a second line, fast day first', () => {

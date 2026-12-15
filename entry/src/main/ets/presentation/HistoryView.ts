@@ -10,8 +10,8 @@ import type { LunarLines } from './LunarText';
 export type DayState = 'RECORDED' | 'EMPTY' | 'FUTURE' | 'FUTURE_RECORDED';
 
 /** 已记录组默认展示条数与全展上限（总数 <= 5 全展，>= 6 折叠为前 4 条 + 卡底展开）。 */
-export const HISTORY_RECORDED_LIMIT: number = 4;
-export const HISTORY_RECORDED_NO_COLLAPSE_MAX: number = 5;
+const HISTORY_RECORDED_LIMIT: number = 4;
+const HISTORY_RECORDED_NO_COLLAPSE_MAX: number = 5;
 
 export interface DateRange {
   from: LocalDate;
@@ -210,10 +210,6 @@ export function dayMainTitle(date: LocalDate): string {
 
 export function daySubTitle(date: LocalDate, today: LocalDate): string {
   return date === today ? `${weekday(date)} · 今天` : weekday(date);
-}
-
-export function dayTitle(date: LocalDate, today: LocalDate, lunar: LunarLines | null = null): string {
-  return dayTitleSegments(date, today, lunar).join(' ');
 }
 
 /** 日期、星期与“今天”分别换行，分隔点留在星期末尾。 */

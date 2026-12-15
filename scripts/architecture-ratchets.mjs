@@ -20,8 +20,6 @@ export const DEFAULT_KT_LIMITS = {
 
 // Bidirectional ratchets for existing HarmonyOS files (must ONLY shrink; tightened on refactor).
 export const LEGACY_ETS_RATCHETS = new Map([
-  ['application/TaskRepository.ts', { maxPublicMethods: 32 }],
-  ['application/TaskService.ts', { maxPublicMethods: 17 }],
   ['infrastructure/AppServices.ets', { maxRelativeImports: 31 }],
   ['pages/Index.ets', { maxRelativeImports: 29 }],
   ['pages/history/HistoryPage.ets', { maxLoc: 768, maxState: 24, maxRelativeImports: 25 }],
@@ -36,14 +34,11 @@ export const LEGACY_ETS_RATCHETS = new Map([
   ['pages/task/TaskEditPage.ets', { maxLoc: 819, maxState: 24, maxRelativeImports: 32 }],
   ['pages/today/TaskRow.ets', { maxBuilder: 11 }],
   ['pages/today/TodayPage.ets', { maxLoc: 1112, maxState: 24, maxRelativeImports: 32 }],
-  ['presentation/FreePanel.ts', { maxPublicMethods: 22 }],
-  ['presentation/HistoryView.ts', { maxPublicMethods: 21 }],
-  ['presentation/PondLayout.ts', { maxLoc: 807 }],
-  ['presentation/RecordPanel.ts', { maxPublicMethods: 23 }],
-  ['presentation/SequencePanel.ts', { maxPublicMethods: 16 }],
+  ['presentation/FreePanel.ts', { maxPublicMethods: 21 }],
+  ['presentation/HistoryView.ts', { maxPublicMethods: 20 }],
+  ['presentation/RecordPanel.ts', { maxPublicMethods: 19 }],
   ['presentation/SequenceSheetFlow.ts', { maxPublicMethods: 16 }],
   ['presentation/TaskEditForm.ts', { maxPublicMethods: 17 }],
-  ['presentation/WidgetView.ts', { maxPublicMethods: 16 }],
 ]);
 
 export const LEGACY_KT_RATCHETS = new Map([]);

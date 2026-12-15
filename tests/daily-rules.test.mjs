@@ -10,6 +10,8 @@ import * as TaskRules from '../entry/src/main/ets/domain/TaskRules.ts';
 import {
   canDeleteTask, checkArchiveDate, checkActiveFromChange, checkTaskDeletable, checkStartDate, validateTaskDefinition, checkSequentialBaseline
 } from '../entry/src/main/ets/domain/TaskRules.ts';
+import { addDays } from '../entry/src/main/ets/domain/LocalDate.ts';
+import { runDeterministicSimulation } from './sim/engine.mjs';
 
 const vectors = JSON.parse(readFileSync(new URL('./fixtures/engine-vectors.json', import.meta.url), 'utf8'));
 const count = { kind: 'COUNT', activeFrom: '2026-11-01', archivedFrom: null };
@@ -277,4 +279,110 @@ test('off-plan and paused tasks stay out of today numerator/denominator and reac
     // 全暂停无记录：都不算
     { date: '2026-11-03', tasks: [{ target: 100, actual: null, planned: false }], freeChapterInstances: 0 },
   ]), { recordedDays: 2, reachedDays: 1 });
+});
+
+test('PBT: practiceDayStats, todaySummary and totalAfterSave uphold bounds, additivity, cross-contract parity and monotonicity', () => {
+  runDeterministicSimulation(0x57A75001, ({ rng, trace }) => {
+    let exactBoundaryHits = 0;
+    const randomTaskDay = () => {
+      const target = rng.chance(0.3) ? null : rng.int(1, 500);
+      let actual;
+      if (rng.chance(0.35)) {
+        actual = null;
+      } else if (target !== null && rng.chance(0.35)) {
+        actual = Math.max(1, target + rng.pick([-1, 0, 1]));
+        if (actual === target) exactBoundaryHits += 1;
+      } else {
+        actual = rng.int(1, 700);
+      }
+      return {
+        target,
+        actual,
+        planned: rng.pick([true, true, false, undefined]),
+      };
+    };
+
+    for (let trial = 1; trial <= 120; trial++) {
+      const dayCount = rng.int(0, 14);
+      const days = [];
+      for (let i = 0; i < dayCount; i++) {
+        const taskCount = rng.int(0, 5);
+        days.push({
+          date: addDays('2026-01-01', i),
+          tasks: Array.from({ length: taskCount }, randomTaskDay),
+          freeChapterInstances: rng.chance(0.6) ? 0 : rng.int(1, 10),
+        });
+      }
+      trace.record(trial, 'stats', `days=${dayCount}`);
+
+      const overall = practiceDayStats(days);
+      assert.ok(overall.reachedDays >= 0);
+      assert.ok(overall.reachedDays <= overall.recordedDays);
+      assert.ok(overall.recordedDays <= days.length);
+
+      for (const day of days) {
+        const single = practiceDayStats([day]);
+        const s = todaySummary(day.tasks);
+        assert.equal(single.reachedDays, s.targeted > 0 && s.reached === s.targeted ? 1 : 0);
+        const expectedRecorded = day.freeChapterInstances > 0 || day.tasks.some(t => t.actual !== null) ? 1 : 0;
+        assert.equal(single.recordedDays, expectedRecorded);
+      }
+
+      const splitAt = dayCount === 0 ? 0 : rng.int(0, dayCount);
+      const left = practiceDayStats(days.slice(0, splitAt));
+      const right = practiceDayStats(days.slice(splitAt));
+      assert.equal(left.recordedDays + right.recordedDays, overall.recordedDays);
+      assert.equal(left.reachedDays + right.reachedDays, overall.reachedDays);
+
+      const reversed = practiceDayStats(days.slice().reverse());
+      assert.deepEqual(reversed, overall);
+
+      const withMoreFree = days.map(d => ({ ...d, freeChapterInstances: d.freeChapterInstances + rng.int(0, 5) }));
+      const freeStats = practiceDayStats(withMoreFree);
+      assert.equal(freeStats.reachedDays, overall.reachedDays);
+      assert.ok(freeStats.recordedDays >= overall.recordedDays);
+
+      const withUnplanned = days.map(d => ({
+        ...d,
+        tasks: [...d.tasks, { target: rng.int(1, 200), actual: rng.chance(0.5) ? null : rng.int(1, 400), planned: false }],
+      }));
+      const unplannedStats = practiceDayStats(withUnplanned);
+      assert.equal(unplannedStats.reachedDays, overall.reachedDays);
+      assert.ok(unplannedStats.recordedDays >= overall.recordedDays);
+
+      const todayTasks = days[0]?.tasks ?? [];
+      const sum = todaySummary(todayTasks);
+      assert.ok(sum.reached >= 0 && sum.reached <= sum.targeted && sum.targeted <= sum.total);
+      assert.ok(sum.reached <= sum.recorded && sum.recorded <= sum.total);
+      assert.deepEqual(
+        todaySummary([...todayTasks, { target: 50, actual: 50, planned: false }, { target: 50, actual: null, planned: false }]),
+        sum,
+      );
+
+      if (todayTasks.length > 0) {
+        const raised = todayTasks.map(t => ({
+          ...t,
+          actual: t.actual === null ? rng.int(1, 100) : t.actual + rng.int(0, 500),
+        }));
+        const raisedSum = todaySummary(raised);
+        assert.equal(raisedSum.total, sum.total);
+        assert.equal(raisedSum.targeted, sum.targeted);
+        assert.ok(raisedSum.recorded >= sum.recorded);
+        assert.ok(raisedSum.reached >= sum.reached);
+      }
+
+      const baseline = rng.int(0, 10000);
+      const actuals = Array.from({ length: rng.int(0, 10) }, () => rng.int(1, 1000));
+      const savedTotal = countTotal(baseline, actuals);
+      const replaceIdx = actuals.length > 0 && rng.chance(0.7) ? rng.int(0, actuals.length - 1) : -1;
+      const savedDay = replaceIdx >= 0 ? actuals[replaceIdx] : null;
+      const newDay = rng.chance(0.35) ? null : rng.int(1, 1000);
+      const nextActuals = replaceIdx >= 0
+        ? (newDay === null ? actuals.filter((_, i) => i !== replaceIdx) : actuals.map((v, i) => (i === replaceIdx ? newDay : v)))
+        : (newDay === null ? actuals : [...actuals, newDay]);
+      assert.equal(totalAfterSave(savedTotal, savedDay, newDay), countTotal(baseline, nextActuals));
+    }
+
+    assert.ok(exactBoundaryHits >= 20, `non-vacuous guard: exactBoundaryHits=${exactBoundaryHits}`);
+  });
 });

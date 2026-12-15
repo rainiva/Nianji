@@ -1,6 +1,7 @@
 /** 编辑页的输入与确认文字；详情保存和顺序基线确认各自持有独立的已保存值。 */
 import type { ScriptureView } from '../application/ScriptureService';
-import { windowOf, type GoalInput, type GoalStart, type TaskEdit, type TaskView } from '../application/TaskService';
+import { windowOf } from '../application/TaskRepository';
+import type { GoalInput, GoalStart, TaskEdit, TaskView } from '../application/TaskService';
 import { isArchivedBy, type TaskKind } from '../domain/DailyRecord';
 import { addDays, type LocalDate } from '../domain/LocalDate';
 import { EVERY_DAY_SCHEDULE, sameScheduleSpec, type ScheduleSpec } from '../domain/Schedule';

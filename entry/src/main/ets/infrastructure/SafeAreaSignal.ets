@@ -28,7 +28,7 @@ export function attachImmersiveWindow(uiContext: UIContext): () => void {
       safeAreaSignal.top = uiContext.px2vp(sys.topRect.height);
       safeAreaSignal.bottom = uiContext.px2vp(nav.bottomRect.height);
     } catch (error) {
-      hilog.error(0x0000, 'Nianji', 'read avoid area failed: %{public}s', (error as Error).message);
+      hilog.error(0x0000, 'Nianji', 'read avoid area failed: %{public}s', error instanceof Error ? error.message : String(error));
     }
   };
   const onAvoidChange = (data: window.AvoidAreaOptions): void => {
@@ -48,7 +48,7 @@ export function attachImmersiveWindow(uiContext: UIContext): () => void {
       try {
         win.on('avoidAreaChange', onAvoidChange);
       } catch (error) {
-        hilog.error(0x0000, 'Nianji', 'watch avoid area failed: %{public}s', (error as Error).message);
+        hilog.error(0x0000, 'Nianji', 'watch avoid area failed: %{public}s', error instanceof Error ? error.message : String(error));
       }
     }).catch((error: Error): void => {
       hilog.error(0x0000, 'Nianji', 'setWindowLayoutFullScreen failed: %{public}s', error.message);

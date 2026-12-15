@@ -4,7 +4,7 @@
  * 水面、倒影与入水点全部采用无硬边没骨水墨晕染（彻底去除生硬几何圆圈与矢量弧线），与没骨花叶质感完全统一。
  */
 import type { LotusStage } from '../../domain/LotusPond';
-import type { LeafVariant, PondStemSlot, WaterlineArc } from '../../presentation/PondLayout';
+import type { LeafVariant, PondStemSlot } from '../../presentation/PondLayout';
 
 export function lotusStageMedia(stage: LotusStage): Resource {
   if (stage === 1) return $r('app.media.lotus_stage_1');
@@ -153,44 +153,6 @@ export function drawPondWaterBackdrop(
     if (!subtle && i % 4 === 0) {
       drawWaterRippleFilament(ctx, x0 + len * 0.12, y + 1.8, len * 0.72, arch * 0.8, lw * 0.85, shadeWave);
     }
-  }
-}
-
-/** 绘贴水浮叶下方的清透荷绿水下倒影与贴水边缘细腻水光反光弧。 */
-export function drawWaterlineArcs(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  arcs: WaterlineArc[],
-  dark: boolean,
-): void {
-  if (arcs.length === 0) return;
-  for (let i: number = 0; i < arcs.length; i++) {
-    const a: WaterlineArc = arcs[i];
-    const cx: number = a.cx * w;
-    const cy: number = a.cy * h;
-    const rx: number = a.rx * h * 0.98;
-    const ry: number = Math.max(4.5, a.ry * h * 0.62);
-
-    // 1) 清透偏翠青的水下柔影（贴水略深、四围柔和渗进池水）
-    ctx.save();
-    ctx.translate(cx, cy + 1.5);
-    ctx.scale(1, ry / Math.max(1, rx));
-    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-    grad.addColorStop(0, dark ? 'rgba(8,17,14,0.44)' : 'rgba(82,122,102,0.19)');
-    grad.addColorStop(0.58, dark ? 'rgba(10,20,16,0.18)' : 'rgba(104,142,122,0.08)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(0, 0, rx, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // 2) 贴叶下外缘两段细腻柔水光丝（还原浮叶轻压水面的张力天光反光）
-    const edgeLight: string = dark ? 'rgba(138,180,160,0.14)' : 'rgba(253,250,244,0.54)';
-    const edgeShade: string = dark ? 'rgba(8,15,12,0.28)' : 'rgba(98,136,116,0.14)';
-    drawWaterRippleFilament(ctx, cx - rx * 0.68, cy + ry * 0.36, rx * 1.36, 1.3, 0.95, edgeLight);
-    drawWaterRippleFilament(ctx, cx - rx * 0.44, cy + ry * 0.64, rx * 0.88, 0.9, 0.75, edgeShade);
   }
 }
 

@@ -13,7 +13,7 @@ export async function openFeedbackPage(context: common.UIAbilityContext): Promis
     version = bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT).versionName;
   } catch (error) {
     // 版本号只是附带信息：读不到时照常打开，网页上显示“未知”。
-    hilog.warn(0x0000, 'Nianji', 'version for feedback unavailable: %{public}s', (error as Error).message);
+    hilog.warn(0x0000, 'Nianji', 'version for feedback unavailable: %{public}s', error instanceof Error ? error.message : String(error));
   }
   await context.openLink(feedbackUrl(version));
 }
@@ -32,7 +32,7 @@ export async function openPrivacyPolicyPage(context: common.UIAbilityContext): P
     managedUrl = entry?.url ?? null;
   } catch (error) {
     // 未关联托管服务（如调试签名，1006700003）时回落到已登记的托管网址。
-    hilog.warn(0x0000, 'Nianji', 'managed privacy url unavailable: %{public}s', (error as Error).message);
+    hilog.warn(0x0000, 'Nianji', 'managed privacy url unavailable: %{public}s', error instanceof Error ? error.message : String(error));
   }
   await context.openLink(privacyPolicyUrl(managedUrl));
 }

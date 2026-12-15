@@ -27,11 +27,6 @@ export interface WidgetRow {
   actionLabel: string;          // 中卡玉牌底部按钮文案：可直记时同 recordLabel，否则为“记录品数”“继续记录”“记录”
 }
 
-/** 中卡行 ForEach 键：包含名称、数值、后缀、按钮文案与撤销态，任一变化时触发重画。 */
-export function widgetRowKey(row: WidgetRow, undoTaskId: string | null): string {
-  return `${row.taskId}|${row.name}|${row.valueText}|${row.valueSuffix}|${row.recordLabel}|${undoTaskId === row.taskId}`;
-}
-
 /** 卡片上刚按目标记下、还能撤销的那一项（只用于显示；撤销所需的行版本留在应用里）。 */
 export interface WidgetUndo {
   taskId: string;

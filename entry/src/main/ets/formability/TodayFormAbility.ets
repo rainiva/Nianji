@@ -59,7 +59,7 @@ export default class TodayFormAbility extends FormExtensionAbility {
       const read = await this.read();
       if (read !== null) snapshot = read;
     } catch (error) {
-      hilog.error(0x0000, 'Nianji', 'card read failed: %{public}s', (error as Error).message);
+      hilog.error(0x0000, 'Nianji', 'card read failed: %{public}s', error instanceof Error ? error.message : String(error));
     }
     await pushCards(formIds, snapshot);
   }

@@ -21,16 +21,6 @@ import { LinkRow, LoadFailure } from '../form/FormParts';
 import { PageHeader } from '../form/PageHeader';
 import { appearEffect, expandAnimation, expandEffect } from '../Motion';
 
-@ComponentV2
-export struct SettingsGroupTitle {
-  @Require @Param title: string;
-
-  build() {
-    Text(this.title).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
-      .padding({ top: 24, bottom: 6 }).width('100%')
-  }
-}
-
 /** 设置只在规范服务写入成功后更新；子页返回统一重读摘要。 */
 @ComponentV2
 export struct SettingsPage {

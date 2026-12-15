@@ -8,7 +8,6 @@ import type { LocalDate } from '../domain/LocalDate';
 import { totalAfterSave } from '../domain/Stats';
 import { MAX_DAILY_QUANTITY } from '../domain/Sequential';
 import { amount, grouped, monthDay } from './Format';
-import type { TextPart } from './TodayView';
 
 export type EntryMode = 'DIRECT' | 'SUBTASK';
 
@@ -82,10 +81,6 @@ export function quantitySaveAction(date: LocalDate, today: LocalDate, parsed: Pa
   return action;
 }
 
-export function clearLabel(date: LocalDate, today: LocalDate): string {
-  return date === today ? '删除今日记录' : `删除${monthDay(date)}的记录`;
-}
-
 /** 素面零跳动删除确认标题（使用已保存的量，不取未保存草稿）。 */
 export function recordDeleteTitle(date: LocalDate, today: LocalDate, actual: number, unit: string): string {
   return `删除${dayName(date, today)} ${amount(actual, unit)}记录？`;
@@ -94,16 +89,6 @@ export function recordDeleteTitle(date: LocalDate, today: LocalDate, actual: num
 /** 素面零跳动删除确认副句。 */
 export function recordDeleteNote(actual: number, unit: string): string {
   return `总计将减少 ${amount(actual, unit)}`;
-}
-
-/** 删除前说明影响的是已保存的量，不使用输入框中尚未保存的数量。 */
-export function deleteWarning(date: LocalDate, today: LocalDate, actual: number, unit: string): string {
-  return `${clearLabel(date, today)}？总计将减少 ${amount(actual, unit)}`;
-}
-
-/** 顺序通读删除会重排之后的进度；具体影响天数要预览后才知道，有变化时进入影响预览。 */
-export function sequenceDeleteWarning(date: LocalDate, today: LocalDate): string {
-  return `${clearLabel(date, today)}？之后的进度会重算，有变化时先列出影响再确认`;
 }
 
 export type BusyKind = 'READ' | 'SAVE' | 'DELETE';
@@ -210,12 +195,4 @@ export function allSubtasksAtTarget(lines: SubtaskLine[], texts: string[]): bool
     const trimmed = (texts[index] ?? '').trim();
     return /^\d+$/.test(trimmed) && Number(trimmed) >= line.target;
   });
-}
-
-/** 子项下方的合计行“合计 21 遍”，数字加粗。 */
-export function subtaskTotalParts(sum: SubtaskSum, unit: string): TextPart[] {
-  const parts: TextPart[] = [
-    { text: '合计 ', strong: false }, { text: grouped(sum.total), strong: true }, { text: ` ${unit}`, strong: false },
-  ];
-  return parts;
 }

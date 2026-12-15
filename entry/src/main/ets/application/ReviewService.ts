@@ -4,7 +4,6 @@
 import { dayActual, isArchivedBy, isEffectiveOn, RuleViolation } from '../domain/DailyRecord';
 import { goalOn, type GoalVersion } from '../domain/Goals';
 import { isValidLocalDate, type LocalDate } from '../domain/LocalDate';
-import type { LunarDay } from '../domain/Observances';
 import {
   taskReachedMilestoneInRange, type GoalTargetCandidate, type RangeFreeItem, type RangeMilestone,
   type RangeNoteItem, type RangeReviewView, type RangeTaskItem
@@ -15,15 +14,13 @@ import { practiceDayStats, type PracticeDay, type TaskDay } from '../domain/Stat
 import { listDailyNotesBetween } from './DailyNoteRepository';
 import { entriesFrom } from './DailyRecordRepository';
 import { freeInstancesByDateBetween, freeScriptureInstancesBetween, type ScriptureRangeInstances } from './FreeChapterRepository';
-import type { LunarPort } from './LunarPort';
+import { cachedLunarLookup, type LunarPort } from './LunarPort';
 import { readSequence } from './SequenceService';
 import type { SettingsService } from './SettingsService';
 import type { SqlDatabase, SqlExecutor } from './SqlPort';
-import {
-  allTasks, goalVersions, longGoalHistory, scheduleVersions, taskPauses,
-  type ReplacedLongGoal, type StoredPause, type TaskRecord
-} from './TaskRepository';
-import { windowOf } from './TaskService';
+import { goalVersions, longGoalHistory, type ReplacedLongGoal } from './TaskGoalRepository';
+import { allTasks, windowOf, type TaskRecord } from './TaskRepository';
+import { scheduleVersions, taskPauses, type StoredPause } from './TaskScheduleRepository';
 
 export type { RangeFreeItem, RangeMilestone, RangeNoteItem, RangeReviewView, RangeTaskItem } from '../domain/RangeStats';
 
@@ -57,14 +54,7 @@ function rangePracticeDays(
   to: LocalDate,
   lunar: LunarPort
 ): PracticeDay[] {
-  const lunarCache = new Map<string, LunarDay>();
-  const lunarOf = (date: LocalDate): LunarDay => {
-    const cached = lunarCache.get(date);
-    if (cached !== undefined) return cached;
-    const computed = lunar.lunarOf(date);
-    lunarCache.set(date, computed);
-    return computed;
-  };
+  const lunarOf = cachedLunarLookup(lunar);
   const dates = new Set<string>();
   for (const item of loaded) {
     item.actuals.forEach((actual: number, date: string): void => {

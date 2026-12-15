@@ -3,11 +3,11 @@
  * 今日的圈整除优先：能把目标（或各子项目标）平均分成 5～10 圈时每圈一样多；
  * 不能时每圈取 1、2、3、5 乘以 10 的整数次方，每段最后一圈只代表余数。
  */
-export const MAX_DAILY_CIRCLES: number = 10;
+const MAX_DAILY_CIRCLES: number = 10;
 /** 长期目标不超过这个数时，进度写“已完成 N / M 单位”，否则写百分比。 */
 export const ROW_GOAL_LIMIT: number = 30;
-export const FULL_SEQUENCE_LIMIT: number = 30;
-export const SEQUENCE_WINDOW: number = 10;
+const FULL_SEQUENCE_LIMIT: number = 30;
+const SEQUENCE_WINDOW: number = 10;
 
 const NICE_STEPS: number[] = [1, 2, 3, 5];
 const MIN_EVEN_CIRCLES: number = 5;

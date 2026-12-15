@@ -19,7 +19,7 @@ export interface Memorial {
   name: string;
 }
 
-export const TEN_FAST_DAY_MARK = '十斋日';
+const TEN_FAST_DAY_MARK = '十斋日';
 
 const BIG_MONTH_FAST_DAYS: number[] = [1, 8, 14, 15, 18, 23, 24, 28, 29, 30];
 const SMALL_MONTH_FAST_DAYS: number[] = [1, 8, 14, 15, 18, 23, 24, 27, 28, 29];

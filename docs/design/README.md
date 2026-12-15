@@ -45,7 +45,7 @@
 | `seg_track` / `seg_thumb` | 分段切换轨道与选中滑块 |
 | `soft_btn` | 无框极淡浅底胶囊次按钮（“取消”“返回修改”及禁用态主按钮底） |
 | `danger` / `danger_wash` | 删除与字段错误 / “按住删除”的进度底色 |
-| `notice` / `knob` / `scrim` / `shadow` | 提示条底 / 开关圆钮 / 弹窗遮罩 / 浮起投影 |
+| `notice` / `scrim` / `shadow` | 提示条底 / 弹窗遮罩 / 浮起投影 |
 | `undo_surface` / `undo_border` / `undo_shadow` | 今日页撤销浮签与莲池选花小笺的素宣白玉底、细边与轻投影 |
 
 核心约束：

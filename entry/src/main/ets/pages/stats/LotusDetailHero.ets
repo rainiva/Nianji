@@ -7,12 +7,13 @@ import { Configuration } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import type { LotusStage } from '../../domain/LotusPond';
 import { motionReduced } from '../../infrastructure/Feedback';
+import { buildDetailHeroScene, DetailHeroScene } from '../../presentation/PondDetailLayout';
 import {
-  buildDetailHeroScene, DetailHeroScene, leafAspectRatio, lotusBaseOffsetRatio, PondLeafSlot, PondStemSlot, WaterlineArc
+  leafAspectRatio, lotusBaseOffsetRatio, PondLeafSlot, PondStemSlot
 } from '../../presentation/PondLayout';
 import { POND_BLOOM_MS, POND_DETAIL_HEIGHT } from '../Theme';
 import {
-  detailLeafMedia, drawPondWaterBackdrop, drawStemsLayer, drawWaterlineArcs, isDarkAppearance, lotusStageMedia
+  detailLeafMedia, drawPondWaterBackdrop, drawStemsLayer, isDarkAppearance, lotusStageMedia
 } from './LotusMedia';
 
 @ComponentV2
@@ -21,14 +22,13 @@ struct DetailCanvasLayer {
   @Require @Param layerHeight: number;
   @Param water: boolean = false;
   @Param stems: PondStemSlot[] = [];
-  @Param waterlines: WaterlineArc[] = [];
   @Param themeTick: number = 0;
   @Param sceneKey: string = '';
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
   private ready: boolean = false;
 
-  @Monitor('layerWidth', 'layerHeight', 'stems', 'waterlines', 'themeTick', 'sceneKey')
+  @Monitor('layerWidth', 'layerHeight', 'stems', 'themeTick', 'sceneKey')
   onRedraw(): void {
     this.draw();
   }
@@ -43,9 +43,6 @@ struct DetailCanvasLayer {
       drawPondWaterBackdrop(this.ctx, w, h, dark, true);
     } else {
       this.ctx.clearRect(0, 0, w, h);
-    }
-    if (this.waterlines.length > 0) {
-      drawWaterlineArcs(this.ctx, w, h, this.waterlines, dark);
     }
     if (this.stems.length > 0) {
       drawStemsLayer(this.ctx, w, h, this.stems, dark, true);
@@ -167,12 +164,11 @@ export struct LotusDetailHero {
           .accessibilityLevel('no')
       }, (leaf: PondLeafSlot): string => `${leaf.key}-${leaf.leaf}-${Math.round(leaf.cx * 1000)}-${Math.round(leaf.cy * 1000)}-${Math.round(leaf.widthFactor * 1000)}`)
 
-      // 3) 主角莲花独立花茎（深扎花托）+ 贴水柔水纹 + 居中大莲
+      // 3) 主角莲花独立花茎（深扎花托）+ 居中大莲
       DetailCanvasLayer({
         layerWidth: this.heroWidth,
         layerHeight: this.heroHeight,
         stems: [this.scene.flowerStem],
-        waterlines: this.scene.waterlines,
         themeTick: this.themeTick,
         sceneKey: this.sceneKey,
       })

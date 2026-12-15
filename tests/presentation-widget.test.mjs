@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   WIDGET_RECORD_METHOD, WIDGET_ROWS, WIDGET_UNDO_MAX_AGE_MS, WIDGET_UNDO_METHOD, canUndoCardRecord, cardRecordTask,
   widgetBindingPayload, widgetCard, widgetLaunch, widgetMediumKey, widgetParams, widgetProgressPercent,
-  widgetRecordParams, widgetRecordRequest, widgetRowKey, widgetSmallKey, widgetUndoParams, widgetUndoRequest, withUndo
+  widgetRecordParams, widgetRecordRequest, widgetSmallKey, widgetUndoParams, widgetUndoRequest, withUndo
 } from '../entry/src/main/ets/presentation/WidgetView.ts';
 import { taskRow } from '../entry/src/main/ets/presentation/TodayView.ts';
 
@@ -301,20 +301,6 @@ test('the small card offers the first task the today page records by goal with a
   assert.equal(onlySequential.remainingText, '还有 1 项未记录');
   const done = widgetCard(view([recorded('a', 3000)], { recorded: 1, total: 1, reached: 1, targeted: 1 }));
   assert.deepEqual([done.next, done.remainingText], [null, null]);
-});
-
-test('widgetRowKey changes when name, value, suffix, record label or undo state changes', () => {
-  const base = {
-    taskId: 't1', name: '念佛', valueText: '未记录', valueSuffix: '/ 3,000 声',
-    tone: 'MUTED', accessibilityText: '念佛', recordLabel: '记 3,000 声',
-  };
-  const key = widgetRowKey(base, null);
-  assert.notEqual(widgetRowKey({ ...base, name: '早课念佛' }, null), key);
-  assert.notEqual(widgetRowKey({ ...base, valueText: '3,000' }, null), key);
-  assert.notEqual(widgetRowKey({ ...base, valueSuffix: '/ 5,000 声' }, null), key);
-  assert.notEqual(widgetRowKey({ ...base, recordLabel: null }, null), key);
-  assert.notEqual(widgetRowKey(base, 't1'), key);
-  assert.equal(widgetRowKey(base, 'other'), key);
 });
 
 test('cardRecordTask accepts only today unrecorded targeted tasks and rejects all other cases', () => {
