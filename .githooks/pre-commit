@@ -5,7 +5,7 @@ cd "$(git rev-parse --show-toplevel)"
 if ! git diff --quiet; then
   echo "pre-commit: 工作区存在未暂存的修改，拒绝检查。" >&2
   echo "  已暂存的内容可能依赖这些未暂存的改动，工作区测试通过不代表提交内容通过。" >&2
-  echo "  请先 git add 或 git stash 后再提交。" >&2
+  echo "  请先 git add 或 git stash 后再提交；多窗口并行请使用 git worktree。" >&2
   exit 1
 fi
 
@@ -17,4 +17,50 @@ if [ -n "$untracked" ]; then
   exit 1
 fi
 
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Commit
+node_bin=""
+if [ -x "${DEVECO_HOME:-D:/Apps/DevEco Studio}/tools/node/node.exe" ]; then
+  node_bin="${DEVECO_HOME:-D:/Apps/DevEco Studio}/tools/node/node.exe"
+elif command -v node >/dev/null 2>&1; then
+  node_bin="node"
+else
+  echo "pre-commit: 未找到 Node.js（检查 DEVECO_HOME 或 PATH），拒绝跳过前置门禁。" >&2
+  exit 1
+fi
+
+resolve_gnu_timeout() {
+  for cand in /usr/bin/timeout "$(command -v timeout 2>/dev/null || true)"; do
+    if [ -n "$cand" ] && [ -x "$cand" ] && "$cand" --version 2>/dev/null | grep -qi 'GNU coreutils'; then
+      printf '%s\n' "$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
+gnu_timeout=$(resolve_gnu_timeout || true)
+
+run_bounded() {
+  limit="$1"
+  stage="$2"
+  shift 2
+  if [ -n "$gnu_timeout" ]; then
+    rc=0
+    "$gnu_timeout" --kill-after=5 "${limit}s" "$@" || rc=$?
+    if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+      echo "[timeout] pre-commit: ${stage} exceeded ${limit}s" >&2
+    fi
+    return "$rc"
+  fi
+  "$@"
+}
+
+# Stage 0 (<1s fail-fast): conflicts, secrets/keystores, large/binary files,
+# UTF-8/BOM, hook LF, ps1 ASCII, @ts-ignore/debugger/.only/.skip, schema bump & LOC freeze.
+run_bounded 30 "pre-commit-fast-gate" "$node_bin" scripts/pre-commit-fast-gate.mjs .
+
+# Stage 1: host tests, type check and affected compilation.
+run_bounded 600 "check.ps1 -Commit" powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Commit
+
+# Stage 2 (non-blocking): slow-variable doc sync and high-leverage self-check notices.
+staged_paths=$(git -c core.quotepath=false diff --cached --name-only --no-renames)
+printf '%s\n' "$staged_paths" | run_bounded 20 "doc-sync+high-leverage" "$node_bin" scripts/doc-sync-check.mjs --pre-commit-stdin . || true

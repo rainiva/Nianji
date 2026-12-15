@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const SCRIPT = fileURLToPath(import.meta.url);
 
-const CODE = /^(?:entry|server|scripts|tests|AppScope|hvigor|\.githooks)\/|^[^/]+\.json5$|^hvigorfile\.ts$/;
+const CODE = /^(?:entry|android|server|scripts|tests|AppScope|hvigor|\.githooks|\.agents)\/|^[^/]+\.json5$|^hvigorfile\.ts$/;
 const DOCS = /^docs\/|^[^/]+\.md$/;
 
 /** 返回问题说明；没问题返回空串。 */

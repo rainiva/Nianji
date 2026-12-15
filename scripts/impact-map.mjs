@@ -18,8 +18,9 @@ export const RULES = [
   { pattern: '^(?:entry/src/main|AppScope)/resources/', category: 'resource' },
   { pattern: '^entry/src/ohosTest/ets/test/[^/]+\\.test\\.ets$', category: 'device-suite' },
   { pattern: '^entry/src/ohosTest/ets/test/(?:UiHelpers\\.ets|Seed\\.ets|HistoryDates\\.ts|SchemaV1\\.ts|SchemaV2\\.ts)$', category: 'device-helper' },
-  { pattern: '^tests/(?:[^/]+\\.test\\.mjs|register-ets\\.mjs|(?:support|fixtures)/.+)$', category: 'node-test' },
-  { pattern: '^scripts/(?:hooks/)?[^/]+\\.(?:mjs|ps1)$|^\\.githooks/', category: 'script' },
+  { pattern: '^tests/(?:[^/]+\\.test\\.mjs|register-ets\\.mjs|(?:support|fixtures|helpers|evals)/.+)$', category: 'node-test' },
+  { pattern: '^scripts/(?:hooks/)?[^/]+\\.(?:mjs|ps1)$|^\\.githooks/|^\\.agents/hooks\\.json$', category: 'script' },
+  { pattern: '^android/', category: 'android' },
   // 品牌源稿只有 gen_logo.py 的缝宽由 presentation-lotus 核对；Lotus.ts 输出走它的导入图，字库清单走 font-coverage。
   { pattern: '^品牌/', category: 'brand' },
   // 反馈服务端（ADR-031）：按导入图挑选电脑端测试；package.json 只在部署时用。
@@ -66,4 +67,13 @@ export const NODE_TEXT_SCANS = {
   'tests/presentation-help.test.mjs': ['entry/src/main/ets/pages/settings/HelpPage.ets'],
   'tests/history-ui-dates.test.mjs': ['entry/src/ohosTest/ets/test/HistoryDates.ts'],
   'tests/presentation-widget.test.mjs': ['entry/src/main/ets/infrastructure/WidgetCards.ets', 'entry/src/main/ets/widget/pages/TodaySmallCard.ets', 'entry/src/main/ets/widget/pages/TodayMediumCard.ets', 'entry/src/main/resources/base/element/string.json'],
+  'tests/architecture-ratchet.test.mjs': ['entry/src/main/ets/**', 'android/**', 'scripts/architecture-ratchets.mjs', 'EXCEPTIONS.md', 'ARCHITECTURE.md', 'AGENTS.md', 'CLAUDE.md'],
+  'tests/canonical-authority-guard.test.mjs': ['entry/src/main/ets/**'],
+  'tests/dead-code-and-orphan-resources.test.mjs': ['entry/src/main/**', 'entry/src/ohosTest/**', 'AppScope/**'],
+  'tests/platform-neutrality-guard.test.mjs': ['entry/src/main/ets/domain/**', 'entry/src/main/ets/application/**', 'entry/src/main/ets/presentation/**'],
+  'tests/test-quality-guard.test.mjs': ['entry/src/main/ets/**', 'entry/src/ohosTest/ets/test/**', 'tests/**'],
+  'tests/design-tokens.test.mjs': ['docs/design/design.css', 'entry/src/main/resources/*/element/color.json', 'scripts/design-tokens.mjs', 'android/**'],
+  'tests/pre-commit-fast-gate.test.mjs': ['scripts/pre-commit-fast-gate.mjs', 'scripts/architecture-ratchets.mjs', 'scripts/check.ps1', '.githooks/*'],
+  'tests/evals-contract.test.mjs': ['tests/evals/**', 'tests/helpers/arkts-ast.mjs', 'tests/canonical-authority-guard.test.mjs', 'tests/platform-neutrality-guard.test.mjs', 'tests/architecture-ratchet.test.mjs', 'tests/test-quality-guard.test.mjs'],
+  'tests/doc-sync-and-high-leverage.test.mjs': ['scripts/doc-sync-check.mjs', 'scripts/high-leverage-check.mjs', 'scripts/hooks/stop-hook.ps1', '.agents/hooks.json', 'ARCHITECTURE.md', 'docs/technical-design.md', 'docs/design/README.md', 'docs/design/design.css', 'README.md', 'AGENTS.md'],
 };

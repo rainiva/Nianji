@@ -21,3 +21,15 @@ local.properties
 *.cer
 *.csr
 /entry/BuildProfile.ets
+# 本地草稿与 Android/iOS 构建、密钥产物
+.scratch/
+signing.local/
+*.jks
+*.keystore
+*.p8
+*.pem
+*.key
+android/.gradle/
+android/local.properties
+android/keystore.properties
+android/**/build/

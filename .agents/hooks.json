@@ -1,0 +1,11 @@
+{
+  "doc-sync-reminder": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hooks/stop-hook.ps1",
+        "timeout": 10
+      }
+    ]
+  }
+}

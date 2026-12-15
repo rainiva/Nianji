@@ -92,7 +92,13 @@ export function selectAffected(changes, sourceTexts) {
     if (path.startsWith('entry/src/main/') || path.startsWith('AppScope/') || /^(?:build-profile.*\.json5|oh-package.*\.json5|hvigorfile\.ts|hvigor\/)/.test(path) || path === 'entry/build-profile.json5' || path === 'entry/oh-package.json5' || path === 'entry/hvigorfile.ts') result.compile.main = true;
     if (path.startsWith('entry/src/ohosTest/')) result.compile.test = true;
     if (/^entry\/src\/main\/ets\/(?:domain|application|presentation)\/.*\.ts$/.test(path)) result.tsc = true;
-    if (category === 'docs') { nodes.add('tests/docs-maintenance.test.mjs'); continue; }
+    if (category === 'docs') {
+      nodes.add('tests/docs-maintenance.test.mjs');
+      for (const test of nodeTests) {
+        if ((NODE_TEXT_SCANS[test] ?? []).some(pattern => matchesGlob(path, pattern))) nodes.add(test);
+      }
+      continue;
+    }
     if (category === 'hook-config') { nodes.add('tests/agent-guard.test.mjs'); continue; }
     for (const test of nodeTests) {
       if (closure(test, sources).has(path) || closure(test, oldSources).has(path) || (NODE_TEXT_SCANS[test] ?? []).some(pattern => matchesGlob(path, pattern))) nodes.add(test);
@@ -125,7 +131,7 @@ export function selectAffected(changes, sourceTexts) {
     }
   }
   result.docsOnly = changes.some(c => categoryOf(c.path) === 'docs') && changes.every(c => ['docs', 'ignore'].includes(categoryOf(c.path)));
-  if (result.docsOnly) { nodes.clear(); nodes.add('tests/docs-maintenance.test.mjs'); }
+  if (result.docsOnly) nodes.add('tests/docs-maintenance.test.mjs');
   result.nodeTests = [...nodes].filter(p => Object.hasOwn(sources, p) && !changes.some(c => c.path === p && !c.newText)).sort();
   return result;
 }

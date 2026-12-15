@@ -146,6 +146,14 @@ test('storage foundation is full and docs alone are docs-only', () => {
   assert.equal(docs.tsc, false);
   assert.deepEqual(docs.nodeTests, ['tests/docs-maintenance.test.mjs']);
   assert.deepEqual(docs.compile, { main: false, test: false });
+
+  // Controlled docs / design tokens registered in NODE_TEXT_SCANS still trigger their guards under -Affected.
+  const cssChange = select(change('docs/design/design.css', 'a', 'b'));
+  assert.ok(cssChange.nodeTests.includes('tests/design-colors.test.mjs'));
+  assert.ok(cssChange.nodeTests.includes('tests/design-tokens.test.mjs'));
+  const leaseChange = select(change('EXCEPTIONS.md', 'a', 'b'));
+  assert.ok(leaseChange.nodeTests.includes('tests/architecture-ratchet.test.mjs'));
+  assert.ok(leaseChange.nodeTests.includes('tests/docs-maintenance.test.mjs'));
 });
 
 test('node graph follows dynamic imports, extensionless TS, deleted imports, fixtures, fonts and hook config', () => {

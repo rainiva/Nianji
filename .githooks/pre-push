@@ -1,0 +1,69 @@
+#!/bin/sh
+set -e
+cd "$(git rev-parse --show-toplevel)"
+
+zero_sha="0000000000000000000000000000000000000000"
+has_push_commit=false
+head_sha=$(git rev-parse HEAD 2>/dev/null || true)
+
+while IFS=' ' read -r local_ref local_sha remote_ref remote_sha; do
+  [ -z "$local_sha" ] && continue
+  if [ "$local_sha" = "$zero_sha" ]; then
+    continue
+  fi
+  has_push_commit=true
+  target_commit=$(git rev-parse --verify "${local_sha}^{commit}" 2>/dev/null || printf '%s' "$local_sha")
+  if [ -n "$head_sha" ] && [ "$target_commit" != "$head_sha" ]; then
+    echo "pre-push: 待推送提交 ($target_commit) 与当前检出 HEAD ($head_sha) 不一致，拒绝使用不匹配的工作区执行构建校验。" >&2
+    echo "  请先 checkout 至目标分支后再推送（或用 --no-verify 显式跳过）。" >&2
+    exit 1
+  fi
+done
+
+if [ "$has_push_commit" != true ]; then
+  exit 0
+fi
+
+if ! git diff --quiet || ! git diff --cached --quiet; then
+  echo "pre-push: 工作区或暂存区存在未提交改动，拒绝执行全量推送校验。" >&2
+  echo "  请先提交或 stash 清理工作区，避免本地脏改动污染推送验证结果。" >&2
+  exit 1
+fi
+
+untracked=$(git ls-files --others --exclude-standard)
+if [ -n "$untracked" ]; then
+  echo "pre-push: 工作区存在未跟踪文件，拒绝执行全量推送校验：" >&2
+  echo "$untracked" | sed 's/^/  /' >&2
+  echo "  请先提交或清理后再推送。" >&2
+  exit 1
+fi
+
+resolve_gnu_timeout() {
+  for cand in /usr/bin/timeout "$(command -v timeout 2>/dev/null || true)"; do
+    if [ -n "$cand" ] && [ -x "$cand" ] && "$cand" --version 2>/dev/null | grep -qi 'GNU coreutils'; then
+      printf '%s\n' "$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
+gnu_timeout=$(resolve_gnu_timeout || true)
+
+run_bounded() {
+  limit="$1"
+  stage="$2"
+  shift 2
+  if [ -n "$gnu_timeout" ]; then
+    rc=0
+    "$gnu_timeout" --kill-after=5 "${limit}s" "$@" || rc=$?
+    if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+      echo "[timeout] pre-push: ${stage} exceeded ${limit}s" >&2
+    fi
+    return "$rc"
+  fi
+  "$@"
+}
+
+echo "==> pre-push: 运行完整门禁（全量电脑端测试 + 类型检查 + 主包与测试包编译）"
+run_bounded 1320 "full check.ps1" powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1

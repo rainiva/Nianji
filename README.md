@@ -6,11 +6,13 @@
 
 | 文档 | 内容 |
 |---|---|
+| [ARCHITECTURE](ARCHITECTURE.md) | 跨端慢变量权威地图、唯一写者与关键 ADR 速查（上限 100 行） |
+| [EXCEPTIONS](EXCEPTIONS.md) | 架构与门禁例外租约登记表（机器校验到期日） |
 | [产品规划](docs/product.md) | 范围、规则含义、交互语义、待决定事项 |
 | [技术设计](docs/technical-design.md) | 架构、规范入口、事实所有者、不变量、重要决策 |
 | [质量与验收](docs/quality.md) | 证据层级、回归要求、验收用例 |
 | [工作清单](docs/work.md) | 未关闭事项与下一步 |
-| [AGENTS](AGENTS.md) | AI 执行规则与文档写法 |
+| [AGENTS](AGENTS.md) | AI 执行规则与 Rule ↔ Enforcer 对照表 |
 
 `_archive/` 存放 v0.2～v0.4 的历史原稿，只读。
 
@@ -38,6 +40,14 @@ node scripts/affected.mjs --base <提交>
 # 提交钩子使用：全部电脑端测试与类型检查，按改动决定是否编译
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Commit
 
+# 单向生成跨端视觉色值（由 docs/design/design.css 生成 color.json 与未来安卓 NianjiColors.kt）
+node scripts/design-tokens.mjs
+node scripts/design-tokens.mjs --check
+
+# 定向 AST 变异测试与 Rule-to-Guard 确定性 Eval 套件
+node scripts/mutation-test.mjs
+node tests/evals/run-evals.mjs
+
 # 只编译
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hvigor.ps1
 
@@ -61,8 +71,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/device-test.ps1 -Tar
 python -m http.server 8765 --bind 127.0.0.1
 ```
 
-提交钩子 `.githooks/pre-commit` 在工作区存在未暂存修改或未跟踪文件时拒绝提交，然后运行 `check.ps1 -Commit`。
-`.githooks/commit-msg` 在提交改了代码（`entry/`、`server/`、`scripts/`、`tests/` 等）却没改文档时，要求提交说明里有一行“文档：……”，如“文档：无需更新”，由 `scripts/hooks/commit-docs.mjs` 判断。
+提交钩子 `.githooks/pre-commit` 在工作区存在未暂存修改或未跟踪文件时拒绝提交，先运行 `<1s` Stage 0 快速门禁（`scripts/pre-commit-fast-gate.mjs`），再运行 `check.ps1 -Commit`，最后输出非阻断文档与高杠杆提醒（`scripts/doc-sync-check.mjs`）；`.githooks/pre-push` 在推送前运行完整 `check.ps1`；`.agents/hooks.json` 为 Antigravity 配置回合结束慢变量同步与高杠杆提醒。
+`.githooks/commit-msg` 在提交改了代码（`entry/`、`android/`、`server/`、`scripts/`、`tests/` 等）却没改文档时，要求提交说明里有一行“文档：……”，如“文档：无需更新”，由 `scripts/hooks/commit-docs.mjs` 判断。
 
 ## 反馈服务
 

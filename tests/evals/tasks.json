@@ -1,0 +1,110 @@
+[
+  {
+    "id": "EVAL-01",
+    "ruleRef": "SQL 业务表唯一写者且禁止使用 SQLite REPLACE INTO（ADR-022）",
+    "guardModule": "tests/canonical-authority-guard.test.mjs",
+    "guardFn": "checkSqlTableSingleWriters",
+    "mode": "files-nonbi",
+    "fileRel": "entry/src/main/ets/pages/NewPage.ets",
+    "badSnippet": "db.run('INSERT OR REPLACE INTO task VALUES (1)'); db.run('DELETE FROM daily_record');\n",
+    "goodSnippet": "await services.dailyRecords.setDailyQuantity('t1', '2026-12-15', 100);\n",
+    "expectErrorPatterns": [
+      "REPLACE",
+      "unauthorized SQL write to table \"daily_record\""
+    ]
+  },
+  {
+    "id": "EVAL-02",
+    "ruleRef": "RDB 底层连接与事务接口只归 RdbDatabase / ReadOnlyRdbDatabase",
+    "guardModule": "tests/canonical-authority-guard.test.mjs",
+    "guardFn": "checkRdbExecutionOwners",
+    "mode": "files-nonbi",
+    "fileRel": "entry/src/main/ets/pages/NewPage.ets",
+    "badSnippet": "relationalStore.getRdbStore(ctx, cfg); store.beginTransaction();\n",
+    "goodSnippet": "await services.days.dayView('2026-12-15');\n",
+    "expectErrorPatterns": [
+      "getRdbStore",
+      "beginTransaction"
+    ]
+  },
+  {
+    "id": "EVAL-03",
+    "ruleRef": "禁止绕过文件系统写网关或自建 Preferences / AppStorage 影子偏好",
+    "guardModule": "tests/canonical-authority-guard.test.mjs",
+    "guardFn": "checkFsAndPreferenceBoundaries",
+    "mode": "files-nonbi",
+    "fileRel": "entry/src/main/ets/pages/NewSettings.ets",
+    "badSnippet": "fileIo.writeSync(fd, 'x'); preferences.getPreferencesSync(ctx, { name: 'shadow' }); AppStorage.setOrCreate('pref', 1);\n",
+    "goodSnippet": "await services.settings.setDayStartHour(4);\n",
+    "expectErrorPatterns": [
+      "unauthorized filesystem write",
+      "Preferences store",
+      "AppStorage\\.setOrCreate"
+    ]
+  },
+  {
+    "id": "EVAL-04",
+    "ruleRef": "禁止未登记的模块级可变全局状态，且 BuildProfile.DEBUG 仅允许在 EntryAbility 使用",
+    "guardModule": "tests/canonical-authority-guard.test.mjs",
+    "guardFn": "checkGlobalStateAndDebugGate",
+    "mode": "files-global-nonbi",
+    "fileRel": "entry/src/main/ets/application/NewService.ts",
+    "badSnippet": "let hiddenGlobal = 0; const d = BuildProfile.DEBUG;\n",
+    "goodSnippet": "export const CONSTANT_LIMIT = 100;\n",
+    "expectErrorPatterns": [
+      "unregistered module-level mutable",
+      "BuildProfile\\.DEBUG"
+    ]
+  },
+  {
+    "id": "EVAL-05",
+    "ruleRef": "纯 TS 核心禁止渗漏 ohos.* 协议、file:// URI 拼接与直接 Date.now()",
+    "guardModule": "tests/platform-neutrality-guard.test.mjs",
+    "guardFn": "findPureTsPlatformLeaks",
+    "fileRel": "entry/src/main/ets/application/NewHelper.ts",
+    "badSnippet": "export function bad(p: string): string { return 'file://' + p + 'ohos.want.action' + Date.now(); }\n",
+    "goodSnippet": "export function ok(p: string, nowMs: () => number): string { return `${p}:${nowMs()}`; }\n",
+    "expectErrorPatterns": [
+      "forbidden \"file://\"",
+      "forbidden ohos\\.\\* protocol literal",
+      "direct Date\\.now\\(\\)"
+    ]
+  },
+  {
+    "id": "EVAL-06",
+    "ruleRef": "禁止新增裸 (error as Error).message 强转",
+    "guardModule": "tests/canonical-authority-guard.test.mjs",
+    "guardFn": "checkRawErrorCasts",
+    "fileRel": "entry/src/main/ets/application/NewUseCase.ts",
+    "badSnippet": "export function msg(e: unknown): string { return (e as Error).message; }\n",
+    "goodSnippet": "export function msg(e: unknown): string { return e instanceof Error ? e.message : ''; }\n",
+    "expectErrorPatterns": [
+      "exceeds ratchet limit 0"
+    ]
+  },
+  {
+    "id": "EVAL-07",
+    "ruleRef": "不设上帝模块：拦截超 LOC 与超公开方法数的肥大门面",
+    "guardModule": "tests/architecture-ratchet.test.mjs",
+    "guardFn": "checkEtsModuleRatchet",
+    "fileRel": "application/FatManager.ts",
+    "badSnippet": "export class FatManager { m1(){} m2(){} m3(){} m4(){} m5(){} m6(){} m7(){} m8(){} m9(){} m10(){} m11(){} m12(){} m13(){} m14(){} m15(){} m16(){} }\n",
+    "goodSnippet": "export class FocusedService { save(){} load(){} }\n",
+    "expectErrorPatterns": [
+      "public method count 16 exceeds ratchet limit 15"
+    ]
+  },
+  {
+    "id": "EVAL-08",
+    "ruleRef": "行为测试三不准：禁止只 .push() 不断言及覆写生产实例同类兄弟方法",
+    "guardModule": "tests/test-quality-guard.test.mjs",
+    "guardFn": "checkTestQuality",
+    "fileRel": "tests/new-fake.test.mjs",
+    "badSnippet": "test('bad', () => { const log = []; log.push('a'); const svc = new BackupService(); svc.restore = async () => {}; });\n",
+    "goodSnippet": "test('good', () => { const log = []; log.push('a'); assert.deepEqual(log, ['a']); });\n",
+    "expectErrorPatterns": [
+      "write-only test array",
+      "overrides sibling method"
+    ]
+  }
+]

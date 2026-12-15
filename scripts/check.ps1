@@ -9,9 +9,75 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $studio = if ($env:DEVECO_HOME) { $env:DEVECO_HOME } else { 'D:\Apps\DevEco Studio' }
 $node = Join-Path $studio 'tools\node\node.exe'
+$previousTestContext = $env:NODE_TEST_CONTEXT
+$gitHookVars = @('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_COMMON_DIR', 'GIT_PREFIX')
+$previousGitEnv = @{}
+foreach ($v in $gitHookVars) { $previousGitEnv[$v] = [Environment]::GetEnvironmentVariable($v, 'Process') }
+
+function Format-WinArg([string]$Arg) {
+  if ($null -eq $Arg -or $Arg.Length -eq 0) { return '""' }
+  if ($Arg -notmatch '[\s"]') { return $Arg }
+  $sb = [System.Text.StringBuilder]::new('"')
+  $slashes = 0
+  foreach ($ch in $Arg.ToCharArray()) {
+    if ($ch -eq '\') { $slashes++ }
+    elseif ($ch -eq '"') {
+      [void]$sb.Append('\', $slashes * 2 + 1).Append('"')
+      $slashes = 0
+    } else {
+      if ($slashes -gt 0) { [void]$sb.Append('\', $slashes); $slashes = 0 }
+      [void]$sb.Append($ch)
+    }
+  }
+  if ($slashes -gt 0) { [void]$sb.Append('\', $slashes * 2) }
+  [void]$sb.Append('"')
+  return $sb.ToString()
+}
+
+function Resolve-TimeoutSec([string]$EnvName, [int]$DefaultSec) {
+  $raw = [Environment]::GetEnvironmentVariable($EnvName, 'Process')
+  $parsed = 0
+  if ($raw -and [int]::TryParse($raw.Trim(), [ref]$parsed) -and $parsed -gt 0) {
+    return [Math]::Min($parsed, 86400)
+  }
+  return [Math]::Min([Math]::Max($DefaultSec, 1), 86400)
+}
+
+function Invoke-BoundedProcess([string]$Stage, [string]$FilePath, [string[]]$ArgumentList, [int]$LimitSeconds) {
+  $safeLimit = [Math]::Min([Math]::Max($LimitSeconds, 1), 86400)
+  $psi = [System.Diagnostics.ProcessStartInfo]::new()
+  $psi.FileName = $FilePath
+  $psi.Arguments = (($ArgumentList | ForEach-Object { Format-WinArg $_ }) -join ' ')
+  $psi.WorkingDirectory = (Get-Location).Path
+  $psi.UseShellExecute = $false
+  $proc = [System.Diagnostics.Process]::new()
+  $proc.StartInfo = $psi
+  try {
+    [void]$proc.Start()
+    if (-not $proc.WaitForExit($safeLimit * 1000)) {
+      $procId = $proc.Id
+      try { & taskkill /PID $procId /T /F 2>$null | Out-Null } catch {}
+      try { if (-not $proc.HasExited) { $proc.Kill() } } catch {}
+      try { [void]$proc.WaitForExit(5000) } catch {}
+      [Console]::Error.WriteLine("[timeout] $Stage exceeded ${safeLimit}s (PID=$procId); killed process tree")
+      return 124
+    }
+    return $proc.ExitCode
+  } finally {
+    $proc.Dispose()
+  }
+}
+
 Push-Location $root
 try {
   if (-not (Test-Path -LiteralPath $node)) { throw "DevEco node.exe not found at $node (set DEVECO_HOME)" }
+
+  if ((Test-Path -LiteralPath (Join-Path $root '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    $hooksPath = [string](& git config --get core.hooksPath 2>$null)
+    if ($LASTEXITCODE -ne 0 -or $hooksPath.Trim() -ne '.githooks') {
+      Write-Warning 'Git core.hooksPath is not set to .githooks; run: git config core.hooksPath .githooks'
+    }
+  }
 
   $plan = $null
   if (($Quick -and ($Affected -or $Commit)) -or ($Affected -and $Commit)) {
@@ -23,6 +89,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Affected selection failed' }
     $plan = ($json -join "`n") | ConvertFrom-Json
   }
+
+  # Clear inherited NODE_TEST_CONTEXT and git-hook repo overrides so nested temp-repo tests never read the outer index.
+  $env:NODE_TEST_CONTEXT = $null
+  foreach ($v in $gitHookVars) { [Environment]::SetEnvironmentVariable($v, $null, 'Process') }
 
   # Keep @(...) outside if so PowerShell 5.1 does not unwrap a single-item array into a string.
   $nodeTests = @(if ($Affected) { $plan.nodeTests } else {
@@ -37,8 +107,10 @@ try {
     # An empty --test argument list would discover and run every test.
     if ($nodeTests.Count -gt 0) {
       Write-Host '==> node --test'
-      & $node --no-warnings --import ./tests/register-ets.mjs --test @nodeTests
-      if ($LASTEXITCODE -ne 0) { throw 'node --test failed' }
+      $nodeTimeout = Resolve-TimeoutSec 'NIANJI_NODE_TEST_TIMEOUT_SEC' 300
+      $nodeArgs = @('--no-warnings', '--import', './tests/register-ets.mjs', '--test', '--test-timeout=60000') + $nodeTests
+      $nodeExit = Invoke-BoundedProcess -Stage 'node --test' -FilePath $node -ArgumentList $nodeArgs -LimitSeconds $nodeTimeout
+      if ($nodeExit -ne 0) { throw "node --test failed (exit $nodeExit)" }
     }
     # ArkTS only compiles reachable files; check the entire pure layers separately.
     if ($typeCheck) {
@@ -73,6 +145,8 @@ try {
     if ($plan.full) { Write-Host ('==> Full storage foundation: ' + $plan.full) }
   }
 } finally {
+  $env:NODE_TEST_CONTEXT = $previousTestContext
+  foreach ($v in $gitHookVars) { [Environment]::SetEnvironmentVariable($v, $previousGitEnv[$v], 'Process') }
   Pop-Location
 }
 Write-Host '==> check.ps1 passed'

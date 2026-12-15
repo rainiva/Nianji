@@ -1,73 +1,24 @@
 # 念迹开发规则
 
-HarmonyOS 原生、离线优先的个人日课登记应用。工程在 `entry/`，业务规则在 `entry/src/main/ets/domain/`；分层见[技术设计](docs/technical-design.md#分层与规范入口)，由 `tests/layering.test.mjs` 守护。
+离线优先个人日课登记应用（HarmonyOS 主工程 `entry/`，跨端原生 Android 规划中 `android/`，反馈外链 `server/feedback/`）。全端共享慢变量见 [ARCHITECTURE.md](ARCHITECTURE.md)，例外租约见 [EXCEPTIONS.md](EXCEPTIONS.md)（`[]`），详细规则与文档归属见 [README.md](README.md) 与 [docs/technical-design.md](docs/technical-design.md)。
 
-## 完成标准
+## Rule ↔ Enforcer（凡机器可裁决的约束均由确定性门禁强制，不在散文中重复）
 
-- 测试范围按[最小充分回归](docs/quality.md#最小充分回归)由改动决定：电脑端测试与编译只跑判定脚本选出的；设备用例与截图由负责开发的 AI 读改动逐条选定，运行前列出并逐套件说明理由，命令见 [README](README.md#常用命令)。存储底座以外的全量设备测试须经用户审批。“验证受阻”不算通过。
-- 改了行为就改或补测试；补的测试要能在行为被破坏时失败。新增源文件时在对照表登记类别。
-- 用通俗的中文汇报结果、失败和未验证的部分：先说结论和对用户的影响，再说细节；电脑上的测试结果与模拟器、真机结果分开写。
-
-## 硬约束
-
-- 写前现场读取目标文件与 Git 状态，保护已有修改；手工文本用精确编辑并保持 UTF-8 无 BOM。
-- Claude Code hook（见 [README](README.md#自动拦截)）拦下或要求确认的操作，按提示改正或请用户批准，不换写法绕过。
-- 文档跟随改动同步。每项改动交给用户前，按下表判断要不要更新文档；需要而没改的不算完成：
-
-  | 发生了什么 | 更新到 |
-  |---|---|
-  | 用户确认了需求、取舍或排期 | 产品规划（范围、规则含义或待决定事项） |
-  | 入口、写者、数据结构、不变量或重要决策变了 | 技术设计 |
-  | 验收方法、用例或证据要求变了 | 质量与验收 |
-  | 新发现或解决了一个未关闭问题，或阻塞条件变了 | 工作清单 |
-  | 命令、环境或提交钩子变了 | README |
-
-  只修 bug、重构或补测试且不涉及上表任何一行时，不改文档。改了代码却没改文档的提交，在提交说明里写一行“文档：无需更新”或“文档：已更新 某某”，由 commit-msg 钩子检查。
-- 用户的修习记录不得丢失或被静默改写；涉及存储结构、迁移或备份恢复的改动必须有测试。
-- 首版只读写本机数据，不加账号、遥测；App 本身不联网、不申请联网权限。设置里的“问题反馈”只用系统浏览器打开技术设计 ADR-031 登记的念迹反馈网页（网址只附带版本号）；网页提交的只有用户自己填写的内容、所选截图与版本号，不带设备标识。由 `tests/feedback-boundary.test.mjs` 守护。云同步已搁置（见[产品规划·待决定事项](docs/product.md#待决定事项)），重启之前不预建同步、账号或网络模块，见[为云同步保留的边界](docs/technical-design.md#为云同步保留的边界)。
-- 提交、推送、安装、发布只在用户明确授权后执行；授权范围内直接执行，不重复确认。
-- 遵守[关键不变量](docs/technical-design.md#关键不变量)；能自动验证的由测试守护，缺口列入工作清单。
-- `_archive/` 是冻结的历史原稿，只读，不作为任何事实的来源，也不同步更新。
-
-## 单一入口、单一真源、不设上帝模块
-
-- **单一入口**：每项业务能力只有一个规范用例（见[规范入口](docs/technical-design.md#分层与规范入口)）。新增界面入口只做薄适配，调用同一用例，不复制校验、保存或计算逻辑；不绕过用例直接写仓储或执行 SQL；测试走与用户相同的路径。
-- **单一真源**：每个事实只有一个权威来源和一个写者（见[事实目录与所有者](docs/technical-design.md#事实目录与所有者)）。部数、状态、累计等派生值现算或从真源重建，不反写；默认值、常量、规则只定义一处，别处引用；不长期双写。
-- **不设上帝模块**：按业务能力、状态所有权和变化原因划分模块，每个模块能用一句话说清职责。不建全能 Manager、Helper、Utils；拆分时拆的是职责和状态，不是把同一个大对象切成多个文件。单文件超过约800行、公开方法超过约15个或同时跨三层时，先检查职责再决定是否拆。
-- 发现以上问题，在[工作清单](docs/work.md)记录；修复后删除该条，过程写进提交说明。每修一类问题，至少加一种测试或检查防止再犯。
-
-## 规则怎么落地
-
-- 规则只由现有文档和 `tests/` 里的测试承载：能写成测试的写成测试；写不成测试的，经用户确认后加入上面的硬约束，否则只是建议。
-- 日志、测量数据和临时脚本不入库。
-
-## 文档写法
-
-| 内容 | 只写在 |
+| 规则类别 | 机器强制执行器（Enforcer） |
 |---|---|
-| 需求、规则的用户可见含义、交互语义、待决定事项 | [产品规划](docs/product.md) |
-| 架构、入口、事实所有者、数据语义、不变量、重要决策 | [技术设计](docs/technical-design.md) |
-| 证据层级、回归要求、验收用例 | [质量与验收](docs/quality.md) |
-| 未关闭事项与下一步 | [工作清单](docs/work.md) |
-| 命令、环境、提交钩子、品牌资源生成 | [README](README.md) |
-| 界面外观：逐屏设计稿、色值与组件（规则与文案以产品规划为准） | `docs/design/`；设计规范在 `docs/design/README.md` |
-| 隐私政策底稿（正式版以华为托管为准） | [隐私政策底稿](docs/privacy-policy.md) |
-| AI 执行规则 | 本文件 |
-| 实施计划（过程记录，不是需求或契约的来源） | `docs/superpowers/plans/` |
+| 分层方向与纯层零平台/零 `Date.now()` 泄露 | `tests/layering.test.mjs`、`tests/platform-neutrality-guard.test.mjs` |
+| SQL 表唯一写者、禁 `REPLACE INTO`、RDB/FS 写网关、禁影子偏好、全局 `let`、`BuildProfile.DEBUG` 与裸错误强转 | `tests/canonical-authority-guard.test.mjs` |
+| 零联网权限、外链与剪贴板边界 | `tests/feedback-boundary.test.mjs`、`tests/feedback-server.test.mjs`、`tests/feedback-web.test.mjs` |
+| 文件 LOC/状态/Builder/绑定/公开方法/导入双向棘轮、删除门禁、租约与文档精简度 | `scripts/architecture-ratchets.mjs`、`tests/architecture-ratchet.test.mjs` |
+| 死文件、零扇入值导出与孤儿资源 | `tests/dead-code-and-orphan-resources.test.mjs` |
+| 视觉令牌单向生成、无 `Divider`、滚动条隐藏、大字号、动效、按住删除与莲池/图标契约 | `scripts/design-tokens.mjs`、`tests/design-tokens.test.mjs`、`tests/design-colors.test.mjs`、`tests/scrollbars.test.mjs`、`tests/large-font-rules.test.mjs`、`tests/motion.test.mjs`、`tests/hold-delete.test.mjs`、`tests/font-coverage.test.mjs` |
+| 测试质量（禁只写不读数组、禁兄弟方法覆写、禁聚焦/跳过/`Math.random`）、4 协议 BFS、变异测试与 Eval | `tests/test-quality-guard.test.mjs`、`tests/protocol-bfs-model-check.test.mjs`、`scripts/mutation-test.mjs`、`tests/evals/run-evals.mjs` |
+| 提交前 Stage 0（密钥/签名/大文件/BOM/CRLF/ASCII `.ps1`/Schema 升版/LOC 余量冻结）、变更分流与文档链接 | `scripts/pre-commit-fast-gate.mjs`、`scripts/affected.mjs`、`tests/affected.test.mjs`、`tests/docs-maintenance.test.mjs`、`.githooks/*` |
 
-- 别处需要时放链接，不复述。
-- 工作清单每条一行，写问题、下一步与“关闭条件：”（格式由 `tests/docs-maintenance.test.mjs` 守护）。改动未在真机上看过的手感与外观，只写在提交说明与当次汇报里，不进工作清单；用户试用中提出时再开条目。
-- 结论先写；一段只说一件事，过长就拆成要点或删减。
-- 只写当前有效的规则、事实和未关闭事项；过程写进提交说明，代码状态以 Git 为准。决定日期只记在重要决策或待决定事项。
-- 常量、字段和算法步骤以源码与测试为准；文档写含义、所有者和理由，不抄数值。
-- 结论的证据边界统一按[证据层级](docs/quality.md#证据层级)，不逐句重复。
+## 机器无法完全判定的核心纪律
 
-## 按需实现
-
-- **只做当前任务。** 只实现已确认的需求及其必要的正确性保障；不做无关重构，不预建通用框架、插件机制或兼容层。
-- **推测性复杂度先确认。** 没有需求、平台契约或具体可达故障支撑的并发、安全或兼容防护，默认不加；确需加时先说明触发条件、后果、成本和更简单的替代方案，经用户确认再做。
-- **校验归边界，不逐层重复。** 用户输入、持久化数据和备份文件在所属入口按契约校验；内部传递明确类型，不反复判空或补默认值。
-- **只在有处理职责的地方捕获错误。** 不吞错，不用空值或伪成功掩盖失败；不逐层捕获再原样抛出。
-- **先找现成实现。** 平台能力依次查项目已有、目标版本官方文档与示例、成熟开源、最小自实现；新增第三方依赖先经用户确认。没查到就说没查到，不编造来源。
-- **复用现有机制，不叠加第二套。** 沿用规范入口、事务和状态所有者，不为局部功能另建旁路写入或重复状态。
-- **精简实现，不精简保障。** 行为变更先用测试证明目标行为尚未满足，再做最小实现；当前自动化无法覆盖时说明限制和替代验证方式。
+1. **数据零丢失与授权红线**：修习记录绝不丢失或静默改写；存储/迁移/备份改动必配测试；`_archive/` 冻结只读。提交、推送、签名、安装、部署只在用户明确授权后执行，授权范围内不重复确认；Claude Code hook（`scripts/hooks/agent-guard.mjs`）拦下的操作按提示改正或请用户批准，不绕过。
+2. **最小充分回归与诚实汇报**：电脑端只跑 `scripts/affected.mjs` 选出的检查；设备用例与截图由 AI 按 [docs/quality.md](docs/quality.md#最小充分回归) 逐条选定并先报备，存储底座外全量设备测试须审批，“验证受阻”不算通过。通俗中文先结论后细节，电脑端与模拟器/真机结果分开写。
+3. **单一入口、按需实现与写前核验**：不设上帝模块、不建无需求支撑的推测性框架或云同步空壳（云同步搁置边界见 [docs/technical-design.md](docs/technical-design.md#为云同步保留的边界)）；校验归边界、只在有处理职责处捕错。改前现场读目标文件与 `git status`、保护已有修改；动高危状态机或并发路径前先列二阶故障表并做前置 BFS/交错机检；新增源文件须在 `scripts/impact-map.mjs` 登记。
+4. **文档同步与唯一正文**：改了需求进 [docs/product.md](docs/product.md)、架构/契约/不变量进 [docs/technical-design.md](docs/technical-design.md) 与 [ARCHITECTURE.md](ARCHITECTURE.md)、验收进 [docs/quality.md](docs/quality.md)、未关闭问题进 [docs/work.md](docs/work.md)（每条一行含“下一步：”“关闭条件：”）、命令/钩子进 [README.md](README.md)；只修 bug/重构/补测不涉上述时在提交说明写“文档：无需更新”。别名处只放链接不复述；日志、测量数据与临时脚本不入库。
+5. **小粒度写审分离与反假拆分**：每完成小闭环并跑通验证后留工作区先审 `git diff`（核查二阶故障、对称分支与测试能抓坏实现）；拆分拆真职责与状态所有权，绝不搬壳。

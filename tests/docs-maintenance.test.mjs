@@ -12,7 +12,7 @@ function maintainedDocs(root) {
   const inDir = dir => existsSync(join(root, dir))
     ? readdirSync(join(root, dir)).filter(name => name.endsWith('.md')).map(name => `${dir}/${name}`)
     : [];
-  return ['AGENTS.md', 'CLAUDE.md', 'README.md', ...inDir('docs')];
+  return ['AGENTS.md', 'ARCHITECTURE.md', 'CLAUDE.md', 'EXCEPTIONS.md', 'README.md', ...inDir('docs')];
 }
 
 // GitHub 标题锚点：小写，去掉标点（含全角），空格变连字符，重复标题加 -1、-2。
