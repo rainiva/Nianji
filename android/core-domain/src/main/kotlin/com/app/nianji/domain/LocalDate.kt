@@ -12,7 +12,8 @@ fun isValidDayStartHour(hour: Int): Boolean = hour in 0..DAY_START_HOUR_MAX
 private fun isLeapYear(year: Int): Boolean =
     (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
 
-private fun daysInMonth(year: Int, month: Int): Int = when (month) {
+/** 返回公历某年某月天数；月份不在 1..12 时返回 0（供 isValidLocalDate 使用，调用方须确保月份合法）。 */
+fun daysInCivilMonth(year: Int, month: Int): Int = when (month) {
     1, 3, 5, 7, 8, 10, 12 -> 31
     4, 6, 9, 11 -> 30
     2 -> if (isLeapYear(year)) 29 else 28
@@ -50,7 +51,7 @@ fun isValidLocalDate(value: String): Boolean {
     val month = match.groupValues[2].toInt()
     val day = match.groupValues[3].toInt()
     if (year < 1 || month !in 1..12 || day < 1) return false
-    return day <= daysInMonth(year, month)
+    return day <= daysInCivilMonth(year, month)
 }
 
 fun addDays(date: LocalDate, days: Int): LocalDate {
@@ -64,7 +65,7 @@ fun addDays(date: LocalDate, days: Int): LocalDate {
 }
 
 /** ISO 星期：1=周一 .. 7=周日。1970-01-01 为周四（4）。 */
-internal fun isoWeekday(date: LocalDate): Int {
+fun isoWeekday(date: LocalDate): Int {
     require(isValidLocalDate(date)) { "Invalid local date: $date" }
     val z = daysFromCivil(
         date.substring(0, 4).toInt(),
@@ -72,6 +73,21 @@ internal fun isoWeekday(date: LocalDate): Int {
         date.substring(8, 10).toInt(),
     )
     return (((z + 3) % 7 + 7) % 7).toInt() + 1
+}
+
+/** 两个有效修习日相差的天数（to - from）。 */
+fun daysBetween(from: LocalDate, to: LocalDate): Long {
+    require(isValidLocalDate(from)) { "Invalid local date: $from" }
+    require(isValidLocalDate(to)) { "Invalid local date: $to" }
+    return daysFromCivil(
+        to.substring(0, 4).toInt(),
+        to.substring(5, 7).toInt(),
+        to.substring(8, 10).toInt(),
+    ) - daysFromCivil(
+        from.substring(0, 4).toInt(),
+        from.substring(5, 7).toInt(),
+        from.substring(8, 10).toInt(),
+    )
 }
 
 data class LocalClock(

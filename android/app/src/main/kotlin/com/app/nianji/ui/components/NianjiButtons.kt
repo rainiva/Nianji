@@ -1,0 +1,285 @@
+package com.app.nianji.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.app.nianji.presentation.stackedAt
+import com.app.nianji.ui.theme.NianjiDimens
+import com.app.nianji.ui.theme.NianjiTheme
+import kotlin.math.max
+
+/** 单行自适应缩字文本：超宽时先按 1sp 步进缩小至 minFontSize，触底后再省略（大字号原则 3）。 */
+@Composable
+fun AutoFitSingleLineText(
+    text: String,
+    maxFontSize: TextUnit,
+    minFontSize: TextUnit,
+    color: Color,
+    modifier: Modifier = Modifier,
+    fontWeight: FontWeight = FontWeight.Normal,
+    fontFamily: FontFamily = NianjiTheme.fonts.body,
+    textAlign: TextAlign = TextAlign.Start,
+) {
+    val maxSp = maxFontSize.value
+    val minSp = minFontSize.value.coerceAtMost(maxSp)
+    val fontScale = NianjiTheme.fontScale
+    var currentSp by remember(text, maxSp, minSp, fontScale, fontFamily) { mutableFloatStateOf(maxSp) }
+
+    Text(
+        text = text,
+        fontSize = currentSp.sp,
+        fontWeight = fontWeight,
+        fontFamily = fontFamily,
+        color = color,
+        textAlign = textAlign,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { result ->
+            if (result.didOverflowWidth && currentSp > minSp) {
+                currentSp = max(minSp, currentSp - 1f)
+            }
+        },
+        modifier = modifier,
+    )
+}
+
+/** 统一淡墨水波纹点击修饰符，替换 Material 默认亮色波纹。 */
+fun Modifier.nianjiClickable(
+    enabled: Boolean = true,
+    role: Role? = null,
+    onClick: () -> Unit,
+): Modifier = composed {
+    val wash = NianjiTheme.colors.pressWash
+    val interaction = remember { MutableInteractionSource() }
+    clickable(
+        enabled = enabled,
+        role = role,
+        interactionSource = interaction,
+        indication = ripple(bounded = true, color = wash),
+        onClick = onClick,
+    )
+}
+
+/** 润玉浅宣圆角卡片（默认 surface 底 + 0.75dp cardBorder 细描边）。 */
+@Composable
+fun NianjiCard(
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = NianjiTheme.colors.surface,
+    borderColor: Color = NianjiTheme.colors.cardBorder,
+    radius: Dp = NianjiDimens.RadiusCard,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(radius)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(backgroundColor)
+            .border(BorderStroke(0.75.dp, borderColor), shape = shape),
+        content = content,
+    )
+}
+
+/** 卡片内发丝分界细线（1dp rule 色，可左右内缩；全站不用 Material Divider）。 */
+@Composable
+fun NianjiCardRule(
+    modifier: Modifier = Modifier,
+    insetHorizontal: Dp = 16.dp,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = insetHorizontal)
+            .height(1.dp)
+            .background(NianjiTheme.colors.rule),
+    )
+}
+
+/** 通栏实心主按钮（inkFill 底 + onInk 字；禁用态退为 softBtn + muted）。 */
+@Composable
+fun NianjiPrimaryButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = NianjiTheme.colors
+    val stacked = stackedAt(NianjiTheme.fontScale)
+    val shape = RoundedCornerShape(NianjiDimens.RadiusPill)
+    Box(
+        modifier = modifier
+            .defaultMinSize(minHeight = NianjiDimens.WideButtonHeight)
+            .clip(shape)
+            .background(if (enabled) colors.inkFill else colors.softBtn)
+            .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = if (stacked) 12.dp else 0.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        AutoFitSingleLineText(
+            text = label,
+            maxFontSize = NianjiDimens.FsValue,
+            minFontSize = NianjiDimens.FsNote,
+            fontWeight = FontWeight.Medium,
+            color = if (enabled) colors.onInk else colors.muted,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** 无框极淡浅底次按钮（softBtn 底 + text 字），用于确认面板取消与返回修改。 */
+@Composable
+fun NianjiSoftButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = NianjiDimens.FsBody,
+    enabled: Boolean = true,
+) {
+    val colors = NianjiTheme.colors
+    val stacked = stackedAt(NianjiTheme.fontScale)
+    val shape = RoundedCornerShape(NianjiDimens.RadiusPill)
+    Box(
+        modifier = modifier
+            .defaultMinSize(minHeight = NianjiDimens.WideButtonHeight)
+            .clip(shape)
+            .background(colors.softBtn)
+            .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = if (stacked) 12.dp else 0.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        AutoFitSingleLineText(
+            text = label,
+            maxFontSize = fontSize,
+            minFontSize = NianjiDimens.FsNote,
+            fontWeight = FontWeight.Medium,
+            color = if (enabled) colors.text else colors.muted,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** 通栏空心胶囊次要按钮（1dp ink 边 + ink 字，可选细线图标）。 */
+@Composable
+fun NianjiOutlineWideButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: NianjiIconGlyph? = null,
+    enabled: Boolean = true,
+) {
+    val colors = NianjiTheme.colors
+    val stacked = stackedAt(NianjiTheme.fontScale)
+    val shape = RoundedCornerShape(NianjiDimens.RadiusPill)
+    val tint = if (enabled) colors.ink else colors.muted
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = NianjiDimens.MinTouch)
+            .clip(shape)
+            .border(BorderStroke(1.dp, tint), shape = shape)
+            .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .padding(horizontal = 16.dp, vertical = if (stacked) 10.dp else 0.dp),
+        horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            NianjiIcon(glyph = icon, size = NianjiDimens.OutlineIconSize, color = tint)
+        }
+        AutoFitSingleLineText(
+            text = label,
+            maxFontSize = NianjiDimens.FsBody,
+            minFontSize = NianjiDimens.FsNote,
+            color = tint,
+        )
+    }
+}
+
+/** 紧凑空心胶囊按钮（今日页行主按钮 / 表单添加子项）：外层恒保 48dp 最小触控热区，内层保持紧凑胶囊外形。 */
+@Composable
+fun NianjiCompactOutlineButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: NianjiIconGlyph? = null,
+    softBorder: Boolean = false,
+    minHeight: Dp = NianjiDimens.ButtonHeight,
+    minWidth: Dp = 0.dp,
+    enabled: Boolean = true,
+) {
+    val colors = NianjiTheme.colors
+    val stacked = stackedAt(NianjiTheme.fontScale)
+    val shape = RoundedCornerShape(NianjiDimens.RadiusPill)
+    val tint = if (enabled) colors.ink else colors.muted
+    val borderColor = if (!enabled) colors.rule else if (softBorder) colors.inkBorderSoft else colors.inkBorderBtn
+    val visualMinHeight = if (stacked) NianjiDimens.MinTouch else minHeight
+
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = maxOf(minWidth, NianjiDimens.MinTouch), minHeight = NianjiDimens.MinTouch)
+            .clip(shape)
+            .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .defaultMinSize(minWidth = minWidth, minHeight = visualMinHeight)
+                .clip(shape)
+                .border(BorderStroke(if (softBorder) 0.75.dp else 1.dp, borderColor), shape = shape)
+                .padding(
+                    horizontal = 14.dp,
+                    vertical = if (stacked) 8.dp else 0.dp,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                NianjiIcon(glyph = icon, size = 16.dp, color = tint)
+            }
+            AutoFitSingleLineText(
+                text = label,
+                maxFontSize = NianjiDimens.FsNote,
+                minFontSize = NianjiDimens.FsMeta,
+                fontWeight = FontWeight.Medium,
+                color = tint,
+            )
+        }
+    }
+}
