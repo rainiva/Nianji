@@ -1,5 +1,6 @@
 package com.app.nianji
 
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,6 +18,8 @@ import com.app.nianji.application.ColorMode
 import com.app.nianji.ui.navigation.NianjiRootScreen
 import com.app.nianji.ui.settings.PrivacyConsentGate
 import com.app.nianji.ui.theme.NianjiTheme
+import com.app.nianji.widget.EXTRA_FROM_WIDGET
+import com.app.nianji.widget.EXTRA_WIDGET_TASK_ID
 
 class MainActivity : ComponentActivity() {
     private val nianjiApp
@@ -27,6 +30,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val consentStore = nianjiApp.privacyConsent
         val container = nianjiApp.container
+        handleWidgetLaunchIntent(intent)
         val initiallyAccepted = consentStore.isAccepted()
         if (initiallyAccepted) {
             container.ensureStarted()
@@ -81,10 +85,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWidgetLaunchIntent(intent)
+    }
+
     override fun onResume() {
         super.onResume()
         if (nianjiApp.privacyConsent.isAccepted()) {
             nianjiApp.container.onForeground()
         }
+    }
+
+    private fun handleWidgetLaunchIntent(launchIntent: Intent?) {
+        if (launchIntent?.getBooleanExtra(EXTRA_FROM_WIDGET, false) != true) return
+        val taskId = launchIntent.getStringExtra(EXTRA_WIDGET_TASK_ID)
+        launchIntent.removeExtra(EXTRA_FROM_WIDGET)
+        launchIntent.removeExtra(EXTRA_WIDGET_TASK_ID)
+        if (!nianjiApp.privacyConsent.isAccepted()) return
+        nianjiApp.container.requestWidgetLaunch(taskId)
     }
 }

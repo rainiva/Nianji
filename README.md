@@ -82,40 +82,43 @@ python -m http.server 8765 --bind 127.0.0.1
 
 ## 反馈服务
 
-`server/feedback/` 是“问题反馈”的网页与服务端（函数计算 HTTP 触发器，Node.js 20）：GET 给浏览器反馈网页（App 用系统浏览器打开，App 本身不联网），POST 接收网页提交，先把反馈存进 OSS，再用邮件推送的 SMTP 把正文和截图附件发到收件邮箱。规则见 [ARCHITECTURE.md](ARCHITECTURE.md) 与 `tests/feedback-boundary.test.mjs`。
+`server/feedback/` 采用零第三方依赖、零固定费的 **阿里云 ESA 免费版（Pages 静态托管 + 边缘函数免费模式）+ 私有 OSS V4 直传 + 阿里云邮件推送 DirectMail HTTPS API** 架构（规则见 [ARCHITECTURE.md](ARCHITECTURE.md) 与 `tests/feedback-boundary.test.mjs`）：
 
-部署前准备：函数计算（华东1杭州）、私有 OSS 桶、邮件推送发信地址与 SMTP 密码、函数服务角色对该桶的 `oss:GetObject` 与 `oss:PutObject` 权限。
+- App 本体零联网权限，仅经系统浏览器打开 `https://feedback.ibooks.cc/?v=<版本号>`；
+- `index.html`、`404.html` 及 `form.mjs` / `rules.mjs` / `limits.mjs` 由 ESA Pages 边缘静态缓存直出（爬虫扫描 0 次触发边缘函数）；
+- `/v1/*` 由 `esa.jsonc` 的 `edgeFunctionFirst` 精准路由至 `esa.mjs`（单次请求外部 `fetch` 严格 ≤ 4 次）：
+  1. `GET /v1/token`（0 次子请求）：签发防机器人单次令牌；
+  2. `POST /v1/feedback/prepare`（≤ 4 次子请求）：校验字段、OSS 原子防重放与单 IP 槽位限流，签发锁死精确字节数与 `x-oss-content-type` 的 **OSS V4 PostObject** 表单直传凭证（并预留未来大文件扩展）；
+  3. 浏览器直接 `POST` 附件至私有 OSS 桶 `nianji-feedback`，不经边缘函数中转；
+  4. `POST /v1/feedback/commit`（2 次子请求）：幂等落盘 `feedback.json`，生成 7 天有效 OSS V4 预签名查看链接，经 DirectMail `SingleSendMail` HTTPS API 发往收件邮箱。
+
+本地构建静态产物、验证与打包上传：
 
 ```powershell
+node server/feedback/build-static.mjs
+node --test tests/feedback-boundary.test.mjs tests/feedback-server.test.mjs tests/feedback-web.test.mjs
 cd server/feedback
-npm ci --omit=dev
-tar -a -c -f ..\feedback.zip aliyun.mjs handler.mjs limits.mjs site.mjs rules.mjs form.mjs package.json node_modules
+C:\Windows\System32\tar.exe -a -c -f ..\feedback.zip esa.jsonc package.json esa.mjs handler.mjs oss-v4.mjs directmail.mjs limits.mjs rules.mjs site.mjs form.mjs build-static.mjs public
 ```
 
-电脑端测试 `tests/feedback-server.test.mjs` 会加载 `aliyun.mjs` 及其依赖，新克隆的仓库要先在 `server/feedback` 运行一次 `npm ci`，否则报 `Cannot find package`。
+ESA 与 OSS 配置要求：
+- **阿里云 ESA**：在已备案站点 `ibooks.cc`（免费版，CNAME 接入）的「函数和 Pages（免费模式，10 万次/天超限 503 不扣费）」创建 `nianji-feedback` 项目，绑定 `feedback.ibooks.cc` 并申请免费自动续期 Let's Encrypt 证书；
+- **最小权限 RAM 子账号**：共用 `feedback-esa`（策略 `FeedbackEsaPolicy` 仅授予 `nianji-feedback` / `juanshu-feedback` 两桶 `oss:ListObjects`/`GetObject`/`PutObject`/`DeleteObject` 与 `dm:SingleSendMail`）；
+- **OSS 桶跨域 CORS & 生命周期**（保存期限见[隐私政策底稿](docs/privacy-policy.md)）：来源 `https://feedback.ibooks.cc`、允许方法 `POST`、允许 Headers `*`、暴露 `ETag`、缓存 `3600` 秒；生命周期 `feedback/` 保留 365 天、`ratelimit/` 与 `tokens/` 保留 7 天。
 
-不要用 `Compress-Archive` 打包：它写出的条目路径带反斜杠，函数计算解压后 `node_modules` 目录名连成一串，运行时报 `Cannot find package`。
-
-`tar` 必须是 Windows 自带的 `C:\Windows\System32\tar.exe`（bsdtar）。PATH 里 Git 自带的 GNU tar 排在前面时，`tar -a -c -f ..\feedback.zip` 只会生成普通 tar 文件（文件头 `61 6C 69`），函数计算无法使用。打包后确认文件头是 `50 4B 03 04`，或用 `Expand-Archive` 解出 `handler.mjs` 与源文件比对哈希。
-
-服务端只接受 `Content-Type: application/json`（可带 `charset`）的合法 UTF-8 请求体，否则回 415/400：别的网页用 `text/plain` 发简单请求不触发预检，靠这一层挡住借访客浏览器提交；Windows 命令行里的中文会按控制台代码页（GBK）发出，必须放进 UTF-8 文件：`curl -H "Content-Type: application/json" --data-binary "@body.json" ...`。
-
-在函数计算控制台建函数：运行环境 Node.js 20，请求处理程序 `aliyun.handler`，上传 `feedback.zip`，超时 60 秒；在“弹性配置 → 函数配额”把弹性实例上限设为 2（费用封顶）；HTTP 触发器只允许 GET 与 POST（GET 给反馈网页）、认证方式“无需认证”；在“配置 → 高级配置 → 权限 → 函数角色”绑定带 OSS 权限的服务角色（不绑则运行时拿不到临时凭证，所有请求 502）；再绑定自定义域名并开启 HTTPS。在 OSS 控制台给桶配两条生命周期规则（保存期限见[隐私政策底稿](docs/privacy-policy.md)）：前缀 `feedback/` 的对象 365 天后删除，前缀 `ratelimit/` 的对象 7 天后删除。网页必须走自定义域名打开：函数计算默认域名会给 HTML 响应加下载头，浏览器只会下载不会显示。
-
-环境变量（值填在函数配置里，不入库）：
+函数变量（在 ESA 控制台按加密/明文配置，不入库）：
 
 | 名称 | 含义 |
 |---|---|
+| `ALIYUN_ACCESS_KEY_ID` | `feedback-esa` 最小权限 RAM 子账号 AccessKey ID |
+| `ALIYUN_ACCESS_KEY_SECRET` | `feedback-esa` AccessKey Secret（`secret_text` 加密存储） |
 | `OSS_REGION` | 桶所在地域，形如 `oss-cn-hangzhou` |
-| `OSS_BUCKET` | 私有桶名 |
-| `SMTP_HOST` | `smtpdm.aliyun.com` |
-| `SMTP_USER` | 发信地址 |
-| `SMTP_PASS` | SMTP 密码 |
-| `MAIL_FROM` | 发信地址，与 `SMTP_USER` 相同 |
+| `OSS_BUCKET` | 私有桶名 `nianji-feedback` |
+| `MAIL_FROM` | DirectMail 已验证发信地址 `feedback@mail.toolminds.cc` |
 | `MAIL_TO` | 收件邮箱 |
-| `IP_SALT` | 随机长串，用于给来源 IP 做哈希，也作反馈网页令牌的签名密钥（更换后已打开的网页提交会被拒，刷新即可） |
+| `IP_SALT` | 随机长串（`secret_text` 加密存储），用于来源 IP 哈希与令牌签名 |
 
-`SMTP_PASS`、`MAIL_TO`、`IP_SALT` 属敏感配置，只放在函数环境变量里，不进仓库、不进安装包。
+`ALIYUN_ACCESS_KEY_SECRET`、`MAIL_TO`、`IP_SALT` 属敏感配置，只放在 ESA 函数变量里，不进仓库、不进安装包。
 
 ## 自动拦截
 
@@ -157,7 +160,7 @@ entry/src/main/ets/   ArkTS 源码；domain/ 为业务规则
 android/              原生 Android 四模块工程（core-domain/core-application/core-presentation/app）
 AppScope/             应用级配置与图标
 tests/                测试与黄金样例 fixtures/
-server/feedback/      “问题反馈”的网页与服务端（函数计算入口与依赖）
+server/feedback/      “问题反馈”的零依赖 ESA 静态页与边缘函数源码
 scripts/              构建与检查脚本
 品牌/                 标志与图标
 _archive/             历史原稿

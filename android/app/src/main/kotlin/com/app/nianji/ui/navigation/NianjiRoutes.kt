@@ -133,6 +133,13 @@ class NianjiNavigator {
         return true
     }
 
+    fun popAll() {
+        backStack.clear()
+        pendingScripturePick = null
+        pendingScriptureCreated = null
+        pendingFreeReopen = null
+    }
+
     fun deliverScripturePick(targetEntryId: Long, result: ScripturePickResult) {
         pendingScripturePick = ScripturePickDelivery(targetEntryId = targetEntryId, result = result)
     }

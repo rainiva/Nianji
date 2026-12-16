@@ -24,15 +24,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.app.nianji.application.DayTask
 import com.app.nianji.application.FreeDayLine
+import com.app.nianji.domain.LocalDate
 import com.app.nianji.presentation.LotusState
+import com.app.nianji.presentation.archiveConfirm
 import com.app.nianji.presentation.backupNoteIsError
 import com.app.nianji.presentation.freeSummaryLine
 import com.app.nianji.presentation.freeSummaryRows
 import com.app.nianji.presentation.stackedAt
+import com.app.nianji.ui.components.ConfirmSheetBody
 import com.app.nianji.ui.components.FieldNote
 import com.app.nianji.ui.components.LotusMarkCanvas
 import com.app.nianji.ui.components.NianjiIcon
+import com.app.nianji.ui.components.NianjiModalSheet
 import com.app.nianji.ui.components.NianjiIcons
 import com.app.nianji.ui.components.NianjiOutlineWideButton
 import com.app.nianji.ui.components.NianjiPrimaryButton
@@ -198,5 +203,48 @@ internal fun TodayFreeSection(
                 }
             }
         }
+    }
+}
+
+/** 今日页左滑「归档」动作的二次确认半屏面板。 */
+@Composable
+internal fun TodayArchiveConfirmSheet(
+    candidate: DayTask,
+    archiveDate: LocalDate,
+    archiveToday: LocalDate,
+    lastRecordDate: LocalDate?,
+    busy: Boolean,
+    failure: String?,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val colors = NianjiTheme.colors
+    NianjiModalSheet(
+        onDismissRequest = { if (!busy) onDismiss() },
+        containerColor = colors.surface,
+        dismissible = !busy,
+    ) {
+        val fullConfirm = archiveConfirm(
+            name = candidate.name,
+            archivedFrom = archiveDate,
+            today = archiveToday,
+            lastRecordDate = lastRecordDate,
+        )
+        val splitIdx = fullConfirm.indexOf('？')
+        val titleText = if (splitIdx > 0) fullConfirm.substring(0, splitIdx + 1) else "归档「${candidate.name}」？"
+        val noteText = if (splitIdx > 0 && splitIdx + 1 < fullConfirm.length) {
+            fullConfirm.substring(splitIdx + 1)
+        } else {
+            fullConfirm
+        }
+        ConfirmSheetBody(
+            title = titleText,
+            note = noteText,
+            confirmLabel = "归档",
+            canAct = !busy,
+            failure = failure,
+            onCancel = { if (!busy) onDismiss() },
+            onConfirm = onConfirm,
+        )
     }
 }

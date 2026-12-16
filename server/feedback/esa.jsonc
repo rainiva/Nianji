@@ -1,0 +1,13 @@
+{
+  "name": "nianji-feedback",
+  "entry": "./esa.mjs",
+  "installCommand": "",
+  "buildCommand": "node ./build-static.mjs",
+  "assets": {
+    "directory": "./public",
+    "notFoundStrategy": "404Page"
+  },
+  "edgeFunctionFirst": [
+    "/v1/*"
+  ]
+}

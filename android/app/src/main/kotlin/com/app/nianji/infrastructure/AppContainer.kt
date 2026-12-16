@@ -99,6 +99,11 @@ sealed interface AppStartState {
     data class Failed(val message: String) : AppStartState
 }
 
+data class WidgetLaunchRequest(
+    val serial: Long,
+    val taskId: String?,
+)
+
 /**
  * 安卓端应用级容器：负责 IO 线程打开串行库、启动挂起快照清结算、全局外观设置流与原子写版本广播。
  * 写监听回调仅做原子计数更新，绝不在 SerialDatabase 锁内同步重入数据库。
@@ -123,6 +128,41 @@ class AppContainer(
     private val _foregroundTick = MutableStateFlow(0L)
     val foregroundTick: StateFlow<Long> = _foregroundTick.asStateFlow()
 
+    private val _widgetLaunch = MutableStateFlow<WidgetLaunchRequest?>(null)
+    val widgetLaunch: StateFlow<WidgetLaunchRequest?> = _widgetLaunch.asStateFlow()
+
+    private var launchSerial: Long = 0L
+    private var widgetSchedulePush: () -> Unit = {}
+    private var widgetPushNow: suspend () -> Unit = {}
+    private var widgetPushIfIdle: suspend () -> Unit = {}
+
+    fun bindWidgetHooks(
+        onSchedule: () -> Unit,
+        onPushNow: suspend () -> Unit,
+        onPushIfIdle: suspend () -> Unit,
+    ) {
+        widgetSchedulePush = onSchedule
+        widgetPushNow = onPushNow
+        widgetPushIfIdle = onPushIfIdle
+    }
+
+    fun requestWidgetLaunch(taskId: String?) {
+        val next = ++launchSerial
+        _widgetLaunch.value = WidgetLaunchRequest(serial = next, taskId = taskId?.ifEmpty { null })
+    }
+
+    fun consumeWidgetLaunch(serial: Long) {
+        if (_widgetLaunch.value?.serial == serial) {
+            _widgetLaunch.value = null
+        }
+    }
+
+    /** 供桌面小组件广播等待冷启数据库就绪；若上次启动失败则原地重试自愈。 */
+    suspend fun awaitReadyServices(): AppServices? {
+        startLocked(forceRetry = true)
+        return (_startState.value as? AppStartState.Ready)?.services
+    }
+
     fun ensureStarted() {
         if (_startState.value is AppStartState.Ready) return
         scope.launch { startLocked(forceRetry = false) }
@@ -136,6 +176,7 @@ class AppContainer(
         _foregroundTick.update { it + 1L }
         val ready = _startState.value as? AppStartState.Ready ?: return
         scheduleSettingsSync(ready.services)
+        scope.launch { widgetPushNow() }
     }
 
     fun notifySettingsChanged() {
@@ -143,7 +184,7 @@ class AppContainer(
         scheduleSettingsSync(ready.services)
     }
 
-    /** 恢复完成并落盘恢复前快照后，主动同步最新设置并再次广播数据版本刷新各页。 */
+    /** 恢复完成并落盘恢复前快照后，主动同步最新设置并再次广播数据版本刷新各页与桌面小组件。 */
     suspend fun syncSettingsNow(): Boolean {
         val ready = _startState.value as? AppStartState.Ready ?: return false
         settingsRefreshJob?.cancel()
@@ -157,6 +198,7 @@ class AppContainer(
             false
         }
         _dataVersion.update { it + 1L }
+        scope.launch { widgetPushNow() }
         return synced
     }
 
@@ -192,8 +234,10 @@ class AppContainer(
                 _settings.value = services.settings.getSettings()
                 services.db.addWriteListener {
                     _dataVersion.update { it + 1L }
+                    widgetSchedulePush()
                 }
                 _startState.value = AppStartState.Ready(services)
+                scope.launch { widgetPushIfIdle() }
             } catch (error: CancellationException) {
                 sqlite?.close()
                 throw error

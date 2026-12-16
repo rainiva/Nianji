@@ -1,26 +1,27 @@
-import { readFileSync } from 'node:fs';
 import { LIMITS } from './limits.mjs';
 
 /**
- * 问题反馈网页（ADR-031）：App 用系统浏览器打开 GET /?v=版本号，网页用同源 POST 把反馈交给 handler。
- * 只提供这一页和它的三个脚本；脚本只能从本站加载，网页只能连本站。
+ * 念迹问题反馈纯静态网页模板（ADR-031 + ESA 静态化演进）：
+ * 完整保留念迹原版「润玉松青」浅/深色视觉、文案与 nj-extra 蜜罐字段；
+ * 静态资源由阿里云 ESA Pages 边缘缓存直接分发，0 次函数消耗。
  */
-const read = (name) => readFileSync(new URL(`./${name}`, import.meta.url), 'utf8');
-const SCRIPTS = new Map(['form.mjs', 'rules.mjs', 'limits.mjs'].map(name => [`/${name}`, read(name)]));
+const BASE_CSP =
+  "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src blob:; " +
+  "connect-src 'self' https://*.aliyuncs.com; base-uri 'none'; form-action 'none'";
 
-const SECURITY = {
-  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src blob:; " +
-    "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+export const SECURITY_HEADERS = Object.freeze({
+  'Content-Security-Policy': `${BASE_CSP}; frame-ancestors 'none'`,
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
-};
+});
 
-/** 表单页带本次打开时签发的令牌（只含数字、点与 base64url 字符，可直接写进属性）。 */
-const page = (token) => `<!doctype html>
+export function renderFeedbackPage() {
+  return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="form-token" content="${token}">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="${BASE_CSP}">
 <title>念迹 · 问题反馈</title>
 <style>
 :root { --paper: #F3EEE2; --surface: #F9F5EC; --ink: #4F7262; --ink-fill: #8AAA98; --on-ink: #1F2B25; --text: #2B2A27;
@@ -40,7 +41,7 @@ main { max-width: 560px; margin: 0 auto; padding: calc(16px + env(safe-area-inse
 h1 { font-size: 20px; font-weight: 500; margin: 8px 0 16px; }
 .noscript { margin: 0 0 16px; color: var(--danger); font-size: 13px; }
 .label { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin: 24px 0 8px; }
-.label:first-of-type { margin-top: 0; }
+label.label:first-of-type { margin-top: 0; }
 textarea, input[type=text] { width: 100%; font: inherit; color: var(--text); background: transparent; caret-color: var(--ink);
   border: .5px solid var(--control); border-radius: 8px; padding: 12px 14px; outline: none; }
 textarea { min-height: 132px; resize: vertical; }
@@ -126,14 +127,8 @@ button:disabled { opacity: .5; }
 </div>
 </body></html>
 `;
+}
 
-const respond = (statusCode, type, body, cache = 'no-cache') =>
-  ({ statusCode, headers: { ...SECURITY, 'Cache-Control': cache, 'Content-Type': type }, body });
-
-/** GET 请求：根路径给带令牌的表单页（每次新签，不缓存），三个脚本按名给出，其余 404。 */
-export function siteResponse(path, token) {
-  if (path === '/' || path === '') return respond(200, 'text/html; charset=utf-8', page(token), 'no-store');
-  const script = SCRIPTS.get(path);
-  if (script !== undefined) return respond(200, 'text/javascript; charset=utf-8', script);
-  return respond(404, 'text/plain; charset=utf-8', 'not found');
+export function renderNotFoundPage() {
+  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>404</title></head><body>not found</body></html>\n';
 }

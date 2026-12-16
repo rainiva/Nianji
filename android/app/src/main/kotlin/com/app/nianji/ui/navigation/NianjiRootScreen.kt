@@ -203,6 +203,17 @@ private fun NianjiAppShell(
         focusManager.clearFocus(force = true)
     }
 
+    val widgetLaunch by container.widgetLaunch.collectAsState()
+    LaunchedEffect(widgetLaunch) {
+        val req = widgetLaunch ?: return@LaunchedEffect
+        settingsBackupNotice = null
+        navigator.popAll()
+        navigator.selectTab(MainTab.TODAY)
+        if (req.taskId.isNullOrEmpty()) {
+            container.consumeWidgetLaunch(req.serial)
+        }
+    }
+
     val restoreController = rememberBackupRestoreController(
         container = container,
         services = services,

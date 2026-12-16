@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">念迹</string>
+    <string name="widget_small_label">今日日课（小卡）</string>
+    <string name="widget_small_desc">一键记录下一项日课，查看今日进度与莲花。</string>
+    <string name="widget_medium_label">今日日课（双栏）</string>
+    <string name="widget_medium_desc">桌面双栏智能递补两项待办，一点即记并支持撤销。</string>
 </resources>

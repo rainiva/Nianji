@@ -50,3 +50,4 @@
 | 2026-12-09 | Schema 与备份格式统一升至版本 3（重复周期、暂停、每日回向、回顾报数），无损兼容恢复 v1/v2 旧备份 | 一次结构迁移到位并保证老数据无损升级 |
 | 2026-12-15 | 迁入卷舒确定性优先治理体系（AST 棘轮/单写主/死代码/平台中立/测试质量/BFS/变异/Eval/单向令牌/双层钩子与 Stop Hook），并消融退役旧四份大散文文档与 `commit-msg` 钩子 | 消除过时文档沦为第二真源的毒害，把约束彻底下沉到可执行代码与机器门禁，支撑鸿蒙/安卓/未来 iOS 多端演进 |
 | 2026-12-15 | 启动原生 Android 适配（`android/` 四模块编译期分层 + 原生 `SQLiteDatabase` 直接实现 `SqlPort` + 零 `INTERNET` 权限通用单包 + 内置离线隐私政策全文与首启弹窗） | 与鸿蒙 Schema V3 与 `nianji-backup` JSON 100% 字节级互通，免渠道 SDK 耦合，直接通过 `scripts/design-tokens.mjs` 与 `scripts/sync-android-assets.mjs` 守卫跨端零漂移 |
+| 2026-12-15 | 将 `server/feedback/` 从阿里云 FC 3.0 + SMTP 迁移为零依赖的阿里云 ESA 免费版（Pages 静态页 + ≤4 子请求边缘函数 + OSS V4 PostObject 直传 + DirectMail HTTPS API） | 消除 FC 3.0 匿名公网触发器每小时保底 ¥0.011 计费与 `ali-oss`/`nodemailer` 依赖，保持各端 App 零联网边界与 `feedback.ibooks.cc` 外链不变 |

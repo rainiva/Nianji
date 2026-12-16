@@ -49,7 +49,6 @@ import com.app.nianji.presentation.SheetKind
 import com.app.nianji.presentation.SheetRequest
 import com.app.nianji.presentation.TodayRead
 import com.app.nianji.presentation.TodayReadPort
-import com.app.nianji.presentation.archiveConfirm
 import com.app.nianji.presentation.backupNoteIsError
 import com.app.nianji.presentation.errorMessage
 import com.app.nianji.presentation.quickUndoFailure
@@ -59,13 +58,11 @@ import com.app.nianji.presentation.taskRow
 import com.app.nianji.presentation.todayHeader
 import com.app.nianji.presentation.todayPreviewHead
 import com.app.nianji.presentation.withLunar
-import com.app.nianji.ui.components.ConfirmSheetBody
 import com.app.nianji.ui.components.EdgeFog
 import com.app.nianji.ui.components.FieldNote
 import com.app.nianji.ui.components.FogEdge
 import com.app.nianji.ui.components.LoadFailure
 import com.app.nianji.ui.components.NianjiHapticKind
-import com.app.nianji.ui.components.NianjiModalSheet
 import com.app.nianji.ui.components.NoteTone
 import com.app.nianji.ui.components.QuickUndoBar
 import com.app.nianji.ui.components.isScreenReaderActive
@@ -100,6 +97,7 @@ fun TodayScreen(
     val settings by container.settings.collectAsState()
     val dataVersion by container.dataVersion.collectAsState()
     val foregroundTick by container.foregroundTick.collectAsState()
+    val widgetLaunch by container.widgetLaunch.collectAsState()
 
     val reader = remember(services) { TodayRead() }
     var view by remember { mutableStateOf<DayView?>(null) }
@@ -175,6 +173,27 @@ fun TodayScreen(
                 null
             }
             if (reqNoticeSerial == noticeSerial) systemRestoreNotice = notice
+            val launchReq = container.widgetLaunch.value
+            if (launchReq != null && navigator.selectedTab == MainTab.TODAY && navigator.currentRoute == null) {
+                val targetId = launchReq.taskId
+                val targetTask = if (targetId.isNullOrEmpty()) null else read.tasks.firstOrNull { it.taskId == targetId && !it.archived }
+                if (targetTask == null) {
+                    container.consumeWidgetLaunch(launchReq.serial)
+                } else if (!busy) {
+                    container.consumeWidgetLaunch(launchReq.serial)
+                    archiveCandidate = null
+                    menuExpanded = false
+                    revealedTaskId = null
+                    clearUndo()
+                    sheetRequest = SheetRequest(
+                        id = ++sheetSerial,
+                        kind = SheetKind.TASK,
+                        date = read.date,
+                        task = targetTask,
+                        dayScriptureIds = read.freeDays.map { it.scriptureId },
+                    )
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -188,6 +207,18 @@ fun TodayScreen(
 
     LaunchedEffect(dataVersion, foregroundTick) {
         reloadSuspend()
+    }
+
+    val readyWidgetSerial = if (
+        widgetLaunch != null && !busy &&
+        navigator.selectedTab == MainTab.TODAY && navigator.currentRoute == null
+    ) {
+        widgetLaunch?.serial
+    } else {
+        null
+    }
+    LaunchedEffect(readyWidgetSerial) {
+        if (readyWidgetSerial != null) reloadSuspend()
     }
 
     val reopenReq = navigator.pendingFreeReopen
@@ -632,34 +663,16 @@ fun TodayScreen(
 
         val candidate = archiveCandidate
         if (candidate != null) {
-            NianjiModalSheet(
-                onDismissRequest = { if (!actionBusy) archiveCandidate = null },
-                containerColor = colors.surface,
-                dismissible = !actionBusy,
-            ) {
-                val fullConfirm = archiveConfirm(
-                    name = candidate.name,
-                    archivedFrom = archiveDate,
-                    today = archiveToday,
-                    lastRecordDate = archiveLastRecordDate,
-                )
-                val splitIdx = fullConfirm.indexOf('？')
-                val titleText = if (splitIdx > 0) fullConfirm.substring(0, splitIdx + 1) else "归档「${candidate.name}」？"
-                val noteText = if (splitIdx > 0 && splitIdx + 1 < fullConfirm.length) {
-                    fullConfirm.substring(splitIdx + 1)
-                } else {
-                    fullConfirm
-                }
-                ConfirmSheetBody(
-                    title = titleText,
-                    note = noteText,
-                    confirmLabel = "归档",
-                    canAct = !actionBusy,
-                    failure = archiveFailure,
-                    onCancel = { if (!actionBusy) archiveCandidate = null },
-                    onConfirm = { confirmArchive() },
-                )
-            }
+            TodayArchiveConfirmSheet(
+                candidate = candidate,
+                archiveDate = archiveDate,
+                archiveToday = archiveToday,
+                lastRecordDate = archiveLastRecordDate,
+                busy = actionBusy,
+                failure = archiveFailure,
+                onDismiss = { archiveCandidate = null },
+                onConfirm = { confirmArchive() },
+            )
         }
     }
 }

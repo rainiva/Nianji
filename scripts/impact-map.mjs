@@ -23,8 +23,8 @@ export const RULES = [
   { pattern: '^scripts/(?:hooks/)?[^/]+\\.(?:mjs|ps1)$|^\\.githooks/|^\\.agents/hooks\\.json$', category: 'script' },
   // 品牌源稿只有 gen_logo.py 的缝宽由 presentation-lotus 核对；Lotus.ts 输出走它的导入图，字库清单走 font-coverage。
   { pattern: '^品牌/', category: 'brand' },
-  // 反馈服务端（ADR-031）：按导入图挑选电脑端测试；package.json 只在部署时用。
-  { pattern: '^server/feedback/[^/]+\\.(?:mjs|json)$', category: 'server' },
+  // 反馈服务端（ADR-031 + ESA）：按导入图挑选电脑端测试；package.json / esa.jsonc 用于部署与构建。
+  { pattern: '^server/feedback/[^/]+\\.(?:mjs|json|jsonc)$', category: 'server' },
   { pattern: '^\\.(?:gitattributes|gitignore)$', category: 'config' },
 ];
 
