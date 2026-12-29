@@ -19,9 +19,15 @@ import com.app.nianji.presentation.baselineChanged
 import com.app.nianji.presentation.buildFixedTask
 import com.app.nianji.presentation.buildNewTask
 import com.app.nianji.presentation.buildSequenceTask
+import com.app.nianji.ui.components.clampWheelDate
+import com.app.nianji.ui.components.dampedOverscroll
+import com.app.nianji.ui.components.daysInCalendarMonth
+import com.app.nianji.ui.components.inverseDampedOverscroll
 import com.app.nianji.ui.components.localDateToUtcMidnightMillis
 import com.app.nianji.ui.components.normalizeDateRange
 import com.app.nianji.ui.components.utcMidnightMillisToLocalDate
+import com.app.nianji.ui.components.validDaysForYearMonth
+import com.app.nianji.ui.components.validMonthsForYear
 import com.app.nianji.ui.task.CountFormDraft
 import com.app.nianji.ui.task.SequenceFormDraft
 import com.app.nianji.ui.task.SubtaskDraftRow
@@ -56,6 +62,39 @@ class Phase3UiLogicTest {
     fun normalizeDateRangeClampsInvertedBoundsForEarlyClock() {
         assertEquals("2000-01-01" to "2026-12-15", normalizeDateRange("2000-01-01", "2026-12-15"))
         assertEquals("1999-05-01" to "1999-05-01", normalizeDateRange("2000-01-01", "1999-05-01"))
+    }
+
+    @Test
+    fun dateWheelClampsLeapYearsAndBoundaryRanges() {
+        assertEquals(29, daysInCalendarMonth(2024, 2))
+        assertEquals(28, daysInCalendarMonth(2025, 2))
+        assertEquals(28, daysInCalendarMonth(1900, 2))
+        assertEquals(29, daysInCalendarMonth(2000, 2))
+
+        // 闰年 2 月 29 日切到非闰年 2025 时自动夹回 2 月 28 日
+        assertEquals(Triple(2025, 2, 28), clampWheelDate(2025, 2, 29, "2000-01-01", "2026-12-16"))
+        // 落在首年边界时只露出起始月/日起的合法选项
+        assertEquals((5..12).toList(), validMonthsForYear(2024, "2024-05-10", "2026-03-12"))
+        assertEquals((10..31).toList(), validDaysForYearMonth(2024, 5, "2024-05-10", "2026-03-12"))
+        // 落在末年边界时不超过终止月/日
+        assertEquals((1..3).toList(), validMonthsForYear(2026, "2024-05-10", "2026-03-12"))
+        assertEquals((1..12).toList(), validDaysForYearMonth(2026, 3, "2024-05-10", "2026-03-12"))
+        // 单日区间自动锁定唯一合法日期
+        assertEquals(Triple(2026, 12, 16), clampWheelDate(2025, 1, 1, "2026-12-16", "2026-12-16"))
+    }
+
+    @Test
+    fun springOverscrollDampingIsBoundedSymmetricAndInvertible() {
+        val maxPull = 780f
+        assertEquals(0f, dampedOverscroll(0f, maxPull), 0.001f)
+        val small = dampedOverscroll(60f, maxPull)
+        val medium = dampedOverscroll(300f, maxPull)
+        val huge = dampedOverscroll(20_000f, maxPull)
+        assertTrue(small > 0f && small <= 60f && small < medium)
+        assertTrue(medium <= 300f && medium < huge && huge < maxPull)
+        assertEquals(-medium, dampedOverscroll(-300f, maxPull), 0.01f)
+        assertEquals(300f, inverseDampedOverscroll(medium, maxPull), 0.5f)
+        assertEquals(-300f, inverseDampedOverscroll(-medium, maxPull), 0.5f)
     }
 
     @Test

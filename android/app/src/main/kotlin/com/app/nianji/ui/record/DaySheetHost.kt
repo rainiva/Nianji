@@ -72,6 +72,7 @@ fun DaySheetHost(
     var alive by remember { mutableStateOf(true) }
     var internalReqSeq by remember { mutableIntStateOf(-1) }
     var loadJob by remember { mutableStateOf<Job?>(null) }
+    var loadingSheet by remember { mutableStateOf(false) }
     var sheetVisible by remember { mutableStateOf(false) }
     var sheetWritingBusy by remember { mutableStateOf(false) }
     var activeType by remember { mutableStateOf(ActiveSheetType.NONE) }
@@ -100,12 +101,13 @@ fun DaySheetHost(
         activeInitialNote = null
         pendingCreateSession = null
         pendingOrigin = null
+        loadingSheet = false
         sheetWritingBusy = false
     }
 
-    fun releaseBusyIfOwned(session: Int) {
+    fun releaseLoadIfOwned(session: Int) {
         if (alive && (sessions.current == session || sessions.current == null)) {
-            onBusyChange(false)
+            loadingSheet = false
         }
     }
 
@@ -120,7 +122,6 @@ fun DaySheetHost(
             cleanup = { resetActiveState() },
         ) ?: return
         sheetVisible = false
-        onBusyChange(false)
         decision.open?.let { openRequest(it) }
         decision.create?.let { origin -> onCreateScripture(origin.date) }
     }
@@ -147,7 +148,7 @@ fun DaySheetHost(
                         if (sid == null) {
                             finishClose(session)
                         } else {
-                            onBusyChange(true)
+                            loadingSheet = true
                             loadJob = scope.launch {
                                 try {
                                     val view = services.scriptures.getScripture(sid)
@@ -166,12 +167,12 @@ fun DaySheetHost(
                                         finishClose(session)
                                     }
                                 } finally {
-                                    releaseBusyIfOwned(session)
+                                    releaseLoadIfOwned(session)
                                 }
                             }
                         }
                     } else {
-                        onBusyChange(true)
+                        loadingSheet = true
                         loadJob = scope.launch {
                             try {
                                 val total = services.stats.savedTotal(task.taskId)
@@ -189,14 +190,15 @@ fun DaySheetHost(
                                     finishClose(session)
                                 }
                             } finally {
-                                releaseBusyIfOwned(session)
+                                releaseLoadIfOwned(session)
                             }
                         }
                     }
                 }
 
                 SheetKind.FREE -> {
-                    val flow = FreeSheetFlow(
+                    lateinit var flow: FreeSheetFlow
+                    flow = FreeSheetFlow(
                         context = FreeSheetContext(
                             date = req.date,
                             today = today,
@@ -241,19 +243,36 @@ fun DaySheetHost(
                         onChange = { next ->
                             if (alive && sessions.current == session) {
                                 activeFreeState = next
-                                sheetWritingBusy = next.busy && (next.busyText == "正在保存…" || next.busyText == "正在删除…")
+                                sheetWritingBusy = flow.isWriting
                             }
                         },
                     )
                     activeFreeFlow = flow
                     activeFreeState = flow.state
-                    activeType = ActiveSheetType.FREE
-                    sheetVisible = true
-                    loadJob = scope.launch { flow.start() }
+                    loadingSheet = true
+                    loadJob = scope.launch {
+                        try {
+                            flow.start()
+                            if (!alive || sessions.current != session) return@launch
+                            activeFreeState = flow.state
+                            activeType = ActiveSheetType.FREE
+                            sheetVisible = true
+                        } catch (e: CancellationException) {
+                            if (alive && sessions.current == session) finishClose(session)
+                            throw e
+                        } catch (e: Throwable) {
+                            if (alive && sessions.current == session) {
+                                onLoadError(errorMessage(e, ErrorContext.LOAD))
+                                finishClose(session)
+                            }
+                        } finally {
+                            releaseLoadIfOwned(session)
+                        }
+                    }
                 }
 
                 SheetKind.NOTE -> {
-                    onBusyChange(true)
+                    loadingSheet = true
                     loadJob = scope.launch {
                         try {
                             val existing = services.notes.getNote(req.date)
@@ -270,12 +289,16 @@ fun DaySheetHost(
                                 finishClose(session)
                             }
                         } finally {
-                            releaseBusyIfOwned(session)
+                            releaseLoadIfOwned(session)
                         }
                     }
                 }
             }
         }
+    }
+
+    LaunchedEffect(loadingSheet, sheetVisible, sheetWritingBusy) {
+        onBusyChange(loadingSheet || sheetVisible || sheetWritingBusy)
     }
 
     LaunchedEffect(request?.id) {

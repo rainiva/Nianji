@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,7 +31,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -46,7 +46,9 @@ import com.app.nianji.presentation.stackedAt
 import com.app.nianji.presentation.subtaskProgress
 import com.app.nianji.presentation.subtaskSum
 import com.app.nianji.presentation.targetShortcut
+import com.app.nianji.ui.components.FieldNote
 import com.app.nianji.ui.components.NianjiCompactOutlineButton
+import com.app.nianji.ui.components.NoteTone
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 
@@ -57,6 +59,7 @@ internal fun DirectQuantitySection(
     today: LocalDate,
     quantityText: String,
     error: String?,
+    replaceHint: String?,
     enabled: Boolean,
     focusRequester: FocusRequester,
     onValueChange: (String) -> Unit,
@@ -100,7 +103,7 @@ internal fun DirectQuantitySection(
                 enabled = enabled,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                textStyle = TextStyle(
+                textStyle = LocalTextStyle.current.copy(
                     fontSize = NianjiDimens.FsInput,
                     fontWeight = FontWeight.Medium,
                     color = colors.text,
@@ -130,6 +133,8 @@ internal fun DirectQuantitySection(
         )
     }
 
+    FieldNote(text = replaceHint, tone = NoteTone.INFO)
+
     if (showShortcut || prev != null) {
         val targetValue = task.target
         if (stacked) {
@@ -145,6 +150,7 @@ internal fun DirectQuantitySection(
                 if (showShortcut && targetValue != null) {
                     NianjiCompactOutlineButton(
                         label = targetShortcut(targetValue),
+                        fontSize = NianjiDimens.FsBody,
                         enabled = enabled,
                         onClick = { onValueChange(targetValue.toString()) },
                         modifier = Modifier.fillMaxWidth(),
@@ -155,7 +161,7 @@ internal fun DirectQuantitySection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = NianjiDimens.SpaceS),
+                    .padding(top = NianjiDimens.SpaceM),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -168,6 +174,7 @@ internal fun DirectQuantitySection(
                 if (showShortcut && targetValue != null) {
                     NianjiCompactOutlineButton(
                         label = targetShortcut(targetValue),
+                        fontSize = NianjiDimens.FsBody,
                         enabled = enabled,
                         onClick = { onValueChange(targetValue.toString()) },
                     )
@@ -183,6 +190,7 @@ internal fun SubtaskQuantitySection(
     date: LocalDate,
     today: LocalDate,
     subtaskTexts: List<String>,
+    replaceHint: String?,
     enabled: Boolean,
     onChangeAt: (Int, String) -> Unit,
     onFillAllTargets: () -> Unit,
@@ -195,6 +203,7 @@ internal fun SubtaskQuantitySection(
 
     task.subtasks.forEachIndexed { index, line ->
         var focused by remember(line.key) { mutableStateOf(false) }
+        val lineFocusRequester = remember(line.key) { FocusRequester() }
         val text = subtaskTexts.getOrElse(index) { "" }
         val inputBox: @Composable (Modifier) -> Unit = { mod ->
             Row(
@@ -208,6 +217,9 @@ internal fun SubtaskQuantitySection(
                         ),
                         shape = fieldShape,
                     )
+                    .pointerInput(lineFocusRequester, enabled) {
+                        detectTapGestures { if (enabled) lineFocusRequester.requestFocus() }
+                    }
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -227,7 +239,7 @@ internal fun SubtaskQuantitySection(
                         enabled = enabled,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = TextStyle(
+                        textStyle = LocalTextStyle.current.copy(
                             fontSize = NianjiDimens.FsValue,
                             fontWeight = FontWeight.Medium,
                             color = colors.text,
@@ -237,6 +249,7 @@ internal fun SubtaskQuantitySection(
                         cursorBrush = SolidColor(colors.ink),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(lineFocusRequester)
                             .onFocusChanged { focused = it.isFocused },
                     )
                 }
@@ -296,11 +309,13 @@ internal fun SubtaskQuantitySection(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(1.dp)
+                    .height(0.5.dp)
                     .background(colors.rule),
             )
         }
     }
+
+    FieldNote(text = replaceHint, tone = NoteTone.INFO)
 
     val showFillAll = !allSubtasksAtTarget(task.subtasks, subtaskTexts)
     if (stacked) {
@@ -319,6 +334,7 @@ internal fun SubtaskQuantitySection(
             if (showFillAll) {
                 NianjiCompactOutlineButton(
                     label = "全部按目标",
+                    fontSize = NianjiDimens.FsBody,
                     enabled = enabled,
                     onClick = onFillAllTargets,
                     modifier = Modifier.fillMaxWidth(),
@@ -329,7 +345,7 @@ internal fun SubtaskQuantitySection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = NianjiDimens.SpaceS),
+                .padding(top = NianjiDimens.SpaceM),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -343,6 +359,7 @@ internal fun SubtaskQuantitySection(
             if (showFillAll) {
                 NianjiCompactOutlineButton(
                     label = "全部按目标",
+                    fontSize = NianjiDimens.FsBody,
                     enabled = enabled,
                     onClick = onFillAllTargets,
                 )

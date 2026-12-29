@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,8 +48,8 @@ fun QuickUndoBar(
 
     Row(
         modifier = modifier
-            .then(if (stacked) Modifier.fillMaxWidth() else Modifier.widthIn(max = 360.dp))
-            .defaultMinSize(minHeight = NianjiDimens.MinTouch)
+            .then(if (stacked) Modifier.fillMaxWidth() else Modifier)
+            .defaultMinSize(minHeight = if (stacked) NianjiDimens.MinTouch else 40.dp)
             .shadow(
                 elevation = 4.dp,
                 shape = shape,
@@ -113,6 +112,7 @@ fun QuickUndoBar(
         )
         Box(
             modifier = Modifier
+                .compactTouchFrame(extraVertical = if (stacked) 0.dp else 4.dp)
                 .defaultMinSize(minWidth = NianjiDimens.MinTouch, minHeight = NianjiDimens.MinTouch)
                 .nianjiClickable(role = Role.Button, onClick = onUndo)
                 .padding(start = 12.dp, end = 16.dp),

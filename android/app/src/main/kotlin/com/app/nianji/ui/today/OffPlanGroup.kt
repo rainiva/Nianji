@@ -6,14 +6,15 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,13 +36,12 @@ import com.app.nianji.presentation.offPlanGroupTitle
 import com.app.nianji.presentation.offPlanReasonNote
 import com.app.nianji.presentation.stackedAt
 import com.app.nianji.ui.components.ExpandChevron
-import com.app.nianji.ui.components.NianjiCard
-import com.app.nianji.ui.components.NianjiCardRule
-import com.app.nianji.ui.components.nianjiClickable
+import com.app.nianji.ui.components.NianjiCompactOutlineButton
+import com.app.nianji.ui.components.nianjiFlatRowClickable
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 
-/** 今日页与历史页共用的“不在计划内 / 已暂停”默认折叠分组，暂停项支持在今日页直接恢复。 */
+/** 今日页与历史页共用的“不在计划内 / 已暂停”默认折叠分组：宣纸通底平铺、暂停项胶囊恢复、非暂停项补记提示。 */
 @Composable
 fun OffPlanGroup(
     tasks: List<DayTask>,
@@ -60,26 +59,41 @@ fun OffPlanGroup(
     var expanded by remember { mutableStateOf(false) }
     val title = offPlanGroupTitle(tasks)
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                .nianjiClickable(enabled = !busy, role = Role.Button) { expanded = !expanded }
-                .semantics(mergeDescendants = true) {
-                    contentDescription = "$title，${if (expanded) "已展开" else "已收起"}"
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = NianjiDimens.SpaceS, bottom = NianjiDimens.SpaceM),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = NianjiDimens.MinTouch)
+                    .nianjiFlatRowClickable(enabled = !busy, role = Role.Button) { expanded = !expanded }
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "$title，${if (expanded) "已展开" else "已收起"}"
+                    },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    fontSize = NianjiDimens.FsNote,
+                    color = colors.muted,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (expanded) "收起" else "展开",
+                        fontSize = NianjiDimens.FsNote,
+                        color = colors.muted,
+                    )
+                    ExpandChevron(expanded = expanded, color = colors.muted)
                 }
-                .padding(horizontal = 4.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title,
-                fontSize = NianjiDimens.FsNote,
-                color = colors.muted,
-            )
-            ExpandChevron(expanded = expanded, color = colors.muted)
+            }
+            Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(colors.rule))
         }
 
         AnimatedVisibility(
@@ -89,28 +103,38 @@ fun OffPlanGroup(
             exit = fadeOut(tween(if (reduced) 0 else NianjiDimens.EXPAND_FADE_OUT_MS)) +
                 shrinkVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
         ) {
-            NianjiCard(backgroundColor = colors.surfaceDone) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 tasks.forEachIndexed { index, task ->
-                    if (index > 0) NianjiCardRule(insetHorizontal = 14.dp)
+                    if (index > 0) {
+                        Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(colors.rule))
+                    }
                     val subtitle = offPlanReasonNote(task)
                     val actualText = task.actual?.let { amount(it, task.unit) }
                     val canResume = allowResume && task.offPlanReason == OffPlanReason.PAUSED
 
-                    val rowContent: @Composable () -> Unit = {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = NianjiDimens.MinTouch)
+                            .nianjiFlatRowClickable(enabled = !busy, role = Role.Button) { onOpenTask(task.taskId) }
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
                         ) {
                             Text(
                                 text = task.name,
                                 fontFamily = fonts.name,
-                                fontSize = NianjiDimens.FsBody,
-                                color = colors.label,
-                                maxLines = if (stacked) 2 else 1,
+                                fontSize = NianjiDimens.FsName,
+                                color = colors.text,
+                                maxLines = if (stacked) 3 else 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = if (actualText != null) "$subtitle · 已记 $actualText" else subtitle,
+                                text = subtitle,
                                 fontSize = NianjiDimens.FsMeta,
                                 color = colors.muted,
                                 maxLines = 2,
@@ -118,36 +142,22 @@ fun OffPlanGroup(
                             )
                         }
                         if (canResume) {
-                            Box(
-                                modifier = Modifier
-                                    .defaultMinSize(minWidth = NianjiDimens.MinTouch, minHeight = NianjiDimens.MinTouch)
-                                    .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                                    .nianjiClickable(enabled = !busy, role = Role.Button) {
-                                        onResumeTask(task.taskId)
-                                    }
-                                    .padding(horizontal = 8.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "恢复",
-                                    fontSize = NianjiDimens.FsNote,
-                                    fontWeight = FontWeight.Medium,
-                                    color = colors.ink,
-                                )
-                            }
+                            NianjiCompactOutlineButton(
+                                label = "恢复",
+                                minHeight = NianjiDimens.TodayButtonHeight,
+                                softBorder = false,
+                                enabled = !busy,
+                                onClick = { onResumeTask(task.taskId) },
+                            )
+                        } else {
+                            Text(
+                                text = actualText ?: "补记",
+                                fontSize = NianjiDimens.FsNote,
+                                fontWeight = if (actualText != null) FontWeight.Medium else FontWeight.Normal,
+                                color = if (actualText != null) colors.text else colors.ink,
+                                maxLines = 1,
+                            )
                         }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                            .nianjiClickable(enabled = !busy, role = Role.Button) { onOpenTask(task.taskId) }
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        rowContent()
                     }
                 }
             }

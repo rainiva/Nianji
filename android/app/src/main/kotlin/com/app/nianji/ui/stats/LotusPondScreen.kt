@@ -193,10 +193,10 @@ fun LotusPondScreen(
             .fillMaxSize()
             .background(colors.paper)
             .onSizeChanged { sz ->
-                val w = max(300f, with(density) { sz.width.toDp().value }).dp
-                val h = max(480f, with(density) { sz.height.toDp().value }).dp
-                if (w != viewportWidth) viewportWidth = w
-                if (h != viewportHeight) viewportHeight = h
+                val wPx = with(density) { sz.width.toDp().value }
+                val hPx = with(density) { sz.height.toDp().value }
+                if (wPx > 0f && wPx.dp != viewportWidth) viewportWidth = wPx.dp
+                if (hPx > 0f && hPx.dp != viewportHeight) viewportHeight = hPx.dp
             },
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -211,10 +211,15 @@ fun LotusPondScreen(
                     LoadFailure(message = failure!!, onRetry = { scope.launch { reloadSuspend() } })
                 }
             } else if (currentModel != null) {
+                val minBottom = 148.dp + navBottom
+                val spare = (viewportHeight - headerHeight - pondHeight).coerceAtLeast(0.dp)
+                val bottomSpace = max(minBottom.value, spare.value * 5f / 8f).dp
+                val topSpace = (spare - bottomSpace).coerceAtLeast(0.dp)
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(3f)
+                        .height(topSpace)
                         .pointerInput(Unit) { detectTapGestures { clearSelection() } },
                 )
 
@@ -248,8 +253,7 @@ fun LotusPondScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(5f)
-                        .defaultMinSize(minHeight = 148.dp + navBottom)
+                        .weight(1f)
                         .pointerInput(Unit) { detectTapGestures { clearSelection() } }
                         .padding(top = NianjiDimens.SpaceM),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -261,9 +265,44 @@ fun LotusPondScreen(
             }
         }
 
-        val slipVisible = selectedItem != null || singleArchived != null || multiArchivedCount > 1
+        val currentSlip = when {
+            selectedItem != null -> PondSlipData(
+                title = selectedItem.name,
+                valueText = selectedItem.value,
+                noteText = selectedItem.note,
+                noteGold = selectedItem.noteGold,
+                noteGoldTag = selectedItem.noteGoldTag,
+                actionLabel = "查看详情",
+                onAction = { onOpenTask(selectedItem.taskId) },
+            )
+
+            singleArchived != null -> PondSlipData(
+                title = singleArchived.name,
+                valueText = singleArchived.value,
+                noteText = singleArchived.note,
+                noteGold = false,
+                noteGoldTag = "",
+                actionLabel = "查看已归档",
+                onAction = onOpenArchived,
+            )
+
+            multiArchivedCount > 1 -> PondSlipData(
+                title = "已归档 · ${grouped(multiArchivedCount)} 项",
+                valueText = "",
+                noteText = "已定格的历史日课",
+                noteGold = false,
+                noteGoldTag = "",
+                actionLabel = "查看已归档",
+                onAction = onOpenArchived,
+            )
+
+            else -> null
+        }
+        var renderedSlip by remember { mutableStateOf(currentSlip) }
+        if (currentSlip != null) renderedSlip = currentSlip
+
         AnimatedVisibility(
-            visible = slipVisible,
+            visible = currentSlip != null,
             enter = fadeIn(tween(if (reduced) 0 else 180)),
             exit = fadeOut(tween(if (reduced) 0 else 120)),
             modifier = Modifier
@@ -275,40 +314,31 @@ fun LotusPondScreen(
                     bottom = navBottom + NianjiDimens.SpaceL,
                 ),
         ) {
-            when {
-                selectedItem != null -> PondSelectionSlip(
-                    title = selectedItem.name,
-                    valueText = selectedItem.value,
-                    noteText = selectedItem.note,
-                    noteGold = selectedItem.noteGold,
-                    noteGoldTag = selectedItem.noteGoldTag,
-                    actionLabel = "查看详情",
-                    onAction = { onOpenTask(selectedItem.taskId) },
-                )
-
-                singleArchived != null -> PondSelectionSlip(
-                    title = singleArchived.name,
-                    valueText = singleArchived.value,
-                    noteText = singleArchived.note,
-                    noteGold = false,
-                    noteGoldTag = "",
-                    actionLabel = "查看已归档",
-                    onAction = onOpenArchived,
-                )
-
-                multiArchivedCount > 1 -> PondSelectionSlip(
-                    title = "已归档 · ${grouped(multiArchivedCount)} 项",
-                    valueText = "",
-                    noteText = "已定格的历史日课",
-                    noteGold = false,
-                    noteGoldTag = "",
-                    actionLabel = "查看已归档",
-                    onAction = onOpenArchived,
+            val slip = renderedSlip
+            if (slip != null) {
+                PondSelectionSlip(
+                    title = slip.title,
+                    valueText = slip.valueText,
+                    noteText = slip.noteText,
+                    noteGold = slip.noteGold,
+                    noteGoldTag = slip.noteGoldTag,
+                    actionLabel = slip.actionLabel,
+                    onAction = slip.onAction,
                 )
             }
         }
     }
 }
+
+private data class PondSlipData(
+    val title: String,
+    val valueText: String,
+    val noteText: String,
+    val noteGold: Boolean,
+    val noteGoldTag: String,
+    val actionLabel: String,
+    val onAction: () -> Unit,
+)
 
 @Composable
 private fun PondScrollIndicator(scrollState: ScrollState) {

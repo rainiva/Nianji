@@ -1,8 +1,6 @@
 package com.app.nianji.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -11,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,28 +38,27 @@ fun HeaderIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     color: Color = NianjiTheme.colors.text,
+    iconSize: Dp = 24.dp,
     enabled: Boolean = true,
 ) {
     val colors = NianjiTheme.colors
-    val interaction = remember { MutableInteractionSource() }
+    val iconColor = when {
+        enabled -> color
+        color.alpha < 0.99f -> color
+        else -> colors.placeholder
+    }
     Box(
         modifier = modifier
             .size(NianjiDimens.MinTouch)
             .clip(CircleShape)
-            .clickable(
-                enabled = enabled,
-                role = Role.Button,
-                interactionSource = interaction,
-                indication = ripple(bounded = true, color = colors.pressWash),
-                onClick = onClick,
-            )
+            .nianjiClickable(enabled = enabled, role = Role.Button, pill = true, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
         NianjiIcon(
             glyph = glyph,
-            size = 24.dp,
-            color = if (enabled) color else colors.placeholder,
+            size = iconSize,
+            color = iconColor,
             fixed = true,
         )
     }

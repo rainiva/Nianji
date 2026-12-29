@@ -1,6 +1,8 @@
 package com.app.nianji.ui.task
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import com.app.nianji.domain.LocalDate
 import com.app.nianji.domain.ScheduleSpec
@@ -43,10 +45,16 @@ import com.app.nianji.presentation.taskErrorField
 import com.app.nianji.ui.components.NianjiDatePickerDialog
 import com.app.nianji.ui.components.NianjiHapticKind
 import com.app.nianji.ui.components.NianjiModalSheet
+import com.app.nianji.ui.components.NianjiFogBox
 import com.app.nianji.ui.components.NianjiPageHeader
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
 import com.app.nianji.ui.components.NianjiPrimaryButton
 import com.app.nianji.ui.components.SegmentOption
 import com.app.nianji.ui.components.SegmentSwitch
+import com.app.nianji.ui.components.nianjiFooterTopShadow
 import com.app.nianji.ui.components.rememberNianjiHaptics
 import com.app.nianji.ui.navigation.NianjiNavigator
 import com.app.nianji.ui.navigation.NianjiRoute
@@ -230,10 +238,14 @@ fun TaskCreateScreen(
             .background(colors.paper)
             .imePadding(),
     ) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        val overscroll = rememberNianjiSpringOverscroll()
+        val topFog by remember { derivedStateOf { isTopFogActive(scrollState, overscroll) } }
+        NianjiFogBox(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .nianjiFogSource(scrollState, overscroll)
+                    .nianjiSpringOverscroll(overscroll)
                     .verticalScroll(scrollState)
                     .padding(horizontal = NianjiDimens.Gutter),
             ) {
@@ -266,66 +278,73 @@ fun TaskCreateScreen(
                     Spacer(modifier = Modifier.height(NianjiDimens.SpaceL))
                 }
 
-                when (kind) {
-                    NewTaskKind.COUNT -> CountTaskFields(
-                        draft = countDraft,
-                        today = today,
-                        existingNames = existingNames,
-                        errors = errors,
-                        enabled = !busy,
-                        onChange = { countDraft = it },
-                        onSchedule = { if (!busy) scheduleShown = true },
-                        onStartDate = { if (!busy && today.isNotEmpty()) startDateShown = true },
-                        onAddSubtask = {
-                            countDraft = countDraft.copy(
-                                subtasks = countDraft.subtasks + SubtaskDraftRow(id = nextSubtaskId++),
-                            )
-                        },
-                    )
-
-                    NewTaskKind.SEQUENTIAL -> SequenceTaskFields(
-                        draft = sequenceDraft,
-                        selection = sequencePick,
-                        today = today,
-                        existingNames = existingNames,
-                        errors = errors,
-                        enabled = !busy,
-                        onChange = { sequenceDraft = it },
-                        onPickScripture = {
-                            if (!busy) {
-                                navigator.push(
-                                    NianjiRoute.ScripturePick(
-                                        mode = ScripturePickMode.SCRIPTURE,
-                                        callerEntryId = entryId,
-                                    ),
+                val reduced = NianjiTheme.reducedMotion
+                Crossfade(
+                    targetState = kind,
+                    animationSpec = tween(if (reduced) 0 else 160),
+                    label = "taskKindCrossfade",
+                ) { activeKind ->
+                    when (activeKind) {
+                        NewTaskKind.COUNT -> CountTaskFields(
+                            draft = countDraft,
+                            today = today,
+                            existingNames = existingNames,
+                            errors = errors,
+                            enabled = !busy,
+                            onChange = { countDraft = it },
+                            onSchedule = { if (!busy) scheduleShown = true },
+                            onStartDate = { if (!busy && today.isNotEmpty()) startDateShown = true },
+                            onAddSubtask = {
+                                countDraft = countDraft.copy(
+                                    subtasks = countDraft.subtasks + SubtaskDraftRow(id = nextSubtaskId++),
                                 )
-                            }
-                        },
-                        onSchedule = { if (!busy) scheduleShown = true },
-                        onStartDate = { if (!busy && today.isNotEmpty()) startDateShown = true },
-                    )
+                            },
+                        )
 
-                    NewTaskKind.FIXED -> FixedTaskFields(
-                        draft = fixedDraft,
-                        selection = fixedPick,
-                        today = today,
-                        existingNames = existingNames,
-                        errors = errors,
-                        enabled = !busy,
-                        onChange = { fixedDraft = it },
-                        onPickChapter = {
-                            if (!busy) {
-                                navigator.push(
-                                    NianjiRoute.ScripturePick(
-                                        mode = ScripturePickMode.CHAPTER,
-                                        callerEntryId = entryId,
-                                    ),
-                                )
-                            }
-                        },
-                        onSchedule = { if (!busy) scheduleShown = true },
-                        onStartDate = { if (!busy && today.isNotEmpty()) startDateShown = true },
-                    )
+                        NewTaskKind.SEQUENTIAL -> SequenceTaskFields(
+                            draft = sequenceDraft,
+                            selection = sequencePick,
+                            today = today,
+                            existingNames = existingNames,
+                            errors = errors,
+                            enabled = !busy,
+                            onChange = { sequenceDraft = it },
+                            onPickScripture = {
+                                if (!busy) {
+                                    navigator.push(
+                                        NianjiRoute.ScripturePick(
+                                            mode = ScripturePickMode.SCRIPTURE,
+                                            callerEntryId = entryId,
+                                        ),
+                                    )
+                                }
+                            },
+                            onSchedule = { if (!busy) scheduleShown = true },
+                            onStartDate = { if (!busy && today.isNotEmpty()) startDateShown = true },
+                        )
+
+                        NewTaskKind.FIXED -> FixedTaskFields(
+                            draft = fixedDraft,
+                            selection = fixedPick,
+                            today = today,
+                            existingNames = existingNames,
+                            errors = errors,
+                            enabled = !busy,
+                            onChange = { fixedDraft = it },
+                            onPickChapter = {
+                                if (!busy) {
+                                    navigator.push(
+                                        NianjiRoute.ScripturePick(
+                                            mode = ScripturePickMode.CHAPTER,
+                                            callerEntryId = entryId,
+                                        ),
+                                    )
+                                }
+                            },
+                            onSchedule = { if (!busy) scheduleShown = true },
+                            onStartDate = { if (!busy && today.isNotEmpty()) startDateShown = true },
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -336,7 +355,7 @@ fun TaskCreateScreen(
                 onBack = onBack,
                 canBack = !busy,
                 fog = true,
-                topFog = scrollState.value > 2,
+                topFog = topFog,
                 onHeaderHeight = { headerHeight = it },
             )
         }
@@ -345,7 +364,7 @@ fun TaskCreateScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (raised) Modifier.shadow(4.dp, ambientColor = colors.undoShadow, spotColor = colors.undoShadow) else Modifier)
+                .nianjiFooterTopShadow(raised)
                 .background(colors.paper)
                 .navigationBarsPadding()
                 .padding(start = NianjiDimens.Gutter, end = NianjiDimens.Gutter, top = 12.dp, bottom = 20.dp),

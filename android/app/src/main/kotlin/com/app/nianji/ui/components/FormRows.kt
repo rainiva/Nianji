@@ -50,10 +50,18 @@ fun LinkRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-            .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onOpen)
+            .then(
+                if (inCard) {
+                    Modifier.nianjiClickable(enabled = enabled, role = Role.Button, onClick = onOpen)
+                } else {
+                    Modifier.nianjiFlatRowClickable(enabled = enabled, role = Role.Button, onClick = onOpen)
+                },
+            )
             .padding(
-                horizontal = if (inCard) 16.dp else 0.dp,
-                vertical = if (inCard) 12.dp else 8.dp,
+                start = if (inCard) 16.dp else 0.dp,
+                end = if (inCard) 12.dp else 0.dp,
+                top = if (inCard) 12.dp else 8.dp,
+                bottom = if (inCard) 12.dp else 8.dp,
             ),
         horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
         verticalAlignment = Alignment.CenterVertically,
@@ -115,8 +123,7 @@ fun ActionRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-            .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-            .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onOpen)
+            .nianjiFlatRowClickable(enabled = enabled, role = Role.Button, onClick = onOpen)
             .padding(vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
     ) {
@@ -168,9 +175,14 @@ fun LoadFailure(
         if (showRetry) {
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = NianjiDimens.MinTouch, minHeight = NianjiDimens.MinTouch)
-                    .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                    .nianjiClickable(enabled = canRetry, role = Role.Button, onClick = onRetry)
+                    .defaultMinSize(minWidth = NianjiDimens.MinTouch, minHeight = NianjiDimens.ButtonHeight)
+                    .nianjiInlineActionClickable(
+                        enabled = canRetry,
+                        role = Role.Button,
+                        expandHorizontal = 4.dp,
+                        expandVertical = 2.dp,
+                        onClick = onRetry,
+                    )
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -186,7 +198,7 @@ fun LoadFailure(
     }
 }
 
-/** 表单“更多设置”折叠展开行，收起时平滑预告内含项、展开后平滑淡出。 */
+/** 表单“更多设置”折叠展开行：主行顶锚定纹丝不动，收起时副标题在下方柔滑显隐、零上下跳动。 */
 @Composable
 fun MoreSettingsRow(
     expanded: Boolean,
@@ -201,50 +213,52 @@ fun MoreSettingsRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = NianjiDimens.SpaceS)
-                .height(1.dp)
+                .height(0.5.dp)
                 .background(colors.rule),
         )
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                .nianjiClickable(role = Role.Button, onClick = onToggle)
+                .nianjiFlatRowClickable(role = Role.Button, onClick = onToggle)
                 .semantics(mergeDescendants = true) {
                     contentDescription = if (expanded) "更多设置，已展开" else "更多设置，已收起"
                 }
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(vertical = 12.dp),
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "更多设置",
                     fontSize = NianjiDimens.FsBody,
                     fontWeight = FontWeight.Medium,
                     color = colors.text,
+                    modifier = Modifier.weight(1f),
                 )
-                AnimatedVisibility(
-                    visible = !expanded,
-                    enter = fadeIn(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)) +
-                        expandVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
-                    exit = fadeOut(tween(if (reduced) 0 else NianjiDimens.EXPAND_FADE_OUT_MS)) +
-                        shrinkVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
-                ) {
-                    Text(
-                        text = note,
-                        fontSize = NianjiDimens.FsMeta,
-                        color = colors.muted,
-                    )
-                }
+                ExpandChevron(
+                    expanded = expanded,
+                    color = if (expanded) colors.ink else colors.muted,
+                )
             }
-            ExpandChevron(
-                expanded = expanded,
-                color = if (expanded) colors.ink else colors.muted,
-            )
+            AnimatedVisibility(
+                visible = !expanded,
+                enter = fadeIn(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)) +
+                    expandVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
+                exit = fadeOut(tween(if (reduced) 0 else NianjiDimens.EXPAND_FADE_OUT_MS)) +
+                    shrinkVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
+            ) {
+                Text(
+                    text = note,
+                    fontSize = NianjiDimens.FsMeta,
+                    color = colors.muted,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = NianjiDimens.SpaceXs),
+                )
+            }
         }
     }
 }

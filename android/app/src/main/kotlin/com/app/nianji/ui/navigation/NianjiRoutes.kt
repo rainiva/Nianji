@@ -74,6 +74,7 @@ sealed interface NianjiRoute {
     ) : NianjiRoute
     data class Memorials(val startDate: LocalDate) : NianjiRoute
     data object Settings : NianjiRoute
+    data object RestoreConfirm : NianjiRoute
     data object DayStart : NianjiRoute
     data object FontSettings : NianjiRoute
     data object Help : NianjiRoute
@@ -100,6 +101,10 @@ class NianjiNavigator {
 
     val backStack = mutableStateListOf<NavEntry>()
 
+    internal var onPushed: ((NavEntry) -> Unit)? = null
+    internal var onPopped: ((NavEntry) -> Unit)? = null
+    internal var onCleared: (() -> Unit)? = null
+
     var pendingFreeReopen by mutableStateOf<FreeReopenRequest?>(null)
         private set
 
@@ -121,7 +126,9 @@ class NianjiNavigator {
 
     fun push(route: NianjiRoute): Long {
         val id = nextEntryId++
-        backStack.add(NavEntry(id = id, route = route))
+        val entry = NavEntry(id = id, route = route)
+        backStack.add(entry)
+        onPushed?.invoke(entry)
         return id
     }
 
@@ -130,6 +137,7 @@ class NianjiNavigator {
         val removed = backStack.removeAt(backStack.lastIndex)
         if (pendingScripturePick?.targetEntryId == removed.id) pendingScripturePick = null
         if (pendingScriptureCreated?.targetEntryId == removed.id) pendingScriptureCreated = null
+        onPopped?.invoke(removed)
         return true
     }
 
@@ -138,6 +146,7 @@ class NianjiNavigator {
         pendingScripturePick = null
         pendingScriptureCreated = null
         pendingFreeReopen = null
+        onCleared?.invoke()
     }
 
     fun deliverScripturePick(targetEntryId: Long, result: ScripturePickResult) {

@@ -5,16 +5,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,7 +37,12 @@ import com.app.nianji.presentation.memorialPageModel
 import com.app.nianji.presentation.stackedAt
 import com.app.nianji.ui.components.NianjiCard
 import com.app.nianji.ui.components.NianjiCardRule
+import com.app.nianji.ui.components.NianjiFogBox
 import com.app.nianji.ui.components.NianjiPageHeader
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 
@@ -51,12 +55,14 @@ fun MemorialScreen(
 ) {
     val colors = NianjiTheme.colors
     val scrollState = rememberScrollState()
+    val overscroll = rememberNianjiSpringOverscroll()
+    val topFog by remember { derivedStateOf { isTopFogActive(scrollState, overscroll) } }
     var headerHeight by remember { mutableStateOf(64.dp) }
     val model = remember(startDate) {
         memorialPageModel(nextMemorials(startDate) { date -> services.lunar.lunarOf(date) })
     }
 
-    Box(
+    NianjiFogBox(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.paper),
@@ -64,13 +70,18 @@ fun MemorialScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .nianjiFogSource(scrollState, overscroll)
+                .nianjiSpringOverscroll(overscroll)
                 .verticalScroll(scrollState)
                 .navigationBarsPadding()
-                .padding(horizontal = NianjiDimens.TabGutter),
+                .padding(
+                    start = NianjiDimens.TabGutter,
+                    end = NianjiDimens.TabGutter,
+                    top = headerHeight + NianjiDimens.SpaceXs,
+                    bottom = 28.dp,
+                ),
             verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceL),
         ) {
-            Spacer(modifier = Modifier.height(headerHeight + NianjiDimens.SpaceXs))
-
             val featured = model.featured
             val featuredLabel = model.featuredLabel
             if (featured != null && featuredLabel != null) {
@@ -107,7 +118,6 @@ fun MemorialScreen(
                 fontSize = NianjiDimens.FsMeta,
                 lineHeight = (NianjiDimens.FsMeta.value * 1.6f).sp,
                 color = colors.muted,
-                modifier = Modifier.padding(bottom = 28.dp),
             )
         }
 
@@ -115,7 +125,7 @@ fun MemorialScreen(
             title = "佛菩萨纪念日",
             onBack = onBack,
             fog = true,
-            topFog = scrollState.value > 2,
+            topFog = topFog,
             onHeaderHeight = { headerHeight = it },
         )
     }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,13 +53,12 @@ import com.app.nianji.presentation.subtaskSum
 import com.app.nianji.presentation.subtaskValues
 import com.app.nianji.presentation.switchReplaceHint
 import com.app.nianji.presentation.quantitySaveAction
-import com.app.nianji.ui.components.FieldNote
 import com.app.nianji.ui.components.HeaderIconButton
 import com.app.nianji.ui.components.LoadFailure
+import com.app.nianji.ui.components.LocalNianjiSheetDismiss
 import com.app.nianji.ui.components.NianjiHapticKind
 import com.app.nianji.ui.components.NianjiIcons
 import com.app.nianji.ui.components.NianjiPrimaryButton
-import com.app.nianji.ui.components.NoteTone
 import com.app.nianji.ui.components.SegmentOption
 import com.app.nianji.ui.components.SegmentSwitch
 import com.app.nianji.ui.components.SheetDeleteConfirm
@@ -84,6 +86,8 @@ fun RecordSheetContent(
     val fonts = NianjiTheme.fonts
     val stacked = stackedAt(NianjiTheme.fontScale)
     val reduced = NianjiTheme.reducedMotion
+    val density = LocalDensity.current
+    val smoothDismiss = LocalNianjiSheetDismiss.current
     val haptics = rememberNianjiHaptics()
     val scope = rememberCoroutineScope()
 
@@ -91,6 +95,7 @@ fun RecordSheetContent(
     var mode by remember(session) { mutableStateOf(prefill.mode) }
     var quantityText by remember(session) { mutableStateOf(prefill.quantityText) }
     var subtaskTexts by remember(session) { mutableStateOf(prefill.subtaskTexts) }
+    var stageMinHeight by remember(session) { mutableStateOf(0.dp) }
     var confirmDelete by remember(session) { mutableStateOf(false) }
     var busy by remember(session) { mutableStateOf(false) }
     var failure by remember(session) { mutableStateOf<String?>(null) }
@@ -162,13 +167,9 @@ fun RecordSheetContent(
         animationSpec = tween(if (reduced) 0 else 180),
         label = "recordEditorAlpha",
     )
+    val replaceHint = switchReplaceHint(task.mode, mode, date, today)
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(start = NianjiDimens.Gutter, end = NianjiDimens.Gutter, top = 24.dp, bottom = 28.dp),
-    ) {
+    val headerBlock: @Composable () -> Unit = {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
@@ -210,11 +211,16 @@ fun RecordSheetContent(
                     contentDescription = "关闭",
                     color = colors.text,
                     enabled = !busy,
-                    onClick = { onDone(false, session, task.taskId) },
+                    onClick = {
+                        if (smoothDismiss != null) smoothDismiss { onDone(false, session, task.taskId) }
+                        else onDone(false, session, task.taskId)
+                    },
                 )
             }
         }
+    }
 
+    val bodyBlock: @Composable () -> Unit = {
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Column(
                 modifier = Modifier
@@ -243,36 +249,49 @@ fun RecordSheetContent(
                     )
                 }
 
-                if (mode == EntryMode.DIRECT) {
-                    DirectQuantitySection(
-                        task = task,
-                        date = date,
-                        today = today,
-                        quantityText = quantityText,
-                        error = parsedDirect.error,
-                        enabled = !busy && !confirmDelete,
-                        focusRequester = directFocusRequester,
-                        onValueChange = { quantityText = it },
-                    )
-                } else {
-                    SubtaskQuantitySection(
-                        task = task,
-                        date = date,
-                        today = today,
-                        subtaskTexts = subtaskTexts,
-                        enabled = !busy && !confirmDelete,
-                        onChangeAt = { idx, value ->
-                            val updated = subtaskTexts.toMutableList()
-                            if (idx in updated.indices) updated[idx] = value
-                            subtaskTexts = updated
+                val lockHeight = task.subtasks.isNotEmpty() && !stacked
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = if (lockHeight) stageMinHeight else 0.dp)
+                        .onSizeChanged { sz ->
+                            if (lockHeight) {
+                                val h = with(density) { sz.height.toDp() }
+                                if (h > stageMinHeight) stageMinHeight = h
+                            }
                         },
-                        onFillAllTargets = {
-                            subtaskTexts = task.subtasks.map { it.target.toString() }
-                        },
-                    )
+                ) {
+                    if (mode == EntryMode.DIRECT) {
+                        DirectQuantitySection(
+                            task = task,
+                            date = date,
+                            today = today,
+                            quantityText = quantityText,
+                            error = parsedDirect.error,
+                            replaceHint = replaceHint,
+                            enabled = !busy && !confirmDelete,
+                            focusRequester = directFocusRequester,
+                            onValueChange = { quantityText = it },
+                        )
+                    } else {
+                        SubtaskQuantitySection(
+                            task = task,
+                            date = date,
+                            today = today,
+                            subtaskTexts = subtaskTexts,
+                            replaceHint = replaceHint,
+                            enabled = !busy && !confirmDelete,
+                            onChangeAt = { idx, value ->
+                                val updated = subtaskTexts.toMutableList()
+                                if (idx in updated.indices) updated[idx] = value
+                                subtaskTexts = updated
+                            },
+                            onFillAllTargets = {
+                                subtaskTexts = task.subtasks.map { it.target.toString() }
+                            },
+                        )
+                    }
                 }
-
-                FieldNote(text = switchReplaceHint(task.mode, mode, date, today), tone = NoteTone.INFO)
 
                 if (failure != null && !confirmDelete) {
                     LoadFailure(
@@ -322,7 +341,36 @@ fun RecordSheetContent(
                 )
             }
         }
+    }
 
-        if (stacked) Spacer(modifier = Modifier.height(NianjiDimens.SpaceS))
+    if (stacked) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = NianjiDimens.SpaceS, bottom = 28.dp),
+        ) {
+            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = NianjiDimens.Gutter)) {
+                headerBlock()
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = NianjiDimens.Gutter, end = NianjiDimens.Gutter, bottom = NianjiDimens.SpaceS),
+            ) {
+                bodyBlock()
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = NianjiDimens.Gutter, end = NianjiDimens.Gutter, top = NianjiDimens.SpaceS, bottom = 28.dp),
+        ) {
+            headerBlock()
+            bodyBlock()
+        }
     }
 }

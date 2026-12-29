@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -49,6 +48,8 @@ import com.app.nianji.ui.components.NianjiCardRule
 import com.app.nianji.ui.components.NianjiIcon
 import com.app.nianji.ui.components.NianjiIcons
 import com.app.nianji.ui.components.nianjiClickable
+import com.app.nianji.ui.components.nianjiFlatRowClickable
+import com.app.nianji.ui.components.nianjiInlineActionClickable
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 import com.app.nianji.ui.today.DailyNoteStrip
@@ -192,26 +193,16 @@ internal fun HistoryDayContent(
                 Row(
                     modifier = Modifier
                         .align(Alignment.Bottom)
-                        .then(
-                            if (stacked) {
-                                Modifier
-                            } else {
-                                Modifier.layout { measurable, constraints ->
-                                    val placeable = measurable.measure(constraints)
-                                    val layoutH = 24.dp.roundToPx().coerceAtMost(placeable.height)
-                                    layout(placeable.width, layoutH) {
-                                        placeable.placeRelative(0, (layoutH - placeable.height) / 2)
-                                    }
-                                }
-                            },
+                        .nianjiInlineActionClickable(
+                            enabled = !busy,
+                            role = Role.Button,
+                            expandHorizontal = 8.dp,
+                            expandVertical = 6.dp,
+                            onClick = onOpenMemorials,
                         )
-                        .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                        .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                        .nianjiClickable(enabled = !busy, role = Role.Button, onClick = onOpenMemorials)
                         .semantics(mergeDescendants = true) {
                             contentDescription = "$lunarText，打开佛菩萨纪念日"
-                        }
-                        .padding(horizontal = 6.dp),
+                        },
                     horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -323,8 +314,7 @@ internal fun HistoryDayContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                        .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                        .nianjiClickable(role = Role.Button, onClick = onToggleUnrecExpanded)
+                        .nianjiFlatRowClickable(role = Role.Button, onClick = onToggleUnrecExpanded)
                         .semantics(mergeDescendants = true) {
                             contentDescription = "未记录 ${groups.unrecorded.size} 项，${if (unrecExpanded) "已展开" else "已收起"}"
                         },
@@ -408,11 +398,14 @@ internal fun HistoryDayContent(
                 Row(
                     modifier = Modifier
                         .align(Alignment.CenterVertically)
-                        .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                        .clip(RoundedCornerShape(NianjiDimens.RadiusPill))
-                        .nianjiClickable(enabled = !busy, role = Role.Button, onClick = onOpenNote)
-                        .semantics(mergeDescendants = true) { contentDescription = "添加回向与备注" }
-                        .padding(horizontal = NianjiDimens.SpaceS),
+                        .nianjiInlineActionClickable(
+                            enabled = !busy,
+                            role = Role.Button,
+                            expandHorizontal = 8.dp,
+                            expandVertical = 6.dp,
+                            onClick = onOpenNote,
+                        )
+                        .semantics(mergeDescendants = true) { contentDescription = "添加回向与备注" },
                     horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -461,13 +454,16 @@ private fun HistoryFreeSection(
                 Row(
                     modifier = Modifier
                         .align(Alignment.CenterVertically)
-                        .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                        .clip(RoundedCornerShape(NianjiDimens.RadiusPill))
-                        .nianjiClickable(enabled = !busy, role = Role.Button) { onOpenFree(null) }
+                        .nianjiInlineActionClickable(
+                            enabled = !busy,
+                            role = Role.Button,
+                            expandHorizontal = 8.dp,
+                            expandVertical = 6.dp,
+                            onClick = { onOpenFree(null) },
+                        )
                         .semantics(mergeDescendants = true) {
                             contentDescription = "${freeActionLabel}自由选品"
-                        }
-                        .padding(horizontal = NianjiDimens.SpaceS),
+                        },
                     horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

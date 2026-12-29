@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +60,7 @@ import com.app.nianji.ui.components.SheetHeader
 import com.app.nianji.ui.components.nianjiClickable
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
+import kotlinx.coroutines.delay
 
 private val WEEKDAY_NUMS = listOf(1, 2, 3, 4, 5, 6, 7)
 private val LUNAR_ROWS = (1..30).chunked(5)
@@ -70,8 +73,9 @@ fun ScheduleSheetContent(
     onCancel: () -> Unit,
 ) {
     val colors = NianjiTheme.colors
-    val stacked = stackedAt(NianjiTheme.fontScale)
     val reduced = NianjiTheme.reducedMotion
+    val stacked = stackedAt(NianjiTheme.fontScale)
+    val scrollState = rememberScrollState()
 
     var kind by remember(initial) { mutableStateOf(initial.kind) }
     var weekdays by remember(initial) {
@@ -81,10 +85,20 @@ fun ScheduleSheetContent(
         mutableStateOf(initial.lunarDays?.takeIf { it.isNotEmpty() } ?: listOf(1, 15))
     }
 
+    LaunchedEffect(kind) {
+        if (kind == ScheduleKind.LUNAR_CUSTOM) {
+            if (!reduced) delay(NianjiDimens.EXPAND_MS.toLong() + 32L)
+            if (scrollState.maxValue > 0) {
+                if (reduced) scrollState.scrollTo(scrollState.maxValue)
+                else scrollState.animateScrollTo(scrollState.maxValue)
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = NianjiDimens.SpaceL, bottom = NianjiDimens.SpaceM),
+            .padding(top = NianjiDimens.SpaceS, bottom = NianjiDimens.SpaceM),
     ) {
         SheetHeader(
             title = "重复周期",
@@ -95,8 +109,11 @@ fun ScheduleSheetContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState())
+                .then(
+                    if (stacked) Modifier.weight(1f, fill = false)
+                    else Modifier.heightIn(max = 460.dp),
+                )
+                .verticalScroll(scrollState)
                 .padding(horizontal = NianjiDimens.Gutter, vertical = NianjiDimens.SpaceXs),
         ) {
             NianjiCard {

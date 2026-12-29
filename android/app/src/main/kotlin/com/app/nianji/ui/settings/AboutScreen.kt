@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,7 +33,12 @@ import com.app.nianji.ui.components.LinkRow
 import com.app.nianji.ui.components.LotusMarkCanvas
 import com.app.nianji.ui.components.NianjiCard
 import com.app.nianji.ui.components.NianjiCardRule
+import com.app.nianji.ui.components.NianjiFogBox
 import com.app.nianji.ui.components.NianjiPageHeader
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 
@@ -52,19 +56,25 @@ fun AboutScreen(
     val scrollState = rememberScrollState()
     val versionName = remember { readAppVersionName() }
     var headerHeight by remember { mutableStateOf(64.dp) }
-    val topFog by remember { derivedStateOf { scrollState.value > 2 } }
+    val overscroll = rememberNianjiSpringOverscroll()
+    val topFog by remember { derivedStateOf { isTopFogActive(scrollState, overscroll) } }
 
-    Box(modifier = Modifier.fillMaxSize().background(colors.paper)) {
+    NianjiFogBox(modifier = Modifier.fillMaxSize().background(colors.paper)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .nianjiFogSource(scrollState, overscroll)
+                .nianjiSpringOverscroll(overscroll)
                 .verticalScroll(scrollState)
                 .navigationBarsPadding()
-                .padding(horizontal = NianjiDimens.TabGutter),
+                .padding(
+                    start = NianjiDimens.TabGutter,
+                    end = NianjiDimens.TabGutter,
+                    top = headerHeight + NianjiDimens.SpaceS,
+                    bottom = NianjiDimens.SpaceL,
+                ),
             verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceM),
         ) {
-            Spacer(modifier = Modifier.height(headerHeight + NianjiDimens.SpaceS))
-
             val brandSpoken = if (versionName.isEmpty()) {
                 "念迹，念念有迹，久久成章"
             } else {
@@ -142,8 +152,6 @@ fun AboutScreen(
                     onOpen = onOpenLicense,
                 )
             }
-
-            Spacer(modifier = Modifier.height(NianjiDimens.SpaceL))
         }
 
         NianjiPageHeader(

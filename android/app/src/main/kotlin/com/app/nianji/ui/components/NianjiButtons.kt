@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -24,9 +24,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -79,23 +83,6 @@ fun AutoFitSingleLineText(
     )
 }
 
-/** 统一淡墨水波纹点击修饰符，替换 Material 默认亮色波纹。 */
-fun Modifier.nianjiClickable(
-    enabled: Boolean = true,
-    role: Role? = null,
-    onClick: () -> Unit,
-): Modifier = composed {
-    val wash = NianjiTheme.colors.pressWash
-    val interaction = remember { MutableInteractionSource() }
-    clickable(
-        enabled = enabled,
-        role = role,
-        interactionSource = interaction,
-        indication = ripple(bounded = true, color = wash),
-        onClick = onClick,
-    )
-}
-
 /** 润玉浅宣圆角卡片（默认 surface 底 + 0.75dp cardBorder 细描边）。 */
 @Composable
 fun NianjiCard(
@@ -116,7 +103,7 @@ fun NianjiCard(
     )
 }
 
-/** 卡片内发丝分界细线（1dp rule 色，可左右内缩；全站不用 Material Divider）。 */
+/** 卡片内发丝分界细线（0.5dp 发丝质感 rule 色，可左右内缩；全站不用 Material Divider）。 */
 @Composable
 fun NianjiCardRule(
     modifier: Modifier = Modifier,
@@ -126,18 +113,20 @@ fun NianjiCardRule(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = insetHorizontal)
-            .height(1.dp)
+            .height(0.5.dp)
             .background(NianjiTheme.colors.rule),
     )
 }
 
-/** 通栏实心主按钮（inkFill 底 + onInk 字；禁用态退为 softBtn + muted）。 */
+/** 通栏实心主按钮（inkFill 底 + onInk 字；禁用态默认退为 softBtn + muted，可按需覆盖禁用底色）。 */
 @Composable
 fun NianjiPrimaryButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    fontSize: TextUnit = NianjiDimens.FsValue,
     enabled: Boolean = true,
+    disabledBackgroundColor: Color = NianjiTheme.colors.softBtn,
 ) {
     val colors = NianjiTheme.colors
     val stacked = stackedAt(NianjiTheme.fontScale)
@@ -146,14 +135,14 @@ fun NianjiPrimaryButton(
         modifier = modifier
             .defaultMinSize(minHeight = NianjiDimens.WideButtonHeight)
             .clip(shape)
-            .background(if (enabled) colors.inkFill else colors.softBtn)
-            .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .background(if (enabled) colors.inkFill else disabledBackgroundColor)
+            .nianjiClickable(enabled = enabled, role = Role.Button, pill = true, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = if (stacked) 12.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
         AutoFitSingleLineText(
             text = label,
-            maxFontSize = NianjiDimens.FsValue,
+            maxFontSize = fontSize,
             minFontSize = NianjiDimens.FsNote,
             fontWeight = FontWeight.Medium,
             color = if (enabled) colors.onInk else colors.muted,
@@ -179,7 +168,7 @@ fun NianjiSoftButton(
             .defaultMinSize(minHeight = NianjiDimens.WideButtonHeight)
             .clip(shape)
             .background(colors.softBtn)
-            .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .nianjiClickable(enabled = enabled, role = Role.Button, pill = true, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = if (stacked) 12.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -194,13 +183,14 @@ fun NianjiSoftButton(
     }
 }
 
-/** 通栏空心胶囊次要按钮（1dp ink 边 + ink 字，可选细线图标）。 */
+/** 通栏空心胶囊次要按钮（1dp ink 边 + ink 字，默认 48dp 与鸿蒙一致，并排场景可传 WideButtonHeight 等齐）。 */
 @Composable
 fun NianjiOutlineWideButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: NianjiIconGlyph? = null,
+    minHeight: Dp = NianjiDimens.MinTouch,
     enabled: Boolean = true,
 ) {
     val colors = NianjiTheme.colors
@@ -210,10 +200,10 @@ fun NianjiOutlineWideButton(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = NianjiDimens.MinTouch)
+            .defaultMinSize(minHeight = minHeight)
             .clip(shape)
             .border(BorderStroke(1.dp, tint), shape = shape)
-            .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .nianjiClickable(enabled = enabled, role = Role.Button, pill = true, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = label }
             .padding(horizontal = 16.dp, vertical = if (stacked) 10.dp else 0.dp),
         horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs, Alignment.CenterHorizontally),
@@ -231,7 +221,7 @@ fun NianjiOutlineWideButton(
     }
 }
 
-/** 紧凑空心胶囊按钮（今日页行主按钮 / 表单添加子项）：外层恒保 48dp 最小触控热区，内层保持紧凑胶囊外形。 */
+/** 紧凑空心胶囊按钮（今日页行主按钮 / 表单添加子项）：零占位外扩至 48dp 真热区，按压态严格锁在可视胶囊边框内。 */
 @Composable
 fun NianjiCompactOutlineButton(
     label: String,
@@ -241,6 +231,7 @@ fun NianjiCompactOutlineButton(
     softBorder: Boolean = false,
     minHeight: Dp = NianjiDimens.ButtonHeight,
     minWidth: Dp = 0.dp,
+    fontSize: TextUnit = NianjiDimens.FsNote,
     enabled: Boolean = true,
     interactive: Boolean = true,
 ) {
@@ -250,16 +241,27 @@ fun NianjiCompactOutlineButton(
     val tint = if (enabled) colors.ink else colors.muted
     val borderColor = if (!enabled) colors.rule else if (softBorder) colors.inkBorderSoft else colors.inkBorderBtn
     val visualMinHeight = if (stacked) NianjiDimens.MinTouch else minHeight
+    val touchExtraV = ((NianjiDimens.MinTouch - visualMinHeight) / 2f).coerceAtLeast(0.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val pressIndication = remember(colors.pressWash) {
+        NianjiPressIndication(color = colors.pressWash, pill = true)
+    }
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = maxOf(minWidth, NianjiDimens.MinTouch), minHeight = NianjiDimens.MinTouch)
-            .clip(shape)
             .then(
                 if (interactive) {
                     Modifier
-                        .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                        .compactTouchFrame(extraVertical = touchExtraV)
+                        .clickable(
+                            enabled = enabled,
+                            role = Role.Button,
+                            interactionSource = interaction,
+                            indication = null,
+                            onClick = onClick,
+                        )
                         .semantics(mergeDescendants = true) { contentDescription = label }
+                        .padding(vertical = touchExtraV)
                 } else {
                     Modifier
                 },
@@ -268,9 +270,10 @@ fun NianjiCompactOutlineButton(
     ) {
         Row(
             modifier = Modifier
-                .defaultMinSize(minWidth = minWidth, minHeight = visualMinHeight)
+                .defaultMinSize(minWidth = maxOf(minWidth, NianjiDimens.MinTouch), minHeight = visualMinHeight)
                 .clip(shape)
                 .border(BorderStroke(if (softBorder) 0.75.dp else 1.dp, borderColor), shape = shape)
+                .then(if (interactive) Modifier.indication(interaction, pressIndication) else Modifier)
                 .padding(
                     horizontal = 14.dp,
                     vertical = if (stacked) 8.dp else 0.dp,
@@ -283,11 +286,34 @@ fun NianjiCompactOutlineButton(
             }
             AutoFitSingleLineText(
                 text = label,
-                maxFontSize = NianjiDimens.FsNote,
+                maxFontSize = fontSize,
                 minFontSize = NianjiDimens.FsMeta,
                 fontWeight = FontWeight.Medium,
                 color = tint,
             )
         }
     }
+}
+
+/** 底部保存栏向上投射柔和暖墨阴影（对齐鸿蒙 offsetY: -2 阴影；列表未触底时浮起分界，触底时平滑融回宣纸）。 */
+@Composable
+fun Modifier.nianjiFooterTopShadow(raised: Boolean): Modifier {
+    if (!raised) return this
+    val colors = NianjiTheme.colors
+    val dark = NianjiTheme.dark
+    val peakAlpha = if (dark) 0.24f else 0.08f
+    return this
+        .zIndex(1f)
+        .drawBehind {
+            val shadowHeight = 10.dp.toPx()
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, colors.shadow.copy(alpha = peakAlpha)),
+                    startY = -shadowHeight,
+                    endY = 0f,
+                ),
+                topLeft = Offset(0f, -shadowHeight),
+                size = Size(size.width, shadowHeight),
+            )
+        }
 }

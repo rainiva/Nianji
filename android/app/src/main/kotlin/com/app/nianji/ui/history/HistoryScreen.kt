@@ -1,7 +1,8 @@
 package com.app.nianji.ui.history
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -81,6 +82,11 @@ import com.app.nianji.presentation.weekStrip
 import com.app.nianji.presentation.withLunar
 import com.app.nianji.ui.components.EdgeFog
 import com.app.nianji.ui.components.FogEdge
+import com.app.nianji.ui.components.NianjiFogBox
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
 import com.app.nianji.ui.components.LoadFailure
 import com.app.nianji.ui.navigation.MainTab
 import com.app.nianji.ui.navigation.NianjiNavigator
@@ -89,6 +95,7 @@ import com.app.nianji.ui.record.DaySheetHost
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -108,6 +115,7 @@ fun HistoryScreen(
     container: AppContainer,
     services: AppServices,
     navigator: NianjiNavigator,
+    active: Boolean = true,
 ) {
     val colors = NianjiTheme.colors
     val reduced = NianjiTheme.reducedMotion
@@ -126,7 +134,9 @@ fun HistoryScreen(
     var recordedDates by remember { mutableStateOf<List<LocalDate>>(emptyList()) }
     var snapshot by remember { mutableStateOf<HistoryDaySnapshot?>(null) }
     var expanded by remember { mutableStateOf(false) }
-    var dragProgress by remember { mutableStateOf<Float?>(null) }
+    var draggingCalendar by remember { mutableStateOf(false) }
+    val unfoldAnim = remember { Animatable(0f) }
+    val unfoldEasing = remember { CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f) }
     var recExpanded by remember { mutableStateOf(false) }
     var unrecExpanded by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
@@ -147,16 +157,23 @@ fun HistoryScreen(
         else (dateStrip(selected, today, recordedDates).rows.size - 1).coerceAtLeast(0)
     }
 
-    val animatedRatio by animateFloatAsState(
-        targetValue = if (expanded) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = if (reduced) 0 else NianjiDimens.UNFOLD_MS,
-            easing = FastOutSlowInEasing,
-        ),
-        label = "historyMonthUnfold",
-    )
-    val openRatio = (dragProgress ?: animatedRatio).coerceIn(0f, 1f)
+    val latestReduced by rememberUpdatedState(reduced)
+    val openRatio = unfoldAnim.value.coerceIn(0f, 1f)
     val currentChromeHeight = collapsedChromeHeight + calRowHeight * (actualExtraRows * openRatio)
+
+    fun animateCalendarExpanded(target: Boolean) {
+        expanded = target
+        val dest = if (target) 1f else 0f
+        scope.launch {
+            if (latestReduced) {
+                unfoldAnim.snapTo(dest)
+            } else {
+                val dist = abs(dest - unfoldAnim.value).coerceIn(0.2f, 1f)
+                val duration = (NianjiDimens.UNFOLD_MS * dist).toInt().coerceAtLeast(140)
+                unfoldAnim.animateTo(dest, tween(durationMillis = duration, easing = unfoldEasing))
+            }
+        }
+    }
 
     suspend fun reloadSuspend(targetDate: LocalDate = selected, seq: Int = ++readSeq) {
         loading = true
@@ -218,8 +235,13 @@ fun HistoryScreen(
         scope.launch { reloadSuspend(targetDate, seq) }
     }
 
-    LaunchedEffect(dataVersion, foregroundTick) {
-        reloadSuspend(selected, ++readSeq)
+    var loadedStamp by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    val currentStamp = dataVersion to foregroundTick
+    LaunchedEffect(active, currentStamp) {
+        if (active && loadedStamp != currentStamp) {
+            reloadSuspend(selected, ++readSeq)
+            if (loadError == null) loadedStamp = currentStamp
+        }
     }
 
     val reopenReq = navigator.pendingFreeReopen
@@ -316,17 +338,17 @@ fun HistoryScreen(
 
     val foldThresholdPx = with(density) { 24.dp.toPx() }
     val latestExpanded by rememberUpdatedState(expanded)
-    val latestDragProgress by rememberUpdatedState(dragProgress)
+    val latestDragging by rememberUpdatedState(draggingCalendar)
     val foldConnection = remember(foldThresholdPx) {
         object : NestedScrollConnection {
             private var upwardPx = 0f
 
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (latestExpanded && latestDragProgress == null) {
+                if (latestExpanded && !latestDragging) {
                     if (available.y < 0f) {
                         upwardPx += -available.y
                         if (upwardPx >= foldThresholdPx) {
-                            expanded = false
+                            animateCalendarExpanded(false)
                             upwardPx = 0f
                         }
                     } else if (available.y > 0f) {
@@ -351,7 +373,8 @@ fun HistoryScreen(
         NianjiDimens.FsMeta.value,
         NianjiTheme.fontScale,
     ).dp + navBottom
-    val topFog by remember { derivedStateOf { scrollState.value > 2 } }
+    val overscroll = rememberNianjiSpringOverscroll()
+    val topFog by remember { derivedStateOf { isTopFogActive(scrollState, overscroll) } }
     val bottomFog by remember { derivedStateOf { scrollState.canScrollForward } }
 
     DaySheetHost(
@@ -372,10 +395,12 @@ fun HistoryScreen(
             )
         },
     ) {
-        Box(modifier = Modifier.fillMaxSize().background(colors.paper)) {
+        NianjiFogBox(modifier = Modifier.fillMaxSize().background(colors.paper)) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .nianjiFogSource(scrollState, overscroll)
+                    .nianjiSpringOverscroll(overscroll, enabled = !draggingCalendar && !expanded && openRatio < 0.01f)
                     .nestedScroll(foldConnection)
                     .verticalScroll(scrollState)
                     .padding(
@@ -460,13 +485,15 @@ fun HistoryScreen(
             )
             val latestThresholdPx by rememberUpdatedState(with(density) { 28.dp.toPx() })
             var dragAccumulatedY by remember { mutableFloatStateOf(0f) }
+            var dragStartRatio by remember { mutableFloatStateOf(0f) }
+            var currentDragRatio by remember { mutableFloatStateOf(0f) }
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
                     .onSizeChanged { sz ->
-                        if (!expanded && dragProgress == null && openRatio < 0.001f) {
+                        if (!expanded && !draggingCalendar && openRatio < 0.001f) {
                             val next = with(density) { sz.height.toDp() }
                             if (next > 0.dp && abs(next.value - collapsedChromeHeight.value) > 0.5f) {
                                 collapsedChromeHeight = next
@@ -484,8 +511,8 @@ fun HistoryScreen(
                     onPrev = { shift(-1) },
                     onToggleMonth = {
                         if (!sheetBusy) {
-                            dragProgress = null
-                            expanded = !expanded
+                            draggingCalendar = false
+                            animateCalendarExpanded(!expanded)
                         }
                     },
                     onNext = { shift(1) },
@@ -497,32 +524,45 @@ fun HistoryScreen(
                         .pointerInput(Unit) {
                             try {
                                 detectVerticalDragGestures(
-                                    onDragStart = { dragAccumulatedY = 0f },
-                                    onVerticalDrag = { _, dragAmount ->
+                                    onDragStart = {
                                         if (latestBusy || latestSelected.isEmpty()) return@detectVerticalDragGestures
+                                        draggingCalendar = true
+                                        dragAccumulatedY = 0f
+                                        dragStartRatio = unfoldAnim.value.coerceIn(0f, 1f)
+                                        currentDragRatio = dragStartRatio
+                                        scope.launch(start = CoroutineStart.UNDISPATCHED) { unfoldAnim.stop() }
+                                    },
+                                    onVerticalDrag = { _, dragAmount ->
+                                        if (!draggingCalendar || latestBusy || latestSelected.isEmpty()) return@detectVerticalDragGestures
                                         dragAccumulatedY += dragAmount
-                                        val base = if (latestExpanded) 1f else 0f
-                                        dragProgress = (base + dragAccumulatedY / latestDragSpanPx).coerceIn(0f, 1f)
+                                        val nextRatio = (dragStartRatio + dragAccumulatedY / latestDragSpanPx).coerceIn(0f, 1f)
+                                        currentDragRatio = nextRatio
+                                        scope.launch(start = CoroutineStart.UNDISPATCHED) { unfoldAnim.snapTo(nextRatio) }
                                     },
                                     onDragEnd = {
-                                        val p = dragProgress
-                                        if (!latestBusy && p != null) {
-                                            expanded = if (latestExpanded) {
-                                                dragAccumulatedY > -latestThresholdPx && p > 0.65f
-                                            } else {
-                                                dragAccumulatedY > latestThresholdPx || p > 0.35f
+                                        if (!draggingCalendar) return@detectVerticalDragGestures
+                                        draggingCalendar = false
+                                        val nextExpanded = if (!latestBusy) {
+                                            when {
+                                                dragAccumulatedY > latestThresholdPx -> true
+                                                dragAccumulatedY < -latestThresholdPx -> false
+                                                else -> currentDragRatio >= 0.5f
                                             }
+                                        } else {
+                                            latestExpanded
                                         }
-                                        dragProgress = null
                                         dragAccumulatedY = 0f
+                                        animateCalendarExpanded(nextExpanded)
                                     },
                                     onDragCancel = {
-                                        dragProgress = null
+                                        if (!draggingCalendar) return@detectVerticalDragGestures
+                                        draggingCalendar = false
                                         dragAccumulatedY = 0f
+                                        animateCalendarExpanded(currentDragRatio >= 0.5f)
                                     },
                                 )
                             } finally {
-                                dragProgress = null
+                                draggingCalendar = false
                                 dragAccumulatedY = 0f
                             }
                         },
@@ -548,8 +588,8 @@ fun HistoryScreen(
                             .pointerInput(Unit) {
                                 detectTapGestures {
                                     if (latestSelected.isNotEmpty() && !latestBusy) {
-                                        dragProgress = null
-                                        expanded = !latestExpanded
+                                        draggingCalendar = false
+                                        animateCalendarExpanded(!latestExpanded)
                                     }
                                 }
                             }

@@ -20,12 +20,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -33,11 +36,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -56,11 +59,18 @@ import com.app.nianji.presentation.sequenceTitleSegments
 import com.app.nianji.presentation.stackedAt
 import com.app.nianji.ui.components.AutoFitSingleLineText
 import com.app.nianji.ui.components.HeaderIconButton
+import com.app.nianji.ui.components.LocalNianjiSheetDismiss
 import com.app.nianji.ui.components.NianjiIcon
 import com.app.nianji.ui.components.NianjiIcons
 import com.app.nianji.ui.components.nianjiClickable
+import com.app.nianji.ui.components.nianjiInlineActionClickable
+import com.app.nianji.ui.components.verticalFadingEdge
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 @Composable
 internal fun SequenceHeader(
@@ -76,6 +86,7 @@ internal fun SequenceHeader(
 ) {
     val colors = NianjiTheme.colors
     val fonts = NianjiTheme.fonts
+    val smoothDismiss = LocalNianjiSheetDismiss.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -130,7 +141,9 @@ internal fun SequenceHeader(
                 contentDescription = "关闭",
                 color = colors.text,
                 enabled = !busy,
-                onClick = onClose,
+                onClick = {
+                    if (smoothDismiss != null) smoothDismiss { onClose() } else onClose()
+                },
             )
         }
     }
@@ -139,8 +152,10 @@ internal fun SequenceHeader(
 @Composable
 internal fun SequenceChapterGrid(
     picker: SequencePicker?,
+    totalChapters: Int,
     unit: String,
     showNextBook: Boolean,
+    userToggleSeq: Int,
     enabled: Boolean,
     hasFailure: Boolean,
     onToggleNextBook: () -> Unit,
@@ -148,10 +163,22 @@ internal fun SequenceChapterGrid(
 ) {
     val colors = NianjiTheme.colors
     val stacked = stackedAt(NianjiTheme.fontScale)
+    val reduced = NianjiTheme.reducedMotion
+    val density = LocalDensity.current
+    val gridScroll = rememberScrollState()
+    var startScrolled by remember { mutableStateOf(false) }
+
     if (picker == null) {
         if (!hasFailure) {
+            val estRows = max(1, (max(1, totalChapters) + 4) / 5)
+            val estGridH = min(
+                NianjiDimens.ChipGridHeight.value,
+                estRows * NianjiDimens.ChipPitch.value - NianjiDimens.SpaceS.value,
+            )
+            val placeholderH = if (stacked) NianjiDimens.ChipGridHeight
+            else (estGridH + NianjiDimens.ButtonHeight.value + NianjiDimens.SpaceS.value).dp
             Box(
-                modifier = Modifier.fillMaxWidth().height(120.dp),
+                modifier = Modifier.fillMaxWidth().height(placeholderH),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(text = "正在推算…", fontSize = NianjiDimens.FsBody, color = colors.muted)
@@ -162,38 +189,97 @@ internal fun SequenceChapterGrid(
 
     val nextVisible = showNextBook || picker.spansNextBook
     val books = if (nextVisible) picker.books else listOf(picker.books[0])
+    val chipPitchPx = with(density) { NianjiDimens.ChipPitch.roundToPx() }
+    val needsScroll = !stacked && (nextVisible || picker.chapterCount > 15)
 
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(bottom = NianjiDimens.SpaceS),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "第 ${picker.startBook} 部 · 第 ${picker.startChapter} ${unit}起",
-            fontSize = NianjiDimens.FsNote,
-            color = colors.muted,
-        )
-        if (!picker.spansNextBook) {
-            Box(
-                modifier = Modifier
-                    .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                    .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                    .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onToggleNextBook)
-                    .padding(horizontal = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = if (showNextBook) "收起第 ${picker.nextBookNumber} 部" else "+ 续读第 ${picker.nextBookNumber} 部",
-                    fontSize = NianjiDimens.FsNote,
-                    color = colors.muted,
-                )
+    LaunchedEffect(picker.startBook, picker.startChapter, stacked) {
+        if (!startScrolled && !stacked) {
+            val startIdx = picker.books[0].chapters.indexOfFirst { it.start }
+            if (startIdx >= 0) {
+                withFrameNanos { }
+                gridScroll.scrollTo((startIdx / 5) * chipPitchPx)
+            }
+            startScrolled = true
+        }
+    }
+
+    LaunchedEffect(userToggleSeq) {
+        if (userToggleSeq > 0 && showNextBook && !stacked) {
+            withFrameNanos { }
+            withFrameNanos { }
+            val currentRows = (picker.chapterCount + 4) / 5
+            val targetPx = ((currentRows - 1).coerceAtLeast(0) * chipPitchPx)
+                .coerceAtMost(gridScroll.maxValue)
+            if (reduced) gridScroll.scrollTo(targetPx)
+            else gridScroll.animateScrollTo(targetPx)
+        }
+    }
+
+    val startLabel = "第 ${picker.startBook} 部 · 第 ${picker.startChapter} ${unit}起"
+    val nextToggleLabel = if (showNextBook) "收起第 ${picker.nextBookNumber} 部" else "+ 续读第 ${picker.nextBookNumber} 部"
+    if (stacked) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(bottom = NianjiDimens.SpaceS),
+            verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+        ) {
+            Text(text = startLabel, fontSize = NianjiDimens.FsNote, color = colors.muted)
+            if (!picker.spansNextBook) {
+                Box(
+                    modifier = Modifier
+                        .nianjiInlineActionClickable(
+                            enabled = enabled,
+                            role = Role.Button,
+                            expandHorizontal = 8.dp,
+                            expandVertical = 6.dp,
+                            onClick = onToggleNextBook,
+                        ),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(text = nextToggleLabel, fontSize = NianjiDimens.FsNote, color = colors.muted)
+                }
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 36.dp)
+                .padding(bottom = NianjiDimens.SpaceS),
+            horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = startLabel,
+                fontSize = NianjiDimens.FsNote,
+                color = colors.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (!picker.spansNextBook) {
+                Box(
+                    modifier = Modifier
+                        .nianjiInlineActionClickable(
+                            enabled = enabled,
+                            role = Role.Button,
+                            expandHorizontal = 8.dp,
+                            expandVertical = 6.dp,
+                            onClick = onToggleNextBook,
+                        ),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Text(text = nextToggleLabel, fontSize = NianjiDimens.FsNote, color = colors.muted, maxLines = 1)
+                }
             }
         }
     }
 
-    val needsScroll = !stacked && (nextVisible || picker.chapterCount > 15)
     val gridContainerMod = if (needsScroll) {
-        Modifier.fillMaxWidth().height(NianjiDimens.ChipGridHeight).verticalScroll(rememberScrollState())
+        Modifier
+            .fillMaxWidth()
+            .height(NianjiDimens.ChipGridHeight)
+            .verticalFadingEdge(gridScroll, colors.paper)
+            .verticalScroll(gridScroll)
     } else {
         Modifier.fillMaxWidth()
     }
@@ -219,9 +305,13 @@ internal fun SequenceChapterGrid(
                 ) {
                     rowChips.forEach { chip ->
                         val chipShape = RoundedCornerShape(NianjiDimens.RadiusField)
-                        val borderWidth = if (chip.end) 1.2.dp else 0.75.dp
+                        val borderWidth = if (chip.end) 1.4.dp else 0.75.dp
                         val bg = if (chip.selected) colors.inkSoft else colors.surface
-                        val borderColor = if (chip.selected) colors.inkBorderBtn else colors.cardBorder
+                        val borderColor = when {
+                            chip.end -> colors.ink
+                            chip.selected -> colors.inkBorderBtn
+                            else -> colors.cardBorder
+                        }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -266,12 +356,26 @@ internal fun SequenceSummaryAndStepper(
     onStep: (Int) -> Unit,
 ) {
     val colors = NianjiTheme.colors
-    val stacked = stackedAt(NianjiTheme.fontScale)
+    val fontScale = NianjiTheme.fontScale
+    val stacked = stackedAt(fontScale)
     val parsedError = parseChapters(state.quantityText, task.actual != null).error
     var inputFocused by remember { mutableStateOf(false) }
+    val summaryMinH = if (stacked) {
+        0.dp
+    } else {
+        max(44, ceil((NianjiDimens.FsValue.value + NianjiDimens.FsNote.value) * fontScale * 1.35f + NianjiDimens.SpaceXs.value).toInt()).dp
+    }
+    val stepperHeight = if (stacked) {
+        max(44, (NianjiDimens.FsValue.value * fontScale + 30f).roundToInt()).dp
+    } else {
+        44.dp
+    }
 
     val summaryContent: @Composable (Modifier) -> Unit = { mod ->
-        Column(modifier = mod, verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs)) {
+        Column(
+            modifier = mod.defaultMinSize(minHeight = summaryMinH),
+            verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs, Alignment.CenterVertically),
+        ) {
             when {
                 parsedError != null -> Text(
                     text = parsedError,
@@ -323,7 +427,7 @@ internal fun SequenceSummaryAndStepper(
         val canMinus = enabled && (state.value ?: 0) > 1
         Row(
             modifier = Modifier
-                .defaultMinSize(minHeight = NianjiDimens.MinTouch)
+                .defaultMinSize(minHeight = stepperHeight)
                 .clip(pillShape)
                 .background(colors.surface)
                 .border(BorderStroke(1.dp, if (inputFocused) colors.ink else colors.cardBorder), shape = pillShape)
@@ -332,7 +436,7 @@ internal fun SequenceSummaryAndStepper(
         ) {
             Box(
                 modifier = Modifier
-                    .size(NianjiDimens.MinTouch)
+                    .size(width = 40.dp, height = 44.dp)
                     .clip(CircleShape)
                     .nianjiClickable(enabled = canMinus, role = Role.Button) { onStep(-1) }
                     .semantics { contentDescription = "减少一${task.unit}" },
@@ -351,7 +455,7 @@ internal fun SequenceSummaryAndStepper(
                         enabled = enabled,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = TextStyle(
+                        textStyle = LocalTextStyle.current.copy(
                             fontSize = NianjiDimens.FsValue,
                             fontWeight = FontWeight.Medium,
                             textAlign = TextAlign.Center,
@@ -359,7 +463,9 @@ internal fun SequenceSummaryAndStepper(
                             fontFamily = NianjiTheme.fonts.body,
                         ),
                         cursorBrush = SolidColor(colors.ink),
-                        modifier = Modifier.width(44.dp).onFocusChanged { inputFocused = it.isFocused },
+                        modifier = Modifier
+                            .width(if (stacked) (42f * min(1.6f, fontScale)).roundToInt().dp else 42.dp)
+                            .onFocusChanged { inputFocused = it.isFocused },
                     )
                     Box(
                         modifier = Modifier
@@ -372,7 +478,7 @@ internal fun SequenceSummaryAndStepper(
             }
             Box(
                 modifier = Modifier
-                    .size(NianjiDimens.MinTouch)
+                    .size(width = 40.dp, height = 44.dp)
                     .clip(CircleShape)
                     .nianjiClickable(enabled = enabled, role = Role.Button) { onStep(1) }
                     .semantics { contentDescription = "增加一${task.unit}" },

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,11 +23,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,8 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -69,12 +66,18 @@ import com.app.nianji.ui.components.LoadFailure
 import com.app.nianji.ui.components.NianjiHapticKind
 import com.app.nianji.ui.components.NianjiModalSheet
 import com.app.nianji.ui.components.NianjiOutlineWideButton
+import com.app.nianji.ui.components.NianjiFogBox
 import com.app.nianji.ui.components.NianjiPageHeader
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
 import com.app.nianji.ui.components.NianjiPrimaryButton
+import com.app.nianji.ui.components.nianjiFooterTopShadow
 import com.app.nianji.ui.components.NianjiTextField
 import com.app.nianji.ui.components.NoteTone
 import com.app.nianji.ui.components.UnitChip
-import com.app.nianji.ui.components.nianjiClickable
+import com.app.nianji.ui.components.nianjiInlineActionClickable
 import com.app.nianji.ui.components.rememberNianjiHaptics
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
@@ -245,10 +248,14 @@ fun ScriptureEditScreen(
             .background(colors.paper)
             .imePadding(),
     ) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        val overscroll = rememberNianjiSpringOverscroll()
+        val topFog by remember { derivedStateOf { isTopFogActive(scrollState, overscroll) } }
+        NianjiFogBox(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .nianjiFogSource(scrollState, overscroll)
+                    .nianjiSpringOverscroll(overscroll)
                     .verticalScroll(scrollState)
                     .padding(horizontal = NianjiDimens.Gutter),
             ) {
@@ -274,62 +281,30 @@ fun ScriptureEditScreen(
                     FieldNote(text = errorFor(ScriptureField.TITLE), tone = NoteTone.ERROR)
                 }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = NianjiDimens.SpaceM)
-                        .alpha(if (locked) 0.7f else 1f),
-                ) {
-                    FieldLabel(title = "分段单位", detail = if (locked) " · 已锁定" else "")
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        SEGMENT_UNITS.forEach { choice ->
-                            UnitChip(
-                                label = choice,
-                                selected = !customUnit && unit == choice,
-                                enabled = !locked && ready && !busy,
-                                onSelect = {
-                                    customUnit = false
-                                    unit = choice
-                                    resize(countText, choice)
-                                },
-                            )
+                ScriptureUnitField(
+                    locked = locked,
+                    ready = ready,
+                    busy = busy,
+                    unit = unit,
+                    customUnit = customUnit,
+                    unitError = errorFor(ScriptureField.UNIT),
+                    onSelectChoice = { choice ->
+                        customUnit = false
+                        unit = choice
+                        resize(countText, choice)
+                    },
+                    onSelectCustom = {
+                        customUnit = true
+                        unit = ""
+                        resize(countText, "")
+                    },
+                    onCustomUnitChange = { value ->
+                        if (!locked && ready && !busy) {
+                            unit = value
+                            resize(countText, value)
                         }
-                        UnitChip(
-                            label = "自填",
-                            selected = customUnit,
-                            enabled = !locked && ready && !busy,
-                            onSelect = {
-                                customUnit = true
-                                unit = ""
-                                resize(countText, "")
-                            },
-                        )
-                    }
-                    AnimatedVisibility(
-                        visible = customUnit,
-                        enter = fadeIn(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)) +
-                            expandVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
-                        exit = fadeOut(tween(if (reduced) 0 else NianjiDimens.EXPAND_FADE_OUT_MS)) +
-                            shrinkVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
-                    ) {
-                        NianjiTextField(
-                            value = unit,
-                            onValueChange = { value ->
-                                if (!locked && ready && !busy) {
-                                    unit = value
-                                    resize(countText, value)
-                                }
-                            },
-                            placeholder = "填写单位",
-                            enabled = !locked && ready && !busy,
-                            modifier = Modifier.padding(top = NianjiDimens.SpaceS),
-                        )
-                    }
-                    FieldNote(text = errorFor(ScriptureField.UNIT), tone = NoteTone.ERROR)
-                }
+                    },
+                )
 
                 Column(
                     modifier = Modifier
@@ -369,47 +344,27 @@ fun ScriptureEditScreen(
                     )
                     Box(
                         modifier = Modifier
-                            .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                            .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                            .nianjiClickable(enabled = ready && !busy, role = Role.Button) {
-                                pasteShown = !pasteShown
-                            }
-                            .padding(horizontal = NianjiDimens.SpaceS),
-                        contentAlignment = Alignment.Center,
+                            .nianjiInlineActionClickable(
+                                enabled = ready && !busy,
+                                role = Role.Button,
+                                expandHorizontal = 8.dp,
+                                expandVertical = 6.dp,
+                            ) { pasteShown = !pasteShown },
+                        contentAlignment = Alignment.CenterEnd,
                     ) {
                         Text(text = "粘贴${displayUnit}名", fontSize = NianjiDimens.FsBody, color = colors.ink)
                     }
                 }
 
-                AnimatedVisibility(
-                    visible = pasteShown,
-                    enter = fadeIn(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)) +
-                        expandVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
-                    exit = fadeOut(tween(if (reduced) 0 else NianjiDimens.EXPAND_FADE_OUT_MS)) +
-                        shrinkVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = NianjiDimens.SpaceM),
-                    ) {
-                        NianjiTextField(
-                            value = pasteText,
-                            onValueChange = { pasteText = it },
-                            placeholder = "一行一个${displayUnit}名，空行会忽略",
-                            singleLine = false,
-                            enabled = ready && !busy,
-                            modifier = Modifier.height(160.dp),
-                        )
-                        FieldNote(text = pasteError, tone = NoteTone.ERROR)
-                        NianjiOutlineWideButton(
-                            label = "填入",
-                            enabled = ready && !busy,
-                            onClick = { applyPaste() },
-                            modifier = Modifier.padding(top = NianjiDimens.SpaceM),
-                        )
-                    }
-                }
+                ScripturePastePanel(
+                    pasteShown = pasteShown,
+                    displayUnit = displayUnit,
+                    pasteText = pasteText,
+                    pasteError = pasteError,
+                    enabled = ready && !busy,
+                    onPasteTextChange = { pasteText = it },
+                    onApplyPaste = { applyPaste() },
+                )
 
                 FieldNote(text = errorFor(ScriptureField.CHAPTERS), tone = NoteTone.ERROR)
 
@@ -459,7 +414,7 @@ fun ScriptureEditScreen(
                             .fillMaxWidth()
                             .padding(top = NianjiDimens.SpaceL),
                     ) {
-                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.rule))
+                        Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(colors.rule))
                         if (deleteBlocked == null) {
                             ActionRow(
                                 title = "删除这部经典",
@@ -490,7 +445,7 @@ fun ScriptureEditScreen(
                 onBack = onBack,
                 canBack = !busy,
                 fog = true,
-                topFog = scrollState.value > 2,
+                topFog = topFog,
                 onHeaderHeight = { headerHeight = it },
             )
         }
@@ -499,7 +454,7 @@ fun ScriptureEditScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (raised) Modifier.shadow(4.dp, ambientColor = colors.undoShadow, spotColor = colors.undoShadow) else Modifier)
+                .nianjiFooterTopShadow(raised)
                 .background(colors.paper)
                 .navigationBarsPadding()
                 .padding(start = NianjiDimens.Gutter, end = NianjiDimens.Gutter, top = 12.dp, bottom = 20.dp),
@@ -521,7 +476,7 @@ fun ScriptureEditScreen(
 
     if (deleteShown) {
         NianjiModalSheet(
-            onDismissRequest = { deleteShown = false },
+            onDismissRequest = { if (!busy) deleteShown = false },
             containerColor = colors.surface,
             dismissible = !busy,
         ) {
@@ -535,6 +490,107 @@ fun ScriptureEditScreen(
                 failure = failure,
                 onCancel = { if (!busy) deleteShown = false },
                 onConfirm = { deleteScripture() },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ScriptureUnitField(
+    locked: Boolean,
+    ready: Boolean,
+    busy: Boolean,
+    unit: String,
+    customUnit: Boolean,
+    unitError: String?,
+    onSelectChoice: (String) -> Unit,
+    onSelectCustom: () -> Unit,
+    onCustomUnitChange: (String) -> Unit,
+) {
+    val reduced = NianjiTheme.reducedMotion
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = NianjiDimens.SpaceM)
+            .alpha(if (locked) 0.7f else 1f),
+    ) {
+        FieldLabel(title = "分段单位", detail = if (locked) " · 已锁定" else "")
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+            verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+        ) {
+            SEGMENT_UNITS.forEach { choice ->
+                UnitChip(
+                    label = choice,
+                    selected = !customUnit && unit == choice,
+                    enabled = !locked && ready && !busy,
+                    onSelect = { onSelectChoice(choice) },
+                )
+            }
+            UnitChip(
+                label = "自填",
+                selected = customUnit,
+                enabled = !locked && ready && !busy,
+                onSelect = onSelectCustom,
+            )
+        }
+        AnimatedVisibility(
+            visible = customUnit,
+            enter = fadeIn(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)) +
+                expandVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
+            exit = fadeOut(tween(if (reduced) 0 else NianjiDimens.EXPAND_FADE_OUT_MS)) +
+                shrinkVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
+        ) {
+            NianjiTextField(
+                value = unit,
+                onValueChange = onCustomUnitChange,
+                placeholder = "填写单位",
+                enabled = !locked && ready && !busy,
+                modifier = Modifier.padding(top = NianjiDimens.SpaceS),
+            )
+        }
+        FieldNote(text = unitError, tone = NoteTone.ERROR)
+    }
+}
+
+@Composable
+private fun ScripturePastePanel(
+    pasteShown: Boolean,
+    displayUnit: String,
+    pasteText: String,
+    pasteError: String?,
+    enabled: Boolean,
+    onPasteTextChange: (String) -> Unit,
+    onApplyPaste: () -> Unit,
+) {
+    val reduced = NianjiTheme.reducedMotion
+    AnimatedVisibility(
+        visible = pasteShown,
+        enter = fadeIn(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)) +
+            expandVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
+        exit = fadeOut(tween(if (reduced) 0 else NianjiDimens.EXPAND_FADE_OUT_MS)) +
+            shrinkVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = NianjiDimens.SpaceM),
+        ) {
+            NianjiTextField(
+                value = pasteText,
+                onValueChange = onPasteTextChange,
+                placeholder = "一行一个${displayUnit}名，空行会忽略",
+                singleLine = false,
+                enabled = enabled,
+                modifier = Modifier.height(160.dp),
+            )
+            FieldNote(text = pasteError, tone = NoteTone.ERROR)
+            NianjiOutlineWideButton(
+                label = "填入",
+                enabled = enabled,
+                onClick = onApplyPaste,
+                modifier = Modifier.padding(top = NianjiDimens.SpaceM),
             )
         }
     }

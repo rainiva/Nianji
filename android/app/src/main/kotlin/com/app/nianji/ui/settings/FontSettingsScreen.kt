@@ -1,9 +1,7 @@
 package com.app.nianji.ui.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,9 +29,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -73,6 +76,8 @@ import com.app.nianji.ui.components.NianjiPageHeader
 import com.app.nianji.ui.components.NoteTone
 import com.app.nianji.ui.components.SegmentOption
 import com.app.nianji.ui.components.SegmentSwitch
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 import com.app.nianji.ui.today.TaskRowCard
@@ -251,225 +256,290 @@ fun FontSettingsScreen(
         ) {
             val deckMaxHeight = (maxHeight * 0.58f).coerceAtLeast(220.dp)
             Column(modifier = Modifier.fillMaxSize()) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                ) {
+                FontPreviewStage(
+                    chromeRatio = chromeRatio,
+                    stacked = stacked,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+                FontControlDeck(
+                    deckMaxHeight = deckMaxHeight,
+                    chromeRatio = chromeRatio,
+                    styleOptions = styleOptions,
+                    scaleOptions = scaleOptions,
+                    fontStyle = settings.fontStyle,
+                    fontScale = settings.fontScale,
+                    busy = busy,
+                    saveFailure = saveFailure,
+                    onSelectStyle = { selectStyle(it) },
+                    onSelectScale = { selectScale(it) },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FontPreviewStage(
+    chromeRatio: Float,
+    stacked: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NianjiTheme.colors
+    val fonts = NianjiTheme.fonts
+    val previewScroll = rememberScrollState()
+    val previewOverscroll = rememberNianjiSpringOverscroll()
+
+    Box(modifier = modifier.clipToBounds()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .nianjiSpringOverscroll(previewOverscroll)
+                .verticalScroll(previewScroll)
+                .padding(
+                    start = NianjiDimens.TabGutter,
+                    end = NianjiDimens.TabGutter,
+                    top = NianjiDimens.SpaceS,
+                    bottom = 44.dp,
+                )
+                .focusProperties { canFocus = false }
+                .clearAndSetSemantics {
+                    contentDescription = "预览，11月27日 周五，每日静心临帖，记 1,000 字，古文观止通读，2 篇，已达标"
+                },
+            verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+        ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(
-                        start = NianjiDimens.TabGutter,
-                        end = NianjiDimens.TabGutter,
-                        top = NianjiDimens.SpaceS,
-                        bottom = 44.dp,
-                    )
-                    .focusProperties { canFocus = false }
-                    .clearAndSetSemantics {
-                        contentDescription = "预览，11月27日 周五，每日静心临帖，记 1,000 字，古文观止通读，2 篇，已达标"
-                    },
-                verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+                    .fillMaxWidth()
+                    .padding(bottom = NianjiDimens.SpaceXs),
+                verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = NianjiDimens.SpaceXs),
-                    verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+                    verticalAlignment = Alignment.Bottom,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        AutoFitSingleLineText(
-                            text = "11月27日",
-                            maxFontSize = NianjiDimens.FsTabTitle * chromeRatio,
-                            minFontSize = NianjiDimens.FsSection * chromeRatio,
-                            fontFamily = fonts.title,
-                            color = colors.text,
-                        )
-                        Text(
-                            text = "周五",
-                            fontSize = NianjiDimens.FsNote * chromeRatio,
-                            color = colors.muted,
-                            maxLines = 1,
-                        )
-                    }
+                    AutoFitSingleLineText(
+                        text = "11月27日",
+                        maxFontSize = NianjiDimens.FsTabTitle * chromeRatio,
+                        minFontSize = NianjiDimens.FsSection * chromeRatio,
+                        fontFamily = fonts.title,
+                        color = colors.text,
+                    )
+                    Text(
+                        text = "周五",
+                        fontSize = NianjiDimens.FsNote * chromeRatio,
+                        color = colors.muted,
+                        maxLines = 1,
+                    )
+                }
 
-                    if (stacked) {
-                        Column(
+                if (stacked) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
+                    ) {
+                        Text(text = "十月十五 · 小雪", fontSize = NianjiDimens.FsNote, color = colors.ink)
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
+                            horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(text = "十月十五 · 小雪", fontSize = NianjiDimens.FsNote, color = colors.ink)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
+                            LotusMarkCanvas(
+                                state = LotusState.PARTIAL,
+                                markSize = 18.dp,
+                                label = "",
+                                seamColor = colors.paper,
+                            )
+                            FlowRow(
+                                modifier = Modifier.weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
-                                verticalAlignment = Alignment.CenterVertically,
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                LotusMarkCanvas(
-                                    state = LotusState.PARTIAL,
-                                    markSize = 18.dp,
-                                    label = "",
-                                    seamColor = colors.paper,
-                                )
-                                FlowRow(
-                                    modifier = Modifier.weight(1f),
-                                    horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    PREVIEW_SUMMARY.segments.forEach { seg ->
-                                        Text(
-                                            text = styledPreviewParts(seg, colors.text, colors.muted, colors.goldText),
-                                            fontSize = NianjiDimens.FsNote,
-                                        )
-                                    }
+                                PREVIEW_SUMMARY.segments.forEach { seg ->
+                                    Text(
+                                        text = styledPreviewParts(seg, colors.text, colors.muted, colors.goldText),
+                                        fontSize = NianjiDimens.FsNote,
+                                    )
                                 }
                             }
                         }
-                    } else {
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "十月十五 · 小雪",
+                            fontSize = NianjiDimens.FsNote,
+                            color = colors.ink,
+                            modifier = Modifier.weight(1f),
+                        )
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+                            horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = "十月十五 · 小雪",
-                                fontSize = NianjiDimens.FsNote,
-                                color = colors.ink,
-                                modifier = Modifier.weight(1f),
+                            LotusMarkCanvas(
+                                state = LotusState.PARTIAL,
+                                markSize = 18.dp,
+                                label = "",
+                                seamColor = colors.paper,
                             )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                LotusMarkCanvas(
-                                    state = LotusState.PARTIAL,
-                                    markSize = 18.dp,
-                                    label = "",
-                                    seamColor = colors.paper,
-                                )
-                                Text(
-                                    text = styledPreviewParts(PREVIEW_SUMMARY.parts, colors.text, colors.muted, colors.goldText),
-                                    fontSize = NianjiDimens.FsNote,
-                                )
-                            }
+                            Text(
+                                text = styledPreviewParts(PREVIEW_SUMMARY.parts, colors.text, colors.muted, colors.goldText),
+                                fontSize = NianjiDimens.FsNote,
+                            )
                         }
                     }
                 }
-
-                PREVIEW_ROWS.forEach { row ->
-                    TaskRowCard(
-                        row = row,
-                        animate = false,
-                        busy = false,
-                        preview = true,
-                        onPrimary = {},
-                        onOpen = {},
-                        onEdit = {},
-                        onOrder = {},
-                        onArchiveRequest = {},
-                    )
-                }
             }
 
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(36.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            0f to colors.paperFogZero,
-                            0.78f to colors.paperFogHi,
-                            1f to colors.paper,
-                        ),
+            PREVIEW_ROWS.forEach { row ->
+                TaskRowCard(
+                    row = row,
+                    animate = false,
+                    busy = false,
+                    preview = true,
+                    onPrimary = {},
+                    onOpen = {},
+                    onEdit = {},
+                    onOrder = {},
+                    onArchiveRequest = {},
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(36.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to colors.paperFogZero,
+                        0.78f to colors.paperFogHi,
+                        1f to colors.paper,
+                    ),
+                )
+                .clearAndSetSemantics {},
+        )
+    }
+}
+
+@Composable
+private fun FontControlDeck(
+    deckMaxHeight: androidx.compose.ui.unit.Dp,
+    chromeRatio: Float,
+    styleOptions: List<SegmentOption>,
+    scaleOptions: List<SegmentOption>,
+    fontStyle: FontStyle,
+    fontScale: FontScale,
+    busy: Boolean,
+    saveFailure: String?,
+    onSelectStyle: (FontStyle) -> Unit,
+    onSelectScale: (FontScale) -> Unit,
+) {
+    val colors = NianjiTheme.colors
+    val deckShape = RoundedCornerShape(
+        topStart = NianjiDimens.RadiusSheet,
+        topEnd = NianjiDimens.RadiusSheet,
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = deckMaxHeight)
+            .shadow(12.dp, shape = deckShape, ambientColor = colors.shadow, spotColor = colors.shadow)
+            .clip(deckShape)
+            .background(colors.surface)
+            .drawWithContent {
+                drawContent()
+                val r = NianjiDimens.RadiusSheet.toPx().coerceAtMost(size.minDimension / 2f)
+                val strokePx = 1.dp.toPx()
+                val half = strokePx / 2f
+                val topBorder = Path().apply {
+                    moveTo(half, r)
+                    arcTo(
+                        rect = Rect(half, half, r * 2f - half, r * 2f - half),
+                        startAngleDegrees = 180f,
+                        sweepAngleDegrees = 90f,
+                        forceMoveTo = false,
                     )
-                    .clearAndSetSemantics {},
+                    lineTo(size.width - r, half)
+                    arcTo(
+                        rect = Rect(size.width - r * 2f + half, half, size.width - half, r * 2f - half),
+                        startAngleDegrees = 270f,
+                        sweepAngleDegrees = 90f,
+                        forceMoveTo = false,
+                    )
+                }
+                drawPath(path = topBorder, color = colors.cardBorder, style = Stroke(width = strokePx))
+            }
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(
+                start = NianjiDimens.Gutter,
+                end = NianjiDimens.Gutter,
+                top = 20.dp,
+                bottom = 24.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceM),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+        ) {
+            Text(
+                text = "字体样式",
+                fontSize = NianjiDimens.FsBody * chromeRatio,
+                fontWeight = FontWeight.Medium,
+                color = colors.text,
+            )
+            SegmentSwitch(
+                options = styleOptions,
+                selected = fontStyle.name,
+                enabled = !busy,
+                onSelect = { value -> onSelectStyle(FontStyle.valueOf(value)) },
+            )
+            Text(
+                text = styleDescription(fontStyle),
+                fontSize = NianjiDimens.FsNote * chromeRatio,
+                color = colors.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
-                val deckShape = RoundedCornerShape(
-                    topStart = NianjiDimens.RadiusSheet,
-                    topEnd = NianjiDimens.RadiusSheet,
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = deckMaxHeight)
-                        .shadow(10.dp, shape = deckShape, ambientColor = colors.shadow, spotColor = colors.shadow)
-                        .clip(deckShape)
-                        .background(colors.surface)
-                        .border(BorderStroke(0.75.dp, colors.cardBorder), deckShape)
-                        .verticalScroll(rememberScrollState())
-                        .navigationBarsPadding()
-                        .padding(
-                            start = NianjiDimens.Gutter,
-                            end = NianjiDimens.Gutter,
-                            top = 20.dp,
-                            bottom = 24.dp,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceM),
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
-                    ) {
-                        Text(
-                            text = "字体样式",
-                            fontSize = NianjiDimens.FsBody * chromeRatio,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.text,
-                        )
-                        SegmentSwitch(
-                            options = styleOptions,
-                            selected = settings.fontStyle.name,
-                            enabled = !busy,
-                            onSelect = { value -> selectStyle(FontStyle.valueOf(value)) },
-                        )
-                        Text(
-                            text = styleDescription(settings.fontStyle),
-                            fontSize = NianjiDimens.FsNote * chromeRatio,
-                            color = colors.muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+        Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(colors.rule))
 
-                    Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(colors.rule))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+        ) {
+            Text(
+                text = "字体大小",
+                fontSize = NianjiDimens.FsBody * chromeRatio,
+                fontWeight = FontWeight.Medium,
+                color = colors.text,
+            )
+            SegmentSwitch(
+                options = scaleOptions,
+                selected = fontScale.name,
+                enabled = !busy,
+                onSelect = { value -> onSelectScale(FontScale.valueOf(value)) },
+            )
+            Text(
+                text = scaleDescription(fontScale),
+                fontSize = NianjiDimens.FsNote * chromeRatio,
+                color = colors.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
 
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
-                    ) {
-                        Text(
-                            text = "字体大小",
-                            fontSize = NianjiDimens.FsBody * chromeRatio,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.text,
-                        )
-                        SegmentSwitch(
-                            options = scaleOptions,
-                            selected = settings.fontScale.name,
-                            enabled = !busy,
-                            onSelect = { value -> selectScale(FontScale.valueOf(value)) },
-                        )
-                        Text(
-                            text = scaleDescription(settings.fontScale),
-                            fontSize = NianjiDimens.FsNote * chromeRatio,
-                            color = colors.muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-
-                    if (saveFailure != null) {
-                        FieldNote(text = saveFailure, tone = NoteTone.ERROR, topGap = 0.dp)
-                    }
-                }
-            }
+        if (saveFailure != null) {
+            FieldNote(text = saveFailure, tone = NoteTone.ERROR, topGap = 0.dp)
         }
     }
 }

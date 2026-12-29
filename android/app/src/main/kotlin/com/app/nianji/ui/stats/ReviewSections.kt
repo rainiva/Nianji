@@ -9,6 +9,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -55,7 +55,10 @@ import com.app.nianji.ui.components.ExpandChevron
 import com.app.nianji.ui.components.HeaderIconButton
 import com.app.nianji.ui.components.NianjiCardRule
 import com.app.nianji.ui.components.NianjiIcons
+import com.app.nianji.ui.components.NianjiPressIndication
+import com.app.nianji.ui.components.compactTouchFrame
 import com.app.nianji.ui.components.nianjiClickable
+import com.app.nianji.ui.components.nianjiFlatRowClickable
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 
@@ -178,6 +181,7 @@ internal fun ReviewPeriodSelector(
             HeaderIconButton(
                 glyph = NianjiIcons.ChevronLeft,
                 contentDescription = if (tab == ReviewTab.MONTH) "上一个月" else "上一年",
+                iconSize = 20.dp,
                 onClick = { onStep(-1) },
             )
             Column(
@@ -200,6 +204,7 @@ internal fun ReviewPeriodSelector(
                 glyph = NianjiIcons.Chevron,
                 contentDescription = if (tab == ReviewTab.MONTH) "下一个月" else "下一年",
                 enabled = canStepNext,
+                iconSize = 20.dp,
                 color = if (canStepNext) colors.text else colors.muted.copy(alpha = 0.35f),
                 onClick = { onStep(1) },
             )
@@ -219,19 +224,24 @@ private fun ReviewPresetChip(
     val stacked = stackedAt(NianjiTheme.fontScale)
     val shape = RoundedCornerShape(NianjiDimens.RadiusPill)
     val interaction = remember { MutableInteractionSource() }
+    val chipIndication = remember(colors.pressWash) {
+        NianjiPressIndication(color = colors.pressWash, pill = true)
+    }
     val visualHeight = if (stacked) NianjiDimens.MinTouch else 32.dp
+    val touchExtraV = if (stacked) 0.dp else 6.dp
 
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-            .clip(shape)
+            .fillMaxWidth()
+            .compactTouchFrame(extraVertical = touchExtraV)
             .selectable(
                 selected = selected,
                 role = Role.RadioButton,
                 interactionSource = interaction,
-                indication = ripple(bounded = true, color = colors.pressWash),
+                indication = null,
                 onClick = onSelect,
-            ),
+            )
+            .padding(vertical = touchExtraV),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -247,6 +257,7 @@ private fun ReviewPresetChip(
                     ),
                     shape = shape,
                 )
+                .indication(interaction, chipIndication)
                 .padding(horizontal = 8.dp, vertical = if (stacked) 8.dp else 0.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -373,20 +384,17 @@ internal fun ReviewNotesSection(
     val stacked = stackedAt(NianjiTheme.fontScale)
     val reduced = NianjiTheme.reducedMotion
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(if (stacked) NianjiDimens.SpaceS else NianjiDimens.SpaceM),
-    ) {
+    val bodyTopGap = if (stacked) NianjiDimens.SpaceS else NianjiDimens.SpaceM
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                .nianjiClickable(role = Role.Button, onClick = onToggle)
+                .defaultMinSize(minHeight = if (stacked) NianjiDimens.MinTouch else 36.dp)
+                .nianjiFlatRowClickable(role = Role.Button, onClick = onToggle)
                 .semantics(mergeDescendants = true) {
                     contentDescription = "当期回向与备注，共 ${notes.size} 条，${if (expanded) "已展开" else "已收起"}"
                 }
-                .padding(vertical = NianjiDimens.SpaceS),
+                .padding(vertical = NianjiDimens.SpaceXs),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -406,7 +414,9 @@ internal fun ReviewNotesSection(
                 shrinkVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = bodyTopGap),
                 verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceM),
             ) {
                 notes.forEach { note ->

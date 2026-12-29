@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -48,10 +46,15 @@ import com.app.nianji.presentation.FAQ
 import com.app.nianji.presentation.FEEDBACK_OPEN_FAILED
 import com.app.nianji.ui.components.ExpandChevron
 import com.app.nianji.ui.components.FieldNote
+import com.app.nianji.ui.components.NianjiFogBox
 import com.app.nianji.ui.components.NianjiOutlineWideButton
 import com.app.nianji.ui.components.NianjiPageHeader
 import com.app.nianji.ui.components.NoteTone
-import com.app.nianji.ui.components.nianjiClickable
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
+import com.app.nianji.ui.components.nianjiFlatRowClickable
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 
@@ -70,12 +73,15 @@ fun HelpScreen(
     var expandedSet by remember { mutableStateOf(emptySet<Int>()) }
     var openFailed by remember { mutableStateOf(false) }
 
-    val topFog by remember { derivedStateOf { scrollState.value > 2 } }
+    val overscroll = rememberNianjiSpringOverscroll()
+    val topFog by remember { derivedStateOf { isTopFogActive(scrollState, overscroll) } }
 
-    Box(modifier = Modifier.fillMaxSize().background(colors.paper)) {
+    NianjiFogBox(modifier = Modifier.fillMaxSize().background(colors.paper)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .nianjiFogSource(scrollState, overscroll)
+                .nianjiSpringOverscroll(overscroll)
                 .verticalScroll(scrollState)
                 .navigationBarsPadding()
                 .padding(horizontal = NianjiDimens.Gutter),
@@ -98,8 +104,7 @@ fun HelpScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                        .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                        .nianjiClickable(role = Role.Button) {
+                        .nianjiFlatRowClickable(role = Role.Button) {
                             expandedSet = if (expanded) expandedSet - index else expandedSet + index
                         }
                         .semantics(mergeDescendants = true) {

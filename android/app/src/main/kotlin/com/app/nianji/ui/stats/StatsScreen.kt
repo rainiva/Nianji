@@ -1,6 +1,8 @@
 package com.app.nianji.ui.stats
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,12 +53,16 @@ import com.app.nianji.presentation.statsPage
 import com.app.nianji.presentation.tabBarHeight
 import com.app.nianji.ui.components.EdgeFog
 import com.app.nianji.ui.components.FogEdge
+import com.app.nianji.ui.components.NianjiFogBox
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
 import com.app.nianji.ui.components.LoadFailure
 import com.app.nianji.ui.components.LotusMarkCanvas
 import com.app.nianji.ui.components.NianjiCard
 import com.app.nianji.ui.components.NianjiIcon
 import com.app.nianji.ui.components.NianjiIcons
-import com.app.nianji.ui.components.nianjiClickable
 import com.app.nianji.ui.navigation.NianjiNavigator
 import com.app.nianji.ui.navigation.NianjiRoute
 import com.app.nianji.ui.theme.NianjiDimens
@@ -73,6 +79,7 @@ fun StatsScreen(
     services: AppServices,
     navigator: NianjiNavigator,
     playSignal: Int,
+    active: Boolean = true,
 ) {
     val colors = NianjiTheme.colors
     val density = LocalDensity.current
@@ -108,8 +115,13 @@ fun StatsScreen(
         }
     }
 
-    LaunchedEffect(dataVersion, foregroundTick) {
-        reloadSuspend()
+    var loadedStamp by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    val currentStamp = dataVersion to foregroundTick
+    LaunchedEffect(active, currentStamp) {
+        if (active && loadedStamp != currentStamp) {
+            reloadSuspend()
+            if (loadError == null) loadedStamp = currentStamp
+        }
     }
 
     val currentModel = model
@@ -138,7 +150,8 @@ fun StatsScreen(
         NianjiDimens.FsMeta.value,
         NianjiTheme.fontScale,
     ).dp + navBottom
-    val topFog by remember { derivedStateOf { scrollState.value > 2 } }
+    val overscroll = rememberNianjiSpringOverscroll()
+    val topFog by remember { derivedStateOf { isTopFogActive(scrollState, overscroll) } }
     val bottomFog by remember { derivedStateOf { scrollState.canScrollForward } }
     val pondTopOverlap = if (showPond && loadError == null) {
         if (currentModel.archivedStages.isNotEmpty()) 16.dp else 36.dp
@@ -146,7 +159,7 @@ fun StatsScreen(
         0.dp
     }
 
-    Box(
+    NianjiFogBox(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.paper)
@@ -158,6 +171,8 @@ fun StatsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .nianjiFogSource(scrollState, overscroll)
+                .nianjiSpringOverscroll(overscroll)
                 .verticalScroll(scrollState)
                 .padding(bottom = bottomBarSpace + NianjiDimens.SpaceL),
         ) {
@@ -198,11 +213,17 @@ fun StatsScreen(
                     }
                 } else {
                     if (showPond) {
+                        val pondInteraction = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(NianjiDimens.PondHomeHeight)
-                                .nianjiClickable(role = Role.Button) { navigator.push(NianjiRoute.LotusPond) }
+                                .clickable(
+                                    interactionSource = pondInteraction,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = { navigator.push(NianjiRoute.LotusPond) },
+                                )
                                 .semantics(mergeDescendants = true) { contentDescription = "打开莲池画卷" },
                         ) {
                             LotusPondCanvas(

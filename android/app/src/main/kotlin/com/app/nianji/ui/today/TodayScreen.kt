@@ -1,25 +1,17 @@
 package com.app.nianji.ui.today
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,17 +25,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.app.nianji.application.DayTask
 import com.app.nianji.application.DayView
-import com.app.nianji.application.RecordTarget
 import com.app.nianji.domain.LocalDate
-import com.app.nianji.domain.defaultArchiveDate
+import com.app.nianji.domain.practiceDate
 import com.app.nianji.infrastructure.AppContainer
 import com.app.nianji.infrastructure.AppServices
 import com.app.nianji.presentation.ErrorContext
-import com.app.nianji.presentation.QuickUndo
 import com.app.nianji.presentation.RowAction
 import com.app.nianji.presentation.SheetKind
 import com.app.nianji.presentation.SheetRequest
@@ -51,22 +39,29 @@ import com.app.nianji.presentation.TodayRead
 import com.app.nianji.presentation.TodayReadPort
 import com.app.nianji.presentation.backupNoteIsError
 import com.app.nianji.presentation.errorMessage
-import com.app.nianji.presentation.quickUndoFailure
+import com.app.nianji.presentation.moveItem
 import com.app.nianji.presentation.quickUndoOf
 import com.app.nianji.presentation.tabBarHeight
 import com.app.nianji.presentation.taskRow
 import com.app.nianji.presentation.todayHeader
 import com.app.nianji.presentation.todayPreviewHead
+import com.app.nianji.presentation.todayReorder
 import com.app.nianji.presentation.withLunar
 import com.app.nianji.ui.components.EdgeFog
 import com.app.nianji.ui.components.FieldNote
 import com.app.nianji.ui.components.FogEdge
 import com.app.nianji.ui.components.LoadFailure
+import com.app.nianji.ui.components.NianjiFogBox
 import com.app.nianji.ui.components.NianjiHapticKind
 import com.app.nianji.ui.components.NoteTone
-import com.app.nianji.ui.components.QuickUndoBar
-import com.app.nianji.ui.components.isScreenReaderActive
+import com.app.nianji.ui.components.dragReorderContainer
+import com.app.nianji.ui.components.dragReorderItem
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberDragReorderState
 import com.app.nianji.ui.components.rememberNianjiHaptics
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
 import com.app.nianji.ui.navigation.MainTab
 import com.app.nianji.ui.navigation.NianjiNavigator
 import com.app.nianji.ui.navigation.NianjiRoute
@@ -74,8 +69,6 @@ import com.app.nianji.ui.record.DaySheetHost
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** 今日页：三类日课润玉轻卡、按目标直记 + 撤销浮签、左滑双圆钮、跨日界全入口校验与自由选品/回向。 */
@@ -84,6 +77,7 @@ fun TodayScreen(
     container: AppContainer,
     services: AppServices,
     navigator: NianjiNavigator,
+    active: Boolean = true,
     restoreNotice: String?,
     onClearRestoreNotice: () -> Unit,
     onRequestRestoreBackup: () -> Unit,
@@ -112,44 +106,49 @@ fun TodayScreen(
 
     var menuExpanded by remember { mutableStateOf(false) }
     var revealedTaskId by remember { mutableStateOf<String?>(null) }
+    var dragOrder by remember { mutableStateOf<List<String>?>(null) }
     var animateTaskId by remember { mutableStateOf<String?>(null) }
     var pendingAnimateId by remember { mutableStateOf<String?>(null) }
-    var undoNotice by remember { mutableStateOf<QuickUndo?>(null) }
-    var undoTimerJob by remember { mutableStateOf<Job?>(null) }
     var sheetRequest by remember { mutableStateOf<SheetRequest?>(null) }
     var sheetSerial by remember { mutableIntStateOf(0) }
-    var archiveCandidate by remember { mutableStateOf<DayTask?>(null) }
-    var archiveDate by remember { mutableStateOf("") }
-    var archiveToday by remember { mutableStateOf("") }
-    var archiveLastRecordDate by remember { mutableStateOf<LocalDate?>(null) }
-    var archiveFailure by remember { mutableStateOf<String?>(null) }
     var headerHeight by remember { mutableStateOf(96.dp) }
 
     val listState = rememberLazyListState()
-    val topFog by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 6 }
-    }
-    val bottomFog by remember {
-        derivedStateOf { listState.canScrollForward }
+    val overscroll = rememberNianjiSpringOverscroll()
+    val topFog by remember { derivedStateOf { isTopFogActive(listState, overscroll) } }
+    val bottomFog by remember { derivedStateOf { listState.canScrollForward } }
+
+    var dragInProgress by remember { mutableStateOf(false) }
+    var reorderPending by remember { mutableStateOf(false) }
+
+    lateinit var reloadSuspend: suspend (String?) -> Unit
+
+    val undoController = remember(context, services, scope, haptics) {
+        TodayUndoController(
+            context = context,
+            services = services,
+            scope = scope,
+            haptics = haptics,
+            isBusy = { sheetBusy || actionBusy },
+            setActionBusy = { actionBusy = it },
+            setActionError = { actionError = it },
+            reload = { reloadSuspend(null) },
+        )
     }
 
-    fun clearUndo() {
-        undoTimerJob?.cancel()
-        undoTimerJob = null
-        undoNotice = null
+    val archiveController = remember(services, scope, haptics) {
+        TodayArchiveController(
+            services = services,
+            scope = scope,
+            haptics = haptics,
+            isBusy = { sheetBusy || actionBusy },
+            setActionBusy = { actionBusy = it },
+            setActionError = { actionError = it },
+            reload = { reloadSuspend(null) },
+        )
     }
 
-    fun showUndo(next: QuickUndo) {
-        clearUndo()
-        undoNotice = next
-        val holdMs = if (isScreenReaderActive(context)) 8000L else NianjiDimens.NOTICE_MS
-        undoTimerJob = scope.launch {
-            delay(holdMs)
-            if (undoNotice == next) undoNotice = null
-        }
-    }
-
-    suspend fun reloadSuspend(animatedId: String? = null) {
+    reloadSuspend = { animatedId ->
         if (animatedId != null) pendingAnimateId = animatedId
         val reqNoticeSerial = ++noticeSerial
         try {
@@ -158,40 +157,43 @@ fun TodayScreen(
                     override suspend fun today(): LocalDate = services.settings.today()
                     override suspend fun dayView(date: LocalDate): DayView = services.days.dayView(date)
                 }
-            } ?: return
-            if (view != null && view?.date != read.date) clearUndo()
-            view = read
-            loadError = null
-            val nextAnim = pendingAnimateId
-            pendingAnimateId = null
-            animateTaskId = nextAnim
-            val notice = try {
-                services.backups.readSystemRestoreNotice()?.text
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Throwable) {
-                null
             }
-            if (reqNoticeSerial == noticeSerial) systemRestoreNotice = notice
-            val launchReq = container.widgetLaunch.value
-            if (launchReq != null && navigator.selectedTab == MainTab.TODAY && navigator.currentRoute == null) {
-                val targetId = launchReq.taskId
-                val targetTask = if (targetId.isNullOrEmpty()) null else read.tasks.firstOrNull { it.taskId == targetId && !it.archived }
-                if (targetTask == null) {
-                    container.consumeWidgetLaunch(launchReq.serial)
-                } else if (!busy) {
-                    container.consumeWidgetLaunch(launchReq.serial)
-                    archiveCandidate = null
-                    menuExpanded = false
-                    revealedTaskId = null
-                    clearUndo()
-                    sheetRequest = SheetRequest(
-                        id = ++sheetSerial,
-                        kind = SheetKind.TASK,
-                        date = read.date,
-                        task = targetTask,
-                        dayScriptureIds = read.freeDays.map { it.scriptureId },
-                    )
+            if (read != null) {
+                if (view != null && view?.date != read.date) undoController.clear()
+                view = read
+                if (!dragInProgress && !reorderPending) dragOrder = null
+                loadError = null
+                val nextAnim = pendingAnimateId
+                pendingAnimateId = null
+                animateTaskId = nextAnim
+                val notice = try {
+                    services.backups.readSystemRestoreNotice()?.text
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    null
+                }
+                if (reqNoticeSerial == noticeSerial) systemRestoreNotice = notice
+                val launchReq = container.widgetLaunch.value
+                if (launchReq != null && navigator.selectedTab == MainTab.TODAY && navigator.currentRoute == null) {
+                    val targetId = launchReq.taskId
+                    val targetTask = if (targetId.isNullOrEmpty()) null else read.tasks.firstOrNull { it.taskId == targetId && !it.archived }
+                    if (targetTask == null) {
+                        container.consumeWidgetLaunch(launchReq.serial)
+                    } else if (!(sheetBusy || actionBusy)) {
+                        container.consumeWidgetLaunch(launchReq.serial)
+                        archiveController.clear()
+                        menuExpanded = false
+                        revealedTaskId = null
+                        undoController.clear()
+                        sheetRequest = SheetRequest(
+                            id = ++sheetSerial,
+                            kind = SheetKind.TASK,
+                            date = read.date,
+                            task = targetTask,
+                            dayScriptureIds = read.freeDays.map { it.scriptureId },
+                        )
+                    }
                 }
             }
         } catch (e: CancellationException) {
@@ -205,8 +207,13 @@ fun TodayScreen(
         scope.launch { reloadSuspend(animatedId) }
     }
 
-    LaunchedEffect(dataVersion, foregroundTick) {
-        reloadSuspend()
+    var loadedStamp by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    val currentStamp = dataVersion to foregroundTick
+    LaunchedEffect(active, currentStamp) {
+        if (active && loadedStamp != currentStamp) {
+            reloadSuspend(null)
+            if (loadError == null) loadedStamp = currentStamp
+        }
     }
 
     val readyWidgetSerial = if (
@@ -218,8 +225,10 @@ fun TodayScreen(
         null
     }
     LaunchedEffect(readyWidgetSerial) {
-        if (readyWidgetSerial != null) reloadSuspend()
+        if (readyWidgetSerial != null) reloadSuspend(null)
     }
+
+    LaunchedEffect(active, busy, navigator.currentRoute) { if (!active || busy || navigator.currentRoute != null) menuExpanded = false }
 
     val reopenReq = navigator.pendingFreeReopen
     LaunchedEffect(reopenReq, navigator.currentRoute, navigator.selectedTab) {
@@ -242,12 +251,15 @@ fun TodayScreen(
         }
     }
 
+    fun isStillTodaySync(expectedDate: LocalDate): Boolean =
+        practiceDate(services.clock.localNow(), container.settings.value.dayStartHour) == expectedDate
+
     suspend fun stillToday(expectedDate: LocalDate): Boolean {
         val currentToday = services.settings.today()
         if (currentToday != expectedDate) {
-            clearUndo()
+            undoController.clear()
             actionError = "已跨过今日日界，页面已刷新为新的一天"
-            reloadSuspend()
+            reloadSuspend(null)
             return false
         }
         return true
@@ -255,10 +267,14 @@ fun TodayScreen(
 
     fun guardAndOpen(expectedDate: LocalDate, onVerified: () -> Unit) {
         if (busy) return
-        actionBusy = true
         actionError = null
         revealedTaskId = null
-        clearUndo()
+        undoController.clear()
+        if (isStillTodaySync(expectedDate)) {
+            onVerified()
+            return
+        }
+        actionBusy = true
         scope.launch {
             try {
                 if (stillToday(expectedDate)) onVerified()
@@ -322,37 +338,13 @@ fun TodayScreen(
                 if (!stillToday(current.date)) return@launch
                 val version = services.recordTarget(task, current.date)
                 haptics.perform(NianjiHapticKind.CONFIRM)
-                if (version != null) showUndo(quickUndoOf(task, current.date, version))
-                reloadSuspend(animatedId = taskId)
+                if (version != null) undoController.show(quickUndoOf(task, current.date, version))
+                reloadSuspend(taskId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 actionError = errorMessage(e, ErrorContext.RECORD)
-                reloadSuspend()
-            } finally {
-                actionBusy = false
-            }
-        }
-    }
-
-    fun undoQuickRecord() {
-        val undo = undoNotice ?: return
-        if (busy) return
-        clearUndo()
-        actionBusy = true
-        actionError = null
-        scope.launch {
-            try {
-                services.records.deleteDailyRecord(
-                    RecordTarget(taskId = undo.taskId, date = undo.date, expected = undo.version),
-                )
-                haptics.perform(NianjiHapticKind.LIGHT)
-                reloadSuspend()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                actionError = quickUndoFailure(e)
-                reloadSuspend()
+                reloadSuspend(null)
             } finally {
                 actionBusy = false
             }
@@ -361,13 +353,14 @@ fun TodayScreen(
 
     fun resumePausedTask(taskId: String) {
         if (busy) return
+        revealedTaskId = null
         actionBusy = true
         actionError = null
         scope.launch {
             try {
                 services.tasks.resumeTask(taskId)
                 haptics.perform(NianjiHapticKind.CONFIRM)
-                reloadSuspend()
+                reloadSuspend(null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -379,68 +372,74 @@ fun TodayScreen(
     }
 
     fun requestArchive(taskId: String) {
-        val current = view ?: return
-        val task = current.tasks.firstOrNull { it.taskId == taskId } ?: return
-        if (busy) return
+        val task = view?.tasks?.firstOrNull { it.taskId == taskId } ?: return
         revealedTaskId = null
-        archiveFailure = null
-        actionBusy = true
-        scope.launch {
-            try {
-                val authoritativeToday = services.settings.today()
-                val detail = services.tasks.getTask(taskId)
-                archiveToday = authoritativeToday
-                archiveLastRecordDate = detail.lastRecordDate
-                archiveDate = defaultArchiveDate(detail.lastRecordDate, authoritativeToday, detail.task.activeFrom)
-                archiveCandidate = task
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                actionError = errorMessage(e, ErrorContext.TASK_EDIT)
-            } finally {
-                actionBusy = false
-            }
-        }
-    }
-
-    fun confirmArchive() {
-        val target = archiveCandidate ?: return
-        if (busy) return
-        actionBusy = true
-        archiveFailure = null
-        scope.launch {
-            try {
-                services.tasks.archiveTask(target.taskId, archiveDate)
-                haptics.perform(NianjiHapticKind.CONFIRM)
-                archiveCandidate = null
-                reloadSuspend()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                archiveFailure = errorMessage(e, ErrorContext.TASK_EDIT)
-            } finally {
-                actionBusy = false
-            }
-        }
+        archiveController.request(task)
     }
 
     val currentView = view
     val nowReading = remember(currentView?.date, foregroundTick) { services.clockReading() }
-    val previewHead = remember(nowReading, settings.dayStartHour) {
-        todayPreviewHead(nowReading, settings.dayStartHour)
-    }
-    val header = remember(currentView, nowReading) {
-        currentView?.let { todayHeader(it, nowReading) }
-    }
+    val previewHead = remember(nowReading, settings.dayStartHour) { todayPreviewHead(nowReading, settings.dayStartHour) }
+    val header = remember(currentView, nowReading) { currentView?.let { todayHeader(it, nowReading) } }
     val lunarLines = remember(currentView?.date, settings.lunarMarks, header?.dateText) {
-        if (currentView != null && settings.lunarMarks) {
-            withLunar(listOf(header?.dateText ?: currentView.date), services.lunar.lunarOf(currentView.date))
+        if (currentView != null && settings.lunarMarks) withLunar(listOf(header?.dateText ?: currentView.date), services.lunar.lunarOf(currentView.date)) else null
+    }
+    val basePlannedRows = remember(currentView) { currentView?.tasks?.filter { it.planned }?.map { taskRow(it) } ?: emptyList() }
+    val plannedRows = remember(basePlannedRows, dragOrder) {
+        val custom = dragOrder
+        if (custom == null || custom.size != basePlannedRows.size) {
+            basePlannedRows
         } else {
-            null
+            val byId = basePlannedRows.associateBy { it.taskId }
+            val ordered = custom.mapNotNull { byId[it] }
+            if (ordered.size == basePlannedRows.size) ordered else basePlannedRows
         }
     }
-    val plannedRows = remember(currentView) {
-        currentView?.tasks?.filter { it.planned }?.map { taskRow(it) } ?: emptyList()
+    val plannedKeys = remember(plannedRows) { plannedRows.map { it.taskId } }
+    val dragState = rememberDragReorderState(
+        listState = listState,
+        keys = plannedKeys,
+        enabled = !busy && plannedKeys.size > 1,
+        onRevert = {
+            dragInProgress = false
+            dragOrder = null
+        },
+    )
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress && revealedTaskId != null) {
+            revealedTaskId = null
+        }
+    }
+    fun commitReorder() {
+        dragInProgress = false
+        val nextOrder = dragOrder ?: return
+        val baseIds = basePlannedRows.map { it.taskId }
+        if (busy || nextOrder == baseIds) {
+            dragOrder = null
+            return
+        }
+        actionBusy = true
+        reorderPending = true
+        actionError = null
+        scope.launch {
+            try {
+                val allTasks = services.tasks.listTasks()
+                val authoritativeToday = services.settings.today()
+                services.tasks.reorderTasks(todayReorder(allTasks, nextOrder, authoritativeToday, baseIds))
+                reorderPending = false
+                reloadSuspend(null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                reorderPending = false
+                dragOrder = null
+                actionError = errorMessage(e, ErrorContext.TASK_EDIT)
+                reloadSuspend(null)
+            } finally {
+                reorderPending = false
+                actionBusy = false
+            }
+        }
     }
     val offPlanTasks = remember(currentView) {
         currentView?.tasks?.filter { !it.planned } ?: emptyList()
@@ -460,10 +459,33 @@ fun TodayScreen(
             navigator.push(NianjiRoute.ScriptureEdit(scriptureId = null, freeReopenDate = originDate))
         },
     ) {
-        Box(modifier = Modifier.fillMaxSize().background(colors.paper)) {
+        NianjiFogBox(modifier = Modifier.fillMaxSize().background(colors.paper)) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                userScrollEnabled = !dragState.isDragging,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nianjiFogSource(listState, overscroll)
+                    .nianjiSpringOverscroll(overscroll, enabled = !dragState.isDragging)
+                    .dragReorderContainer(
+                        state = dragState,
+                        keys = plannedKeys,
+                        enabled = !busy && plannedKeys.size > 1,
+                        onStart = {
+                            dragInProgress = true
+                            revealedTaskId = null
+                            undoController.clear()
+                            haptics.perform(NianjiHapticKind.LIGHT)
+                        },
+                        onMove = { from, to ->
+                            dragOrder = moveItem(plannedKeys, from, to)
+                        },
+                        onCommit = { _, _ -> commitReorder() },
+                        onRevert = {
+                            dragInProgress = false
+                            dragOrder = null
+                        },
+                    ),
                 contentPadding = PaddingValues(
                     start = NianjiDimens.TabGutter,
                     end = NianjiDimens.TabGutter,
@@ -512,27 +534,11 @@ fun TodayScreen(
 
                     currentView != null -> {
                         if (header?.allOffPlan == true) {
-                            item(key = "all-off-plan") {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = NianjiDimens.SpaceM),
-                                    verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
-                                ) {
-                                    Text(
-                                        text = "今天没有安排计划内日课",
-                                        fontSize = NianjiDimens.FsBody,
-                                        fontWeight = FontWeight.Medium,
-                                        color = colors.text,
-                                    )
-                                    Text(
-                                        text = "展开下方分组可随时临时补记或恢复日课。",
-                                        fontSize = NianjiDimens.FsNote,
-                                        color = colors.muted,
-                                    )
-                                }
-                            }
+                            item(key = "all-off-plan") { AllOffPlanNotice() }
                         }
 
                         items(plannedRows, key = { it.taskId }) { row ->
+                            val isDragged = dragState.draggingKey == row.taskId || dragState.settlingKey == row.taskId
                             SwipeableTaskRowCard(
                                 row = row,
                                 animate = row.taskId == animateTaskId,
@@ -544,6 +550,10 @@ fun TodayScreen(
                                 onEdit = { navigator.push(NianjiRoute.TaskEdit(row.taskId)) },
                                 onOrder = { navigator.push(NianjiRoute.TaskManage) },
                                 onArchiveRequest = { requestArchive(row.taskId) },
+                                dragging = dragState.isDragging,
+                                modifier = Modifier
+                                    .then(if (!isDragged && !reduced) Modifier.animateItem() else Modifier)
+                                    .dragReorderItem(dragState, row.taskId),
                             )
                         }
                     }
@@ -598,18 +608,25 @@ fun TodayScreen(
                 dismissingNotice = dismissingNotice,
                 menuExpanded = menuExpanded,
                 busy = busy,
-                onMenuExpandedChange = { menuExpanded = it },
+                onMenuExpandedChange = {
+                    if (it) revealedTaskId = null
+                    menuExpanded = it
+                },
                 onOpenFree = { openFreeSheet(null) },
                 onCreateTask = {
+                    if (busy) return@TodayHeaderSection
+                    revealedTaskId = null
                     onClearRestoreNotice()
                     navigator.push(NianjiRoute.TaskCreate)
                 },
                 onOpenNote = { openNoteSheet() },
                 onOpenSettings = {
+                    revealedTaskId = null
                     onClearRestoreNotice()
                     navigator.push(NianjiRoute.Settings)
                 },
                 onOpenMemorials = {
+                    revealedTaskId = null
                     val date = currentView?.date ?: return@TodayHeaderSection
                     navigator.push(NianjiRoute.Memorials(date))
                 },
@@ -641,38 +658,14 @@ fun TodayScreen(
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
 
-            AnimatedVisibility(
-                visible = undoNotice != null,
-                enter = fadeIn(tween(if (reduced) 0 else 150)),
-                exit = fadeOut(tween(if (reduced) 0 else 120)),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(
-                        start = NianjiDimens.TabGutter,
-                        end = NianjiDimens.TabGutter,
-                        bottom = tabBarDp + NianjiDimens.SpaceS,
-                    ),
-            ) {
-                val activeUndo = undoNotice
-                if (activeUndo != null) {
-                    QuickUndoBar(undo = activeUndo, onUndo = { undoQuickRecord() })
-                }
-            }
-        }
-
-        val candidate = archiveCandidate
-        if (candidate != null) {
-            TodayArchiveConfirmSheet(
-                candidate = candidate,
-                archiveDate = archiveDate,
-                archiveToday = archiveToday,
-                lastRecordDate = archiveLastRecordDate,
-                busy = actionBusy,
-                failure = archiveFailure,
-                onDismiss = { archiveCandidate = null },
-                onConfirm = { confirmArchive() },
+            TodayUndoOverlay(
+                undo = undoController.notice,
+                tabBarDp = tabBarDp,
+                onUndo = { undoController.undo() },
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
+
+        TodayArchiveConfirmHost(controller = archiveController, busy = actionBusy)
     }
 }

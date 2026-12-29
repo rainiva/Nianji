@@ -29,14 +29,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.app.nianji.application.TaskRecord
-import com.app.nianji.domain.LocalDate
 import com.app.nianji.infrastructure.AppContainer
 import com.app.nianji.infrastructure.AppServices
 import com.app.nianji.presentation.ErrorContext
@@ -46,13 +47,20 @@ import com.app.nianji.presentation.manageModel
 import com.app.nianji.presentation.moveItem
 import com.app.nianji.presentation.reorderedIds
 import com.app.nianji.presentation.stackedAt
-import com.app.nianji.ui.components.HeaderIconButton
 import com.app.nianji.ui.components.LoadFailure
 import com.app.nianji.ui.components.NianjiHapticKind
 import com.app.nianji.ui.components.NianjiIcon
 import com.app.nianji.ui.components.NianjiIcons
+import com.app.nianji.ui.components.NianjiFogBox
 import com.app.nianji.ui.components.NianjiPageHeader
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
+import com.app.nianji.ui.components.dragReorderContainer
+import com.app.nianji.ui.components.dragReorderItem
 import com.app.nianji.ui.components.nianjiClickable
+import com.app.nianji.ui.components.rememberDragReorderState
 import com.app.nianji.ui.components.rememberNianjiHaptics
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
@@ -65,17 +73,19 @@ fun TaskManageScreen(
     container: AppContainer,
     services: AppServices,
     onBack: () -> Unit,
-    onCreateTask: () -> Unit,
     onEditTask: (String) -> Unit,
 ) {
     val colors = NianjiTheme.colors
+    val reduced = NianjiTheme.reducedMotion
     val haptics = rememberNianjiHaptics()
     val scope = rememberCoroutineScope()
     val dataVersion by container.dataVersion.collectAsState()
 
-    var tasks by remember { mutableStateOf<List<TaskRecord>>(emptyList()) }
-    var today by remember { mutableStateOf<LocalDate>("") }
-    var activeRows by remember { mutableStateOf<List<ManageRow>>(emptyList()) }
+    var baseActiveRows by remember { mutableStateOf<List<ManageRow>>(emptyList()) }
+    var dragOrder by remember { mutableStateOf<List<String>?>(null) }
+    var dragInProgress by remember { mutableStateOf(false) }
+    var loadedVersion by remember { mutableStateOf<Long?>(null) }
+    var readSerial by remember { mutableStateOf(0) }
     var archivedRows by remember { mutableStateOf<List<ManageRow>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -83,26 +93,30 @@ fun TaskManageScreen(
     var headerHeight by remember { mutableStateOf(64.dp) }
 
     val listState = rememberLazyListState()
-    val topFog by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 6 }
-    }
+    val overscroll = rememberNianjiSpringOverscroll()
+    val topFog by remember { derivedStateOf { isTopFogActive(listState, overscroll) } }
 
-    suspend fun reloadSuspend(preserveError: Boolean = false) {
+    suspend fun reloadSuspend(
+        preserveError: Boolean = false,
+        clearDragOrder: Boolean = false,
+    ) {
+        val seq = ++readSerial
         try {
             val all = services.tasks.listTasks()
             val currentToday = services.settings.today()
             val day = services.days.dayView(currentToday)
+            if (seq != readSerial) return
             val model = manageModel(all, currentToday, day.tasks)
-            tasks = all
-            today = currentToday
-            activeRows = model.active
+            baseActiveRows = model.active
+            if (clearDragOrder || (!dragInProgress && !busy)) dragOrder = null
             archivedRows = model.archived
             loaded = true
+            loadedVersion = container.dataVersion.value
             if (!preserveError) failure = null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            failure = errorMessage(e, ErrorContext.TASK_EDIT)
+            if (seq == readSerial) failure = errorMessage(e, ErrorContext.TASK_EDIT)
         }
     }
 
@@ -117,31 +131,67 @@ fun TaskManageScreen(
         }
     }
 
-    LaunchedEffect(dataVersion) {
-        reloadSuspend()
+    val activeRows = remember(baseActiveRows, dragOrder) {
+        val custom = dragOrder
+        if (custom == null || custom.size != baseActiveRows.size) {
+            baseActiveRows
+        } else {
+            val byId = baseActiveRows.associateBy { it.taskId }
+            val ordered = custom.mapNotNull { byId[it] }
+            if (ordered.size == baseActiveRows.size) ordered else baseActiveRows
+        }
     }
 
-    fun moveRow(from: Int, to: Int) {
-        if (busy || from == to || to !in activeRows.indices) return
-        val order = moveItem(activeRows.map { it.taskId }, from, to)
-        val byId = activeRows.associateBy { it.taskId }
-        activeRows = order.mapNotNull { byId[it] }
+    LaunchedEffect(dataVersion, dragInProgress, busy) {
+        if (!dragInProgress && !busy && loadedVersion != dataVersion) {
+            reloadSuspend()
+        }
+    }
+
+    fun persistOrder(order: List<String>) {
+        val baseIds = baseActiveRows.map { it.taskId }
+        if (busy || order == baseIds) {
+            dragOrder = null
+            return
+        }
         busy = true
         failure = null
         scope.launch {
             try {
-                services.tasks.reorderTasks(reorderedIds(tasks, order, today))
+                val latestTasks = services.tasks.listTasks()
+                val latestToday = services.settings.today()
+                services.tasks.reorderTasks(reorderedIds(latestTasks, order, latestToday))
                 haptics.perform(NianjiHapticKind.LIGHT)
+                reloadSuspend(clearDragOrder = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
+                dragOrder = null
                 failure = errorMessage(e, ErrorContext.TASK_EDIT)
-                reloadSuspend(preserveError = true)
+                reloadSuspend(preserveError = true, clearDragOrder = true)
             } finally {
                 busy = false
             }
         }
     }
+
+    fun moveRow(from: Int, to: Int) {
+        if (busy || from == to || to !in activeRows.indices) return
+        val order = moveItem(activeRows.map { it.taskId }, from, to)
+        dragOrder = order
+        persistOrder(order)
+    }
+
+    val activeKeys = remember(activeRows) { activeRows.map { it.taskId } }
+    val dragState = rememberDragReorderState(
+        listState = listState,
+        keys = activeKeys,
+        enabled = !busy && activeKeys.size > 1,
+        onRevert = {
+            dragInProgress = false
+            dragOrder = null
+        },
+    )
 
     fun unarchive(taskId: String) {
         if (busy) return
@@ -162,16 +212,40 @@ fun TaskManageScreen(
         }
     }
 
-    Box(
+    NianjiFogBox(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.paper),
     ) {
         LazyColumn(
             state = listState,
+            userScrollEnabled = !dragState.isDragging,
             modifier = Modifier
                 .fillMaxSize()
-                .navigationBarsPadding(),
+                .nianjiFogSource(listState, overscroll)
+                .nianjiSpringOverscroll(overscroll, enabled = !dragState.isDragging)
+                .navigationBarsPadding()
+                .dragReorderContainer(
+                    state = dragState,
+                    keys = activeKeys,
+                    enabled = !busy && activeKeys.size > 1,
+                    onStart = {
+                        dragInProgress = true
+                        haptics.perform(NianjiHapticKind.LIGHT)
+                    },
+                    onMove = { from, to ->
+                        dragOrder = moveItem(activeKeys, from, to)
+                    },
+                    onCommit = { _, _ ->
+                        dragInProgress = false
+                        val nextOrder = dragOrder
+                        if (nextOrder != null) persistOrder(nextOrder)
+                    },
+                    onRevert = {
+                        dragInProgress = false
+                        dragOrder = null
+                    },
+                ),
             contentPadding = PaddingValues(
                 start = NianjiDimens.TabGutter,
                 end = NianjiDimens.TabGutter,
@@ -202,7 +276,7 @@ fun TaskManageScreen(
             if (activeRows.size > 1) {
                 item(key = "manage-hint") {
                     Text(
-                        text = "点右侧箭头调整今日显示顺序",
+                        text = "长按拖动排序",
                         fontSize = NianjiDimens.FsMeta,
                         color = colors.muted,
                         modifier = Modifier.padding(start = 4.dp, top = NianjiDimens.SpaceXs),
@@ -210,17 +284,21 @@ fun TaskManageScreen(
                 }
             }
             itemsIndexed(activeRows, key = { _, row -> row.taskId }) { index, row ->
+                val isDragged = dragState.draggingKey == row.taskId || dragState.settlingKey == row.taskId
                 ManageTaskRowCard(
                     row = row,
                     archived = false,
                     busy = busy,
+                    dragging = dragState.isDragging,
                     canMoveUp = index > 0,
                     canMoveDown = index < activeRows.lastIndex,
-                    showReorder = activeRows.size > 1,
                     onOpen = { onEditTask(row.taskId) },
                     onUnarchive = { unarchive(row.taskId) },
                     onMoveUp = { moveRow(index, index - 1) },
                     onMoveDown = { moveRow(index, index + 1) },
+                    modifier = Modifier
+                        .then(if (!isDragged && !reduced) Modifier.animateItem() else Modifier)
+                        .dragReorderItem(dragState, row.taskId),
                 )
             }
             if (archivedRows.isNotEmpty()) {
@@ -237,9 +315,9 @@ fun TaskManageScreen(
                         row = row,
                         archived = true,
                         busy = busy,
+                        dragging = dragState.isDragging,
                         canMoveUp = false,
                         canMoveDown = false,
-                        showReorder = false,
                         onOpen = { onEditTask(row.taskId) },
                         onUnarchive = { unarchive(row.taskId) },
                         onMoveUp = {},
@@ -255,14 +333,6 @@ fun TaskManageScreen(
             fog = true,
             topFog = topFog,
             onHeaderHeight = { headerHeight = it },
-            trailing = {
-                HeaderIconButton(
-                    glyph = NianjiIcons.Plus,
-                    contentDescription = "新建日课",
-                    onClick = onCreateTask,
-                    enabled = !busy,
-                )
-            },
         )
     }
 }
@@ -272,28 +342,39 @@ private fun ManageTaskRowCard(
     row: ManageRow,
     archived: Boolean,
     busy: Boolean,
+    dragging: Boolean,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
-    showReorder: Boolean,
     onOpen: () -> Unit,
     onUnarchive: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = NianjiTheme.colors
     val fonts = NianjiTheme.fonts
     val stacked = stackedAt(NianjiTheme.fontScale)
     val shape = RoundedCornerShape(NianjiDimens.RadiusCard)
+    val a11yActions = buildList {
+        if (!archived && canMoveUp) add(CustomAccessibilityAction("上移") { if (!busy) onMoveUp(); true })
+        if (!archived && canMoveDown) add(CustomAccessibilityAction("下移") { if (!busy) onMoveDown(); true })
+    }
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(colors.surface)
             .border(BorderStroke(0.75.dp, colors.cardBorder), shape = shape)
-            .nianjiClickable(enabled = !busy, role = Role.Button, onClick = onOpen)
-            .padding(start = 16.dp, end = if (showReorder) 6.dp else 16.dp, top = 10.dp, bottom = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
+            .then(
+                if (dragging) Modifier
+                else Modifier.nianjiClickable(enabled = !busy, role = Role.Button, onClick = onOpen),
+            )
+            .semantics {
+                if (a11yActions.isNotEmpty()) customActions = a11yActions
+            }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
@@ -326,45 +407,20 @@ private fun ManageTaskRowCard(
                 modifier = Modifier
                     .defaultMinSize(minWidth = NianjiDimens.MinTouch, minHeight = NianjiDimens.MinTouch)
                     .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                    .nianjiClickable(enabled = !busy, role = Role.Button, onClick = onUnarchive)
+                    .nianjiClickable(enabled = !busy && !dragging, role = Role.Button, onClick = onUnarchive)
                     .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(text = "取消归档", fontSize = NianjiDimens.FsBody, color = colors.ink)
             }
         }
-        if (showReorder) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = NianjiDimens.MinTouch, minHeight = NianjiDimens.MinTouch)
-                        .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                        .nianjiClickable(enabled = !busy && canMoveUp, role = Role.Button, onClick = onMoveUp)
-                        .semantics { contentDescription = "上移 ${row.name}" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    NianjiIcon(
-                        glyph = NianjiIcons.Expand,
-                        size = 18.dp,
-                        color = if (canMoveUp) colors.text else colors.rule,
-                        rotationDegrees = 180f,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = NianjiDimens.MinTouch, minHeight = NianjiDimens.MinTouch)
-                        .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                        .nianjiClickable(enabled = !busy && canMoveDown, role = Role.Button, onClick = onMoveDown)
-                        .semantics { contentDescription = "下移 ${row.name}" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    NianjiIcon(
-                        glyph = NianjiIcons.Expand,
-                        size = 18.dp,
-                        color = if (canMoveDown) colors.text else colors.rule,
-                    )
-                }
-            }
+        if (!archived) {
+            NianjiIcon(
+                glyph = NianjiIcons.DragHandle,
+                size = 24.dp,
+                color = colors.muted,
+                modifier = Modifier.alpha(0.45f),
+            )
         }
     }
 }

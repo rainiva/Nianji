@@ -1,45 +1,32 @@
 package com.app.nianji.ui.today
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -49,7 +36,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.app.nianji.presentation.RowAction
 import com.app.nianji.presentation.TaskRowModel
@@ -61,170 +47,9 @@ import com.app.nianji.ui.components.NianjiCompactOutlineButton
 import com.app.nianji.ui.components.NianjiIcon
 import com.app.nianji.ui.components.NianjiIcons
 import com.app.nianji.ui.components.nianjiClickable
+import com.app.nianji.ui.components.nianjiInlineActionClickable
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
-import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.roundToInt
-
-private val SWIPE_ACTION_WIDTH = 108.dp
-
-/**
- * 今日页带左滑双圆钮（编辑 / 归档）的日课轻卡：
- * 未展开时仅响应明确向左的水平拖拽，绝不抢占列表竖滚；未展开时底层圆钮不进入点击与读屏树。
- */
-@Composable
-fun SwipeableTaskRowCard(
-    row: TaskRowModel,
-    animate: Boolean,
-    busy: Boolean,
-    revealed: Boolean,
-    onRevealChange: (Boolean) -> Unit,
-    onPrimary: () -> Unit,
-    onOpen: () -> Unit,
-    onEdit: () -> Unit,
-    onOrder: () -> Unit,
-    onArchiveRequest: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = NianjiTheme.colors
-    val reduced = NianjiTheme.reducedMotion
-    val density = LocalDensity.current
-    val maxOffsetPx = with(density) { SWIPE_ACTION_WIDTH.toPx() }
-    val offsetX = remember(row.taskId) { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-
-    val latestRevealed by rememberUpdatedState(revealed)
-    val latestReduced by rememberUpdatedState(reduced)
-    val latestOnRevealChange by rememberUpdatedState(onRevealChange)
-    val latestMaxOffsetPx by rememberUpdatedState(maxOffsetPx)
-
-    LaunchedEffect(revealed) {
-        val target = if (revealed) -maxOffsetPx else 0f
-        if (reduced) offsetX.snapTo(target)
-        else offsetX.animateTo(target, tween(180, easing = FastOutSlowInEasing))
-    }
-
-    val actionsVisible = offsetX.value < -1f
-
-    Box(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(SWIPE_ACTION_WIDTH)
-                .padding(start = NianjiDimens.SpaceS)
-                .then(if (!actionsVisible) Modifier.clearAndSetSemantics {} else Modifier),
-            horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(NianjiDimens.MinTouch)
-                    .clip(CircleShape)
-                    .background(colors.surface)
-                    .border(BorderStroke(0.75.dp, colors.cardBorder), CircleShape)
-                    .nianjiClickable(enabled = actionsVisible && !busy, role = Role.Button) {
-                        onRevealChange(false)
-                        onEdit()
-                    }
-                    .semantics { contentDescription = "编辑 ${row.name}" },
-                contentAlignment = Alignment.Center,
-            ) {
-                NianjiIcon(glyph = NianjiIcons.Edit, size = 20.dp, color = colors.text)
-            }
-            Box(
-                modifier = Modifier
-                    .size(NianjiDimens.MinTouch)
-                    .clip(CircleShape)
-                    .background(colors.surface)
-                    .border(BorderStroke(0.75.dp, colors.cardBorder), CircleShape)
-                    .nianjiClickable(enabled = actionsVisible && !busy, role = Role.Button) {
-                        onRevealChange(false)
-                        onArchiveRequest()
-                    }
-                    .semantics { contentDescription = "归档 ${row.name}" },
-                contentAlignment = Alignment.Center,
-            ) {
-                NianjiIcon(glyph = NianjiIcons.Archive, size = 20.dp, color = colors.muted)
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
-                .pointerInput(row.taskId, busy) {
-                    if (busy) return@pointerInput
-                    val slop = viewConfiguration.touchSlop
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        var totalX = 0f
-                        var totalY = 0f
-                        var horizontalLocked = false
-                        var aborted = false
-                        while (!horizontalLocked && !aborted) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                aborted = true
-                                break
-                            }
-                            val delta = change.positionChange()
-                            totalX += delta.x
-                            totalY += delta.y
-                            if (abs(totalY) > slop && abs(totalY) > abs(totalX)) {
-                                aborted = true
-                            } else if (abs(totalX) > slop) {
-                                if (!latestRevealed && totalX > 0f) {
-                                    aborted = true
-                                } else {
-                                    horizontalLocked = true
-                                    change.consume()
-                                }
-                            }
-                        }
-                        if (!horizontalLocked) return@awaitEachGesture
-                        var dragOffset = offsetX.value
-                        val completed = horizontalDrag(down.id) { change ->
-                            val dx = change.positionChange().x
-                            if (dx != 0f) {
-                                change.consume()
-                                dragOffset = (dragOffset + dx).coerceIn(-latestMaxOffsetPx, 0f)
-                                val snap = dragOffset
-                                scope.launch { offsetX.snapTo(snap) }
-                            }
-                        }
-                        val shouldReveal = if (completed) {
-                            dragOffset < -latestMaxOffsetPx * 0.4f
-                        } else {
-                            latestRevealed
-                        }
-                        latestOnRevealChange(shouldReveal)
-                        scope.launch {
-                            val target = if (shouldReveal) -latestMaxOffsetPx else 0f
-                            if (latestReduced) offsetX.snapTo(target)
-                            else offsetX.animateTo(target, tween(180, easing = FastOutSlowInEasing))
-                        }
-                    }
-                },
-        ) {
-            TaskRowCard(
-                row = row,
-                animate = animate,
-                busy = busy,
-                onPrimary = {
-                    if (revealed) onRevealChange(false) else onPrimary()
-                },
-                onOpen = {
-                    if (revealed) onRevealChange(false) else onOpen()
-                },
-                onEdit = onEdit,
-                onOrder = onOrder,
-                onArchiveRequest = onArchiveRequest,
-            )
-        }
-    }
-}
 
 /**
  * 今日页日课卡片（严格对齐鸿蒙 TaskRow.ets 三类独立形态，零重复注脚）：
@@ -244,18 +69,24 @@ fun TaskRowCard(
     onArchiveRequest: () -> Unit,
     modifier: Modifier = Modifier,
     preview: Boolean = false,
+    dragging: Boolean = false,
 ) {
     val colors = NianjiTheme.colors
     val stacked = stackedAt(NianjiTheme.fontScale)
     val reduced = NianjiTheme.reducedMotion
     val cardShape = RoundedCornerShape(NianjiDimens.RadiusCard)
+    val interactive = !preview && !dragging
 
     val bgColor by animateColorAsState(
         targetValue = if (row.reached) colors.surfaceDone else colors.surface,
         animationSpec = tween(if (reduced) 0 else NianjiDimens.ROW_SETTLE_MS),
         label = "taskCardBg",
     )
-    val minHeight = if (row.tallCard) NianjiDimens.TodayCardTallMinHeight else NianjiDimens.TodayCardMinHeight
+    val minHeight = when {
+        stacked -> NianjiDimens.MinTouch
+        row.tallCard && row.cardKind != TodayCardKind.SEQUENTIAL -> NianjiDimens.TodayCardTallMinHeight
+        else -> NianjiDimens.TodayCardMinHeight
+    }
     val trackRatio by animateFloatAsState(
         targetValue = row.sequenceProgressRatio.coerceIn(0f, 1f),
         animationSpec = tween(
@@ -274,7 +105,7 @@ fun TaskRowCard(
             .background(bgColor)
             .border(BorderStroke(0.75.dp, colors.cardBorder), shape = cardShape)
             .then(
-                if (preview) {
+                if (!interactive) {
                     Modifier
                 } else {
                     Modifier
@@ -282,14 +113,19 @@ fun TaskRowCard(
                         .semantics(mergeDescendants = true) {
                             contentDescription = row.accessibilityText
                             customActions = listOf(
-                                CustomAccessibilityAction("编辑日课") { onEdit(); true },
-                                CustomAccessibilityAction("调整顺序") { onOrder(); true },
-                                CustomAccessibilityAction("归档日课") { onArchiveRequest(); true },
+                                CustomAccessibilityAction("编辑日课") { if (!busy) onEdit(); true },
+                                CustomAccessibilityAction("调整顺序") { if (!busy) onOrder(); true },
+                                CustomAccessibilityAction("归档日课") { if (!busy) onArchiveRequest(); true },
                             )
                         }
                 },
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(
+                start = 14.dp,
+                end = 14.dp,
+                top = if (row.cardKind == TodayCardKind.SEQUENTIAL) 11.dp else 12.dp,
+                bottom = if (row.cardKind == TodayCardKind.SEQUENTIAL) 10.dp else 12.dp,
+            ),
         verticalArrangement = Arrangement.Center,
     ) {
         if (!row.recorded && row.primaryAction == RowAction.RECORD_TARGET && !stacked) {
@@ -297,7 +133,7 @@ fun TaskRowCard(
                 row = row,
                 animate = animate,
                 busy = busy,
-                preview = preview,
+                preview = !interactive,
                 onPrimary = onPrimary,
             )
         } else {
@@ -305,7 +141,7 @@ fun TaskRowCard(
                 row = row,
                 stacked = stacked,
                 busy = busy,
-                preview = preview,
+                preview = !interactive,
                 onPrimary = onPrimary,
             )
             when (row.cardKind) {
@@ -321,15 +157,25 @@ fun TaskRowCard(
 
         if (!row.recorded && stacked && row.primaryLabel != null) {
             Spacer(modifier = Modifier.height(NianjiDimens.SpaceS))
-            NianjiCompactOutlineButton(
-                label = row.primaryLabel!!,
-                enabled = !busy,
-                interactive = !preview,
-                softBorder = row.primaryAction != RowAction.RECORD_TARGET,
-                minHeight = NianjiDimens.TodayButtonHeight,
-                onClick = onPrimary,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (row.primaryAction == RowAction.RECORD_TARGET) {
+                NianjiCompactOutlineButton(
+                    label = row.primaryLabel!!,
+                    enabled = !busy,
+                    interactive = interactive,
+                    softBorder = false,
+                    minHeight = NianjiDimens.MinTouch,
+                    onClick = onPrimary,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                PanelActionTrigger(
+                    label = row.primaryLabel!!,
+                    stacked = true,
+                    enabled = !busy,
+                    interactive = interactive,
+                    onClick = onPrimary,
+                )
+            }
         }
     }
 }
@@ -372,7 +218,11 @@ private fun UnrecordedCompactRow(
                     )
                 }
                 if (row.circles != null && row.circleCount >= 2) {
-                    TaskCircles(row = row, animate = animate)
+                    TaskCircles(
+                        row = row,
+                        animate = animate,
+                        modifier = Modifier.padding(top = NianjiDimens.SpaceXs),
+                    )
                 }
             } else if (row.circles != null) {
                 TaskCircles(row = row, animate = animate)
@@ -406,6 +256,7 @@ private fun CardTopRow(
 
     val valueBlock: @Composable () -> Unit = {
         Row(
+            modifier = Modifier.padding(top = if (stacked) 0.dp else 2.dp),
             horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -444,7 +295,7 @@ private fun CardTopRow(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
         ) {
             Text(
                 text = row.name,
@@ -458,14 +309,13 @@ private fun CardTopRow(
             when {
                 row.recorded -> valueBlock()
                 row.primaryAction == RowAction.OPEN_PANEL && row.primaryLabel != null -> {
-                    NianjiCompactOutlineButton(
+                    PanelActionTrigger(
                         label = row.primaryLabel!!,
+                        stacked = false,
                         enabled = !busy,
                         interactive = !preview,
-                        softBorder = true,
-                        minHeight = NianjiDimens.TodayButtonHeight,
-                        minWidth = NianjiDimens.TodayButtonMinWidth,
                         onClick = onPrimary,
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
             }
@@ -473,33 +323,117 @@ private fun CardTopRow(
     }
 }
 
+/** B2 语义分治：无边框墨绿文字+箭头用于打开面板（顺序通读/无目标日课），与一键直记描边胶囊清晰区分。 */
+@Composable
+private fun PanelActionTrigger(
+    label: String,
+    stacked: Boolean,
+    enabled: Boolean,
+    interactive: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NianjiTheme.colors
+    val triggerMod = if (stacked) {
+        modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = NianjiDimens.MinTouch)
+            .clip(RoundedCornerShape(NianjiDimens.RadiusPill))
+            .then(
+                if (interactive) {
+                    Modifier.nianjiClickable(
+                        enabled = enabled,
+                        role = Role.Button,
+                        pill = true,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = NianjiDimens.SpaceS, vertical = NianjiDimens.SpaceXs)
+    } else {
+        modifier.then(
+            if (interactive) {
+                Modifier.nianjiInlineActionClickable(
+                    enabled = enabled,
+                    role = Role.Button,
+                    expandHorizontal = 8.dp,
+                    expandVertical = 6.dp,
+                    onClick = onClick,
+                )
+            } else {
+                Modifier
+            },
+        )
+    }
+
+    Row(
+        modifier = triggerMod,
+        horizontalArrangement = Arrangement.spacedBy(
+            NianjiDimens.SpaceXs,
+            if (stacked) Alignment.CenterHorizontally else Alignment.End,
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            fontSize = NianjiDimens.FsNote,
+            fontWeight = FontWeight.Medium,
+            color = colors.ink,
+            maxLines = 1,
+        )
+        NianjiIcon(glyph = NianjiIcons.Chevron, size = 15.dp, color = colors.ink)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SequentialFingerprint(row: TaskRowModel, stacked: Boolean) {
     val colors = NianjiTheme.colors
     if (!row.sequenceFinishedTag.isNullOrEmpty()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = NianjiDimens.SpaceXs),
-            horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (!row.note.isNullOrEmpty()) {
+        if (stacked) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(top = NianjiDimens.SpaceXs),
+                horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (!row.note.isNullOrEmpty()) {
+                    Text(text = row.note!!, fontSize = NianjiDimens.FsNote, color = colors.muted)
+                    Text(text = "·", fontSize = NianjiDimens.FsNote, color = colors.muted)
+                }
                 Text(
-                    text = row.note!!,
+                    text = row.sequenceFinishedTag!!,
                     fontSize = NianjiDimens.FsNote,
-                    color = colors.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    fontWeight = FontWeight.Medium,
+                    color = colors.ink,
                 )
-                Text(text = "·", fontSize = NianjiDimens.FsNote, color = colors.muted)
             }
-            Text(
-                text = row.sequenceFinishedTag!!,
-                fontSize = NianjiDimens.FsNote,
-                fontWeight = FontWeight.Medium,
-                color = colors.ink,
-                maxLines = 1,
-            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = NianjiDimens.SpaceXs),
+                horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!row.note.isNullOrEmpty()) {
+                    Text(
+                        text = row.note!!,
+                        fontSize = NianjiDimens.FsNote,
+                        color = colors.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Text(text = "·", fontSize = NianjiDimens.FsNote, color = colors.muted)
+                }
+                Text(
+                    text = row.sequenceFinishedTag!!,
+                    fontSize = NianjiDimens.FsNote,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.ink,
+                    maxLines = 1,
+                )
+            }
         }
     } else if (!row.note.isNullOrEmpty()) {
         Text(
@@ -544,9 +478,14 @@ private fun FixedFingerprint(row: TaskRowModel, animate: Boolean, stacked: Boole
 @Composable
 private fun CountFingerprint(row: TaskRowModel, animate: Boolean, stacked: Boolean) {
     val colors = NianjiTheme.colors
-    if (row.circles == null) return
-    val showScale = row.recorded && !row.reached && !row.scaleNote.isNullOrEmpty()
-    val inlineScale = row.circleCount <= 10
+    val circles = row.circles ?: return
+    val scaleNote = row.scaleNote
+    val showScale = row.recorded && !row.reached && !scaleNote.isNullOrEmpty()
+    val inlineScale = showScale &&
+        row.subtaskNote.isNullOrEmpty() &&
+        circles.overflowText == null &&
+        circles.segments.size <= 1 &&
+        (if (row.circleCount <= 5) scaleNote!!.length <= 16 else scaleNote!!.length <= 10)
 
     if (!row.subtaskNote.isNullOrEmpty()) {
         Spacer(modifier = Modifier.height(NianjiDimens.SpaceS))
@@ -611,15 +550,17 @@ private fun CountFingerprint(row: TaskRowModel, animate: Boolean, stacked: Boole
 }
 
 @Composable
-private fun TaskCircles(row: TaskRowModel, animate: Boolean) {
+private fun TaskCircles(
+    row: TaskRowModel,
+    animate: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val circles = row.circles ?: return
-    val small = row.circleCount > 10
     CountCirclesCanvas(
         circles = circles,
+        modifier = modifier,
         reached = row.reached,
         animate = animate,
-        circleSize = if (small) NianjiDimens.CircleSmall else NianjiDimens.Circle,
-        circleGap = if (small) NianjiDimens.CircleSmallColumnGap else NianjiDimens.CircleGap,
     )
 }
 

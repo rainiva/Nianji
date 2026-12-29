@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_preview_paper">#131716</color>
+    <color name="widget_preview_text">#E9E4D8</color>
+    <color name="widget_preview_muted">#A7A196</color>
+    <color name="widget_preview_ink">#93C2AE</color>
+    <color name="widget_preview_ink_border">#CC93C2AE</color>
+    <color name="widget_preview_hairline">#A63A4440</color>
+    <color name="widget_preview_rule">#2C3431</color>
+</resources>

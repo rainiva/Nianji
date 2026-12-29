@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +32,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,8 +50,14 @@ import com.app.nianji.ui.components.NianjiCardRule
 import com.app.nianji.ui.components.NianjiIcon
 import com.app.nianji.ui.components.NianjiIcons
 import com.app.nianji.ui.components.NianjiOutlineWideButton
+import com.app.nianji.ui.components.NianjiFogBox
 import com.app.nianji.ui.components.NianjiPageHeader
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
 import com.app.nianji.ui.components.nianjiClickable
+import com.app.nianji.ui.components.nianjiInlineActionClickable
 import com.app.nianji.ui.navigation.NianjiNavigator
 import com.app.nianji.ui.navigation.NianjiRoute
 import com.app.nianji.ui.navigation.ScripturePickMode
@@ -88,9 +92,8 @@ fun ScripturePickScreen(
     var headerHeight by remember { mutableStateOf(64.dp) }
 
     val listState = rememberLazyListState()
-    val topFog by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 6 }
-    }
+    val overscroll = rememberNianjiSpringOverscroll()
+    val topFog by remember { derivedStateOf { isTopFogActive(listState, overscroll) } }
 
     fun finish(scripture: ScriptureRecord, chapter: ChapterRecord?) {
         val result = ScripturePickResult(
@@ -159,7 +162,7 @@ fun ScripturePickScreen(
         ScripturePickMode.SCRIPTURE -> "选择经典"
     }
 
-    Box(
+    NianjiFogBox(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.paper),
@@ -168,6 +171,8 @@ fun ScripturePickScreen(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
+                .nianjiFogSource(listState, overscroll)
+                .nianjiSpringOverscroll(overscroll)
                 .navigationBarsPadding(),
             contentPadding = PaddingValues(
                 start = NianjiDimens.TabGutter,
@@ -201,7 +206,7 @@ fun ScripturePickScreen(
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 56.dp)
                                 .nianjiClickable(role = Role.Button) { choose(scripture) }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -264,9 +269,12 @@ fun ScripturePickScreen(
                             }
                             Box(
                                 modifier = Modifier
-                                    .defaultMinSize(minWidth = NianjiDimens.MinTouch, minHeight = NianjiDimens.MinTouch)
-                                    .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                                    .nianjiClickable(role = Role.Button) {
+                                    .defaultMinSize(minWidth = NianjiDimens.MinTouch, minHeight = NianjiDimens.ButtonHeight)
+                                    .nianjiInlineActionClickable(
+                                        role = Role.Button,
+                                        expandHorizontal = 4.dp,
+                                        expandVertical = 4.dp,
+                                    ) {
                                         navigator.push(NianjiRoute.ScriptureEdit(scriptureId = scripture.id))
                                     }
                                     .padding(horizontal = 8.dp),
@@ -292,7 +300,7 @@ fun ScripturePickScreen(
                                         .fillMaxWidth()
                                         .defaultMinSize(minHeight = NianjiDimens.MinTouch)
                                         .nianjiClickable(role = Role.Button) { finish(scripture, chapter) }
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                                     contentAlignment = Alignment.CenterStart,
                                 ) {
                                     Text(

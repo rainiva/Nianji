@@ -17,8 +17,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
@@ -103,17 +105,21 @@ fun LotusPondCanvas(
 
     val bloomOpacity = remember { Animatable(if (reduced) 1f else 0.28f) }
     val bloomScale = remember { Animatable(if (reduced) 1f else 0.96f) }
+    var lastPlayed by remember { mutableIntStateOf(-1) }
     LaunchedEffect(play, reduced) {
         if (reduced) {
+            lastPlayed = play
             bloomOpacity.snapTo(1f)
             bloomScale.snapTo(1f)
-        } else {
-            bloomOpacity.snapTo(0.28f)
-            bloomScale.snapTo(0.96f)
-            val spec = tween<Float>(durationMillis = NianjiDimens.POND_BLOOM_MS, easing = FastOutSlowInEasing)
-            launch { bloomOpacity.animateTo(1f, spec) }
-            launch { bloomScale.animateTo(1f, spec) }
+            return@LaunchedEffect
         }
+        if (play == lastPlayed) return@LaunchedEffect
+        lastPlayed = play
+        bloomOpacity.snapTo(0.28f)
+        bloomScale.snapTo(0.96f)
+        val spec = tween<Float>(durationMillis = NianjiDimens.POND_BLOOM_MS, easing = FastOutSlowInEasing)
+        launch { bloomOpacity.animateTo(1f, spec) }
+        launch { bloomScale.animateTo(1f, spec) }
     }
 
     val hasAnySelection = interactive && (selectedTaskId.isNotEmpty() || farSelected)

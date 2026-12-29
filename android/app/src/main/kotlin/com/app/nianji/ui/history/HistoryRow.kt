@@ -34,6 +34,7 @@ import com.app.nianji.ui.components.NianjiCardRule
 import com.app.nianji.ui.components.NianjiIcon
 import com.app.nianji.ui.components.NianjiIcons
 import com.app.nianji.ui.components.nianjiClickable
+import com.app.nianji.ui.components.nianjiFlatRowClickable
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 import kotlin.math.min
@@ -386,8 +387,7 @@ private fun UnrecordedHistoryRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onOpen)
+                .nianjiFlatRowClickable(enabled = enabled, role = Role.Button, onClick = onOpen)
                 .semantics(mergeDescendants = true) { contentDescription = row.accessibilityText }
                 .padding(vertical = 12.dp),
         ) {
@@ -410,6 +410,6 @@ private fun UnrecordedHistoryRow(
                 }
             }
         }
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.rule))
+        Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(colors.rule))
     }
 }

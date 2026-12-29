@@ -13,11 +13,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -56,10 +54,15 @@ import com.app.nianji.presentation.errorMessage
 import com.app.nianji.ui.components.FieldNote
 import com.app.nianji.ui.components.NianjiCard
 import com.app.nianji.ui.components.NianjiCardRule
+import com.app.nianji.ui.components.NianjiFogBox
 import com.app.nianji.ui.components.NianjiIcon
 import com.app.nianji.ui.components.NianjiIcons
 import com.app.nianji.ui.components.NianjiPageHeader
 import com.app.nianji.ui.components.NoteTone
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
 import com.app.nianji.ui.components.nianjiClickable
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
@@ -129,20 +132,26 @@ fun DayStartScreen(
         }
     }
 
-    val topFog by remember { derivedStateOf { scrollState.value > 2 } }
+    val overscroll = rememberNianjiSpringOverscroll()
+    val topFog by remember { derivedStateOf { isTopFogActive(scrollState, overscroll) } }
     val hours = remember { (0..DAY_START_HOUR_MAX).toList() }
 
-    Box(modifier = Modifier.fillMaxSize().background(colors.paper)) {
+    NianjiFogBox(modifier = Modifier.fillMaxSize().background(colors.paper)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .nianjiFogSource(scrollState, overscroll)
+                .nianjiSpringOverscroll(overscroll)
                 .verticalScroll(scrollState)
                 .navigationBarsPadding()
-                .padding(horizontal = NianjiDimens.TabGutter),
+                .padding(
+                    start = NianjiDimens.TabGutter,
+                    end = NianjiDimens.TabGutter,
+                    top = headerHeight + NianjiDimens.SpaceS,
+                    bottom = NianjiDimens.SpaceL,
+                ),
             verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceM),
         ) {
-            Spacer(modifier = Modifier.height(headerHeight + NianjiDimens.SpaceS))
-
             // 不可见最长句等高占位，切换 0 点与凌晨时不引起下方大卡上下跳动。
             Box(
                 modifier = Modifier
@@ -208,7 +217,7 @@ fun DayStartScreen(
                         )
                         NianjiIcon(
                             glyph = NianjiIcons.Check,
-                            size = 18.dp,
+                            size = 24.dp,
                             color = colors.ink,
                             modifier = Modifier
                                 .alpha(checkAlpha)
@@ -243,8 +252,6 @@ fun DayStartScreen(
                         .padding(horizontal = 16.dp),
                 )
             }
-
-            Spacer(modifier = Modifier.height(NianjiDimens.SpaceL))
         }
 
         NianjiPageHeader(

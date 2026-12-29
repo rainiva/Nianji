@@ -475,117 +475,104 @@ fun TaskEditScreen(
     val currentDraft = buildDraft()
     val previewResult = if (currentDraft != null && today.isNotEmpty()) buildTaskEdit(currentDraft, today) else null
 
-    Column(modifier = Modifier.fillMaxSize().background(colors.paper).imePadding()) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = NianjiDimens.Gutter),
-            ) {
-                Spacer(modifier = Modifier.height(headerHeight + 4.dp))
+    TaskEditPageScaffold(
+        scrollState = scrollState,
+        headerHeight = headerHeight,
+        onHeaderHeight = { headerHeight = it },
+        isArchived = isArchived,
+        busy = busy,
+        onBack = onBack,
+        bodyContent = {
+            if (currentView != null && currentInitial != null) {
+                TaskEditFormBody(
+                    view = currentView,
+                    initial = currentInitial,
+                    draft = currentDraft,
+                    countDraft = countDraft,
+                    sequenceDraft = sequenceDraft,
+                    selection = selection,
+                    today = today,
+                    isArchived = isArchived,
+                    errors = errors,
+                    enabled = !busy,
+                    onCountChange = { updated ->
+                        if (updated.unit != countDraft.unit) {
+                            unitConfirmed = false
+                            unitLine = null
+                        }
+                        countDraft = updated
+                    },
+                    onSequenceChange = { sequenceDraft = it },
+                    onSchedule = { if (!busy) sheetKind = TaskEditSheetKind.SCHEDULE },
+                    onStartDate = { if (!busy && today.isNotEmpty()) startDateShown = true },
+                    onAddSubtask = {
+                        countDraft = countDraft.copy(
+                            subtasks = countDraft.subtasks + SubtaskDraftRow(id = nextRowId++),
+                        )
+                    },
+                )
 
-                if (currentView != null && currentInitial != null) {
-                    TaskEditFormBody(
-                        view = currentView,
-                        initial = currentInitial,
-                        draft = currentDraft,
-                        countDraft = countDraft,
-                        sequenceDraft = sequenceDraft,
-                        selection = selection,
-                        today = today,
-                        isArchived = isArchived,
-                        errors = errors,
-                        enabled = !busy,
-                        onCountChange = { updated ->
-                            if (updated.unit != countDraft.unit) {
-                                unitConfirmed = false
-                                unitLine = null
-                            }
-                            countDraft = updated
-                        },
-                        onSequenceChange = { sequenceDraft = it },
-                        onSchedule = { if (!busy) sheetKind = TaskEditSheetKind.SCHEDULE },
-                        onStartDate = { if (!busy && today.isNotEmpty()) startDateShown = true },
-                        onAddSubtask = {
-                            countDraft = countDraft.copy(
-                                subtasks = countDraft.subtasks + SubtaskDraftRow(id = nextRowId++),
-                            )
-                        },
-                    )
-
-                    TaskEditActionRows(
-                        view = currentView,
-                        today = today,
-                        isArchived = isArchived,
-                        enabled = !busy,
-                        onPauseClick = {
-                            if (busy) return@TaskEditActionRows
-                            val pauseModel = pauseActionRow(currentView.activePause, today)
-                            if (pauseModel.mode == PauseActionMode.RESUME_MANUAL) {
-                                resumeManual()
-                            } else {
-                                failure = null
-                                canRetry = false
-                                sheetKind = TaskEditSheetKind.PAUSE
-                            }
-                        },
-                        onArchiveClick = {
-                            if (busy) return@TaskEditActionRows
-                            archiveDate = defaultArchiveDate(currentView.lastRecordDate, today, currentView.task.activeFrom)
-                            confirmLine = editConfirmNote(EditConfirmAction.ARCHIVE, currentView, archiveDate, today)
+                TaskEditActionRows(
+                    view = currentView,
+                    today = today,
+                    isArchived = isArchived,
+                    enabled = !busy,
+                    onPauseClick = {
+                        if (busy) return@TaskEditActionRows
+                        val pauseModel = pauseActionRow(currentView.activePause, today)
+                        if (pauseModel.mode == PauseActionMode.RESUME_MANUAL) {
+                            resumeManual()
+                        } else {
                             failure = null
                             canRetry = false
-                            sheetKind = TaskEditSheetKind.ARCHIVE
-                        },
-                        onUnarchiveClick = {
-                            if (busy) return@TaskEditActionRows
-                            val refDate = currentView.task.archivedFrom ?: today
-                            confirmLine = editConfirmNote(EditConfirmAction.UNARCHIVE, currentView, refDate, today)
-                            failure = null
-                            canRetry = false
-                            sheetKind = TaskEditSheetKind.UNARCHIVE
-                        },
-                        onDeleteClick = {
-                            if (busy) return@TaskEditActionRows
-                            val refDate = currentView.task.archivedFrom ?: today
-                            confirmLine = editConfirmNote(EditConfirmAction.DELETE, currentView, refDate, today)
-                            failure = null
-                            canRetry = false
-                            sheetKind = TaskEditSheetKind.DELETE
-                        },
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
+                            sheetKind = TaskEditSheetKind.PAUSE
+                        }
+                    },
+                    onArchiveClick = {
+                        if (busy) return@TaskEditActionRows
+                        archiveDate = defaultArchiveDate(currentView.lastRecordDate, today, currentView.task.activeFrom)
+                        confirmLine = editConfirmNote(EditConfirmAction.ARCHIVE, currentView, archiveDate, today)
+                        failure = null
+                        canRetry = false
+                        sheetKind = TaskEditSheetKind.ARCHIVE
+                    },
+                    onUnarchiveClick = {
+                        if (busy) return@TaskEditActionRows
+                        val refDate = currentView.task.archivedFrom ?: today
+                        confirmLine = editConfirmNote(EditConfirmAction.UNARCHIVE, currentView, refDate, today)
+                        failure = null
+                        canRetry = false
+                        sheetKind = TaskEditSheetKind.UNARCHIVE
+                    },
+                    onDeleteClick = {
+                        if (busy) return@TaskEditActionRows
+                        val refDate = currentView.task.archivedFrom ?: today
+                        confirmLine = editConfirmNote(EditConfirmAction.DELETE, currentView, refDate, today)
+                        failure = null
+                        canRetry = false
+                        sheetKind = TaskEditSheetKind.DELETE
+                    },
+                )
             }
-
-            NianjiPageHeader(
-                title = if (isArchived) "已归档的日课" else "编辑日课",
-                onBack = onBack,
-                canBack = !busy,
-                fog = true,
-                topFog = scrollState.value > 2,
-                onHeaderHeight = { headerHeight = it },
+        },
+        footerContent = {
+            TaskEditFooter(
+                raised = scrollState.canScrollForward,
+                showGoalStart = previewResult?.showGoalStart == true,
+                effectiveStartTitle = previewResult?.effectiveStartTitle ?: "新目标生效",
+                goalStart = goalStart,
+                onGoalStartChange = { goalStart = it },
+                unitLine = unitLine,
+                sheetShown = sheetKind != TaskEditSheetKind.NONE,
+                failure = failure,
+                canRetry = canRetry,
+                canSave = currentView != null && !busy,
+                busy = busy,
+                onRetry = { retry() },
+                onSave = { save() },
             )
-        }
-
-        TaskEditFooter(
-            raised = scrollState.canScrollForward,
-            showGoalStart = previewResult?.showGoalStart == true,
-            effectiveStartTitle = previewResult?.effectiveStartTitle ?: "新目标生效",
-            goalStart = goalStart,
-            onGoalStartChange = { goalStart = it },
-            unitLine = unitLine,
-            sheetShown = sheetKind != TaskEditSheetKind.NONE,
-            failure = failure,
-            canRetry = canRetry,
-            canSave = currentView != null && !busy,
-            busy = busy,
-            onRetry = { retry() },
-            onSave = { save() },
-        )
-    }
+        },
+    )
 
     if (currentView != null) {
         TaskEditSheetHost(

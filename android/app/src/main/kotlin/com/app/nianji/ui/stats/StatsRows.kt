@@ -1,8 +1,12 @@
 package com.app.nianji.ui.stats
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,14 +26,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -57,7 +71,10 @@ import com.app.nianji.ui.components.AutoFitSingleLineText
 import com.app.nianji.ui.components.NianjiCardRule
 import com.app.nianji.ui.components.NianjiIcon
 import com.app.nianji.ui.components.NianjiIcons
+import com.app.nianji.ui.components.NianjiPressIndication
+import com.app.nianji.ui.components.compactTouchFrame
 import com.app.nianji.ui.components.nianjiClickable
+import com.app.nianji.ui.components.nianjiFlatRowClickable
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 import kotlin.math.min
@@ -109,12 +126,22 @@ internal fun StatsHeaderSection(
                 color = colors.text,
                 modifier = Modifier.weight(1f),
             )
+            val reviewInteraction = remember { MutableInteractionSource() }
+            val reviewIndication = remember(colors.pressWash) {
+                NianjiPressIndication(color = colors.pressWash, pill = true)
+            }
+            val reviewTouchExtraV = if (stacked) 0.dp else 6.dp
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                    .clip(reviewShape)
-                    .nianjiClickable(role = Role.Button, onClick = onOpenReview)
-                    .semantics(mergeDescendants = true) { contentDescription = "回顾与报数" },
+                    .compactTouchFrame(extraVertical = reviewTouchExtraV)
+                    .clickable(
+                        role = Role.Button,
+                        interactionSource = reviewInteraction,
+                        indication = null,
+                        onClick = onOpenReview,
+                    )
+                    .semantics(mergeDescendants = true) { contentDescription = "回顾与报数" }
+                    .padding(vertical = reviewTouchExtraV),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
@@ -123,6 +150,7 @@ internal fun StatsHeaderSection(
                         .clip(reviewShape)
                         .background(colors.surface)
                         .border(BorderStroke(0.75.dp, colors.cardBorder), reviewShape)
+                        .indication(reviewInteraction, reviewIndication)
                         .padding(
                             start = 12.dp,
                             end = 10.dp,
@@ -145,7 +173,16 @@ internal fun StatsHeaderSection(
 
         if (model != null) {
             val infoBtn: @Composable (Modifier) -> Unit = { btnModifier ->
-                Box(modifier = btnModifier) {
+                val infoInteraction = remember { MutableInteractionSource() }
+                val infoIndication = remember(colors.pressWash) {
+                    NianjiPressIndication(color = colors.pressWash, pill = true)
+                }
+                var anchorScreenCenterX by remember { mutableFloatStateOf(Float.NaN) }
+                Box(
+                    modifier = btnModifier.onGloballyPositioned { coords ->
+                        anchorScreenCenterX = coords.localToScreen(Offset(coords.size.width / 2f, 0f)).x
+                    },
+                ) {
                     Box(
                         modifier = Modifier
                             .layout { measurable, _ ->
@@ -160,22 +197,37 @@ internal fun StatsHeaderSection(
                                     )
                                 }
                             }
-                            .clip(CircleShape)
-                            .nianjiClickable(role = Role.Button, onClick = onToggleExplanation)
+                            .clickable(
+                                role = Role.Button,
+                                interactionSource = infoInteraction,
+                                indication = null,
+                                onClick = onToggleExplanation,
+                            )
                             .semantics { contentDescription = "口径说明" },
                         contentAlignment = Alignment.Center,
                     ) {
-                        NianjiIcon(glyph = NianjiIcons.Info, size = 15.dp, color = colors.muted)
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
+                                .clip(CircleShape)
+                                .indication(infoInteraction, infoIndication),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            NianjiIcon(glyph = NianjiIcons.Info, size = 15.dp, color = colors.muted)
+                        }
                     }
                     if (showExplanation) {
-                        val popupOffsetY = with(density) { 30.dp.roundToPx() }
+                        val popupOffsetY = with(density) { 26.dp.roundToPx() }
                         Popup(
                             alignment = Alignment.TopStart,
                             offset = IntOffset(0, popupOffsetY),
                             onDismissRequest = onDismissExplanation,
                             properties = PopupProperties(focusable = true),
                         ) {
-                            StatsExplanationPopup(model = model)
+                            StatsExplanationPopup(
+                                model = model,
+                                anchorScreenCenterX = anchorScreenCenterX,
+                            )
                         }
                     }
                 }
@@ -265,40 +317,111 @@ private fun partsAnnotated(parts: List<TextPart>, strongColor: Color, mutedColor
     }
 
 @Composable
-private fun StatsExplanationPopup(model: StatsPageModel) {
+private fun StatsExplanationPopup(
+    model: StatsPageModel,
+    anchorScreenCenterX: Float,
+) {
     val colors = NianjiTheme.colors
-    val shape = RoundedCornerShape(NianjiDimens.RadiusCard)
-    Box(modifier = Modifier.padding(horizontal = NianjiDimens.TabGutter)) {
-        Column(
+    val dark = NianjiTheme.dark
+    val density = LocalDensity.current
+    val arrowHeight = 7.dp
+    val arrowHalfWidthPx = with(density) { 7.dp.toPx() }
+    val cornerRadiusPx = with(density) { NianjiDimens.RadiusCard.toPx() }
+    val cardShape = RoundedCornerShape(NianjiDimens.RadiusCard)
+    var bubbleScreenLeftX by remember { mutableFloatStateOf(Float.NaN) }
+    val measured = !bubbleScreenLeftX.isNaN()
+
+    Box(
+        modifier = Modifier
+            .alpha(if (measured) 1f else 0f)
+            .padding(
+                start = NianjiDimens.TabGutter,
+                end = NianjiDimens.TabGutter,
+                top = 2.dp,
+                bottom = 12.dp,
+            ),
+    ) {
+        Box(
             modifier = Modifier
                 .widthIn(max = 280.dp)
-                .heightIn(max = 420.dp)
-                .shadow(6.dp, shape = shape, ambientColor = colors.undoShadow, spotColor = colors.undoShadow)
-                .clip(shape)
-                .background(colors.surface)
-                .border(BorderStroke(0.75.dp, colors.cardBorder), shape)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceM),
+                .onGloballyPositioned { coords ->
+                    bubbleScreenLeftX = coords.localToScreen(Offset.Zero).x
+                },
         ) {
-            model.explanation.forEach { item ->
-                Column(verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs)) {
-                    Text(text = item.term, fontSize = NianjiDimens.FsNote, color = colors.ink)
+            Box(modifier = Modifier.graphicsLayer {}) {
+                Column(
+                    modifier = Modifier
+                        .padding(top = arrowHeight)
+                        .heightIn(max = 420.dp)
+                        .shadow(
+                            elevation = if (dark) 12.dp else 10.dp,
+                            shape = cardShape,
+                            ambientColor = colors.shadow,
+                            spotColor = colors.shadow,
+                        )
+                        .clip(cardShape)
+                        .background(colors.surface)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceM),
+                ) {
+                    model.explanation.forEach { item ->
+                        Column(verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs)) {
+                            Text(text = item.term, fontSize = NianjiDimens.FsNote, color = colors.ink)
+                            Text(
+                                text = item.text,
+                                fontSize = NianjiDimens.FsNote,
+                                color = colors.text,
+                                lineHeight = (NianjiDimens.FsNote.value * 1.6f).sp,
+                            )
+                        }
+                    }
                     Text(
-                        text = item.text,
+                        text = model.explanationNote,
                         fontSize = NianjiDimens.FsNote,
-                        color = colors.text,
+                        color = colors.muted,
                         lineHeight = (NianjiDimens.FsNote.value * 1.6f).sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .drawBehind {
+                                drawLine(
+                                    color = colors.control,
+                                    start = Offset(0f, 0f),
+                                    end = Offset(size.width, 0f),
+                                    strokeWidth = 0.5.dp.toPx(),
+                                )
+                            }
+                            .padding(top = NianjiDimens.SpaceS),
                     )
                 }
             }
-            Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(colors.control))
-            Text(
-                text = model.explanationNote,
-                fontSize = NianjiDimens.FsNote,
-                color = colors.muted,
-                lineHeight = (NianjiDimens.FsNote.value * 1.6f).sp,
-            )
+
+            // 独立顶层实心圆润尖角（底边微下探 1.5dp 与下方凸圆角卡片无缝衔接，保证 API 26-36 全版本卡片硬件阴影稳定）。
+            Canvas(
+                modifier = Modifier
+                    .matchParentSize()
+                    .zIndex(1f),
+            ) {
+                val arrowH = arrowHeight.toPx()
+                val minCenter = cornerRadiusPx + arrowHalfWidthPx + 2f
+                val maxCenter = (size.width - cornerRadiusPx - arrowHalfWidthPx - 2f).coerceAtLeast(minCenter)
+                val rawCenter = if (!anchorScreenCenterX.isNaN() && !bubbleScreenLeftX.isNaN()) {
+                    anchorScreenCenterX - bubbleScreenLeftX
+                } else {
+                    minCenter
+                }
+                val tipX = rawCenter.coerceIn(minCenter, maxCenter)
+                val overlap = 1.5.dp.toPx()
+                val path = Path().apply {
+                    moveTo(tipX - arrowHalfWidthPx, arrowH + overlap)
+                    lineTo(tipX - arrowHalfWidthPx, arrowH)
+                    quadraticTo(tipX - arrowHalfWidthPx * 0.25f, arrowH * 0.45f, tipX, 0f)
+                    quadraticTo(tipX + arrowHalfWidthPx * 0.25f, arrowH * 0.45f, tipX + arrowHalfWidthPx, arrowH)
+                    lineTo(tipX + arrowHalfWidthPx, arrowH + overlap)
+                    close()
+                }
+                drawPath(path = path, color = colors.surface)
+            }
         }
     }
 }
@@ -418,8 +541,7 @@ internal fun StatsSecondaryRowView(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                .nianjiClickable(role = Role.Button, onClick = onOpen)
+                .nianjiFlatRowClickable(role = Role.Button, onClick = onOpen)
                 .semantics(mergeDescendants = true) { contentDescription = spoken }
                 .padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),

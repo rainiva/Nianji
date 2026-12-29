@@ -31,7 +31,12 @@ import com.app.nianji.presentation.LICENSE_READ_FAILED
 import com.app.nianji.presentation.PRIVACY_POLICY_EFFECTIVE_DATE
 import com.app.nianji.presentation.PRIVACY_POLICY_SECTIONS
 import com.app.nianji.ui.components.LoadFailure
+import com.app.nianji.ui.components.NianjiFogBox
 import com.app.nianji.ui.components.NianjiPageHeader
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 import kotlinx.coroutines.CancellationException
@@ -47,19 +52,25 @@ fun PrivacyPolicyScreen(
     val fonts = NianjiTheme.fonts
     val scrollState = rememberScrollState()
     var headerHeight by remember { mutableStateOf(64.dp) }
-    val topFog by remember { derivedStateOf { scrollState.value > 2 } }
+    val overscroll = rememberNianjiSpringOverscroll()
+    val topFog by remember { derivedStateOf { isTopFogActive(scrollState, overscroll) } }
 
-    Box(modifier = Modifier.fillMaxSize().background(colors.paper)) {
+    NianjiFogBox(modifier = Modifier.fillMaxSize().background(colors.paper)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .nianjiFogSource(scrollState, overscroll)
+                .nianjiSpringOverscroll(overscroll)
                 .verticalScroll(scrollState)
                 .navigationBarsPadding()
-                .padding(horizontal = NianjiDimens.Gutter),
+                .padding(
+                    start = NianjiDimens.Gutter,
+                    end = NianjiDimens.Gutter,
+                    top = headerHeight + NianjiDimens.SpaceS,
+                    bottom = 28.dp,
+                ),
             verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceL),
         ) {
-            Spacer(modifier = Modifier.height(headerHeight + NianjiDimens.SpaceS))
-
             Column(verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs)) {
                 Text(
                     text = "念迹隐私政策",
@@ -95,8 +106,6 @@ fun PrivacyPolicyScreen(
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(28.dp))
         }
 
         NianjiPageHeader(
@@ -137,12 +146,15 @@ fun LicenseScreen(
         }
     }
 
-    val topFog by remember { derivedStateOf { scrollState.value > 2 } }
+    val overscroll = rememberNianjiSpringOverscroll()
+    val topFog by remember { derivedStateOf { isTopFogActive(scrollState, overscroll) } }
 
-    Box(modifier = Modifier.fillMaxSize().background(colors.paper)) {
+    NianjiFogBox(modifier = Modifier.fillMaxSize().background(colors.paper)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .nianjiFogSource(scrollState, overscroll)
+                .nianjiSpringOverscroll(overscroll)
                 .verticalScroll(scrollState)
                 .navigationBarsPadding()
                 .padding(horizontal = NianjiDimens.Gutter),

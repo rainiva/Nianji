@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,6 +41,7 @@ import com.app.nianji.ui.components.NianjiIcon
 import com.app.nianji.ui.components.NianjiIcons
 import com.app.nianji.ui.components.NianjiPrimaryButton
 import com.app.nianji.ui.components.NianjiSoftButton
+import com.app.nianji.ui.components.NianjiSwitch
 import com.app.nianji.ui.components.NoteTone
 import com.app.nianji.ui.components.SheetHeader
 import com.app.nianji.ui.components.nianjiClickable
@@ -107,7 +106,7 @@ fun PauseSheetContent(
             .padding(
                 start = NianjiDimens.Gutter,
                 end = NianjiDimens.Gutter,
-                top = NianjiDimens.SpaceL,
+                top = NianjiDimens.SpaceS,
                 bottom = NianjiDimens.SpaceM,
             ),
     ) {
@@ -141,7 +140,7 @@ fun PauseSheetContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                    .padding(horizontal = NianjiDimens.SpaceM, vertical = 8.dp),
+                    .padding(horizontal = NianjiDimens.SpaceM, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -151,22 +150,16 @@ fun PauseSheetContent(
                     color = colors.text,
                     modifier = Modifier.weight(1f),
                 )
-                Switch(
+                NianjiSwitch(
                     checked = autoResume,
                     enabled = !busy,
+                    contentDescription = "到期自动恢复",
                     onCheckedChange = { checked ->
                         autoResume = checked
                         if (checked) {
                             resumeDate = normalizePauseDates(startDate, resumeDate) ?: addDays(startDate, 7)
                         }
                     },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = colors.onInk,
-                        checkedTrackColor = colors.inkFill,
-                        uncheckedThumbColor = colors.surface,
-                        uncheckedTrackColor = colors.control,
-                        uncheckedBorderColor = colors.control,
-                    ),
                 )
             }
 

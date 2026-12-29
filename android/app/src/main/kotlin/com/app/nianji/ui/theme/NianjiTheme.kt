@@ -4,12 +4,15 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings as AndroidSettings
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -24,9 +27,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import com.app.nianji.R
 import com.app.nianji.domain.APP_MAX_FONT_SCALE
 import com.app.nianji.domain.DEFAULT_FONT_SCALE
@@ -216,6 +223,38 @@ private fun buildMaterialColorScheme(colors: NianjiColorScheme, darkTheme: Boole
         )
     }
 
+/**
+ * 清除 Material 3 默认强制附加的 24sp 宽行高、0.5sp 拉散字距与 Android 上下字体冗余留白，
+ * 全局启用等宽数字（tnum），令所有字号按自身比例自然紧致排布、对齐鸿蒙版润玉排印质感。
+ */
+private val NianjiBaseTextStyle: TextStyle = TextStyle(
+    fontFamily = FontFamily.SansSerif,
+    fontSize = NianjiDimens.FsBody,
+    lineHeight = TextUnit.Unspecified,
+    letterSpacing = 0.sp,
+    fontFeatureSettings = "tnum",
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+)
+
+private val NianjiTypography: Typography = Typography(
+    displayLarge = NianjiBaseTextStyle.copy(fontSize = NianjiDimens.FsTitle),
+    displayMedium = NianjiBaseTextStyle.copy(fontSize = NianjiDimens.FsTabTitle),
+    displaySmall = NianjiBaseTextStyle.copy(fontSize = NianjiDimens.FsSection),
+    headlineLarge = NianjiBaseTextStyle.copy(fontSize = NianjiDimens.FsTitle),
+    headlineMedium = NianjiBaseTextStyle.copy(fontSize = NianjiDimens.FsSection),
+    headlineSmall = NianjiBaseTextStyle.copy(fontSize = NianjiDimens.FsDayTitle),
+    titleLarge = NianjiBaseTextStyle.copy(fontSize = NianjiDimens.FsSection),
+    titleMedium = NianjiBaseTextStyle.copy(fontSize = NianjiDimens.FsName),
+    titleSmall = NianjiBaseTextStyle.copy(fontSize = NianjiDimens.FsBody),
+    bodyLarge = NianjiBaseTextStyle.copy(fontSize = NianjiDimens.FsBody),
+    bodyMedium = NianjiBaseTextStyle.copy(fontSize = NianjiDimens.FsNote),
+    bodySmall = NianjiBaseTextStyle.copy(fontSize = NianjiDimens.FsMeta),
+    labelLarge = NianjiBaseTextStyle.copy(fontSize = NianjiDimens.FsBody),
+    labelMedium = NianjiBaseTextStyle.copy(fontSize = NianjiDimens.FsNote),
+    labelSmall = NianjiBaseTextStyle.copy(fontSize = NianjiDimens.FsMeta),
+)
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NianjiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -245,9 +284,11 @@ fun NianjiTheme(
         LocalDensity provides scaledDensity,
         LocalContentColor provides colors.text,
         LocalTextSelectionColors provides selectionColors,
+        LocalOverscrollConfiguration provides null,
     ) {
         MaterialTheme(
             colorScheme = materialScheme,
+            typography = NianjiTypography,
             content = content,
         )
     }

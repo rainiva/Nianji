@@ -138,7 +138,7 @@ fun SequenceTaskFields(
             exit = fadeOut(tween(if (reduced) 0 else NianjiDimens.EXPAND_FADE_OUT_MS)) +
                 shrinkVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(top = NianjiDimens.SpaceS)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.fillMaxWidth().padding(bottom = NianjiDimens.SpaceM)) {
                     FieldLabel(title = "长期目标", optional = true)
                     NianjiTextField(

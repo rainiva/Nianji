@@ -1,4 +1,6 @@
+import java.io.File
 import java.util.Properties
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -74,6 +76,11 @@ android {
                 "proguard-rules.pro",
             )
         }
+        create("staging") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 
     compileOptions {
@@ -114,7 +121,106 @@ dependencies {
     implementation(libs.androidx.compose.material3)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
 }
+
+fun registerDexRegisterGuard(
+    taskName: String,
+    assembleTask: String,
+    apkPath: String,
+    onlyAppPackage: Boolean,
+    maxAllowedRegs: Int = 220,
+) {
+    tasks.register(taskName) {
+        dependsOn(assembleTask)
+        doLast {
+            val apk = layout.buildDirectory.file(apkPath).get().asFile
+            if (!apk.isFile) throw GradleException("APK not found for DEX register check: ${apk.path}")
+            val btDir = File(android.sdkDirectory, "build-tools/${android.buildToolsVersion}")
+            val exeName = if (System.getProperty("os.name").lowercase().contains("win")) "dexdump.exe" else "dexdump"
+            val dexdump = File(btDir, exeName)
+            if (!dexdump.isFile) throw GradleException("dexdump not found: ${dexdump.path}")
+
+            val tempDir = File(temporaryDir, "dex").apply {
+                if (exists()) deleteRecursively()
+                mkdirs()
+            }
+            val violations = mutableListOf<String>()
+            var highestRegs = 0
+            var highestTarget = ""
+            val anyClassRe = Regex("""Class descriptor\s+:\s+'L([^;]+);'""")
+            val nameRe = Regex("""name\s+:\s+'([^']+)'""")
+            val regsRe = Regex("""registers\s+:\s+(\d+)""")
+
+            ZipFile(apk).use { zip ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (!entry.name.matches(Regex("""classes\d*\.dex"""))) continue
+                    val dexFile = File(tempDir, entry.name)
+                    zip.getInputStream(entry).use { input -> dexFile.outputStream().use { input.copyTo(it) } }
+                    val proc = ProcessBuilder(dexdump.absolutePath, "-d", dexFile.absolutePath)
+                        .redirectErrorStream(true)
+                        .start()
+                    var curClass = ""
+                    var curMethod = ""
+                    proc.inputStream.bufferedReader().useLines { lines ->
+                        for (line in lines) {
+                            val cm = anyClassRe.find(line)
+                            if (cm != null) {
+                                val desc = cm.groupValues[1]
+                                curClass = if (!onlyAppPackage || desc.startsWith("com/app/nianji/")) desc else ""
+                                continue
+                            }
+                            if (curClass.isEmpty()) continue
+                            val nm = nameRe.find(line)
+                            if (nm != null) {
+                                curMethod = nm.groupValues[1]
+                                continue
+                            }
+                            val rm = regsRe.find(line)
+                            if (rm != null) {
+                                val regs = rm.groupValues[1].toInt()
+                                if (regs > highestRegs) {
+                                    highestRegs = regs
+                                    highestTarget = "$curClass.$curMethod"
+                                }
+                                if (regs > maxAllowedRegs) {
+                                    violations += "$curClass.$curMethod -> $regs regs (limit $maxAllowedRegs)"
+                                }
+                            }
+                        }
+                    }
+                    val exit = proc.waitFor()
+                    if (exit != 0) throw GradleException("dexdump exited with $exit on ${entry.name}")
+                }
+            }
+            tempDir.deleteRecursively()
+            logger.lifecycle("[$taskName] max DEX registers = $highestRegs ($highestTarget), limit = $maxAllowedRegs")
+            if (violations.isNotEmpty()) {
+                throw GradleException(
+                    "DEX register limit exceeded (Android ART rejects >=256 regs):\n" +
+                        violations.joinToString("\n"),
+                )
+            }
+        }
+    }
+}
+
+registerDexRegisterGuard(
+    taskName = "verifyDebugDexRegisters",
+    assembleTask = "assembleDebug",
+    apkPath = "outputs/apk/debug/app-debug.apk",
+    onlyAppPackage = true,
+)
+registerDexRegisterGuard(
+    taskName = "verifyStagingDexRegisters",
+    assembleTask = "assembleStaging",
+    apkPath = "outputs/apk/staging/app-staging.apk",
+    onlyAppPackage = false,
+)

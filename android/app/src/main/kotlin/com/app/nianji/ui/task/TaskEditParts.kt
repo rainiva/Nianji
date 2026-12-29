@@ -1,12 +1,17 @@
 package com.app.nianji.ui.task
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -14,10 +19,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.app.nianji.application.GoalStart
 import com.app.nianji.application.TaskView
@@ -52,12 +60,19 @@ import com.app.nianji.ui.components.FieldNote
 import com.app.nianji.ui.components.LoadFailure
 import com.app.nianji.ui.components.NianjiModalSheet
 import com.app.nianji.ui.components.NianjiOutlineWideButton
+import com.app.nianji.ui.components.NianjiFogBox
+import com.app.nianji.ui.components.NianjiPageHeader
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
 import com.app.nianji.ui.components.NianjiPrimaryButton
 import com.app.nianji.ui.components.NianjiSoftButton
 import com.app.nianji.ui.components.NianjiTextField
 import com.app.nianji.ui.components.NoteTone
 import com.app.nianji.ui.components.SegmentOption
 import com.app.nianji.ui.components.SegmentSwitch
+import com.app.nianji.ui.components.nianjiFooterTopShadow
 import com.app.nianji.ui.navigation.ScripturePickResult
 import com.app.nianji.ui.record.ImpactPreview
 import com.app.nianji.ui.record.ImpactTitle
@@ -180,11 +195,11 @@ internal fun TaskEditActionRows(
 ) {
     val colors = NianjiTheme.colors
     Column(modifier = Modifier.fillMaxWidth().padding(top = NianjiDimens.SpaceL)) {
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.rule))
+        Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(colors.rule))
         if (!isArchived) {
             val pauseModel = pauseActionRow(view.activePause, today)
             ActionRow(title = pauseModel.title, note = pauseModel.note, enabled = enabled, onOpen = onPauseClick)
-            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.rule))
+            Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(colors.rule))
         }
         val actions = editActions(view, today)
         if (actions.archive) {
@@ -193,7 +208,7 @@ internal fun TaskEditActionRows(
             ActionRow(title = "取消归档", note = unarchiveNote(view, today), enabled = enabled, onOpen = onUnarchiveClick)
         }
         if (actions.delete) {
-            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.rule))
+            Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(colors.rule))
             ActionRow(title = "删除日课", note = deleteNote(view.recordCount), danger = true, enabled = enabled, onOpen = onDeleteClick)
         }
     }
@@ -221,7 +236,7 @@ internal fun TaskEditFooter(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (raised) Modifier.shadow(4.dp, ambientColor = colors.undoShadow, spotColor = colors.undoShadow) else Modifier)
+            .nianjiFooterTopShadow(raised)
             .background(colors.paper)
             .navigationBarsPadding()
             .padding(start = NianjiDimens.Gutter, end = NianjiDimens.Gutter, top = 12.dp, bottom = 20.dp),
@@ -334,7 +349,12 @@ internal fun TaskEditSheetHost(
                         modifier = Modifier
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = NianjiDimens.Gutter, vertical = 20.dp),
+                            .padding(
+                                start = NianjiDimens.Gutter,
+                                end = NianjiDimens.Gutter,
+                                top = NianjiDimens.SpaceS,
+                                bottom = 20.dp,
+                            ),
                     ) {
                         Text(
                             text = view.task.definition.name,
@@ -365,6 +385,7 @@ internal fun TaskEditSheetHost(
                             if (actions.confirm.tone == ImpactButtonTone.SOLID) {
                                 NianjiPrimaryButton(
                                     label = actions.confirm.label,
+                                    fontSize = NianjiDimens.FsBody,
                                     enabled = !busy && canConfirmImpact,
                                     onClick = onConfirmImpact,
                                     modifier = Modifier.weight(1f),
@@ -372,6 +393,7 @@ internal fun TaskEditSheetHost(
                             } else {
                                 NianjiOutlineWideButton(
                                     label = actions.confirm.label,
+                                    minHeight = NianjiDimens.WideButtonHeight,
                                     enabled = !busy && canConfirmImpact,
                                     onClick = onConfirmImpact,
                                     modifier = Modifier.weight(1f),
@@ -409,5 +431,47 @@ internal fun TaskEditSheetHost(
 
             TaskEditSheetKind.NONE -> Unit
         }
+    }
+}
+
+@Composable
+internal fun TaskEditPageScaffold(
+    scrollState: ScrollState,
+    headerHeight: Dp,
+    onHeaderHeight: (Dp) -> Unit,
+    isArchived: Boolean,
+    busy: Boolean,
+    onBack: () -> Unit,
+    bodyContent: @Composable ColumnScope.() -> Unit,
+    footerContent: @Composable () -> Unit,
+) {
+    val colors = NianjiTheme.colors
+    val overscroll = rememberNianjiSpringOverscroll()
+    val topFog by remember { derivedStateOf { isTopFogActive(scrollState, overscroll) } }
+    Column(modifier = Modifier.fillMaxSize().background(colors.paper).imePadding()) {
+        NianjiFogBox(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nianjiFogSource(scrollState, overscroll)
+                    .nianjiSpringOverscroll(overscroll)
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = NianjiDimens.Gutter),
+            ) {
+                Spacer(modifier = Modifier.height(headerHeight + NianjiDimens.SpaceXs))
+                bodyContent()
+                Spacer(modifier = Modifier.height(NianjiDimens.SpaceM))
+            }
+
+            NianjiPageHeader(
+                title = if (isArchived) "已归档的日课" else "编辑日课",
+                onBack = onBack,
+                canBack = !busy,
+                fog = true,
+                topFog = topFog,
+                onHeaderHeight = onHeaderHeight,
+            )
+        }
+        footerContent()
     }
 }

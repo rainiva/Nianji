@@ -70,7 +70,12 @@ import com.app.nianji.ui.components.NianjiCard
 import com.app.nianji.ui.components.NianjiDatePickerDialog
 import com.app.nianji.ui.components.NianjiModalSheet
 import com.app.nianji.ui.components.NianjiOutlineWideButton
+import com.app.nianji.ui.components.NianjiFogBox
 import com.app.nianji.ui.components.NianjiPageHeader
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
 import com.app.nianji.ui.components.SegmentOption
 import com.app.nianji.ui.components.SegmentSwitch
 import com.app.nianji.ui.theme.NianjiDimens
@@ -254,14 +259,17 @@ fun ReviewScreen(
         milestoneSummaryText(tab, matchedView.milestones.map { it.name })
     }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val topFog by remember { derivedStateOf { scrollState.value > 2 } }
+    val overscroll = rememberNianjiSpringOverscroll()
+    val topFog by remember { derivedStateOf { isTopFogActive(scrollState, overscroll) } }
 
     Box(modifier = Modifier.fillMaxSize().background(colors.paper)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            NianjiFogBox(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .nianjiFogSource(scrollState, overscroll)
+                        .nianjiSpringOverscroll(overscroll)
                         .verticalScroll(scrollState)
                         .padding(
                             start = NianjiDimens.Gutter,
@@ -348,131 +356,13 @@ fun ReviewScreen(
                         }
 
                         if (matchedView != null) {
-                            if (!hasReportItems) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(top = 56.dp, bottom = 32.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceM),
-                                ) {
-                                    LotusMarkCanvas(
-                                        state = LotusState.EMPTY,
-                                        markSize = 64.dp,
-                                        label = "",
-                                        seamColor = colors.paper,
-                                        modifier = Modifier.clearAndSetSemantics {},
-                                    )
-                                    Text(
-                                        text = "这段时间没有修习记录",
-                                        fontSize = NianjiDimens.FsBody,
-                                        color = colors.muted,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            } else {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = NianjiDimens.SpaceS),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
-                                        ) {
-                                            Text(
-                                                text = matchedView.recordedDays.toString(),
-                                                fontSize = NianjiDimens.FsTitle,
-                                                fontWeight = FontWeight.Medium,
-                                                color = colors.text,
-                                            )
-                                            Text(text = "记录天数", fontSize = NianjiDimens.FsMeta, color = colors.muted)
-                                        }
-                                        Box(modifier = Modifier.width(0.5.dp).height(36.dp).background(colors.rule))
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
-                                        ) {
-                                            Text(
-                                                text = matchedView.reachedDays.toString(),
-                                                fontSize = NianjiDimens.FsTitle,
-                                                fontWeight = FontWeight.Medium,
-                                                color = colors.text,
-                                            )
-                                            Text(text = "达标天数", fontSize = NianjiDimens.FsMeta, color = colors.muted)
-                                        }
-                                    }
-                                    if (milestoneLine.isNotEmpty()) {
-                                        Text(
-                                            text = milestoneLine,
-                                            fontSize = NianjiDimens.FsNote,
-                                            color = colors.goldText,
-                                            textAlign = TextAlign.Center,
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
-                                    }
-                                }
-
-                                if (matchedView.tasks.isNotEmpty()) {
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
-                                    ) {
-                                        Text(text = "各项日课", fontSize = NianjiDimens.FsMeta, color = colors.muted)
-                                        NianjiCard {
-                                            matchedView.tasks.forEachIndexed { index, item ->
-                                                ReviewTaskRowView(item = item, showRule = index > 0)
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (matchedView.freeScriptures.isNotEmpty()) {
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
-                                    ) {
-                                        Text(text = "自由选品", fontSize = NianjiDimens.FsMeta, color = colors.muted)
-                                        matchedView.freeScriptures.forEachIndexed { index, item ->
-                                            if (index > 0) Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(colors.rule))
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(
-                                                        top = if (index == 0) NianjiDimens.SpaceXs else NianjiDimens.SpaceS,
-                                                        bottom = if (index == matchedView.freeScriptures.lastIndex) 0.dp else NianjiDimens.SpaceS,
-                                                    ),
-                                                horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                Text(
-                                                    text = item.title,
-                                                    fontFamily = fonts.name,
-                                                    fontSize = NianjiDimens.FsBody,
-                                                    color = colors.text,
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                                Text(
-                                                    text = "${grouped(item.instances)} ${item.segmentUnit}次",
-                                                    fontSize = NianjiDimens.FsBody,
-                                                    color = colors.muted,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (matchedView.notes.isNotEmpty()) {
-                                ReviewNotesSection(
-                                    notes = matchedView.notes,
-                                    expanded = notesExpanded,
-                                    onToggle = { notesExpanded = !notesExpanded },
-                                )
-                            }
+                            ReviewMatchedBody(
+                                matchedView = matchedView,
+                                hasReportItems = hasReportItems,
+                                milestoneLine = milestoneLine,
+                                notesExpanded = notesExpanded,
+                                onToggleNotes = { notesExpanded = !notesExpanded },
+                            )
                         }
                     }
                 }
@@ -487,45 +377,18 @@ fun ReviewScreen(
             }
 
             if (hasReportItems) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(colors.paper)
-                        .padding(
-                            start = NianjiDimens.Gutter,
-                            end = NianjiDimens.Gutter,
-                            top = NianjiDimens.SpaceS,
-                            bottom = maxOf(navBottom, NianjiDimens.SpaceM) + NianjiDimens.SpaceS,
-                        ),
-                ) {
-                    NianjiOutlineWideButton(
-                        label = "生成报数文字",
-                        onClick = { reportOpen = true },
-                    )
-                }
+                ReviewBottomReportBar(
+                    navBottom = navBottom,
+                    onOpenReport = { reportOpen = true },
+                )
             }
         }
 
-        AnimatedVisibility(
-            visible = copyToast.isNotEmpty(),
-            enter = fadeIn(tween(if (reduced) 0 else 180)),
-            exit = fadeOut(tween(if (reduced) 0 else 150)),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = maxOf(navBottom, NianjiDimens.SpaceM) + 72.dp),
-        ) {
-            val shape = RoundedCornerShape(NianjiDimens.RadiusPill)
-            Box(
-                modifier = Modifier
-                    .shadow(4.dp, shape = shape, ambientColor = colors.undoShadow, spotColor = colors.undoShadow)
-                    .clip(shape)
-                    .background(colors.undoSurface)
-                    .border(BorderStroke(0.5.dp, colors.undoBorder), shape)
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
-            ) {
-                Text(text = copyToast, fontSize = NianjiDimens.FsNote, color = colors.text)
-            }
-        }
+        ReviewCopyToast(
+            copyToast = copyToast,
+            navBottom = navBottom,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 
     if (reportOpen && matchedView != null) {
@@ -580,5 +443,195 @@ fun ReviewScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun ReviewMatchedBody(
+    matchedView: RangeReviewView,
+    hasReportItems: Boolean,
+    milestoneLine: String,
+    notesExpanded: Boolean,
+    onToggleNotes: () -> Unit,
+) {
+    val colors = NianjiTheme.colors
+    val fonts = NianjiTheme.fonts
+
+    if (!hasReportItems) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 56.dp, bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceM),
+        ) {
+            LotusMarkCanvas(
+                state = LotusState.EMPTY,
+                markSize = 64.dp,
+                label = "",
+                seamColor = colors.paper,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+            Text(
+                text = "这段时间没有修习记录",
+                fontSize = NianjiDimens.FsBody,
+                color = colors.muted,
+                textAlign = TextAlign.Center,
+            )
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = NianjiDimens.SpaceS),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
+                ) {
+                    Text(
+                        text = matchedView.recordedDays.toString(),
+                        fontSize = NianjiDimens.FsTitle,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.text,
+                    )
+                    Text(text = "记录天数", fontSize = NianjiDimens.FsMeta, color = colors.muted)
+                }
+                Box(modifier = Modifier.width(0.5.dp).height(36.dp).background(colors.rule))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
+                ) {
+                    Text(
+                        text = matchedView.reachedDays.toString(),
+                        fontSize = NianjiDimens.FsTitle,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.text,
+                    )
+                    Text(text = "达标天数", fontSize = NianjiDimens.FsMeta, color = colors.muted)
+                }
+            }
+            if (milestoneLine.isNotEmpty()) {
+                Text(
+                    text = milestoneLine,
+                    fontSize = NianjiDimens.FsNote,
+                    color = colors.goldText,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        if (matchedView.tasks.isNotEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+            ) {
+                Text(text = "各项日课", fontSize = NianjiDimens.FsMeta, color = colors.muted)
+                NianjiCard {
+                    matchedView.tasks.forEachIndexed { index, item ->
+                        ReviewTaskRowView(item = item, showRule = index > 0)
+                    }
+                }
+            }
+        }
+
+        if (matchedView.freeScriptures.isNotEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
+            ) {
+                Text(text = "自由选品", fontSize = NianjiDimens.FsMeta, color = colors.muted)
+                matchedView.freeScriptures.forEachIndexed { index, item ->
+                    if (index > 0) Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(colors.rule))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                top = if (index == 0) NianjiDimens.SpaceXs else NianjiDimens.SpaceS,
+                                bottom = if (index == matchedView.freeScriptures.lastIndex) 0.dp else NianjiDimens.SpaceS,
+                            ),
+                        horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = item.title,
+                            fontFamily = fonts.name,
+                            fontSize = NianjiDimens.FsBody,
+                            color = colors.text,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "${grouped(item.instances)} ${item.segmentUnit}次",
+                            fontSize = NianjiDimens.FsBody,
+                            color = colors.muted,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (matchedView.notes.isNotEmpty()) {
+        ReviewNotesSection(
+            notes = matchedView.notes,
+            expanded = notesExpanded,
+            onToggle = onToggleNotes,
+        )
+    }
+}
+
+@Composable
+private fun ReviewBottomReportBar(
+    navBottom: androidx.compose.ui.unit.Dp,
+    onOpenReport: () -> Unit,
+) {
+    val colors = NianjiTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.paper)
+            .padding(
+                start = NianjiDimens.Gutter,
+                end = NianjiDimens.Gutter,
+                top = NianjiDimens.SpaceS,
+                bottom = maxOf(navBottom, NianjiDimens.SpaceM) + NianjiDimens.SpaceS,
+            ),
+    ) {
+        NianjiOutlineWideButton(
+            label = "生成报数文字",
+            onClick = onOpenReport,
+        )
+    }
+}
+
+@Composable
+private fun ReviewCopyToast(
+    copyToast: String,
+    navBottom: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NianjiTheme.colors
+    val reduced = NianjiTheme.reducedMotion
+    AnimatedVisibility(
+        visible = copyToast.isNotEmpty(),
+        enter = fadeIn(tween(if (reduced) 0 else 180)),
+        exit = fadeOut(tween(if (reduced) 0 else 150)),
+        modifier = modifier.padding(bottom = maxOf(navBottom, NianjiDimens.SpaceM) + 72.dp),
+    ) {
+        val shape = RoundedCornerShape(NianjiDimens.RadiusPill)
+        Box(
+            modifier = Modifier
+                .shadow(4.dp, shape = shape, ambientColor = colors.undoShadow, spotColor = colors.undoShadow)
+                .clip(shape)
+                .background(colors.surface)
+                .border(BorderStroke(0.75.dp, colors.cardBorder), shape)
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+        ) {
+            Text(text = copyToast, fontSize = NianjiDimens.FsNote, color = colors.text)
+        }
     }
 }

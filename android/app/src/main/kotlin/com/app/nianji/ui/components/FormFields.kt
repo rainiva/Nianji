@@ -5,12 +5,16 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,8 +33,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -51,7 +55,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -121,7 +124,7 @@ fun FieldLabel(
     }
 }
 
-/** 字段下方的一行提示小字（HELP / INFO 带图标 / INK / ERROR）。 */
+/** 字段下方的一行提示小字（HELP / INFO 带图标 / INK / ERROR），退场时保帧淡出并丝滑收高防跳变。 */
 @Composable
 fun FieldNote(
     text: String?,
@@ -131,13 +134,18 @@ fun FieldNote(
 ) {
     val colors = NianjiTheme.colors
     val reduced = NianjiTheme.reducedMotion
+    var renderedText by remember { mutableStateOf(text) }
+    if (text != null) renderedText = text
     AnimatedVisibility(
         visible = text != null,
-        enter = fadeIn(tween(if (reduced) 0 else 150)),
-        exit = fadeOut(tween(if (reduced) 0 else 100)),
+        enter = fadeIn(tween(if (reduced) 0 else 150)) +
+            expandVertically(tween(if (reduced) 0 else 150)),
+        exit = fadeOut(tween(if (reduced) 0 else 100)) +
+            shrinkVertically(tween(if (reduced) 0 else 150)),
         modifier = modifier.fillMaxWidth(),
     ) {
-        if (text != null) {
+        val display = renderedText
+        if (display != null) {
             if (tone == NoteTone.INFO) {
                 Row(
                     modifier = Modifier
@@ -150,7 +158,7 @@ fun FieldNote(
                         NianjiIcon(glyph = NianjiIcons.Info, size = 14.dp, color = colors.ink)
                     }
                     Text(
-                        text = text,
+                        text = display,
                         fontSize = NianjiDimens.FsNote,
                         color = colors.label,
                         modifier = Modifier.weight(1f),
@@ -158,7 +166,7 @@ fun FieldNote(
                 }
             } else {
                 Text(
-                    text = text,
+                    text = display,
                     fontSize = if (tone == NoteTone.HELP) NianjiDimens.FsMeta else NianjiDimens.FsNote,
                     color = when (tone) {
                         NoteTone.ERROR -> colors.danger
@@ -245,7 +253,7 @@ fun NianjiTextField(
                 keyboardOptions = KeyboardOptions(
                     keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
                 ),
-                textStyle = TextStyle(
+                textStyle = LocalTextStyle.current.copy(
                     fontSize = NianjiDimens.FsValue,
                     color = colors.text,
                     fontFamily = NianjiTheme.fonts.body,
@@ -259,11 +267,19 @@ fun NianjiTextField(
         }
         if (showClear) {
             val clearSize = iconSizeAt(20f, scale).dp
+            val clearInteraction = remember { MutableInteractionSource() }
+            val clearIndication = remember(colors.pressWash) {
+                NianjiPressIndication(color = colors.pressWash, pill = true)
+            }
             Box(
                 modifier = Modifier
                     .size(NianjiDimens.MinTouch)
-                    .clip(CircleShape)
-                    .nianjiClickable(role = Role.Button, onClick = { onValueChange("") })
+                    .clickable(
+                        role = Role.Button,
+                        interactionSource = clearInteraction,
+                        indication = null,
+                        onClick = { onValueChange("") },
+                    )
                     .semantics { contentDescription = "清空" },
                 contentAlignment = Alignment.Center,
             ) {
@@ -271,7 +287,8 @@ fun NianjiTextField(
                     modifier = Modifier
                         .size(clearSize)
                         .clip(CircleShape)
-                        .background(colors.rule),
+                        .background(colors.rule)
+                        .indication(clearInteraction, clearIndication),
                     contentAlignment = Alignment.Center,
                 ) {
                     NianjiIcon(glyph = NianjiIcons.Close, size = 12.dp, color = colors.muted)
@@ -359,6 +376,9 @@ fun SegmentSwitch(
                         label = "segmentTextColor",
                     )
                     val interaction = remember(option.value) { MutableInteractionSource() }
+                    val segIndication = remember(colors.pressWash) {
+                        NianjiPressIndication(color = colors.pressWash, pill = true)
+                    }
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -369,7 +389,7 @@ fun SegmentSwitch(
                                 enabled = enabled,
                                 role = Role.Tab,
                                 interactionSource = interaction,
-                                indication = ripple(bounded = true, color = colors.pressWash),
+                                indication = segIndication,
                                 onClick = { onSelect(option.value) },
                             ),
                         contentAlignment = Alignment.Center,
@@ -390,7 +410,7 @@ fun SegmentSwitch(
     }
 }
 
-/** 单位/选项胶囊片：外层恒保 48dp 热区，内层保持紧凑 36dp 胶囊外形，支持无障碍 Selected 状态。 */
+/** 单位/选项胶囊片：视觉保持紧凑 36dp 不撑松行距，零占位外扩触控热区，按压态严锁在边框内。 */
 @Composable
 fun UnitChip(
     label: String,
@@ -403,25 +423,29 @@ fun UnitChip(
     val stacked = stackedAt(NianjiTheme.fontScale)
     val shape = RoundedCornerShape(NianjiDimens.RadiusPill)
     val interaction = remember { MutableInteractionSource() }
+    val chipIndication = remember(colors.pressWash) {
+        NianjiPressIndication(color = colors.pressWash, pill = true)
+    }
     val visualHeight = if (stacked) NianjiDimens.MinTouch else NianjiDimens.ButtonHeight
+    val touchExtraV = if (stacked) 0.dp else 4.dp
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = NianjiDimens.MinTouch, minHeight = NianjiDimens.MinTouch)
-            .clip(shape)
+            .compactTouchFrame(extraVertical = touchExtraV)
             .selectable(
                 selected = selected,
                 enabled = enabled,
                 role = Role.RadioButton,
                 interactionSource = interaction,
-                indication = ripple(bounded = true, color = colors.pressWash),
+                indication = null,
                 onClick = onSelect,
-            ),
+            )
+            .padding(vertical = touchExtraV),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .defaultMinSize(minHeight = visualHeight)
+                .defaultMinSize(minWidth = NianjiDimens.MinTouch, minHeight = visualHeight)
                 .clip(shape)
                 .background(if (selected) colors.inkSoft else Color.Transparent)
                 .border(
@@ -431,6 +455,7 @@ fun UnitChip(
                     ),
                     shape = shape,
                 )
+                .indication(interaction, chipIndication)
                 .padding(horizontal = 14.dp, vertical = if (stacked) 8.dp else 0.dp),
             contentAlignment = Alignment.Center,
         ) {

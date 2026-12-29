@@ -1,8 +1,5 @@
 package com.app.nianji.ui.navigation
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,21 +17,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -48,9 +41,12 @@ import com.app.nianji.infrastructure.AppServices
 import com.app.nianji.infrastructure.AppStartState
 import com.app.nianji.presentation.CHROME_MAX_FONT_SCALE
 import com.app.nianji.presentation.tabBarHeight
+import com.app.nianji.ui.components.LocalNianjiSheetPortal
 import com.app.nianji.ui.components.NianjiIcon
 import com.app.nianji.ui.components.NianjiIcons
 import com.app.nianji.ui.components.NianjiPrimaryButton
+import com.app.nianji.ui.components.NianjiSheetOverlayHost
+import com.app.nianji.ui.components.NianjiSheetPortalState
 import com.app.nianji.ui.history.HistoryScreen
 import com.app.nianji.ui.scripture.ScriptureEditScreen
 import com.app.nianji.ui.scripture.ScripturePickScreen
@@ -60,6 +56,7 @@ import com.app.nianji.ui.settings.FontSettingsScreen
 import com.app.nianji.ui.settings.HelpScreen
 import com.app.nianji.ui.settings.LicenseScreen
 import com.app.nianji.ui.settings.PrivacyPolicyScreen
+import com.app.nianji.ui.settings.RestoreConfirmScreen
 import com.app.nianji.ui.settings.SettingsScreen
 import com.app.nianji.ui.settings.rememberBackupRestoreController
 import com.app.nianji.ui.stats.LotusPondScreen
@@ -81,9 +78,12 @@ private enum class RestoreTriggerSource {
     SETTINGS,
 }
 
-/** 念迹根界面：处理数据库冷启动、失败兜底页、三标签底栏主壳与保活式二级路由栈。 */
+/** 念迹根界面：处理数据库冷启动、失败兜底页、三标签常驻主壳、推入侧滑二级路由栈与根级半屏覆层。 */
 @Composable
-fun NianjiRootScreen(container: AppContainer) {
+fun NianjiRootScreen(
+    container: AppContainer,
+    navigator: NianjiNavigator = rememberNianjiNavigator(),
+) {
     val startState by container.startState.collectAsState()
     val colors = NianjiTheme.colors
 
@@ -103,6 +103,7 @@ fun NianjiRootScreen(container: AppContainer) {
             NianjiAppShell(
                 container = container,
                 services = state.services,
+                navigator = navigator,
             )
         }
     }
@@ -145,78 +146,27 @@ private fun StartFailureScreen(
     }
 }
 
-/** 全屏宣纸阻断底座：捕获所有未被前景子组件处理的指针事件，严防穿透到底层主壳或下层路由。 */
-@Composable
-private fun RouteOverlayContainer(
-    visible: Boolean,
-    content: @Composable () -> Unit,
-) {
-    val colors = NianjiTheme.colors
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .alpha(if (visible) 1f else 0f)
-            .focusProperties { canFocus = visible }
-            .then(if (!visible) Modifier.clearAndSetSemantics {} else Modifier),
-    ) {
-        if (visible) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(colors.paper)
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Main)
-                                event.changes.forEach { it.consume() }
-                            }
-                        }
-                    },
-            )
-        }
-        content()
-    }
-}
-
 @Composable
 private fun NianjiAppShell(
     container: AppContainer,
     services: AppServices,
+    navigator: NianjiNavigator,
 ) {
-    val colors = NianjiTheme.colors
-    val reduced = NianjiTheme.reducedMotion
     val focusManager = LocalFocusManager.current
-    val navigator = rememberNianjiNavigator()
+    val sheetPortal = remember { NianjiSheetPortalState() }
     var restoreSource by remember { mutableStateOf(RestoreTriggerSource.TODAY) }
     var todayRestoreNotice by remember { mutableStateOf<String?>(null) }
     var settingsBackupNotice by remember { mutableStateOf<String?>(null) }
     var statsPlaySignal by remember { mutableIntStateOf(0) }
 
-    fun popRoute() {
-        if (navigator.currentRoute == NianjiRoute.Settings) {
-            settingsBackupNotice = null
-        }
-        navigator.pop()
-    }
-
-    LaunchedEffect(navigator.backStack.lastOrNull()?.id) {
-        focusManager.clearFocus(force = true)
-    }
-
-    val widgetLaunch by container.widgetLaunch.collectAsState()
-    LaunchedEffect(widgetLaunch) {
-        val req = widgetLaunch ?: return@LaunchedEffect
-        settingsBackupNotice = null
-        navigator.popAll()
-        navigator.selectTab(MainTab.TODAY)
-        if (req.taskId.isNullOrEmpty()) {
-            container.consumeWidgetLaunch(req.serial)
-        }
-    }
-
     val restoreController = rememberBackupRestoreController(
         container = container,
         services = services,
+        onOpenConfirm = {
+            if (navigator.currentRoute != NianjiRoute.RestoreConfirm) {
+                navigator.push(NianjiRoute.RestoreConfirm)
+            }
+        },
         onResultMessage = { message ->
             if (restoreSource == RestoreTriggerSource.SETTINGS) {
                 settingsBackupNotice = message
@@ -225,78 +175,112 @@ private fun NianjiAppShell(
             }
         },
         onRestoredSuccess = {
-            if (navigator.currentRoute == null) {
+            if (navigator.backStack.size <= 1) {
                 navigator.selectTab(MainTab.TODAY)
             }
         },
     )
 
-    BackHandler(enabled = navigator.backStack.isNotEmpty()) {
-        popRoute()
+    fun popRoute() {
+        if (navigator.currentRoute == NianjiRoute.Settings) {
+            settingsBackupNotice = null
+        } else if (navigator.currentRoute == NianjiRoute.RestoreConfirm && !restoreController.isRestoring) {
+            restoreController.cancelConfirm()
+        }
+        navigator.pop()
     }
 
-    val hasOverlay = navigator.backStack.isNotEmpty()
+    LaunchedEffect(navigator.backStack.lastOrNull()?.id) {
+        focusManager.clearFocus(force = true)
+    }
 
-    Box(modifier = Modifier.fillMaxSize().background(colors.paper)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .focusProperties { canFocus = !hasOverlay }
-                .then(if (hasOverlay) Modifier.clearAndSetSemantics {} else Modifier),
-        ) {
-            Crossfade(
-                targetState = navigator.selectedTab,
-                animationSpec = tween(if (reduced) 0 else NianjiDimens.TAB_FADE_MS),
-                label = "mainTabCrossfade",
-            ) { tab ->
-                when (tab) {
-                    MainTab.TODAY -> TodayScreen(
-                        container = container,
-                        services = services,
-                        navigator = navigator,
-                        restoreNotice = todayRestoreNotice,
-                        onClearRestoreNotice = { todayRestoreNotice = null },
-                        onRequestRestoreBackup = {
-                            restoreSource = RestoreTriggerSource.TODAY
-                            todayRestoreNotice = null
-                            restoreController.pickBackupFile()
-                        },
-                    )
-
-                    MainTab.HISTORY -> HistoryScreen(
-                        container = container,
-                        services = services,
-                        navigator = navigator,
-                    )
-
-                    MainTab.STATS -> StatsScreen(
-                        container = container,
-                        services = services,
-                        navigator = navigator,
-                        playSignal = statsPlaySignal,
-                    )
-                }
-            }
-
-            if (!hasOverlay) {
-                NianjiBottomTabBar(
-                    selectedTab = navigator.selectedTab,
-                    onSelectTab = { next ->
-                        if (next == MainTab.STATS && navigator.selectedTab != MainTab.STATS) {
-                            statsPlaySignal += 1
-                        }
-                        navigator.selectTab(next)
-                    },
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
+    LaunchedEffect(sheetPortal.hasActiveSheet) {
+        if (sheetPortal.hasActiveSheet) {
+            focusManager.clearFocus(force = true)
         }
+    }
 
-        // 全栈保活组合：压入新路由时不销毁下层页面，保留表单草稿与滚动位置；非栈顶层隐藏并退出无障碍树。
-        navigator.backStack.forEachIndexed { index, entry ->
-            val isTop = index == navigator.backStack.lastIndex
-            key(entry.id) {
-                RouteOverlayContainer(visible = isTop) {
+    val widgetLaunch by container.widgetLaunch.collectAsState()
+    LaunchedEffect(widgetLaunch) {
+        val req = widgetLaunch ?: return@LaunchedEffect
+        if (restoreController.isRestoring) {
+            container.consumeWidgetLaunch(req.serial)
+            return@LaunchedEffect
+        }
+        settingsBackupNotice = null
+        navigator.popAll()
+        navigator.selectTab(MainTab.TODAY)
+        if (req.taskId.isNullOrEmpty()) {
+            container.consumeWidgetLaunch(req.serial)
+        }
+    }
+
+    CompositionLocalProvider(LocalNianjiSheetPortal provides sheetPortal) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .blockSubtreeFocus(!sheetPortal.hasActiveSheet)
+                    .then(if (sheetPortal.hasActiveSheet) Modifier.clearAndSetSemantics {} else Modifier),
+            ) {
+            NianjiRouteStackHost(
+                navigator = navigator,
+                sheetOpen = sheetPortal.hasActiveSheet,
+                onPopRoute = { popRoute() },
+                mainShell = { underlayModifier, interactable ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(underlayModifier)
+                            .blockSubtreeFocus(interactable)
+                            .then(if (!interactable) Modifier.clearAndSetSemantics {} else Modifier),
+                    ) {
+                        KeepAliveMainTabs(selectedTab = navigator.selectedTab) { tab, tabActive ->
+                            when (tab) {
+                                MainTab.TODAY -> TodayScreen(
+                                    container = container,
+                                    services = services,
+                                    navigator = navigator,
+                                    active = tabActive,
+                                    restoreNotice = todayRestoreNotice,
+                                    onClearRestoreNotice = { todayRestoreNotice = null },
+                                    onRequestRestoreBackup = {
+                                        restoreSource = RestoreTriggerSource.TODAY
+                                        todayRestoreNotice = null
+                                        restoreController.pickBackupFile()
+                                    },
+                                )
+
+                                MainTab.HISTORY -> HistoryScreen(
+                                    container = container,
+                                    services = services,
+                                    navigator = navigator,
+                                    active = tabActive,
+                                )
+
+                                MainTab.STATS -> StatsScreen(
+                                    container = container,
+                                    services = services,
+                                    navigator = navigator,
+                                    active = tabActive,
+                                    playSignal = statsPlaySignal,
+                                )
+                            }
+                        }
+
+                        NianjiBottomTabBar(
+                            selectedTab = navigator.selectedTab,
+                            onSelectTab = { next ->
+                                if (next == MainTab.STATS && navigator.selectedTab != MainTab.STATS) {
+                                    statsPlaySignal += 1
+                                }
+                                navigator.selectTab(next)
+                            },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
+                },
+                routeContent = { entry ->
                     when (val route = entry.route) {
                         NianjiRoute.TaskCreate -> TaskCreateScreen(
                             services = services,
@@ -316,7 +300,6 @@ private fun NianjiAppShell(
                             container = container,
                             services = services,
                             onBack = { navigator.pop() },
-                            onCreateTask = { navigator.push(NianjiRoute.TaskCreate) },
                             onEditTask = { taskId -> navigator.push(NianjiRoute.TaskEdit(taskId)) },
                         )
 
@@ -375,6 +358,12 @@ private fun NianjiAppShell(
                             },
                             backupNotice = settingsBackupNotice,
                             onBackupNotice = { settingsBackupNotice = it },
+                        )
+
+                        NianjiRoute.RestoreConfirm -> RestoreConfirmScreen(
+                            services = services,
+                            controller = restoreController,
+                            onBack = { popRoute() },
                         )
 
                         NianjiRoute.DayStart -> DayStartScreen(
@@ -447,8 +436,11 @@ private fun NianjiAppShell(
                             onBack = { popRoute() },
                         )
                     }
-                }
+                },
+            )
             }
+
+            NianjiSheetOverlayHost(portalState = sheetPortal)
         }
     }
 }
@@ -468,8 +460,9 @@ private fun NianjiBottomTabBar(
             .fillMaxWidth()
             .background(Color.Transparent)
             .navigationBarsPadding()
-            .height(barHeight),
-        verticalAlignment = Alignment.CenterVertically,
+            .height(barHeight)
+            .padding(bottom = 2.dp),
+        verticalAlignment = Alignment.Bottom,
     ) {
         MainTab.entries.forEach { tab ->
             val isSelected = tab == selectedTab
@@ -478,7 +471,8 @@ private fun NianjiBottomTabBar(
                 MainTab.HISTORY -> if (isSelected) NianjiIcons.HistorySelected else NianjiIcons.History
                 MainTab.STATS -> if (isSelected) NianjiIcons.StatsSelected else NianjiIcons.Stats
             }
-            val tint = if (isSelected) colors.ink else colors.muted
+            val iconTint = if (isSelected) colors.ink else colors.control
+            val textTint = if (isSelected) colors.ink else colors.muted
             val interaction = remember(tab) { MutableInteractionSource() }
             Column(
                 modifier = Modifier
@@ -492,12 +486,12 @@ private fun NianjiBottomTabBar(
                     )
                     .semantics(mergeDescendants = true) { selected = isSelected },
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs, Alignment.CenterVertically),
             ) {
                 NianjiIcon(
                     glyph = glyph,
                     size = 24.dp,
-                    color = tint,
+                    color = iconTint,
                     knockColor = colors.paper,
                     fixed = true,
                 )
@@ -505,7 +499,7 @@ private fun NianjiBottomTabBar(
                     text = tab.label,
                     fontSize = NianjiDimens.FsMeta * chromeRatio,
                     fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                    color = tint,
+                    color = textTint,
                     maxLines = 1,
                 )
             }

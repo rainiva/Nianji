@@ -400,22 +400,75 @@ export struct StatsTaskSection {
   }
 }
 
-/** 已归档详情沿用只读投影，不单独计算统计口径。 */
+/** 已归档详情沿用只读投影：宣纸通底发丝账册，项间 0.5vp 横线引导，右侧数值相对双行居中，次墨阶梯区分主次。 */
 @ComponentV2
 export struct StatsArchivedLines {
   @Local fonts: FontSignal = fontSignal;
+  @Local textScale: TextScaleSignal = textScaleSignal;
   @Require @Param lines: ArchivedLine[];
   build() {
-    Column({ space: SPACE_M }) {
-      ForEach(this.lines, (line: ArchivedLine): void => {
-        Column({ space: SPACE_XS }) {
-          Row({ space: SPACE_S }) {
-            Text(line.name).fontFamily(this.fonts.name).fontSize(FS_NAME).layoutWeight(1).fontColor($r('app.color.muted'))
-            Text(line.value).fontSize(FS_VALUE).fontColor($r('app.color.muted'))
-          }.width('100%')
-          Text(line.note).fontSize(FS_NOTE).fontColor($r('app.color.muted'))
+    Column() {
+      ForEach(this.lines, (line: ArchivedLine, index: number): void => {
+        Column() {
+          if (index > 0) {
+            Row().width('100%').height(0.5).backgroundColor($r('app.color.rule'))
+          }
+          if (stackedAt(this.textScale.fontScale)) {
+            Column({ space: SPACE_XS }) {
+              Text(line.name)
+                .fontFamily(this.fonts.name)
+                .fontSize(FS_NAME)
+                .fontColor($r('app.color.label'))
+                .maxLines(3)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .width('100%')
+              Text(line.value)
+                .fontSize(FS_VALUE)
+                .fontColor($r('app.color.label'))
+              ForEach(line.note.split(' · '), (part: string): void => {
+                Text(part)
+                  .fontSize(FS_NOTE)
+                  .fontColor($r('app.color.muted'))
+                  .width('100%')
+              }, (part: string, partIndex: number): string => `${partIndex}-${part}`)
+            }
+            .width('100%')
+            .alignItems(HorizontalAlign.Start)
+            .padding({ top: 14, bottom: 14 })
+            .accessibilityGroup(true)
+            .accessibilityText(`${line.name}，${line.value}，${line.note}`)
+          } else {
+            Row({ space: SPACE_M }) {
+              Column({ space: SPACE_XS }) {
+                Text(line.name)
+                  .fontFamily(this.fonts.name)
+                  .fontSize(FS_NAME)
+                  .fontColor($r('app.color.label'))
+                  .maxLines(2)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .width('100%')
+                Text(line.note)
+                  .fontSize(FS_NOTE)
+                  .fontColor($r('app.color.muted'))
+                  .width('100%')
+              }
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Start)
+              Text(line.value)
+                .fontSize(FS_VALUE)
+                .fontColor($r('app.color.label'))
+                .maxLines(1)
+                .flexShrink(0)
+            }
+            .width('100%')
+            .alignItems(VerticalAlign.Center)
+            .padding({ top: 14, bottom: 14 })
+            .accessibilityGroup(true)
+            .accessibilityText(`${line.name}，${line.value}，${line.note}`)
+          }
         }.width('100%').alignItems(HorizontalAlign.Start)
-      }, (line: ArchivedLine): string => `${line.taskId}-${line.value}-${line.note}-${line.name}`)
-    }.width('100%').alignItems(HorizontalAlign.Start)
+      }, (line: ArchivedLine, index: number): string =>
+        `${index > 0 ? 1 : 0}-${line.taskId}-${line.value}-${line.note}-${line.name}`)
+    }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: SPACE_XS })
   }
 }

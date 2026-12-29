@@ -256,7 +256,7 @@ fun ConfirmSheetBody(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = NianjiDimens.Gutter, vertical = 20.dp),
+            .padding(start = NianjiDimens.Gutter, end = NianjiDimens.Gutter, top = NianjiDimens.SpaceS, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -314,6 +314,7 @@ fun ConfirmSheetBody(
                     NianjiPrimaryButton(
                         label = confirmLabel,
                         onClick = onConfirm,
+                        fontSize = NianjiDimens.FsBody,
                         enabled = canAct,
                         modifier = Modifier.weight(1f),
                     )
@@ -397,6 +398,7 @@ fun NianjiDangerOutlineButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    borderWidth: Dp = 1.2.dp,
 ) {
     val colors = NianjiTheme.colors
     val stacked = stackedAt(NianjiTheme.fontScale)
@@ -407,7 +409,7 @@ fun NianjiDangerOutlineButton(
             .clip(shape)
             .background(Color.Transparent)
             .border(
-                BorderStroke(1.2.dp, if (enabled) colors.danger else colors.danger.copy(alpha = 0.4f)),
+                BorderStroke(borderWidth, if (enabled) colors.danger else colors.danger.copy(alpha = 0.4f)),
                 shape = shape,
             )
             .nianjiClickable(enabled = enabled, role = Role.Button, onClick = onClick)

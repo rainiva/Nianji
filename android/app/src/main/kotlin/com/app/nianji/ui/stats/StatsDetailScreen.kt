@@ -36,7 +36,12 @@ import com.app.nianji.presentation.statsPage
 import com.app.nianji.presentation.statsTableDetail
 import com.app.nianji.presentation.statsTaskDetail
 import com.app.nianji.ui.components.LoadFailure
+import com.app.nianji.ui.components.NianjiFogBox
 import com.app.nianji.ui.components.NianjiPageHeader
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 import kotlinx.coroutines.CancellationException
@@ -105,12 +110,15 @@ fun StatsDetailScreen(
         StatsDetailKind.TASK -> section?.name ?: "日课详情"
     }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val topFog by remember { derivedStateOf { scrollState.value > 2 } }
+    val overscroll = rememberNianjiSpringOverscroll()
+    val topFog by remember { derivedStateOf { isTopFogActive(scrollState, overscroll) } }
 
-    Box(modifier = Modifier.fillMaxSize().background(colors.paper)) {
+    NianjiFogBox(modifier = Modifier.fillMaxSize().background(colors.paper)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .nianjiFogSource(scrollState, overscroll)
+                .nianjiSpringOverscroll(overscroll)
                 .verticalScroll(scrollState)
                 .padding(
                     start = NianjiDimens.Gutter,

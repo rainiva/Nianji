@@ -87,6 +87,9 @@ class FreeSheetFlow(
     private var failure: String? = null
     private var canRetry: Boolean = false
 
+    val isWriting: Boolean
+        get() = writing
+
     val state: FreeSheetState
         get() {
             val baseAction = freeSaveAction(context.date, context.today, counts.size, existing != null)

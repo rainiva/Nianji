@@ -168,7 +168,7 @@ fun CountTaskFields(
             FieldLabel(title = "单位")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
             ) {
                 UNIT_CHOICES.forEach { choice ->
                     UnitChip(
@@ -237,7 +237,7 @@ fun CountTaskFields(
             exit = fadeOut(tween(if (reduced) 0 else NianjiDimens.EXPAND_FADE_OUT_MS)) +
                 shrinkVertically(tween(if (reduced) 0 else NianjiDimens.EXPAND_MS)),
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(top = NianjiDimens.SpaceS)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 val longGoalField: @Composable (Modifier) -> Unit = { mod ->
                     Column(modifier = mod) {
                         FieldLabel(title = "长期目标", optional = true)

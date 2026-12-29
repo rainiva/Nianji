@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,6 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.app.nianji.presentation.ArchivedLine
 import com.app.nianji.presentation.ChapterRow
@@ -42,7 +42,7 @@ import com.app.nianji.presentation.grouped
 import com.app.nianji.presentation.stackedAt
 import com.app.nianji.ui.components.AutoFitSingleLineText
 import com.app.nianji.ui.components.NianjiCard
-import com.app.nianji.ui.components.nianjiClickable
+import com.app.nianji.ui.components.nianjiInlineActionClickable
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 import kotlin.math.max
@@ -87,11 +87,12 @@ fun StatsChapterTable(
             }
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                    .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                    .nianjiClickable(role = Role.Button) { showSources = !showSources }
-                    .padding(horizontal = 8.dp),
-                contentAlignment = Alignment.Center,
+                    .nianjiInlineActionClickable(
+                        role = Role.Button,
+                        expandHorizontal = 8.dp,
+                        expandVertical = 6.dp,
+                    ) { showSources = !showSources },
+                contentAlignment = Alignment.CenterEnd,
             ) {
                 Text(
                     text = if (showSources) "收起详情" else "展开详情",
@@ -274,10 +275,13 @@ fun StatsTaskSectionView(
             if (section.newGoalAction) {
                 Box(
                     modifier = Modifier
-                        .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                        .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                        .nianjiClickable(role = Role.Button, onClick = onNewGoal)
-                        .padding(horizontal = 12.dp),
+                        .padding(top = NianjiDimens.SpaceXs)
+                        .nianjiInlineActionClickable(
+                            role = Role.Button,
+                            expandHorizontal = 10.dp,
+                            expandVertical = 6.dp,
+                            onClick = onNewGoal,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     AutoFitSingleLineText(
@@ -460,7 +464,7 @@ fun StatsTaskSectionView(
                                 .fillMaxWidth()
                                 .height(3.5.dp)
                                 .clip(RoundedCornerShape(NianjiDimens.RadiusPill))
-                                .background(colors.trackBg)
+                                .background(colors.rule)
                                 .semantics(mergeDescendants = true) { contentDescription = seq.accessibility },
                         ) {
                             if (seq.roundRatio > 0f) {
@@ -505,7 +509,7 @@ fun StatsTaskSectionView(
     }
 }
 
-/** 已归档统计只读列表。 */
+/** 已归档统计只读列表：宣纸通底发丝账册，项间 0.5dp 横线引导，右侧数值相对双行居中，次墨阶梯区分主次。 */
 @Composable
 fun StatsArchivedLinesView(
     lines: List<ArchivedLine>,
@@ -513,30 +517,68 @@ fun StatsArchivedLinesView(
 ) {
     val colors = NianjiTheme.colors
     val fonts = NianjiTheme.fonts
+    val stacked = stackedAt(NianjiTheme.fontScale)
     Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceM),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = NianjiDimens.SpaceXs),
     ) {
-        lines.forEach { line ->
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceS),
-                    verticalAlignment = Alignment.CenterVertically,
+        lines.forEachIndexed { index, line ->
+            val spoken = "${line.name}，${line.value}，${line.note}"
+            if (index > 0) {
+                Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(colors.rule))
+            }
+            if (stacked) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics(mergeDescendants = true) { contentDescription = spoken }
+                        .padding(vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
                 ) {
                     Text(
                         text = line.name,
                         fontFamily = fonts.name,
                         fontSize = NianjiDimens.FsName,
-                        color = colors.muted,
-                        modifier = Modifier.weight(1f),
+                        color = colors.label,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    Text(text = line.value, fontSize = NianjiDimens.FsValue, color = colors.muted)
+                    Text(text = line.value, fontSize = NianjiDimens.FsValue, color = colors.label)
+                    line.note.split(" · ").forEach { part ->
+                        Text(text = part, fontSize = NianjiDimens.FsNote, color = colors.muted)
+                    }
                 }
-                Text(text = line.note, fontSize = NianjiDimens.FsNote, color = colors.muted)
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics(mergeDescendants = true) { contentDescription = spoken }
+                        .padding(vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceM),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceXs),
+                    ) {
+                        Text(
+                            text = line.name,
+                            fontFamily = fonts.name,
+                            fontSize = NianjiDimens.FsName,
+                            color = colors.label,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(text = line.note, fontSize = NianjiDimens.FsNote, color = colors.muted)
+                    }
+                    Text(
+                        text = line.value,
+                        fontSize = NianjiDimens.FsValue,
+                        color = colors.label,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

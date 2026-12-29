@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,7 +49,7 @@ import com.app.nianji.ui.components.NianjiIcons
 import com.app.nianji.ui.components.NianjiPrimaryButton
 import com.app.nianji.ui.components.NoteTone
 import com.app.nianji.ui.components.SheetHeader
-import com.app.nianji.ui.components.nianjiClickable
+import com.app.nianji.ui.components.nianjiFlatRowClickable
 import com.app.nianji.ui.components.rememberNianjiHaptics
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
@@ -68,6 +70,7 @@ fun ReportSheetContent(
     val colors = NianjiTheme.colors
     val context = LocalContext.current
     val haptics = rememberNianjiHaptics()
+    val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.85f).dp
 
     var selectedTaskIds by remember(from, to) {
         mutableStateOf(tasks.map { it.taskId }.toSet())
@@ -86,11 +89,12 @@ fun ReportSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(max = maxSheetHeight)
             .padding(
                 start = NianjiDimens.Gutter,
                 end = NianjiDimens.Gutter,
-                top = NianjiDimens.SpaceL,
-                bottom = NianjiDimens.SpaceM,
+                top = NianjiDimens.SpaceS,
+                bottom = NianjiDimens.SpaceL,
             ),
     ) {
         SheetHeader(title = "报数纸笺", onClose = onClose)
@@ -176,7 +180,9 @@ fun ReportSheetContent(
 
         NianjiPrimaryButton(
             label = "复制报数文字",
+            fontSize = NianjiDimens.FsBody,
             enabled = previewText.isNotEmpty(),
+            disabledBackgroundColor = colors.rule,
             onClick = {
                 if (previewText.isEmpty()) return@NianjiPrimaryButton
                 val ok = copyPlainTextToClipboard(context, "念迹报数", previewText)
@@ -189,7 +195,7 @@ fun ReportSheetContent(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = NianjiDimens.SpaceM),
+                .padding(top = NianjiDimens.SpaceS),
         )
     }
 }
@@ -212,8 +218,7 @@ private fun ReportCheckRowView(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = NianjiDimens.MinTouch)
-                .clip(RoundedCornerShape(NianjiDimens.RadiusField))
-                .nianjiClickable(role = Role.Checkbox, onClick = onToggle)
+                .nianjiFlatRowClickable(role = Role.Checkbox, onClick = onToggle)
                 .semantics(mergeDescendants = true) {
                     contentDescription = "$title，$summary，${if (checked) "已勾选" else "未勾选"}"
                 }

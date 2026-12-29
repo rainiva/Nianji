@@ -15,17 +15,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,8 +37,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import com.app.nianji.application.ColorMode
 import com.app.nianji.application.backupTimestamp
@@ -71,10 +67,16 @@ import com.app.nianji.ui.components.LinkRow
 import com.app.nianji.ui.components.LoadFailure
 import com.app.nianji.ui.components.NianjiCard
 import com.app.nianji.ui.components.NianjiCardRule
+import com.app.nianji.ui.components.NianjiFogBox
 import com.app.nianji.ui.components.NianjiHapticKind
 import com.app.nianji.ui.components.NianjiPageHeader
+import com.app.nianji.ui.components.NianjiSwitch
 import com.app.nianji.ui.components.NoteTone
+import com.app.nianji.ui.components.isTopFogActive
+import com.app.nianji.ui.components.nianjiFogSource
+import com.app.nianji.ui.components.nianjiSpringOverscroll
 import com.app.nianji.ui.components.rememberNianjiHaptics
+import com.app.nianji.ui.components.rememberNianjiSpringOverscroll
 import com.app.nianji.ui.theme.NianjiDimens
 import com.app.nianji.ui.theme.NianjiTheme
 import kotlinx.coroutines.CancellationException
@@ -283,12 +285,13 @@ fun SettingsScreen(
         }
     }
 
-    val topFog by remember { derivedStateOf { scrollState.value > 2 } }
+    val overscroll = rememberNianjiSpringOverscroll()
+    val topFog by remember { derivedStateOf { isTopFogActive(scrollState, overscroll) } }
     val switches = appearanceSwitches(settings.colorMode)
     val actionsEnabled = !busy && !backupInFlight
     val curOverview = overview
 
-    Box(
+    NianjiFogBox(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.paper),
@@ -296,13 +299,18 @@ fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .nianjiFogSource(scrollState, overscroll)
+                .nianjiSpringOverscroll(overscroll)
                 .verticalScroll(scrollState)
                 .navigationBarsPadding()
-                .padding(horizontal = NianjiDimens.TabGutter),
+                .padding(
+                    start = NianjiDimens.TabGutter,
+                    end = NianjiDimens.TabGutter,
+                    top = headerHeight + NianjiDimens.SpaceXs,
+                    bottom = 28.dp,
+                ),
             verticalArrangement = Arrangement.spacedBy(NianjiDimens.SpaceL),
         ) {
-            Spacer(modifier = Modifier.height(headerHeight + NianjiDimens.SpaceXs))
-
             if (loadFailure != null) {
                 LoadFailure(
                     message = loadFailure!!,
@@ -470,8 +478,6 @@ fun SettingsScreen(
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.height(28.dp))
         }
 
         NianjiPageHeader(
@@ -529,25 +535,19 @@ private fun SettingsSwitchRow(
         ) {
             Text(text = title, fontFamily = fonts.name, fontSize = NianjiDimens.FsName, color = colors.text)
             if (!note.isNullOrEmpty()) {
-                Text(text = note, fontSize = NianjiDimens.FsNote, color = colors.muted)
+                Text(
+                    text = note,
+                    fontSize = NianjiDimens.FsNote,
+                    color = colors.muted,
+                    style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading),
+                )
             }
         }
-        Switch(
+        NianjiSwitch(
             checked = checked,
             enabled = enabled,
+            contentDescription = title,
             onCheckedChange = onCheckedChange,
-            modifier = Modifier.semantics { contentDescription = title },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.onInk,
-                checkedTrackColor = colors.inkFill,
-                uncheckedThumbColor = colors.surface,
-                uncheckedTrackColor = colors.control,
-                uncheckedBorderColor = colors.control,
-                disabledCheckedThumbColor = colors.onInk.copy(alpha = 0.6f),
-                disabledCheckedTrackColor = colors.inkFill.copy(alpha = 0.45f),
-                disabledUncheckedThumbColor = colors.surface.copy(alpha = 0.7f),
-                disabledUncheckedTrackColor = colors.control.copy(alpha = 0.5f),
-            ),
         )
     }
 }
